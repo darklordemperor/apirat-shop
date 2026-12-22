@@ -11,14 +11,19 @@ import java.util.UUID;
 public record Order(
         UUID id,
         UUID checkoutId,
+        String customerKeycloakSub,
         UUID shopId,
         String shopName,
         String sellerKeycloakSub,
         OrderStatus status,
+        CancelReason cancelReason,
+        RefundStatus refundStatus,
         BigDecimal subtotal,
         BigDecimal shippingFee,
         BigDecimal total,
+        ShippingAddress shippingAddress,
         Instant createdAt,
+        Instant statusChangedAt,
         List<OrderItem> items
 ) {
 }

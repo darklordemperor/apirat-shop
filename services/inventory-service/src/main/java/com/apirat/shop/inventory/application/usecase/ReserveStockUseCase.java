@@ -1,6 +1,7 @@
 package com.apirat.shop.inventory.application.usecase;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.inventory.application.port.EventOutbox;
 import com.apirat.shop.inventory.application.port.ProcessedEvents;
@@ -57,6 +58,23 @@ public class ReserveStockUseCase {
                     case PAID -> close(event.checkoutId(), ReservationStatus.COMMITTED, now);
                     case CANCELLED -> close(event.checkoutId(), ReservationStatus.RELEASED, now);
                 }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Puts the units of a paid, unshipped order back on sale. The checkout event that takes them out may still
+     * be on its way; both only add or subtract, so either order gives the same stock.
+     */
+    public void onOrderCancelled(UUID eventId, OrderCancelledEvent event) {
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, OrderCancelledEvent.TOPIC, now)) {
+                Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
+                        OrderCancelledEvent.Item::variantId, OrderCancelledEvent.Item::quantity));
+                stock.lockAll(returned.keySet());
+                stock.adjust(returned, 1, 0, now);
             }
             return null;
         });

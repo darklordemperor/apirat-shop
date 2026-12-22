@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -107,6 +109,57 @@ class MockPaymentServiceIntegrationTest {
         awaitStatus(charged, "REFUNDED");
         awaitStatus(open, "CANCELLED");
         charge(open, "key-00001", "SUCCESS").andExpect(status().isConflict());
+    }
+
+    @Test
+    void refundsEachCancelledOrderOnceUntilThePaymentIsFullyRefunded() throws Exception {
+        UUID checkout = openPayment(Instant.now().plusSeconds(900));
+        charge(checkout, "key-00001", "SUCCESS").andExpect(status().isOk());
+        UUID firstOrder = UUID.randomUUID();
+        UUID secondOrder = UUID.randomUUID();
+
+        orderCancelled(checkout, firstOrder, "100.50", RefundOutcome.SUCCESS);
+        orderCancelled(checkout, firstOrder, "100.50", RefundOutcome.SUCCESS);
+        awaitStatus(checkout, "PARTIALLY_REFUNDED");
+        orderCancelled(checkout, secondOrder, "150.00", RefundOutcome.FAILURE);
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(refundEvents(secondOrder)).containsExactly("FAILED"));
+        mockMvc.perform(get("/api/v1/payments/{id}", checkout).with(asCustomer(CUSTOMER)))
+                .andExpect(jsonPath("$.status").value("PARTIALLY_REFUNDED"))
+                .andExpect(jsonPath("$.refundedAmount").value(100.5));
+
+        // A failed refund stays owed: the customer retries, first without an answer, then successfully
+        retryRefund(secondOrder, "someone-else", "key-00001", "SUCCESS").andExpect(status().isNotFound());
+        retryRefund(secondOrder, CUSTOMER, "key-00001", "TIMEOUT").andExpect(jsonPath("$.status").value("PROCESSING"));
+        retryRefund(secondOrder, CUSTOMER, "key-00001", "SUCCESS").andExpect(status().isConflict());
+        for (int request = 0; request < 2; request++) {
+            retryRefund(secondOrder, CUSTOMER, "key-00002", "SUCCESS")
+                    .andExpect(jsonPath("$.status").value("SUCCEEDED"));
+        }
+        retryRefund(secondOrder, CUSTOMER, "key-00003", "SUCCESS").andExpect(status().isConflict());
+        awaitStatus(checkout, "REFUNDED");
+        assertThat(refundEvents(firstOrder)).containsExactly("SUCCEEDED");
+        assertThat(refundEvents(secondOrder)).containsExactly("FAILED", "PROCESSING", "SUCCEEDED");
+    }
+
+    private void orderCancelled(UUID checkout, UUID order, String amount, RefundOutcome outcome) {
+        kafkaTemplate.send(OrderCancelledEvent.TOPIC, order.toString(), jsonMapper.writeValueAsString(
+                new EventEnvelope<>(UUID.randomUUID(), OrderCancelledEvent.TOPIC, 1, Instant.now(), null,
+                        new OrderCancelledEvent(order, checkout, new BigDecimal(amount), List.of(), outcome,
+                                Instant.now())))).join();
+    }
+
+    private ResultActions retryRefund(UUID order, String sub, String key, String outcome) throws Exception {
+        return mockMvc.perform(post("/api/v1/payments/refunds/{id}/retry", order).with(asCustomer(sub))
+                .header(HttpHeaderNames.IDEMPOTENCY_KEY, key)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"%s\"}".formatted(outcome)));
+    }
+
+    private List<String> refundEvents(UUID order) {
+        return jdbcClient.sql("""
+                        SELECT payload -> 'payload' ->> 'status' FROM outbox_events
+                        WHERE aggregate_id = :id ORDER BY created_at
+                        """)
+                .param("id", order.toString()).query(String.class).list();
     }
 
     private UUID openPayment(Instant expiresAt) {

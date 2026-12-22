@@ -13,6 +13,8 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Item;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
@@ -156,6 +158,22 @@ class InventoryServiceIntegrationTest {
         assertStock(first, 5, 5);
         assertStock(second, 5, 5);
         assertThat(checkouts.stream().filter(id -> decision(id).orElseThrow()).count()).isEqualTo(5);
+    }
+
+    @Test
+    void cancelledPaidOrderGoesBackOnSaleEvenWhenItsEventOvertakesThePayment() {
+        Variant variant = stockedVariant(5);
+        UUID checkout = UUID.randomUUID();
+        List<Item> items = List.of(new Item(variant.id(), 2));
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PENDING_STOCK, items));
+
+        UUID eventId = UUID.randomUUID();
+        OrderCancelledEvent cancelled = new OrderCancelledEvent(UUID.randomUUID(), checkout, BigDecimal.TEN,
+                List.of(new OrderCancelledEvent.Item(variant.id(), 2)), RefundOutcome.SUCCESS, Instant.now());
+        reserveStock.onOrderCancelled(eventId, cancelled);
+        reserveStock.onOrderCancelled(eventId, cancelled);
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PAID, items));
+        assertStock(variant, 5, 0);
     }
 
     private Variant newVariant() {

@@ -14,10 +14,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
+import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -62,6 +64,8 @@ class CheckoutIntegrationTest {
     private FakeDownstream downstream;
     @Autowired
     private CheckoutUseCase checkoutUseCase;
+    @Autowired
+    private OrderLifecycleUseCase orderLifecycle;
 
     private final String customer = "customer-" + UUID.randomUUID();
 
@@ -225,6 +229,195 @@ class CheckoutIntegrationTest {
         checkout("key-00001", "10.00", shirt).andExpect(status().isAccepted());
     }
 
+    @Test
+    void customerCancelsTheWholeCheckoutOnlyBeforePayment() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        addToCart(shirt, 1);
+        UUID early = placed(checkout("key-00001", "10.00", shirt));
+        cancelCheckout(early, "someone-else").andExpect(status().isNotFound());
+        cancelCheckout(early, customer).andExpect(jsonPath("$.cancelReason").value("CUSTOMER_CANCELLED"));
+        // The reservation that was already under way must not revive it
+        stockDecided(early, true);
+
+        UUID unpaid = placed(checkout("key-00002", "10.00", shirt));
+        stockDecided(unpaid, true);
+        awaitStatus(unpaid, "PENDING_PAYMENT");
+        assertThat(cartVariantIds()).isEmpty();
+        for (int request = 0; request < 2; request++) {
+            cancelCheckout(unpaid, customer).andExpect(status().isOk());
+        }
+        assertThat(cartVariantIds()).containsExactly(shirt.variantId());
+        assertThat(publishedStatuses(unpaid)).containsExactly("PENDING_STOCK", "PENDING_PAYMENT", "CANCELLED");
+
+        UUID paid = placed(checkout("key-00003", "10.00", shirt));
+        stockDecided(paid, true);
+        awaitStatus(paid, "PENDING_PAYMENT");
+        paymentDecided(paid, true);
+        awaitStatus(paid, "PAID");
+        cancelCheckout(paid, customer).andExpect(status().isConflict());
+        assertThat(checkoutStatus(early)).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void sellerShipsAndCustomerConfirms() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
+        String seller = shirt.sellerKeycloakSub();
+        UUID unpaid = awaitingPayment(shirt);
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        orderAction("complete", orderId(unpaid), asCustomer(customer)).andExpect(status().isConflict());
+
+        paymentDecided(unpaid, true);
+        awaitStatus(unpaid, "PAID");
+        UUID order = orderId(unpaid);
+        mockMvc.perform(get("/api/v1/seller/orders").param("status", "PAID").with(asSeller(seller)))
+                .andExpect(jsonPath("$.items[0].order.id").value(order.toString()))
+                .andExpect(jsonPath("$.items[0].shipTo.address").value("Bangkok"))
+                .andExpect(jsonPath("$.items[0].deadline").isNotEmpty());
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller("another-seller")))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mockMvc.perform(get("/api/v1/seller/orders").with(asCustomer(customer))).andExpect(status().isForbidden());
+
+        orderAction("complete", order, asCustomer(customer)).andExpect(status().isConflict());
+        sellerShips(order, "another-seller").andExpect(status().isNotFound());
+        for (int request = 0; request < 2; request++) {
+            sellerShips(order, seller).andExpect(jsonPath("$.order.status").value("SHIPPED"));
+        }
+        orderAction("cancel", order, asCustomer(customer)).andExpect(status().isConflict());
+        orderAction("complete", order, asCustomer("someone-else")).andExpect(status().isNotFound());
+        orderAction("complete", order, asCustomer(customer)).andExpect(jsonPath("$.status").value("COMPLETED"));
+        sellerShips(order, seller).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
+                .andExpect(jsonPath("$.items[0].shipTo").isEmpty());
+    }
+
+    @Test
+    void cancellingOnePaidOrderRefundsOnlyThatOrder() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "20.00", "0.00");
+        addToCart(shirt, 2);
+        addToCart(mug, 1);
+        UUID checkout = placed(checkout("key-00001", "45.00", shirt, mug));
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        paymentDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        UUID shirtOrder = orderOf(checkout, shirt);
+
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", shirtOrder).with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"simulatedRefundOutcome\":\"FAILURE\"}"))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("CUSTOMER_CANCELLED"))
+                .andExpect(jsonPath("$.refundStatus").value("PENDING"));
+        orderAction("cancel", shirtOrder, asCustomer(customer)).andExpect(status().isOk());
+        assertThat(jdbcClient.sql("""
+                        SELECT (payload -> 'payload' ->> 'refundAmount') || ' '
+                            || (payload -> 'payload' -> 'items' -> 0 ->> 'quantity') || ' '
+                            || (payload -> 'payload' ->> 'simulatedRefundOutcome')
+                        FROM outbox_events WHERE aggregate_id = :id
+                        """).param("id", shirtOrder.toString()).query(String.class).list())
+                .containsExactly("25.00 2 FAILURE");
+        assertThat(orderStatus(orderOf(checkout, mug))).isEqualTo("PAID");
+
+        refundChanged(shirtOrder, RefundStatusChangedEvent.Status.FAILED);
+        awaitRefund(shirtOrder, "FAILED");
+        refundChanged(shirtOrder, RefundStatusChangedEvent.Status.SUCCEEDED);
+        awaitRefund(shirtOrder, "SUCCEEDED");
+    }
+
+    @Test
+    void overdueOrdersAreCancelledOrCompletedByTheClock() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        UUID unshipped = paidOrder(shirt, "key-00001");
+        UUID shipped = paidOrder(shirt, "key-00002");
+        UUID recent = paidOrder(shirt, "key-00003");
+        sellerShips(shipped, shirt.sellerKeycloakSub()).andExpect(status().isOk());
+
+        moveBack(recent, "6 days 23 hours");
+        moveBack(unshipped, "7 days 1 second");
+        moveBack(shipped, "7 days 1 second");
+        for (int run = 0; run < 2; run++) {
+            orderLifecycle.cancelUnshipped();
+            orderLifecycle.completeUnconfirmed();
+        }
+        assertThat(orderStatus(recent)).isEqualTo("PAID");
+        assertThat(orderStatus(shipped)).isEqualTo("COMPLETED");
+        assertThat(orderStatus(unshipped)).isEqualTo("CANCELLED");
+        assertThat(jdbcClient.sql("SELECT count(*) FROM outbox_events WHERE aggregate_id = :id")
+                .param("id", unshipped.toString()).query(Long.class).single()).isEqualTo(1);
+        mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.items[?(@.id == '" + unshipped + "')].cancelReason").value("NOT_SHIPPED"));
+    }
+
+    @Test
+    void shippingAndCancellingAtTheSameTimeHasOneWinner() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < 5; round++) {
+                UUID order = paidOrder(shirt, "key-0000" + round);
+                List<Callable<Integer>> race = List.of(
+                        () -> sellerShips(order, shirt.sellerKeycloakSub()).andReturn().getResponse().getStatus(),
+                        () -> orderAction("cancel", order, asCustomer(customer))
+                                .andReturn().getResponse().getStatus());
+                assertThat(executor.invokeAll(race).stream().map(result -> result.resultNow()).toList())
+                        .containsExactlyInAnyOrder(200, 409);
+            }
+        }
+    }
+
+    private UUID paidOrder(VariantSnapshot variant, String key) throws Exception {
+        addToCart(variant, 1);
+        UUID checkout = placed(checkout(key, variant.price().add(variant.shippingFee()).toString(), variant));
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        paymentDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        return orderId(checkout);
+    }
+
+    private ResultActions cancelCheckout(UUID checkout, String sub) throws Exception {
+        return mockMvc.perform(post("/api/v1/checkout/{id}/cancel", checkout).with(asCustomer(sub)));
+    }
+
+    private ResultActions orderAction(String action, UUID order, RequestPostProcessor user) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/{id}/" + action, order).with(user));
+    }
+
+    private ResultActions sellerShips(UUID order, String seller) throws Exception {
+        return mockMvc.perform(post("/api/v1/seller/orders/{id}/ship", order).with(asSeller(seller)));
+    }
+
+    private UUID orderId(UUID checkout) {
+        return jdbcClient.sql("SELECT id FROM orders WHERE checkout_id = :id")
+                .param("id", checkout).query(UUID.class).single();
+    }
+
+    private UUID orderOf(UUID checkout, VariantSnapshot variant) {
+        return jdbcClient.sql("SELECT id FROM orders WHERE checkout_id = :id AND shop_id = :shop")
+                .param("id", checkout).param("shop", variant.shopId()).query(UUID.class).single();
+    }
+
+    private String orderStatus(UUID order) {
+        return jdbcClient.sql("SELECT status FROM orders WHERE id = :id")
+                .param("id", order).query(String.class).single();
+    }
+
+    private void moveBack(UUID order, String age) {
+        jdbcClient.sql("UPDATE orders SET status_changed_at = now() - CAST(:age AS INTERVAL) WHERE id = :id")
+                .param("age", age).param("id", order).update();
+    }
+
+    private void refundChanged(UUID order, RefundStatusChangedEvent.Status status) {
+        send(RefundStatusChangedEvent.TOPIC, order,
+                new RefundStatusChangedEvent(order, UUID.randomUUID(), status, Instant.now()));
+    }
+
+    private void awaitRefund(UUID order, String expected) {
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
+                jdbcClient.sql("SELECT refund_status FROM orders WHERE id = :id")
+                        .param("id", order).query(String.class).single()).isEqualTo(expected));
+    }
+
     private UUID awaitingPayment(VariantSnapshot variant) throws Exception {
         addToCart(variant, 1);
         UUID checkout = placed(checkout("key-00001", variant.price().add(variant.shippingFee()).toString(), variant));
@@ -304,6 +497,10 @@ class CheckoutIntegrationTest {
                         WHERE aggregate_id = :id ORDER BY created_at
                         """)
                 .param("id", checkout.toString()).query(String.class).list();
+    }
+
+    private static RequestPostProcessor asSeller(String sub) {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_SELLER")).jwt(builder -> builder.subject(sub));
     }
 
     private static RequestPostProcessor asCustomer(String sub) {

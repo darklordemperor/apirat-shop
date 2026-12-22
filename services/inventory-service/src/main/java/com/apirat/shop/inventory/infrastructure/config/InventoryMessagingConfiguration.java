@@ -1,6 +1,7 @@
 package com.apirat.shop.inventory.infrastructure.config;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -32,7 +33,9 @@ public class InventoryMessagingConfiguration {
                 topic(VariantCreatedEvent.TOPIC),
                 topic(VariantCreatedEvent.TOPIC + DEAD_LETTER_SUFFIX),
                 topic(CheckoutStatusChangedEvent.TOPIC),
-                topic(CheckoutStatusChangedEvent.TOPIC + DEAD_LETTER_SUFFIX));
+                topic(CheckoutStatusChangedEvent.TOPIC + DEAD_LETTER_SUFFIX),
+                topic(OrderCancelledEvent.TOPIC),
+                topic(OrderCancelledEvent.TOPIC + DEAD_LETTER_SUFFIX));
     }
 
     /**

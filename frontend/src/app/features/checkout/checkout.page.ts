@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Checkout, PaymentOutcome } from '../../core/api/api.models';
+import { CancelReason, Checkout, PaymentOutcome } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
@@ -22,7 +22,9 @@ const CANCEL_REASONS = {
   OUT_OF_STOCK: 'สินค้าบางรายการมีไม่พอ จึงยังไม่มีการเก็บเงิน สินค้ายังอยู่ในตะกร้า',
   PAYMENT_FAILED: 'การชำระเงินถูกปฏิเสธ ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว',
   PAYMENT_EXPIRED: 'เลยเวลาชำระเงิน ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว',
-} as const;
+  CUSTOMER_CANCELLED: 'คุณยกเลิกคำสั่งซื้อนี้ สินค้ากลับไปอยู่ในตะกร้าแล้ว',
+  NOT_SHIPPED: '',
+} satisfies Record<CancelReason, string>;
 
 @Component({
   selector: 'app-checkout-page',
@@ -93,6 +95,16 @@ const CANCEL_REASONS = {
               </a>
             }
           }
+          @if (canCancel()) {
+            <button
+              type="button"
+              class="mt-4 text-sm font-medium text-brand-pink hover:underline disabled:opacity-50"
+              [disabled]="paying()"
+              (click)="cancel()"
+            >
+              ยกเลิกคำสั่งซื้อ
+            </button>
+          }
           @if (error()) {
             <p class="mt-3 text-sm text-brand-pink" role="alert">{{ error() }}</p>
           }
@@ -133,6 +145,10 @@ export class CheckoutPageComponent {
       ? new Date(expiresAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
       : '';
   });
+  readonly canCancel = computed(() => {
+    const status = this.checkout.hasValue() ? this.checkout.value().status : null;
+    return status === 'PENDING_STOCK' || (status === 'PENDING_PAYMENT' && !this.awaitingResult());
+  });
   readonly cancelMessage = computed(() => {
     const reason = this.checkout.hasValue() ? this.checkout.value().cancelReason : null;
     return reason ? CANCEL_REASONS[reason] : '';
@@ -152,6 +168,22 @@ export class CheckoutPageComponent {
       const timer = setTimeout(() => this.checkout.reload(), fast ? FAST_POLL_MS : SLOW_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+  }
+
+  async cancel(): Promise<void> {
+    if (!confirm('ยกเลิกคำสั่งซื้อทั้งหมดในรายการนี้ใช่หรือไม่?')) {
+      return;
+    }
+    this.paying.set(true);
+    this.error.set('');
+    try {
+      this.checkout.set(await this.api.cancelCheckout(this.checkoutId));
+    } catch (error) {
+      this.error.set(problemMessage(error));
+      this.checkout.reload();
+    } finally {
+      this.paying.set(false);
+    }
   }
 
   async pay(outcome: PaymentOutcome): Promise<void> {

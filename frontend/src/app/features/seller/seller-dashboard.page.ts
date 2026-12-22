@@ -13,7 +13,15 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-5">
-      <h1 class="text-xl font-bold text-ink-primary">Seller Center</h1>
+      <div class="flex items-center justify-between">
+        <h1 class="text-xl font-bold text-ink-primary">Seller Center</h1>
+        <a
+          routerLink="/seller/orders"
+          class="text-sm font-semibold text-brand-violet hover:underline"
+        >
+          คำสั่งซื้อของร้าน →
+        </a>
+      </div>
 
       @if (hasNoShop()) {
         <div class="panel text-sm">

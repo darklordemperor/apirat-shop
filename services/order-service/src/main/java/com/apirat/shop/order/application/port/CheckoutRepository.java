@@ -2,7 +2,6 @@ package com.apirat.shop.order.application.port;
 
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Checkout;
-import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import java.time.Instant;
 import java.util.List;
@@ -27,8 +26,6 @@ public interface CheckoutRepository {
     /** Checkouts whose payment deadline has passed. */
     List<UUID> findPaymentExpired(Instant now, int limit);
 
-    OrderPage findOrders(String customerKeycloakSub, int page, int size);
-
     record PlacedRequest(UUID checkoutId, String requestFingerprint) {
     }
 
@@ -45,8 +42,5 @@ public interface CheckoutRepository {
         public static Transition cancelled(CancelReason reason) {
             return new Transition(OrderStatus.CANCELLED, reason, null);
         }
-    }
-
-    record OrderPage(List<Order> items, int page, int size, long totalItems) {
     }
 }

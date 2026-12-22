@@ -2,6 +2,7 @@ package com.apirat.shop.inventory.infrastructure.messaging;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
@@ -21,6 +22,8 @@ public class InventoryEventsListener {
     private static final TypeReference<EventEnvelope<CheckoutStatusChangedEvent>> CHECKOUT_CHANGED =
             new TypeReference<>() {
             };
+    private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {
+    };
 
     private final ManageStockUseCase manageStock;
     private final ReserveStockUseCase reserveStock;
@@ -44,6 +47,11 @@ public class InventoryEventsListener {
     @KafkaListener(topics = CheckoutStatusChangedEvent.TOPIC)
     public void onCheckoutStatusChanged(String message) {
         handle(message, CHECKOUT_CHANGED, reserveStock::onCheckoutStatusChanged);
+    }
+
+    @KafkaListener(topics = OrderCancelledEvent.TOPIC)
+    public void onOrderCancelled(String message) {
+        handle(message, ORDER_CANCELLED, reserveStock::onOrderCancelled);
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

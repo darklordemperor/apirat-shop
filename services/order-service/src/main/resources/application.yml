@@ -36,6 +36,10 @@ app:
   checkout:
     payment-window: 15m
     expiry-poll-interval-ms: 15000
+  order:
+    ship-within: 7d
+    complete-after: 7d
+    timeout-poll-interval-ms: 60000
   downstream:
     catalog-base-url: ${CATALOG_SERVICE_URI:http://localhost:8082}
     inventory-base-url: ${INVENTORY_SERVICE_URI:http://localhost:8083}

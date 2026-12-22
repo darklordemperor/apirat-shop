@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 3 completed by **Claude Code**)
+Last updated: `2026-12-22` (Phase 4 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -18,8 +18,8 @@ Last updated: `2026-12-22` (Phase 3 completed by **Claude Code**)
 | **1** | Skeleton, Docker Compose, API Gateway (BFF), Keycloak, Roles, CI | **DONE** | Completed & verified `2026-12-22` |
 | **2** | Seller application, admin seller approval, catalog with option groups & variants | **DONE** | Completed & verified `2026-12-22` |
 | **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **DONE** | Completed & verified `2026-12-22` |
-| **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **NEXT (TODO)** | 15m payment expiry already done in Phase 3 |
-| **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **TODO** | Include `scope` column from start; concurrent usage limit safety |
+| **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **DONE** | Completed & verified `2026-12-22` |
+| **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **NEXT (TODO)** | Include `scope` column from start; concurrent usage limit safety |
 | **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **TODO** | Configurable prices & quotas |
 | **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **TODO** | Schema `scope` already planned in Phase 5 |
 
@@ -127,12 +127,12 @@ Last updated: `2026-12-22` (Phase 3 completed by **Claude Code**)
 - **`frontend`**: add to cart with live stock on the product page, `/cart`, `/checkout/:id` (polls the saga, simulated payment buttons), `/orders`, `/seller/products/:id/stock`.
 
 ### Behaviour the next phases rely on
-- `checkouts` holds the payment; `orders` is the per-shop part and already stores `seller_keycloak_sub` for the seller order list. Checkout transitions move all orders of a checkout together; per-order transitions (`SHIPPED`, `COMPLETED`, single-order cancel) do not exist yet.
+- `checkouts` holds the payment; `orders` is the per-shop part and already stores `seller_keycloak_sub` for the seller order list. Checkout transitions move all orders of a checkout together; after payment each order moves on its own (Phase 4).
 - `expectedTotal` in the checkout request is what the customer saw. A different server total returns `409`; it is never used as the price. Phase 5 discounts must be included in it.
 - `TIMEOUT` emits nothing, leaves the payment `PROCESSING` and can be retried with a new key. `FAILURE` is final for that checkout.
 - The 15 minute payment expiry was planned for Phase 4 but is **already implemented**, because a timed-out payment would otherwise hold stock forever (`app.checkout.payment-window`).
-- When a checkout is cancelled after its charge succeeded, `mock-payment-service` marks the payment `REFUNDED` in full. Refunding one order needs new work in Phase 4.
-- Stock for `PAID` orders has left `on_hand`. Cancelling a paid order must add it back; releasing the reservation is not enough.
+- When a checkout is cancelled after its charge succeeded, `mock-payment-service` marks the payment `REFUNDED` in full.
+- Stock for `PAID` orders has left `on_hand`. Cancelling a paid order adds it back (Phase 4).
 - The checkout asks for recipient name, phone and address. The specification does not mention them; they are stored on `checkouts`.
 - Limits: 50 different items per cart, quantity 1–99.
 
@@ -144,9 +144,35 @@ Last updated: `2026-12-22` (Phase 3 completed by **Claude Code**)
 
 ---
 
-## Next Steps for Phase 4 Agent (Order Lifecycle, Auto-cancel, Refund)
+## Phase 4 Deliverables Completed
 
-1. **Seller orders**: list by `seller_keycloak_sub`, `PAID` -> `SHIPPED`; customer confirms `COMPLETED`; customer cancel before `SHIPPED`. Use conditional updates per order.
-2. **Timeouts** with the injected `Clock`: `PAID` for 7 days auto-cancels and refunds, `SHIPPED` for 7 days becomes `COMPLETED`. Follow `PaymentExpiryJob`.
-3. **Per-order refund** in `mock-payment-service` with `Idempotency-Key`, and restocking of committed units in `inventory-service`.
-4. **`frontend`**: seller order page, order actions on `/orders`.
+- **`order-service`**: `V3__order_lifecycle.sql`; `OrderLifecycleUseCase` with per-order conditional updates.
+  - Customer: `POST /api/v1/orders/{id}/cancel` (only `PAID`), `POST /api/v1/orders/{id}/complete` (only `SHIPPED`), `POST /api/v1/checkout/{id}/cancel` (only before payment; cancels everything and restores the cart).
+  - Seller: `GET /api/v1/seller/orders?status=`, `POST /api/v1/seller/orders/{id}/ship`.
+  - `OrderTimeoutJob`: `PAID` for 7 days is cancelled and refunded (`NOT_SHIPPED`), `SHIPPED` for 7 days becomes `COMPLETED` (`app.order.ship-within`, `app.order.complete-after`).
+- **Refund** (over Kafka): `order.order-cancelled.v1` makes `mock-payment-service` refund the order total (items + shipping fee) and `inventory-service` put the units back on sale; `payment.refund-status-changed.v1` brings the result back to `orders.refund_status`.
+- **`mock-payment-service`**: `V3__order_refunds.sql`; one refund per order, `PARTIALLY_REFUNDED` / `REFUNDED`, `POST /api/v1/payments/refunds/{orderId}/retry` with `Idempotency-Key`.
+- **`frontend`**: cancel, confirm and refund retry on `/orders`, cancel on `/checkout/:id`, `/seller/orders`.
+- **Fixed from Phase 3**: paying within about a second of the reservation could answer "Payment not found", because the payment is opened by an event. `ShopApi.pay` now waits and repeats with the same key.
+
+### Behaviour the next phases rely on
+- `checkouts.status` stays `PAID` after payment; from then on only `orders.status` changes. "Every order in the checkout is cancelled" (Phase 5 coupon return) must be computed from `orders`.
+- `orders.total` is what gets refunded. Phase 5 must store the discounted total per order, or refunds will exceed the payment (the database refuses that).
+- Repeating ship / complete / cancel returns the order unchanged, so these endpoints take no `Idempotency-Key`. The first refund attempt uses the event id as its key.
+- The cancel request may carry `simulatedRefundOutcome` (`SUCCESS` by default). A failed or unanswered refund stays owed until the customer retries; nothing retries it automatically.
+- Sellers see only orders that were paid, and the customer's address only while an order is `PAID` or `SHIPPED`.
+
+### Phase 4 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `74/74` tests, including ship and cancel racing on the same order.
+- **Frontend**: Vitest `18/18` tests; SSR production build succeeds.
+- **Live flow**: `19/19` browser checks through the production SSR server with all six services. Shops, products and stock were inserted with SQL; the 7 day timeouts were triggered by moving timestamps in the database, with the job polling every 3 seconds instead of 60.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Next Steps for Phase 5 Agent (Coupons)
+
+1. **`order-service`** owns coupons: `type` (`PRODUCT` / `SHIPPING`), `issuer` (`PLATFORM` / `SHOP`), `scope` (`ALL` / `SHOP` / `MALL`) and `min_tier` from the start. Gateway routes for `/api/v1/coupons/**`, `/api/v1/seller/coupons/**` and `/api/v1/admin/coupons/**` already exist.
+2. `POST /api/v1/checkout/preview` with the confirmed fallback rule (an invalid `SHOP` coupon is replaced by the best `PLATFORM` one, with the reason). `expectedTotal` must then include the discount.
+3. Allocate discounts proportionally across orders (the last order takes the rounding remainder) and store them per order, so refunds stay correct.
+4. Usage limits must hold under concurrency; return a coupon only when every order of the checkout is cancelled and the coupon has not expired.

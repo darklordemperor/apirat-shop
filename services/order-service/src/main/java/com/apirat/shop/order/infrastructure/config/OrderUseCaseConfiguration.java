@@ -5,10 +5,13 @@ import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.EventOutbox;
 import com.apirat.shop.order.application.port.InventoryClient;
+import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.ProcessedEvents;
 import com.apirat.shop.order.application.port.TransactionRunner;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
+import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
 import com.apirat.shop.order.infrastructure.client.RequestContextInterceptor;
 import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
@@ -60,6 +63,26 @@ public class OrderUseCaseConfiguration {
     ) {
         return new CheckoutUseCase(
                 checkouts, carts, catalog, processedEvents, outbox, transactions, clock, paymentWindow);
+    }
+
+    @Bean
+    public OrderDeadlines orderDeadlines(
+            @Value("${app.order.ship-within}") Duration shipWithin,
+            @Value("${app.order.complete-after}") Duration completeAfter
+    ) {
+        return new OrderDeadlines(shipWithin, completeAfter);
+    }
+
+    @Bean
+    public OrderLifecycleUseCase orderLifecycleUseCase(
+            OrderRepository orders,
+            ProcessedEvents processedEvents,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock,
+            OrderDeadlines deadlines
+    ) {
+        return new OrderLifecycleUseCase(orders, processedEvents, outbox, transactions, clock, deadlines);
     }
 
     private static RestClient restClient(String baseUrl) {

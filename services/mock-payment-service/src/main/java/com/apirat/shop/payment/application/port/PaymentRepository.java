@@ -16,6 +16,10 @@ public interface PaymentRepository {
     /** Same as {@link #findByCheckout} but locks the payment until the transaction ends. */
     Optional<Payment> lockByCheckout(UUID checkoutId);
 
+    /** Locks the payment that the refund of this order belongs to. */
+    Optional<Payment> lockByRefundedOrder(UUID orderId);
+
+    /** Stores the status and the refunded amount. */
     void updateStatus(Payment payment, Instant updatedAt);
 
     Optional<SimulatedOutcome> findAttempt(UUID paymentId, String idempotencyKey);

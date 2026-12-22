@@ -12,10 +12,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,16 +21,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcCheckoutRepository implements CheckoutRepository {
 
-    private static final String SELECT_ORDERS = """
-            SELECT id, checkout_id, shop_id, shop_name, seller_keycloak_sub, status, subtotal, shipping_fee, total,
-                   created_at
-            FROM orders
-            """;
-
     private final JdbcClient jdbcClient;
+    private final JdbcOrderRepository orderRepository;
 
-    public JdbcCheckoutRepository(JdbcClient jdbcClient) {
+    public JdbcCheckoutRepository(JdbcClient jdbcClient, JdbcOrderRepository orderRepository) {
         this.jdbcClient = jdbcClient;
+        this.orderRepository = orderRepository;
     }
 
     @Override
@@ -70,9 +63,9 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
         jdbcClient.sql("""
                         INSERT INTO orders
                             (id, checkout_id, customer_keycloak_sub, shop_id, shop_name, seller_keycloak_sub, status,
-                             subtotal, shipping_fee, total, created_at, updated_at)
+                             subtotal, shipping_fee, total, created_at, updated_at, status_changed_at)
                         VALUES (:id, :checkoutId, :sub, :shopId, :shopName, :sellerSub, :status,
-                                :subtotal, :shippingFee, :total, :now, :now)
+                                :subtotal, :shippingFee, :total, :now, :now, :now)
                         """)
                 .param("id", order.id())
                 .param("checkoutId", checkout.id())
@@ -124,10 +117,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
 
     @Override
     public Optional<Checkout> findById(UUID id) {
-        List<Order> orders = withItems(jdbcClient.sql(SELECT_ORDERS + "WHERE checkout_id = :id ORDER BY shop_name, id")
-                .param("id", id)
-                .query(this::mapOrder)
-                .list());
+        List<Order> orders = orderRepository.findByCheckout(id);
         return jdbcClient.sql("""
                         SELECT id, customer_keycloak_sub, status, cancel_reason, merchandise_total, shipping_total,
                                grand_total, recipient_name, recipient_phone, shipping_address, payment_expires_at,
@@ -157,8 +147,13 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .param("from", from.name())
                 .update() == 1;
         if (changed) {
-            jdbcClient.sql("UPDATE orders SET status = :to, updated_at = :now WHERE checkout_id = :id")
+            jdbcClient.sql("""
+                            UPDATE orders
+                            SET status = :to, cancel_reason = :reason, status_changed_at = :now, updated_at = :now
+                            WHERE checkout_id = :id
+                            """)
                     .param("to", to.status().name())
+                    .param("reason", to.cancelReason() == null ? null : to.cancelReason().name())
                     .param("now", JdbcTimestamps.toUtc(now))
                     .param("id", id)
                     .update();
@@ -178,72 +173,6 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .param("limit", limit)
                 .query(UUID.class)
                 .list();
-    }
-
-    @Override
-    public OrderPage findOrders(String customerKeycloakSub, int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*) FROM orders WHERE customer_keycloak_sub = :sub")
-                .param("sub", customerKeycloakSub)
-                .query(Long.class)
-                .single();
-        List<Order> orders = jdbcClient.sql(SELECT_ORDERS + """
-                        WHERE customer_keycloak_sub = :sub
-                        ORDER BY created_at DESC, id
-                        LIMIT :limit OFFSET :offset
-                        """)
-                .param("sub", customerKeycloakSub)
-                .param("limit", size)
-                .param("offset", (long) page * size)
-                .query(this::mapOrder)
-                .list();
-        return new OrderPage(withItems(orders), page, size, total);
-    }
-
-    /** Loads the items of all given orders with one query. */
-    private List<Order> withItems(List<Order> orders) {
-        if (orders.isEmpty()) {
-            return orders;
-        }
-        Map<UUID, List<OrderItem>> itemsByOrder = new HashMap<>();
-        jdbcClient.sql("""
-                        SELECT order_id, variant_id, product_id, product_slug, product_name, option_label, sku,
-                               unit_price, quantity
-                        FROM order_items WHERE order_id IN (:ids)
-                        ORDER BY position
-                        """)
-                .param("ids", orders.stream().map(Order::id).toList())
-                .query(rs -> {
-                    itemsByOrder.computeIfAbsent(rs.getObject("order_id", UUID.class), key -> new ArrayList<>())
-                            .add(new OrderItem(
-                                    rs.getObject("variant_id", UUID.class),
-                                    rs.getObject("product_id", UUID.class),
-                                    rs.getString("product_slug"),
-                                    rs.getString("product_name"),
-                                    rs.getString("option_label"),
-                                    rs.getString("sku"),
-                                    rs.getBigDecimal("unit_price"),
-                                    rs.getInt("quantity")));
-                });
-        return orders.stream()
-                .map(order -> new Order(order.id(), order.checkoutId(), order.shopId(), order.shopName(),
-                        order.sellerKeycloakSub(), order.status(), order.subtotal(), order.shippingFee(),
-                        order.total(), order.createdAt(), itemsByOrder.getOrDefault(order.id(), List.of())))
-                .toList();
-    }
-
-    private Order mapOrder(ResultSet rs, int rowNum) throws SQLException {
-        return new Order(
-                rs.getObject("id", UUID.class),
-                rs.getObject("checkout_id", UUID.class),
-                rs.getObject("shop_id", UUID.class),
-                rs.getString("shop_name"),
-                rs.getString("seller_keycloak_sub"),
-                OrderStatus.valueOf(rs.getString("status")),
-                rs.getBigDecimal("subtotal"),
-                rs.getBigDecimal("shipping_fee"),
-                rs.getBigDecimal("total"),
-                JdbcTimestamps.instant(rs, "created_at"),
-                List.of());
     }
 
     private static Checkout mapCheckout(ResultSet rs, List<Order> orders) throws SQLException {

@@ -162,6 +162,9 @@ export interface CheckoutRequest {
 export type OrderStatus =
   'PENDING_STOCK' | 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
 
+export type CancelReason =
+  'OUT_OF_STOCK' | 'PAYMENT_FAILED' | 'PAYMENT_EXPIRED' | 'CUSTOMER_CANCELLED' | 'NOT_SHIPPED';
+
 export interface OrderItem {
   readonly variantId: string;
   readonly productSlug: string;
@@ -176,6 +179,9 @@ export interface Order {
   readonly checkoutId: string;
   readonly shopName: string;
   readonly status: OrderStatus;
+  readonly cancelReason: CancelReason | null;
+  /** Only set when the order was cancelled after payment. */
+  readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
   readonly subtotal: number;
   readonly shippingFee: number;
   readonly total: number;
@@ -186,7 +192,7 @@ export interface Order {
 export interface Checkout {
   readonly id: string;
   readonly status: OrderStatus;
-  readonly cancelReason: 'OUT_OF_STOCK' | 'PAYMENT_FAILED' | 'PAYMENT_EXPIRED' | null;
+  readonly cancelReason: CancelReason | null;
   readonly merchandiseTotal: number;
   readonly shippingTotal: number;
   readonly grandTotal: number;
@@ -195,6 +201,18 @@ export interface Checkout {
   readonly address: string;
   readonly paymentExpiresAt: string | null;
   readonly orders: readonly Order[];
+}
+
+export interface SellerOrder {
+  readonly order: Order;
+  /** Present only while the seller has to deliver. */
+  readonly shipTo: {
+    readonly recipientName: string;
+    readonly phone: string;
+    readonly address: string;
+  } | null;
+  /** When the platform cancels an unshipped order or completes a shipped one. */
+  readonly deadline: string | null;
 }
 
 export type PaymentOutcome = 'SUCCESS' | 'FAILURE' | 'TIMEOUT';

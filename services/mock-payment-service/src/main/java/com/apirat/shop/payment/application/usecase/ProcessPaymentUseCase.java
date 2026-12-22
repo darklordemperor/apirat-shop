@@ -11,6 +11,7 @@ import com.apirat.shop.payment.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.payment.domain.model.Payment;
 import com.apirat.shop.payment.domain.model.PaymentStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -48,7 +49,7 @@ public class ProcessPaymentUseCase {
                 switch (event.status()) {
                     case PENDING_PAYMENT -> payments.insert(new Payment(
                             UUID.randomUUID(), event.checkoutId(), event.customerKeycloakSub(), event.totalAmount(),
-                            PaymentStatus.PENDING, event.paymentExpiresAt()), now);
+                            BigDecimal.ZERO, PaymentStatus.PENDING, event.paymentExpiresAt()), now);
                     case CANCELLED -> payments.lockByCheckout(event.checkoutId())
                             .ifPresent(payment -> payments.updateStatus(payment.cancel(), now));
                     case PENDING_STOCK, PAID -> {

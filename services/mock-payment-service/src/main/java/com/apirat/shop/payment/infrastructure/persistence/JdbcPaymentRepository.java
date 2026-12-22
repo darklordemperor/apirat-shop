@@ -39,25 +39,31 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public Optional<Payment> findByCheckout(UUID checkoutId) {
-        return find(checkoutId, "");
+        return find("checkout_id = :id", checkoutId);
     }
 
     @Override
     public Optional<Payment> lockByCheckout(UUID checkoutId) {
-        return find(checkoutId, " FOR UPDATE");
+        return find("checkout_id = :id FOR UPDATE", checkoutId);
     }
 
-    private Optional<Payment> find(UUID checkoutId, String lockClause) {
+    @Override
+    public Optional<Payment> lockByRefundedOrder(UUID orderId) {
+        return find("id = (SELECT payment_id FROM refunds WHERE order_id = :id) FOR UPDATE", orderId);
+    }
+
+    private Optional<Payment> find(String condition, UUID id) {
         return jdbcClient.sql("""
-                        SELECT id, checkout_id, customer_keycloak_sub, amount, status, expires_at
-                        FROM payments WHERE checkout_id = :checkoutId
-                        """ + lockClause)
-                .param("checkoutId", checkoutId)
+                        SELECT id, checkout_id, customer_keycloak_sub, amount, refunded_amount, status, expires_at
+                        FROM payments WHERE\s
+                        """ + condition)
+                .param("id", id)
                 .query((rs, rowNum) -> new Payment(
                         rs.getObject("id", UUID.class),
                         rs.getObject("checkout_id", UUID.class),
                         rs.getString("customer_keycloak_sub"),
                         rs.getBigDecimal("amount"),
+                        rs.getBigDecimal("refunded_amount"),
                         PaymentStatus.valueOf(rs.getString("status")),
                         JdbcTimestamps.instant(rs, "expires_at")))
                 .optional();
@@ -65,8 +71,12 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public void updateStatus(Payment payment, Instant updatedAt) {
-        jdbcClient.sql("UPDATE payments SET status = :status, updated_at = :now WHERE id = :id")
+        jdbcClient.sql("""
+                        UPDATE payments SET status = :status, refunded_amount = :refunded, updated_at = :now
+                        WHERE id = :id
+                        """)
                 .param("status", payment.status().name())
+                .param("refunded", payment.refundedAmount())
                 .param("now", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", payment.id())
                 .update();

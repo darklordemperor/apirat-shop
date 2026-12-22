@@ -10,6 +10,7 @@ public record Payment(
         UUID checkoutId,
         String customerKeycloakSub,
         BigDecimal amount,
+        BigDecimal refundedAmount,
         PaymentStatus status,
         Instant expiresAt
 ) {
@@ -28,12 +29,24 @@ public record Payment(
     public Payment cancel() {
         return switch (status) {
             case PENDING, PROCESSING -> withStatus(PaymentStatus.CANCELLED);
-            case SUCCEEDED -> withStatus(PaymentStatus.REFUNDED);
-            case FAILED, CANCELLED, REFUNDED -> this;
+            case SUCCEEDED -> refund(amount);
+            case FAILED, CANCELLED, PARTIALLY_REFUNDED, REFUNDED -> this;
         };
     }
 
+    /** Pays back part of a completed charge. */
+    public Payment refund(BigDecimal refundAmount) {
+        BigDecimal total = refundedAmount.add(refundAmount);
+        if (status != PaymentStatus.SUCCEEDED && status != PaymentStatus.PARTIALLY_REFUNDED
+                || total.compareTo(amount) > 0) {
+            throw new IllegalStateException(
+                    "Cannot refund %s of payment %s (%s)".formatted(refundAmount, id, status));
+        }
+        return new Payment(id, checkoutId, customerKeycloakSub, amount, total,
+                total.compareTo(amount) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED, expiresAt);
+    }
+
     private Payment withStatus(PaymentStatus newStatus) {
-        return new Payment(id, checkoutId, customerKeycloakSub, amount, newStatus, expiresAt);
+        return new Payment(id, checkoutId, customerKeycloakSub, amount, refundedAmount, newStatus, expiresAt);
     }
 }

@@ -47,6 +47,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'orders',
+        loadComponent: () =>
+          import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
+      },
+      {
         path: 'products/new',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),

@@ -2,8 +2,11 @@ package com.apirat.shop.payment.presentation;
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
+import com.apirat.shop.payment.application.usecase.RefundOrderUseCase;
 import com.apirat.shop.payment.domain.model.Payment;
 import com.apirat.shop.payment.domain.model.PaymentStatus;
+import com.apirat.shop.payment.domain.model.Refund;
+import com.apirat.shop.payment.domain.model.RefundStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -32,9 +35,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaymentController {
 
     private final ProcessPaymentUseCase processPayment;
+    private final RefundOrderUseCase refundOrder;
 
-    public PaymentController(ProcessPaymentUseCase processPayment) {
+    public PaymentController(ProcessPaymentUseCase processPayment, RefundOrderUseCase refundOrder) {
         this.processPayment = processPayment;
+        this.refundOrder = refundOrder;
     }
 
     @GetMapping("/modes")
@@ -58,6 +63,18 @@ public class PaymentController {
                 jwt.getSubject(), checkoutId, idempotencyKey, request.outcome()));
     }
 
+    /** For a refund that failed or timed out; the first attempt runs by itself when the order is cancelled. */
+    @PostMapping("/refunds/{orderId}/retry")
+    public RefundResponse retryRefund(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID orderId,
+            @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
+            @Valid @RequestBody ChargeRequest request
+    ) {
+        return RefundResponse.from(refundOrder.retry(
+                jwt.getSubject(), orderId, idempotencyKey, request.outcome()));
+    }
+
     public record ChargeRequest(@NotNull SimulatedOutcome outcome) {
     }
 
@@ -65,12 +82,20 @@ public class PaymentController {
             UUID id,
             UUID checkoutId,
             BigDecimal amount,
+            BigDecimal refundedAmount,
             PaymentStatus status,
             Instant expiresAt
     ) {
         static PaymentResponse from(Payment payment) {
             return new PaymentResponse(
-                    payment.id(), payment.checkoutId(), payment.amount(), payment.status(), payment.expiresAt());
+                    payment.id(), payment.checkoutId(), payment.amount(), payment.refundedAmount(),
+                    payment.status(), payment.expiresAt());
+        }
+    }
+
+    public record RefundResponse(UUID id, UUID orderId, BigDecimal amount, RefundStatus status) {
+        static RefundResponse from(Refund refund) {
+            return new RefundResponse(refund.id(), refund.orderId(), refund.amount(), refund.status());
         }
     }
 }

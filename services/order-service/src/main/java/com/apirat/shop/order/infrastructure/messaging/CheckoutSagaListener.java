@@ -2,8 +2,10 @@ package com.apirat.shop.order.infrastructure.messaging;
 
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
+import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.slf4j.MDC;
@@ -20,12 +22,17 @@ public class CheckoutSagaListener {
             };
     private static final TypeReference<EventEnvelope<PaymentDecidedEvent>> PAYMENT_DECIDED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<RefundStatusChangedEvent>> REFUND_CHANGED =
+            new TypeReference<>() {
+            };
 
     private final CheckoutUseCase checkouts;
+    private final OrderLifecycleUseCase orders;
     private final JsonMapper jsonMapper;
 
-    public CheckoutSagaListener(CheckoutUseCase checkouts, JsonMapper jsonMapper) {
+    public CheckoutSagaListener(CheckoutUseCase checkouts, OrderLifecycleUseCase orders, JsonMapper jsonMapper) {
         this.checkouts = checkouts;
+        this.orders = orders;
         this.jsonMapper = jsonMapper;
     }
 
@@ -37,6 +44,11 @@ public class CheckoutSagaListener {
     @KafkaListener(topics = PaymentDecidedEvent.TOPIC)
     public void onPaymentDecided(String message) {
         handle(message, PAYMENT_DECIDED, checkouts::onPaymentDecided);
+    }
+
+    @KafkaListener(topics = RefundStatusChangedEvent.TOPIC)
+    public void onRefundStatusChanged(String message) {
+        handle(message, REFUND_CHANGED, orders::onRefundStatusChanged);
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

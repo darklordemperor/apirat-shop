@@ -6,7 +6,6 @@ import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
-import com.apirat.shop.order.application.port.CheckoutRepository.OrderPage;
 import com.apirat.shop.order.application.port.CheckoutRepository.PlacedRequest;
 import com.apirat.shop.order.application.port.CheckoutRepository.Transition;
 import com.apirat.shop.order.application.port.EventOutbox;
@@ -118,8 +117,23 @@ public class CheckoutUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Checkout not found"));
     }
 
-    public OrderPage listOrders(String customerKeycloakSub, int page, int size) {
-        return checkouts.findOrders(customerKeycloakSub, Math.max(0, page), Math.clamp(size, 1, 50));
+    /**
+     * Cancels everything while it is unpaid. Afterwards each order is cancelled on its own, see
+     * {@link OrderLifecycleUseCase#cancel}. Repeating the call returns the cancelled checkout.
+     */
+    public Checkout cancel(String customerKeycloakSub, UUID checkoutId) {
+        getCheckout(customerKeycloakSub, checkoutId);
+        return transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            // In saga order, so a reservation arriving in between is still caught
+            cancelAndRestoreCart(checkoutId, OrderStatus.PENDING_STOCK, CancelReason.CUSTOMER_CANCELLED, now);
+            cancelAndRestoreCart(checkoutId, OrderStatus.PENDING_PAYMENT, CancelReason.CUSTOMER_CANCELLED, now);
+            Checkout current = checkouts.findById(checkoutId).orElseThrow();
+            if (current.status() != OrderStatus.CANCELLED) {
+                throw new BusinessConflictException("Checkout is already paid; cancel its orders instead");
+            }
+            return current;
+        });
     }
 
     public void onStockDecided(UUID eventId, StockReservationDecidedEvent event) {
@@ -145,7 +159,7 @@ public class CheckoutUseCase {
             if (event.succeeded()) {
                 transition(event.checkoutId(), OrderStatus.PENDING_PAYMENT, Transition.paid(), now);
             } else {
-                cancelAndRestoreCart(event.checkoutId(), CancelReason.PAYMENT_FAILED, now);
+                cancelAndRestoreCart(event.checkoutId(), OrderStatus.PENDING_PAYMENT, CancelReason.PAYMENT_FAILED, now);
             }
         });
     }
@@ -155,14 +169,14 @@ public class CheckoutUseCase {
         Instant now = Instant.now(clock);
         List<UUID> expired = checkouts.findPaymentExpired(now, EXPIRY_BATCH_SIZE);
         expired.forEach(id -> transactions.inTransaction(() -> {
-            cancelAndRestoreCart(id, CancelReason.PAYMENT_EXPIRED, now);
+            cancelAndRestoreCart(id, OrderStatus.PENDING_PAYMENT, CancelReason.PAYMENT_EXPIRED, now);
             return null;
         }));
         return expired.size();
     }
 
-    private void cancelAndRestoreCart(UUID checkoutId, CancelReason reason, Instant now) {
-        cancel(checkoutId, OrderStatus.PENDING_PAYMENT, reason, now)
+    private void cancelAndRestoreCart(UUID checkoutId, OrderStatus from, CancelReason reason, Instant now) {
+        cancel(checkoutId, from, reason, now)
                 .ifPresent(checkout -> carts.restore(checkout.customerKeycloakSub(), checkout.lines(), now));
     }
 

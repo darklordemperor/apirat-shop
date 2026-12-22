@@ -1,7 +1,9 @@
 package com.apirat.shop.order.infrastructure.config;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
+import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
@@ -32,7 +34,10 @@ public class OrderMessagingConfiguration {
                 topic(StockReservationDecidedEvent.TOPIC),
                 topic(StockReservationDecidedEvent.TOPIC + DEAD_LETTER_SUFFIX),
                 topic(PaymentDecidedEvent.TOPIC),
-                topic(PaymentDecidedEvent.TOPIC + DEAD_LETTER_SUFFIX));
+                topic(PaymentDecidedEvent.TOPIC + DEAD_LETTER_SUFFIX),
+                topic(OrderCancelledEvent.TOPIC),
+                topic(RefundStatusChangedEvent.TOPIC),
+                topic(RefundStatusChangedEvent.TOPIC + DEAD_LETTER_SUFFIX));
     }
 
     /**

@@ -34,13 +34,18 @@ public record Checkout(
                 .map(shop -> new Order(
                         UUID.randomUUID(),
                         checkoutId,
+                        customerKeycloakSub,
                         shop.shopId(),
                         shop.shopName(),
                         shop.sellerKeycloakSub(),
                         OrderStatus.PENDING_STOCK,
+                        null,
+                        null,
                         shop.subtotal(),
                         shop.shippingFee(),
                         shop.subtotal().add(shop.shippingFee()),
+                        shippingAddress,
+                        now,
                         now,
                         shop.lines().stream().map(OrderItem::snapshot).toList()))
                 .toList();

@@ -66,9 +66,17 @@
               <a
                 routerLink="/seller"
                 routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                [routerLinkActiveOptions]="{ exact: true }"
                 class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
               >
                 ภาพรวมร้านค้า
+              </a>
+              <a
+                routerLink="/seller/orders"
+                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
+              >
+                คำสั่งซื้อของร้าน
               </a>
             }
             @if (auth.isAdmin()) {

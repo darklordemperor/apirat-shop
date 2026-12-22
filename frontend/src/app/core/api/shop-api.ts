@@ -1,9 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom, Observable, switchMap } from 'rxjs';
+import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 'rxjs';
 import {
   Checkout,
   CheckoutRequest,
+  Order,
   Payment,
   PaymentOutcome,
   ProductRequest,
@@ -13,6 +14,8 @@ import {
   Shop,
   StockItem,
 } from './api.models';
+
+const PAYMENT_RETRY_MS = 1000;
 
 /**
  * State-changing calls to the BFF. Reads use httpResource directly in the pages.
@@ -94,14 +97,57 @@ export class ShopApi {
     );
   }
 
+  /**
+   * The payment is opened by an event just after the checkout asks for it, so a quick customer can be
+   * faster (404). Waits for it, with the same key so nothing is ever charged twice.
+   */
   pay(checkoutId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<Payment> {
     return this.send(() =>
-      this.http.post<Payment>(
-        `/api/v1/payments/${checkoutId}/charge`,
+      this.http
+        .post<Payment>(
+          `/api/v1/payments/${checkoutId}/charge`,
+          { outcome },
+          { headers: { 'Idempotency-Key': idempotencyKey } },
+        )
+        .pipe(
+          retry({
+            count: 5,
+            delay: (error: unknown) =>
+              error instanceof HttpErrorResponse && error.status === 404
+                ? timer(PAYMENT_RETRY_MS)
+                : throwError(() => error),
+          }),
+        ),
+    );
+  }
+
+  /** Only before payment; a paid order is cancelled with {@link cancelOrder}. */
+  cancelCheckout(checkoutId: string): Promise<Checkout> {
+    return this.send(() => this.http.post<Checkout>(`/api/v1/checkout/${checkoutId}/cancel`, {}));
+  }
+
+  cancelOrder(orderId: string, simulatedRefundOutcome: PaymentOutcome): Promise<Order> {
+    return this.send(() =>
+      this.http.post<Order>(`/api/v1/orders/${orderId}/cancel`, { simulatedRefundOutcome }),
+    );
+  }
+
+  confirmReceived(orderId: string): Promise<Order> {
+    return this.send(() => this.http.post<Order>(`/api/v1/orders/${orderId}/complete`, {}));
+  }
+
+  retryRefund(orderId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(
+        `/api/v1/payments/refunds/${orderId}/retry`,
         { outcome },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       ),
     );
+  }
+
+  shipOrder(orderId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, {}));
   }
 
   /** The gateway only issues the XSRF-TOKEN cookie on request, so ask for it before every write. */

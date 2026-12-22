@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import {
   HttpClient,
   HttpErrorResponse,
@@ -33,6 +34,25 @@ describe('BFF API access', () => {
     expect(write.request.body).toEqual({ blocked: true });
     write.flush({});
     await result;
+  });
+
+  it('waits for a payment that is not open yet, but does not repeat other failures', async () => {
+    vi.useFakeTimers();
+    try {
+      const url = '/api/v1/payments/c1/charge';
+      const result = TestBed.inject(ShopApi).pay('c1', 'SUCCESS', 'key-1');
+      const outcome = expect(result).rejects.toMatchObject({ status: 409 });
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      http.expectOne(url).flush(null, { status: 404, statusText: 'Not Found' });
+      await vi.advanceTimersByTimeAsync(1000);
+      const second = http.expectOne(url);
+      expect(second.request.headers.get('Idempotency-Key')).toBe('key-1');
+      second.flush(null, { status: 409, statusText: 'Conflict' });
+      await vi.advanceTimersByTimeAsync(1000);
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sends credentials everywhere except public catalog reads', () => {
