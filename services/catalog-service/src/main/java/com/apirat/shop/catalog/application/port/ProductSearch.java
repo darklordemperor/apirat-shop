@@ -46,6 +46,7 @@ public interface ProductSearch {
             UUID id,
             String slug,
             String name,
+            String imageUrl,
             UUID shopId,
             String shopName,
             boolean mall,

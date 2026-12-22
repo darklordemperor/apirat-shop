@@ -58,6 +58,7 @@ final class CatalogResponses {
             UUID id,
             String slug,
             String name,
+            String imageUrl,
             UUID shopId,
             String shopName,
             boolean mall,
@@ -67,8 +68,9 @@ final class CatalogResponses {
     ) {
         static ProductCardResponse from(ProductSearch.Summary summary) {
             return new ProductCardResponse(
-                    summary.id(), summary.slug(), summary.name(), summary.shopId(), summary.shopName(),
-                    summary.mall(), summary.minPrice(), summary.maxPrice(), summary.variantCount());
+                    summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
+                    summary.shopName(), summary.mall(), summary.minPrice(), summary.maxPrice(),
+                    summary.variantCount());
         }
     }
 
@@ -113,6 +115,7 @@ final class CatalogResponses {
             String slug,
             String name,
             String description,
+            String imageUrl,
             CategoryResponse category,
             ShopResponse shop,
             List<OptionGroupResponse> optionGroups,
@@ -125,6 +128,7 @@ final class CatalogResponses {
                     product.slug(),
                     product.name(),
                     product.description(),
+                    product.imageUrl(),
                     CategoryResponse.from(detail.category()),
                     ShopResponse.from(detail.shop()),
                     product.optionGroups().stream().map(OptionGroupResponse::from).toList(),

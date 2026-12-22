@@ -154,6 +154,21 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void aSellerEditKeepsThePicture() throws Exception {
+        Seller seller = approvedSeller();
+        String id = create(seller, keyboard("Pictured", 0)).path("id").asString();
+        list(seller, "NEWEST", 0).andExpect(jsonPath("$.items[0].imageUrl").isEmpty());
+        jdbcClient.sql("UPDATE products SET image_url = '/product-images/a.webp' WHERE id = CAST(:id AS UUID)")
+                .param("id", id).update();
+
+        update(seller, id, "{\"version\":0,\"product\":%s}".formatted(keyboard("Renamed", 0))).andExpect(status().isOk());
+        list(seller, "NEWEST", 0).andExpect(jsonPath("$.items[0].name").value("Renamed"))
+                .andExpect(jsonPath("$.items[0].imageUrl").value("/product-images/a.webp"));
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.imageUrl").value("/product-images/a.webp"));
+    }
+
+    @Test
     void searchFindsProductAndShopNames() throws Exception {
         Seller seller = approvedSeller();
         create(seller, keyboard("คีย์บอร์ดไร้สาย", 1));

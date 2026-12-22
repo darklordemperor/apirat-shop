@@ -20,13 +20,13 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { formatPrice } from '../../shared/format-price';
-import { productInitial } from '../../shared/product-initial';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
   selector: 'app-product-detail-page',
-  imports: [MallBadgeComponent, RouterLink, ShopButtonComponent],
+  imports: [MallBadgeComponent, ProductImageComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
@@ -36,12 +36,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     @if (product.hasValue()) {
       @let item = product.value();
       <article class="panel mt-3 grid gap-6 md:grid-cols-2">
-        <div
-          aria-hidden="true"
-          class="flex aspect-square items-center justify-center rounded-xl bg-surface-canvas text-7xl font-bold text-brand-violet/40"
-        >
-          {{ initial(item.name) }}
-        </div>
+        <app-product-image class="text-7xl" [name]="item.name" [url]="item.imageUrl" />
 
         <div class="space-y-5">
           <div>
@@ -190,7 +185,6 @@ export class ProductDetailPageComponent {
   readonly cartError = signal('');
 
   readonly price = formatPrice;
-  readonly initial = productInitial;
 
   constructor() {
     const title = inject(Title);

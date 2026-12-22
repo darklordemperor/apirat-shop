@@ -40,6 +40,8 @@ export interface ProductCard {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
+  /** Null when the product has no picture. */
+  readonly imageUrl: string | null;
   readonly shopId: string;
   readonly shopName: string;
   readonly mall: boolean;
@@ -78,6 +80,7 @@ export interface ProductDetail {
   readonly slug: string;
   readonly name: string;
   readonly description: string;
+  readonly imageUrl: string | null;
   readonly category: Category;
   readonly shop: Shop;
   readonly optionGroups: readonly OptionGroup[];

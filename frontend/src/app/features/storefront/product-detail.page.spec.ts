@@ -12,6 +12,7 @@ const PRODUCT: ProductDetail = {
   slug: 'tee',
   name: 'Tee',
   description: 'Soft',
+  imageUrl: '/product-images/tee.webp',
   category: { id: 'c1', slug: 'fashion', name: 'Fashion' },
   shop: { id: 's1', name: 'Shop', description: '', shippingFee: 40, mall: false },
   optionGroups: [

@@ -4,15 +4,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Category, Page, ProductCard } from '../../core/api/api.models';
 import { formatPriceRange } from '../../shared/format-price';
-import { productInitial } from '../../shared/product-initial';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-storefront-page',
-  imports: [MallBadgeComponent, RouterLink, ShopButtonComponent],
+  imports: [MallBadgeComponent, ProductImageComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
@@ -92,12 +92,12 @@ const PAGE_SIZE = 20;
             <article
               class="relative flex flex-col rounded-2xl border border-border-subtle bg-surface-card p-3.5 transition-shadow hover:shadow-sm"
             >
-              <div
-                aria-hidden="true"
-                class="flex aspect-square items-center justify-center rounded-xl bg-surface-canvas text-3xl font-bold text-brand-violet/40"
-              >
-                {{ initial(item.name) }}
-              </div>
+              <app-product-image
+                class="text-3xl"
+                [name]="item.name"
+                [url]="item.imageUrl"
+                [lazy]="true"
+              />
               <a
                 [routerLink]="['/products', item.slug]"
                 class="mt-2.5 line-clamp-2 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
@@ -163,7 +163,6 @@ export class StorefrontPageComponent {
   readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  readonly initial = productInitial;
   readonly page = computed(() => Math.max(0, Math.trunc(Number(this.query().get('page')) || 0)));
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');

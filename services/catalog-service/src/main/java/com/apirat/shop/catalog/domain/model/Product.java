@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 /**
  * Product aggregate: details, option groups and active variants. {@code version} guards concurrent edits.
+ * {@code imageUrl} is null for a product without a picture.
  */
 public record Product(
         UUID id,
@@ -23,6 +24,7 @@ public record Product(
         String slug,
         String name,
         String description,
+        String imageUrl,
         boolean blocked,
         long version,
         List<OptionGroup> optionGroups,
@@ -46,6 +48,7 @@ public record Product(
                 slugFor(draft.name(), id),
                 draft.name(),
                 draft.description(),
+                null,
                 false,
                 0,
                 draft.optionGroups(),
@@ -73,6 +76,7 @@ public record Product(
                 slug,
                 draft.name(),
                 draft.description(),
+                imageUrl,
                 blocked,
                 version + 1,
                 draft.optionGroups(),

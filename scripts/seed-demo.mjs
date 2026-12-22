@@ -8,12 +8,13 @@
 // the databases, without Kafka events, so the same facts are repeated in every service that needs them.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REALM = 'apirat-shop';
+const PICTURES = new URL('../frontend/public/product-images/', import.meta.url);
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const NOW = Date.now();
@@ -384,6 +385,29 @@ function addModels(shops, target) {
       })),
     });
   }
+}
+
+/**
+ * Shows the pictures found in frontend/public/product-images, one per product above and shared by its models.
+ * The hash makes browsers load a picture again after it was replaced.
+ */
+function seedPictures(shops) {
+  const slugs = SHOPS.flatMap((shop) => shop.products.map(([slug]) => slug));
+  const pictures = slugs.map((slug) => {
+    const file = ['webp', 'jpg', 'png'].map((type) => `${slug}.${type}`).find((name) => existsSync(new URL(name, PICTURES)));
+    if (!file) return { slug, url: null };
+    const hash = createHash('md5').update(readFileSync(new URL(file, PICTURES))).digest('hex').slice(0, 8);
+    return { slug, url: `/product-images/${file}?v=${hash}` };
+  });
+  sql(
+    'catalog_db',
+    `UPDATE products p SET image_url = v.url
+       FROM (VALUES ${pictures.map(({ slug, url }) => `(${literal(slug)}, ${literal(url)})`).join(',')}) v (slug, url)
+      WHERE p.slug ~ ('^' || v.slug || '(-[0-9]{1,5})?$') AND p.image_url IS DISTINCT FROM v.url
+        AND p.shop_id IN (${shops.map((shop) => literal(shop.id)).join(',')});`,
+  );
+  const missing = pictures.filter((picture) => !picture.url).map((picture) => picture.slug);
+  console.log(`Product pictures: ${slugs.length - missing.length} of ${slugs.length}${missing.length ? `, missing: ${missing.join(', ')}` : ''}`);
 }
 
 function buildCoupons(shops) {
@@ -905,6 +929,7 @@ function main() {
   sql('inventory_db', inventorySql(shops, checkouts));
   sql('order_db', orderSql(shops, coupons, checkouts, subs, terms, firstRun));
   sql('payment_db', paymentSql(checkouts, subs));
+  seedPictures(shops);
   // Without fresh statistics PostgreSQL picks slow plans until autovacuum gets to the new rows
   for (const database of ['user_db', 'catalog_db', 'inventory_db', 'order_db', 'payment_db']) sql(database, 'ANALYZE;');
 

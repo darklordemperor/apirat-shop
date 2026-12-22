@@ -1,0 +1,35 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { productInitial } from '../product-initial';
+
+/** Square product picture, or the first letter of the name when there is none. */
+@Component({
+  selector: 'app-product-image',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
+  template: `
+    @if (url(); as src) {
+      <img
+        class="aspect-square w-full rounded-xl bg-surface-canvas object-cover"
+        width="800"
+        height="800"
+        [alt]="name()"
+        [attr.loading]="lazy() ? 'lazy' : null"
+        [src]="src"
+      />
+    } @else {
+      <div
+        aria-hidden="true"
+        class="flex aspect-square items-center justify-center rounded-xl bg-surface-canvas font-bold text-brand-violet/40"
+      >
+        {{ initial(name()) }}
+      </div>
+    }
+  `,
+})
+export class ProductImageComponent {
+  readonly name = input.required<string>();
+  readonly url = input.required<string | null>();
+  /** For lists: load the picture when it comes near the screen. */
+  readonly lazy = input(false);
+  readonly initial = productInitial;
+}

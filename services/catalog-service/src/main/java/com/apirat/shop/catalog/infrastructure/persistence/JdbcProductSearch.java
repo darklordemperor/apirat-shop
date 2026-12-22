@@ -38,8 +38,8 @@ public class JdbcProductSearch implements ProductSearch {
         List<Summary> items = jdbcClient.sql("""
                         SELECT p.*, variants.max_price, variants.variant_count
                         FROM (
-                            SELECT p.id, p.slug, p.name, p.shop_id, s.name AS shop_name, s.is_mall, p.blocked,
-                                   s.seller_blocked, p.created_at, p.min_price
+                            SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
+                                   p.blocked, s.seller_blocked, p.created_at, p.min_price
                         """ + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
                         ) p
@@ -54,6 +54,7 @@ public class JdbcProductSearch implements ProductSearch {
                         rs.getObject("id", UUID.class),
                         rs.getString("slug"),
                         rs.getString("name"),
+                        rs.getString("image_url"),
                         rs.getObject("shop_id", UUID.class),
                         rs.getString("shop_name"),
                         rs.getBoolean("is_mall"),

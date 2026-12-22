@@ -279,6 +279,13 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Tests**: `mvnw -B -T 3 verify` `114/114`; `6/6` browser checks on the running system.
 - **Not measured**: many orders, stock, simultaneous users. The gateway keeps logins in memory, so it cannot run as several copies yet.
 
+### Product pictures (`2026-12-22`)
+- `V5__product_image.sql`: `products.image_url`, optional. Cards and the product page show it (`product-image.component.ts`), or the first letter of the name as before. A seller edit keeps it.
+- The pictures are static files of the frontend, created outside this repository's code from `scripts/product-images.md`. `seed-demo.mjs` sets the address, with a hash so that a replaced file is loaded again.
+- Sellers cannot upload a picture. The cart and the orders do not show pictures.
+- All 48 pictures are in the repository (1.5 MB).
+- **Tests**: backend `115/115`, Vitest `28/28`, `4/4` browser checks with one sample picture.
+
 ---
 
 ## Next Steps

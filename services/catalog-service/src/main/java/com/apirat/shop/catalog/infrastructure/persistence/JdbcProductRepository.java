@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcProductRepository implements ProductRepository {
 
     private static final String SELECT_PRODUCT = """
-            SELECT id, shop_id, category_id, slug, name, description, blocked, version, created_at, updated_at
+            SELECT id, shop_id, category_id, slug, name, description, image_url, blocked, version, created_at, updated_at
             FROM products
             WHERE deleted_at IS NULL AND
             """;
@@ -223,7 +223,7 @@ public class JdbcProductRepository implements ProductRepository {
                 .list();
         return new Product(
                 row.id(), row.shopId(), row.categoryId(), row.slug(), row.name(), row.description(),
-                row.blocked(), row.version(), groups, variants, row.createdAt(), row.updatedAt());
+                row.imageUrl(), row.blocked(), row.version(), groups, variants, row.createdAt(), row.updatedAt());
     }
 
     private static List<String> textArray(ResultSet rs, String column) throws SQLException {
@@ -237,6 +237,7 @@ public class JdbcProductRepository implements ProductRepository {
             String slug,
             String name,
             String description,
+            String imageUrl,
             boolean blocked,
             long version,
             Instant createdAt,
@@ -250,6 +251,7 @@ public class JdbcProductRepository implements ProductRepository {
                     rs.getString("slug"),
                     rs.getString("name"),
                     rs.getString("description"),
+                    rs.getString("image_url"),
                     rs.getBoolean("blocked"),
                     rs.getLong("version"),
                     JdbcTimestamps.instant(rs, "created_at"),
