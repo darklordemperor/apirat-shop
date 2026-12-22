@@ -1,0 +1,143 @@
+<div class="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
+  <!-- Permitted gradient element #1: Top Header (always shown for customers; compact on mobile for workspaces) -->
+  <header
+    data-testid="top-header"
+    [class]="
+      isWorkspaceSidebarMode()
+        ? 'sticky top-0 z-30 bg-linear-to-r from-brand-violet to-brand-pink text-white shadow-xs md:hidden'
+        : 'sticky top-0 z-30 bg-linear-to-r from-brand-violet to-brand-pink text-white shadow-xs'
+    "
+  >
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+      <a routerLink="/" class="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <span>Apirat Shop</span>
+      </a>
+
+      <nav class="hidden items-center gap-5 text-sm font-medium md:flex">
+        <a routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
+        @if (auth.isSeller()) {
+          <a routerLink="/seller" class="text-white/90 hover:text-white">Seller Center</a>
+        }
+        @if (auth.isAdmin()) {
+          <a routerLink="/admin" class="text-white/90 hover:text-white">Admin Console</a>
+        }
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        @if (auth.isAuthenticated()) {
+          <span class="hidden text-xs text-white/90 sm:inline">
+            {{ auth.currentUser()?.displayName }}
+          </span>
+          <app-shop-button variant="headerGhost" (pressed)="auth.logout()">
+            ออกจากระบบ
+          </app-shop-button>
+        } @else {
+          <app-shop-button variant="headerGhost" (pressed)="auth.loginWithKeycloak()">
+            เข้าสู่ระบบ
+          </app-shop-button>
+        }
+      </div>
+    </div>
+  </header>
+
+  <div class="flex flex-1">
+    <!-- Desktop Sidebar exclusively for Seller and Admin workspaces (no gradient per Handoff spec) -->
+    @if (isWorkspaceSidebarMode()) {
+      <aside
+        data-testid="workspace-sidebar"
+        class="hidden w-64 shrink-0 flex-col justify-between border-r border-border-subtle bg-surface-card p-5 md:flex"
+      >
+        <div class="space-y-6">
+          <div>
+            <a routerLink="/" class="text-base font-bold text-brand-violet">Apirat Shop</a>
+            <p class="mt-0.5 text-xs font-medium text-ink-muted">{{ workspaceTitle() }}</p>
+          </div>
+
+          <nav class="flex flex-col gap-1.5 text-sm font-medium">
+            @if (auth.isSeller()) {
+              <a
+                routerLink="/seller"
+                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
+              >
+                ภาพรวมร้านค้า
+              </a>
+            }
+            @if (auth.isAdmin()) {
+              <a
+                routerLink="/admin"
+                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
+              >
+                จัดการแพลตฟอร์ม
+              </a>
+            }
+            <a
+              routerLink="/"
+              class="rounded-xl px-3 py-2 text-ink-muted hover:bg-surface-canvas hover:text-ink-primary"
+            >
+              ← กลับหน้าร้านลูกค้า
+            </a>
+          </nav>
+        </div>
+
+        <div class="border-t border-border-subtle pt-4 text-xs text-ink-muted">
+          <p class="truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+          <button
+            type="button"
+            (click)="auth.logout()"
+            class="mt-2 font-medium text-brand-pink hover:underline"
+          >
+            ออกจากระบบ
+          </button>
+        </div>
+      </aside>
+    }
+
+    <!-- Main content area with bottom padding on mobile so fixed bottom nav never overlaps content -->
+    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 md:pb-8">
+      <router-outlet />
+    </main>
+  </div>
+
+  <!-- Mobile bottom navigation with env(safe-area-inset-bottom) for iOS -->
+  <nav
+    data-testid="mobile-bottom-nav"
+    aria-label="Mobile navigation"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden"
+  >
+    <div class="grid grid-cols-4 text-center text-xs font-medium text-ink-muted">
+      <a
+        routerLink="/"
+        routerLinkActive="text-brand-violet font-semibold"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="flex flex-col items-center py-2.5"
+      >
+        <span>หน้าแรก</span>
+      </a>
+      <a routerLink="/seller" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
+        <span>ร้านค้า</span>
+      </a>
+      <a routerLink="/admin" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
+        <span>แอดมิน</span>
+      </a>
+      @if (auth.isAuthenticated()) {
+        <button
+          type="button"
+          (click)="auth.logout()"
+          class="flex flex-col items-center py-2.5 text-brand-pink"
+        >
+          <span>ออกระบบ</span>
+        </button>
+      } @else {
+        <button
+          type="button"
+          (click)="auth.loginWithKeycloak()"
+          class="flex flex-col items-center py-2.5 text-brand-violet"
+        >
+          <span>บัญชี</span>
+        </button>
+      }
+    </div>
+  </nav>
+</div>

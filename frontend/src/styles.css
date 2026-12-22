@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-violet: #6d28d9;
+  --color-brand-pink: #be185d;
+  --color-surface-canvas: #faf8ff;
+  --color-surface-card: #ffffff;
+  --color-ink-primary: #1e1b4b;
+  --color-ink-muted: #5b5777;
+  --color-border-subtle: #e9e4f7;
+}

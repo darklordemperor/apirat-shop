@@ -1,0 +1,129 @@
+{
+  "realm": "apirat-shop",
+  "enabled": true,
+  "displayName": "Apirat Shop",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER",
+        "description": "Default buyer role assigned on registration"
+      },
+      {
+        "name": "SELLER",
+        "description": "Approved shop owner managing own products, stock, and shop coupons"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Platform administrator managing approvals, moderation, and platform coupons"
+      }
+    ]
+  },
+  "defaultRoles": [
+    "CUSTOMER"
+  ],
+  "clients": [
+    {
+      "clientId": "apirat-gateway",
+      "name": "Apirat Shop BFF API Gateway",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "apirat-gateway-dev-secret",
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8080/login/oauth2/code/keycloak",
+        "http://127.0.0.1:8080/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "http://localhost:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:8080/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm-roles-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "customer1",
+      "email": "customer1@apirat.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Somchai",
+      "lastName": "Buyer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Customer123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER"
+      ]
+    },
+    {
+      "username": "seller1",
+      "email": "seller1@apirat.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Nicha",
+      "lastName": "Merchant",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Seller123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER",
+        "SELLER"
+      ]
+    },
+    {
+      "username": "admin1",
+      "email": "admin1@apirat.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Apirat",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Admin123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER",
+        "ADMIN"
+      ]
+    }
+  ]
+}

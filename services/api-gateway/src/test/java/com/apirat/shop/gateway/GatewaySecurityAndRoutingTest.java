@@ -1,0 +1,116 @@
+package com.apirat.shop.gateway;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.csrf;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockOidcLogin;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.springSecurity;
+
+import com.apirat.shop.contracts.http.HttpHeaderNames;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.context.ApplicationContext;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+@SpringBootTest
+@ActiveProfiles("local")
+class GatewaySecurityAndRoutingTest {
+
+    @Autowired
+    private ApplicationContext applicationContext;
+
+    @Autowired
+    private RouteLocator routeLocator;
+
+    private WebTestClient webTestClient;
+
+    @BeforeEach
+    void setUp() {
+        this.webTestClient = WebTestClient.bindToApplicationContext(applicationContext)
+                .apply(springSecurity())
+                .configureClient()
+                .build();
+    }
+
+    @Test
+    void loadsDownstreamRoutesForAllFiveServices() {
+        var routeIds = routeLocator.getRoutes()
+                .map(route -> route.getId())
+                .collectList()
+                .block();
+
+        assertThat(routeIds).contains(
+                "user-service",
+                "catalog-service",
+                "inventory-service",
+                "order-service",
+                "mock-payment-service"
+        );
+    }
+
+    @Test
+    void anonymousSessionReturnsUnauthenticatedAndGeneratesRequestId() {
+        webTestClient.get()
+                .uri("/api/v1/auth/session")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().exists(HttpHeaderNames.X_REQUEST_ID)
+                .expectBody()
+                .jsonPath("$.authenticated").isEqualTo(false);
+    }
+
+    @Test
+    void authenticatedOidcSessionReturnsProfileAndRolesWithoutTokens() {
+        webTestClient.mutateWith(mockOidcLogin()
+                        .authorities(
+                                new SimpleGrantedAuthority("ROLE_CUSTOMER"),
+                                new SimpleGrantedAuthority("ROLE_SELLER"))
+                        .idToken(token -> token
+                                .subject("sub-seller-01")
+                                .claim("preferred_username", "seller1")
+                                .claim("email", "seller1@apirat.local")
+                                .claim("name", "Nicha Merchant")))
+                .get()
+                .uri("/api/v1/auth/session")
+                .header(HttpHeaderNames.X_REQUEST_ID, "req-test-12345678")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals(HttpHeaderNames.X_REQUEST_ID, "req-test-12345678")
+                .expectBody()
+                .jsonPath("$.authenticated").isEqualTo(true)
+                .jsonPath("$.user.id").isEqualTo("sub-seller-01")
+                .jsonPath("$.user.username").isEqualTo("seller1")
+                .jsonPath("$.user.roles").isArray()
+                .jsonPath("$.accessToken").doesNotExist();
+    }
+
+    @Test
+    void logoutRequiresCsrfTokenOnPost() {
+        webTestClient.mutateWith(mockOidcLogin())
+                .post()
+                .uri("/api/v1/auth/logout")
+                .exchange()
+                .expectStatus().isForbidden();
+
+        webTestClient.mutateWith(mockOidcLogin())
+                .mutateWith(csrf())
+                .post()
+                .uri("/api/v1/auth/logout")
+                .exchange()
+                .expectStatus().is3xxRedirection();
+    }
+
+    @Test
+    void internalPathsAreBlockedAtGatewayEdge() {
+        webTestClient.mutateWith(mockOidcLogin()
+                        .authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                .get()
+                .uri("/internal/v1/inventory/reservations")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+}

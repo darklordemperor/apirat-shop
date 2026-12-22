@@ -1,0 +1,85 @@
+package com.apirat.shop.user.infrastructure.persistence;
+
+import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.domain.model.UserAccount;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcUserAccountRepository implements UserAccountRepository {
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcUserAccountRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public Optional<UserAccount> findByKeycloakSub(String keycloakSub) {
+        return jdbcClient.sql("""
+                        SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
+                        FROM users
+                        WHERE keycloak_sub = :keycloakSub
+                        """)
+                .param("keycloakSub", keycloakSub)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    @Override
+    public UserAccount upsertFromIdentity(UserAccount candidate) {
+        return jdbcClient.sql("""
+                        INSERT INTO users (id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at)
+                        VALUES (:id, :keycloakSub, :username, :email, :displayName, :blocked, :createdAt, :updatedAt)
+                        ON CONFLICT (keycloak_sub) DO UPDATE
+                            SET username = EXCLUDED.username,
+                                email = EXCLUDED.email,
+                                display_name = EXCLUDED.display_name,
+                                updated_at = EXCLUDED.updated_at
+                        RETURNING id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
+                        """)
+                .param("id", candidate.id())
+                .param("keycloakSub", candidate.keycloakSub())
+                .param("username", candidate.username())
+                .param("email", candidate.email())
+                .param("displayName", candidate.displayName())
+                .param("blocked", candidate.blocked())
+                .param("createdAt", OffsetDateTime.ofInstant(candidate.createdAt(), java.time.ZoneOffset.UTC))
+                .param("updatedAt", OffsetDateTime.ofInstant(candidate.updatedAt(), java.time.ZoneOffset.UTC))
+                .query(this::mapRow)
+                .single();
+    }
+
+    @Override
+    public List<UserAccount> findAll(int limit, int offset) {
+        return jdbcClient.sql("""
+                        SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
+                        FROM users
+                        ORDER BY created_at DESC
+                        LIMIT :limit OFFSET :offset
+                        """)
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(this::mapRow)
+                .list();
+    }
+
+    private UserAccount mapRow(ResultSet rs, int rowNum) throws SQLException {
+        return new UserAccount(
+                rs.getObject("id", UUID.class),
+                rs.getString("keycloak_sub"),
+                rs.getString("username"),
+                rs.getString("email"),
+                rs.getString("display_name"),
+                rs.getBoolean("blocked"),
+                rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("updated_at", OffsetDateTime.class).toInstant()
+        );
+    }
+}

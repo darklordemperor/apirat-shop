@@ -1,0 +1,43 @@
+package com.apirat.shop.user.application.usecase;
+
+import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.domain.exception.UserBlockedException;
+import com.apirat.shop.user.domain.model.UserAccount;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Synchronizes authenticated OIDC user identity into user_db and enforces block status.
+ */
+public class SyncCurrentUserUseCase {
+
+    private final UserAccountRepository repository;
+    private final Clock clock;
+
+    public SyncCurrentUserUseCase(UserAccountRepository repository, Clock clock) {
+        this.repository = repository;
+        this.clock = clock;
+    }
+
+    public UserAccount syncAndVerifyActive(
+            String keycloakSub,
+            String username,
+            String email,
+            String displayName
+    ) {
+        Instant now = Instant.now(clock);
+        UserAccount candidate = UserAccount.createNew(keycloakSub, username, email, displayName, now);
+        UserAccount persisted = repository.upsertFromIdentity(candidate);
+        if (persisted.blocked()) {
+            throw new UserBlockedException(keycloakSub);
+        }
+        return persisted;
+    }
+
+    public List<UserAccount> listUsers(int limit, int offset) {
+        int boundedLimit = Math.clamp(limit, 1, 100);
+        int safeOffset = Math.max(0, offset);
+        return repository.findAll(boundedLimit, safeOffset);
+    }
+}

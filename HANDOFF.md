@@ -1,0 +1,74 @@
+# Apirat Shop — Handoff & Specification
+
+Portfolio multi-vendor shop (Shopee-like), simulated money.
+Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
+
+> **Confirmed Architectural Decisions (2026-12-22)**:
+> All items marked `(proposed)` in the initial handoff were reviewed and **confirmed**:
+> - **Project name / package / realm**: `apirat-shop` / `com.apirat.shop` / Keycloak realm `apirat-shop`.
+> - **Persistence**: Confirmed Spring `JdbcClient` + Flyway (no JPA/Hibernate).
+> - **Architecture**: Confirmed Clean Architecture (`domain` <- `application` <- `infrastructure` / `presentation`) inside each of the 5 domain microservices, enforced by `ArchUnit` (`api-gateway` is pure BFF/routing and exempt).
+> - **Gateway BFF**: Confirmed `spring-cloud-starter-gateway-server-webflux` with OIDC Authorization Code + PKCE, `HttpOnly` + `SameSite=Lax` session cookie (`Secure=true` default, `Secure=false` on `local` HTTP profile), CSRF protection, `TokenRelay`, and `X-Request-Id` propagation.
+> - **Blocked user / seller**: Confirmed blocked user cannot log in (disabled in Keycloak + rejected by `user-service`); blocked seller's products hidden via `user.blocked.v1` Kafka event.
+> - **Order timeouts (Phase 4)**: Confirmed `PENDING_PAYMENT` expires after 15 minutes and releases stock; `SHIPPED` auto-completes (`COMPLETED`) after 7 days; `PAID` unchanged for 7 days auto-cancels and refunds. All time rules use injected `Clock`.
+> - **Coupon fallback (Phase 5)**: Confirmed invalidating a `SHOP` coupon removes it, auto-applies the best eligible `PLATFORM` coupon, and returns removal reasons.
+> - **Subscription changes (Phase 6)**: Confirmed upgrade applies immediately with prorated charge; downgrade applies next term.
+
+## How to work on this repository
+- Explain in Thai. Keep code identifiers, file paths and technical terms in English.
+- Be concise. Use real code, not pseudocode. Mark additions with inline comments, not `+` prefixes.
+- Read `progress.md` before starting a new phase, and update `progress.md` upon completing a phase so the next agent (`Antigravity`, `Claude Code`, `Codex`) can pick up cleanly.
+- Give commands for PowerShell (`.\mvnw.cmd`, `npm.cmd`). Keep `mvnw` and `*.sh` LF via `.gitattributes`.
+- Check version compatibility before adding dependencies.
+
+## Stack
+- Backend: Java 21, Maven multi-module with `mvnw`, Spring Boot `4.2.1`, Spring Cloud `2026.0.1` (`spring-cloud-gateway` `5.1.1`), Keycloak `26.8.4`, Kafka `3.9.2` (KRaft), PostgreSQL `18-alpine`, Flyway, `springdoc-openapi` `3.3.0`.
+- Persistence: Spring `JdbcClient`, no JPA.
+- Architecture: microservices, Clean Architecture inside each domain service, enforced by ArchUnit `1.5.1`.
+- Frontend: Angular `22.3.x`, Signals, lazy routes, role guards, SSR (`@angular/ssr`) for public product pages, Tailwind CSS `v4.3.x`.
+- Tests: JUnit 5, Testcontainers, Vitest, Playwright.
+- Infra: monorepo, Docker Compose. No Kubernetes or Eureka. Dev machine: Windows 11, i5-12400F, 48GB RAM, Docker Desktop (WSL2). Cap JVM heap per service (`-Xmx512m`).
+
+## Services
+| Service | Port | DB (`user`) | Owns |
+|---|---:|---|---|
+| `api-gateway` | `8080` | *(stateless BFF)* | OIDC login + PKCE, session cookie, CSRF, routing, token relay |
+| `user-service` | `8081` | `user_db` (`user_svc`) | profile, seller application, admin user block, subscription |
+| `catalog-service` | `8082` | `catalog_db` (`catalog_svc`) | products, variants, categories, shop shipping fee, block |
+| `order-service` | `8084` | `order_db` (`order_svc`) | cart, coupons, checkout saga, orders |
+| `inventory-service` | `8083` | `inventory_db` (`inventory_svc`) | stock per variant, reservations |
+| `mock-payment-service` | `8085` | `payment_db` (`payment_svc`) | simulated charge and refund |
+
+## Microservice rules
+- One database per service (one PostgreSQL container, isolated DBs & DB roles). No cross-service `JOIN` or shared tables.
+- Each service is built, tested and started on its own. `shared-contracts` holds contracts only, no business logic.
+- Synchronous REST for queries needed to answer a request, with timeouts.
+- Kafka events for state changes: transactional outbox (`outbox_events`), idempotent consumers (`processed_events`), dead-letter topic.
+- Checkout is a saga with compensation (release stock, refund).
+- Propagate `X-Request-Id` across services for tracing.
+
+## Theme and responsive UI
+- Tailwind CSS v4, violet `#6d28d9` to pink `#be185d` gradient, surface `#faf8ff`.
+- Gradient **only** on header, primary buttons and banners.
+- Mobile-first. Product grid: 2 / 3 / 5 columns.
+- Mobile: bottom navigation with `viewport-fit=cover` and `env(safe-area-inset-bottom)` for iOS.
+- Desktop: top header for customers, sidebar for seller and admin.
+
+## Domain specifications (Phases 2–7)
+- **Roles**: `CUSTOMER` (default on registration), `SELLER` (customer applies with shop name, description, phone, pickup address -> admin approves; keeps customer abilities; manages own products/stock/shop coupons), `ADMIN` (seeded only; blocks/soft-deletes products and non-admin users, approves sellers, manages platform coupons).
+- **Products**: Option groups (e.g., color, size) and variants (each has own price & stock). Product without options has one default variant. `order_items` snapshot name, options and unit price at checkout.
+- **Cart & checkout**: Multi-shop cart. One checkout = one payment, split into one order per shop. Flat shipping fee per shop. All-or-nothing stock reservation. Server computes all prices (`BigDecimal` / `NUMERIC(19,2)`). `Idempotency-Key` on checkout, payment and refund.
+- **Coupons**: `type`: `PRODUCT` | `SHIPPING`. Fixed or percent, min spend, max discount, expiry, usage limit. `issuer`: `PLATFORM` | `SHOP`. `scope`: `ALL` | `SHOP` | `MALL` (include `scope` in schema from start). `min_tier`: none | `BRONZE` | `SILVER` | `GOLD` (platform only). Max 1 `PRODUCT` + 1 `SHIPPING` per checkout, same issuer. `SHOP` coupons only for single-shop checkout matching owner. `POST /api/v1/checkout/preview`. Proportional allocation across orders, last order takes rounding remainder. Usage limits hold under concurrency.
+- **Order lifecycle**: `PENDING_STOCK` -> `PENDING_PAYMENT` -> `PAID` -> `SHIPPED` -> `COMPLETED`, or `CANCELLED`. Seller marks `SHIPPED`, customer confirms `COMPLETED`. Manual cancel is customer-only before `SHIPPED`. Conditional SQL updates on current status. Cancel releases/restores stock and refunds paid amount. Coupons returned only when every order in checkout is cancelled and coupon not expired.
+- **Subscription**: Bronze (59/mo, 590/yr, Bronze tier, 2/mo), Silver (129/mo, 1,290/yr, Bronze+Silver, 4/mo), Gold (249/mo, 2,490/yr, all tiers, 8/mo). Configurable prices/quotas, 1 calendar month or 1 year, no auto-renew in v1, monthly quota reset without rollover.
+- **Mock payment**: Own service supporting forced `SUCCESS`, `FAILURE`, `TIMEOUT` for checkout charge, per-order refund, and subscription payment.
+- **Apirat Mall**: Shop applies, admin approves -> `Mall` badge; `MALL` platform coupons discount only Mall shop items.
+
+## Build order
+1. Skeleton, Docker Compose, gateway, Keycloak, roles, CI *(Phase 1 — Completed)*
+2. Seller application, catalog with variants
+3. Inventory, multi-shop cart, checkout, mock payment
+4. Order lifecycle, auto-cancel, refund
+5. Coupons
+6. Subscription
+7. Apirat Mall

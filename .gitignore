@@ -1,0 +1,25 @@
+# Maven / Java
+target/
+*.log
+*.class
+*.jar
+!/.mvn/wrapper/*.jar
+hs_err_pid*
+
+# Node / Angular
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# Environment & IDE
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
