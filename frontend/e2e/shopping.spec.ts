@@ -60,12 +60,20 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
   });
 
   const customer = await signIn(browser, 'customer1');
+  await test.step('customer puts money into the wallet', async () => {
+    await customer.goto('/wallet');
+    await customer.getByLabel('จำนวนเงิน (บาท)').fill('500');
+    await customer.getByRole('button', { name: 'เติมเงิน' }).click();
+    await expect(customer.getByText('เติมเงิน ฿500.00 เรียบร้อย')).toBeVisible();
+  });
+
   await test.step('customer finds it and pays', async () => {
     await customer.goto(`/?q=${encodeURIComponent(name)}`);
     await customer.getByTestId('product-grid').getByRole('link', { name }).first().click();
     const picture = customer.getByRole('img', { name });
     await expect(picture).toHaveJSProperty('naturalWidth', 800);
     await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
+    const savedAddresses = customer.waitForResponse('**/api/v1/users/me/addresses');
     await customer.getByRole('link', { name: 'ดูตะกร้า' }).click();
 
     const item = customer.getByTestId('cart-item').filter({ hasText: name });
@@ -77,11 +85,15 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
       .all()) {
       await other.getByRole('checkbox').uncheck();
     }
+    if ((await (await savedAddresses).json()).length > 0) {
+      await customer.getByRole('radio', { name: 'ส่งไปที่อยู่อื่น' }).check();
+    }
+    await customer.getByLabel('บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป').uncheck();
     await customer.getByLabel('ชื่อผู้รับ').fill('E2E Customer');
     await customer.getByLabel('เบอร์โทรศัพท์').fill('0812345678');
     await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
     await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
-    await customer.getByRole('button', { name: 'ชำระเงินสำเร็จ' }).click({ timeout: 20_000 });
+    await customer.getByRole('button', { name: 'จ่ายด้วยกระเป๋าเงิน' }).click({ timeout: 20_000 });
     await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
       timeout: 20_000,
     });
@@ -110,6 +122,15 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await expect(orderOf(customer).getByRole('img', { name })).toBeVisible();
     await orderOf(customer).getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
     await expect(orderOf(customer)).toContainText('สำเร็จ');
+  });
+
+  await test.step('seller is paid', async () => {
+    const sale = seller.getByTestId('wallet-entry').filter({ hasText: `#${number}` });
+    // The payment service hears about it through Kafka
+    await expect(async () => {
+      await seller.goto('/seller/earnings');
+      await expect(sale).toContainText('หักค่าธรรมเนียมแล้ว ฿6.28', { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
   });
 });
 
