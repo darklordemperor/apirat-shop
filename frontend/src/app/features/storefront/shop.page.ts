@@ -1,0 +1,154 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  RESPONSE_INIT,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { Page, ProductCard, Shop } from '../../core/api/api.models';
+import { formatPrice } from '../../shared/format-price';
+import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ProductGridComponent } from './product-grid.component';
+import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
+
+@Component({
+  selector: 'app-shop-page',
+  imports: [MallBadgeComponent, ProductGridComponent, RouterLink, ShopButtonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
+      ← กลับหน้าร้าน
+    </a>
+
+    @if (shop.hasValue()) {
+      @let current = shop.value();
+      <section class="mt-3 space-y-6">
+        <header class="panel">
+          <h1 class="text-xl font-bold text-ink-primary">
+            {{ current.name }}
+            @if (current.mall) {
+              <app-mall-badge class="ml-1 align-middle" />
+            }
+          </h1>
+          <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ current.description }}</p>
+          <p class="mt-2 text-sm text-ink-muted">ค่าจัดส่ง {{ price(current.shippingFee) }}</p>
+        </header>
+
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-bold text-ink-primary">สินค้าของร้าน</h2>
+          <select
+            #sort
+            aria-label="เรียงลำดับ"
+            class="field-input w-auto"
+            (change)="navigate({ sort: sort.value, page: null })"
+          >
+            @for (option of sortOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === query().get('sort')">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </div>
+
+        @if (products.error()) {
+          <div class="panel text-center text-sm text-ink-muted" role="alert">
+            <p>โหลดสินค้าไม่สำเร็จ</p>
+            <div class="mt-3">
+              <app-shop-button variant="secondary" (pressed)="products.reload()">
+                ลองใหม่
+              </app-shop-button>
+            </div>
+          </div>
+        } @else if (products.hasValue()) {
+          <app-product-grid
+            emptyText="ร้านนี้ยังไม่มีสินค้า"
+            [products]="products.value()"
+            [page]="page()"
+            [showShop]="false"
+            (pageChange)="navigate({ page: $event || null })"
+          />
+        } @else {
+          <p class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+        }
+      </section>
+    } @else if (shop.error()) {
+      <div class="panel mt-3 text-center" role="alert">
+        @if (notFound()) {
+          <h1 class="text-lg font-bold text-ink-primary">ไม่พบร้านค้านี้</h1>
+          <p class="mt-1 text-sm text-ink-muted">ร้านอาจปิดให้บริการแล้ว</p>
+        } @else {
+          <p class="text-sm text-ink-muted">โหลดข้อมูลร้านไม่สำเร็จ</p>
+          <div class="mt-3">
+            <app-shop-button variant="secondary" (pressed)="shop.reload()">ลองใหม่</app-shop-button>
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดร้านค้า…</p>
+    }
+  `,
+})
+export class ShopPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly shopId = toSignal(
+    this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
+    { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
+  );
+
+  readonly sortOptions = PRODUCT_SORT_OPTIONS;
+  readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  readonly page = computed(() => pageNumber(this.query().get('page')));
+  readonly price = formatPrice;
+
+  readonly shop = httpResource<Shop>(() => `/api/v1/shops/${encodeURIComponent(this.shopId())}`);
+  /** 400 is an address that is not a shop id at all. */
+  readonly notFound = computed(() => {
+    const error = this.shop.error();
+    return error instanceof HttpErrorResponse && (error.status === 404 || error.status === 400);
+  });
+  readonly products = httpResource<Page<ProductCard>>(() => {
+    if (!this.shop.hasValue()) {
+      return undefined;
+    }
+    const sort = knownSort(this.query().get('sort'));
+    return {
+      url: '/api/v1/products',
+      params: {
+        shopId: this.shop.value().id,
+        page: this.page(),
+        size: PRODUCT_PAGE_SIZE,
+        ...(sort ? { sort } : {}),
+      },
+    };
+  });
+
+  constructor() {
+    const title = inject(Title);
+    const responseInit = inject(RESPONSE_INIT, { optional: true });
+    effect(() => {
+      if (this.shop.hasValue()) {
+        title.setTitle(`${this.shop.value().name} — Apirat Shop`);
+      } else if (this.shop.error() && responseInit) {
+        responseInit.status = this.notFound() ? 404 : 503;
+      }
+    });
+  }
+
+  navigate(queryParams: Record<string, string | number | null>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+    });
+  }
+}

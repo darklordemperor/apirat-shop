@@ -1,0 +1,74 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { ShopPageComponent } from './shop.page';
+
+const SHOP = { id: 's1', name: 'Tech Hub', description: 'Gadgets', shippingFee: 40, mall: true };
+const CARD = {
+  id: 'p1',
+  slug: 'mouse',
+  name: 'Mouse',
+  imageUrl: null,
+  shopId: 's1',
+  shopName: 'Tech Hub',
+  mall: true,
+  minPrice: 100,
+  maxPrice: 100,
+  variantCount: 1,
+};
+
+describe('ShopPageComponent', () => {
+  let fixture: ComponentFixture<ShopPageComponent>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    const paramMap = convertToParamMap({ id: 's1' });
+    const queryParamMap = convertToParamMap({ sort: 'PRICE_ASC', page: '1' });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap, queryParamMap },
+            paramMap: of(paramMap),
+            queryParamMap: of(queryParamMap),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ShopPageComponent);
+    fixture.detectChanges();
+  });
+
+  const element = (): HTMLElement => fixture.nativeElement;
+
+  it('shows the shop with only its own products', async () => {
+    http.expectOne('/api/v1/shops/s1').flush(SHOP);
+    const request = await vi.waitFor(() => http.expectOne((r) => r.url === '/api/v1/products'));
+    expect(request.request.params.get('shopId')).toBe('s1');
+    expect(request.request.params.get('sort')).toBe('PRICE_ASC');
+    expect(request.request.params.get('page')).toBe('1');
+    request.flush({ items: [CARD], page: 1, size: 20, totalItems: 21, totalPages: 2 });
+    await fixture.whenStable();
+
+    expect(element().querySelector('h1')?.textContent).toContain('Tech Hub');
+    expect(element().querySelectorAll('[data-testid="mall-badge"]')).toHaveLength(1);
+    expect(element().querySelector('article a')?.getAttribute('href')).toBe('/products/mouse');
+    expect(element().querySelector('article a[href^="/shops"]')).toBeNull();
+    expect(element().textContent).toContain('2 / 2');
+  });
+
+  it.each([404, 400])('says that the shop does not exist on %i', async (status) => {
+    http.expectOne('/api/v1/shops/s1').flush({ detail: 'x' }, { status, statusText: 'x' });
+    await fixture.whenStable();
+    expect(element().textContent).toContain('ไม่พบร้านค้านี้');
+    http.expectNone((request) => request.url === '/api/v1/products');
+  });
+});

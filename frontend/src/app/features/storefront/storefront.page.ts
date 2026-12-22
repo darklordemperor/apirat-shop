@@ -1,18 +1,15 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Category, Page, ProductCard } from '../../core/api/api.models';
-import { formatPriceRange } from '../../shared/format-price';
-import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
-import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-
-const PAGE_SIZE = 20;
+import { ProductGridComponent } from './product-grid.component';
+import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
 
 @Component({
   selector: 'app-storefront-page',
-  imports: [MallBadgeComponent, ProductImageComponent, RouterLink, ShopButtonComponent],
+  imports: [ProductGridComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
@@ -82,67 +79,11 @@ const PAGE_SIZE = 20;
           </div>
         </div>
       } @else if (products.hasValue()) {
-        <p class="text-xs text-ink-muted">พบ {{ products.value().totalItems }} รายการ</p>
-        <!-- Mobile-first product grid: 2 cols mobile, 3 cols tablet, 5 cols desktop -->
-        <div
-          data-testid="product-grid"
-          class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5"
-        >
-          @for (item of products.value().items; track item.id) {
-            <article
-              class="relative flex flex-col rounded-2xl border border-border-subtle bg-surface-card p-3.5 transition-shadow hover:shadow-sm"
-            >
-              <app-product-image
-                class="text-3xl"
-                [name]="item.name"
-                [url]="item.imageUrl"
-                [lazy]="true"
-              />
-              <a
-                [routerLink]="['/products', item.slug]"
-                class="mt-2.5 line-clamp-2 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
-              >
-                {{ item.name }}
-              </a>
-              <p class="mt-1 truncate text-xs text-ink-muted">
-                @if (item.mall) {
-                  <app-mall-badge />
-                }
-                {{ item.shopName }}
-                @if (item.variantCount > 1) {
-                  · {{ item.variantCount }} ตัวเลือก
-                }
-              </p>
-              <p class="mt-auto pt-2 text-sm font-bold text-brand-violet">
-                {{ priceRange(item) }}
-              </p>
-            </article>
-          } @empty {
-            <p class="panel col-span-full text-center text-sm text-ink-muted">
-              ไม่พบสินค้าที่ตรงกับเงื่อนไข
-            </p>
-          }
-        </div>
-
-        @if (products.value().totalPages > 1) {
-          <nav aria-label="หน้าสินค้า" class="flex items-center justify-center gap-3 text-sm">
-            <app-shop-button
-              variant="secondary"
-              [disabled]="page() === 0"
-              (pressed)="goToPage(page() - 1)"
-            >
-              ก่อนหน้า
-            </app-shop-button>
-            <span>{{ page() + 1 }} / {{ products.value().totalPages }}</span>
-            <app-shop-button
-              variant="secondary"
-              [disabled]="page() + 1 >= products.value().totalPages"
-              (pressed)="goToPage(page() + 1)"
-            >
-              ถัดไป
-            </app-shop-button>
-          </nav>
-        }
+        <app-product-grid
+          [products]="products.value()"
+          [page]="page()"
+          (pageChange)="goToPage($event)"
+        />
       } @else {
         <p class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
       }
@@ -153,37 +94,29 @@ export class StorefrontPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly sortOptions = [
-    { value: 'NEWEST', label: 'มาใหม่' },
-    { value: 'PRICE_ASC', label: 'ราคาต่ำ → สูง' },
-    { value: 'PRICE_DESC', label: 'ราคาสูง → ต่ำ' },
-  ] as const;
+  readonly sortOptions = PRODUCT_SORT_OPTIONS;
 
   // Filters live in the URL so results can be shared, bookmarked and rendered on the server
   readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  readonly page = computed(() => Math.max(0, Math.trunc(Number(this.query().get('page')) || 0)));
+  readonly page = computed(() => pageNumber(this.query().get('page')));
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
   readonly products = httpResource<Page<ProductCard>>(() => {
-    const params: Record<string, string | number> = { page: this.page(), size: PAGE_SIZE };
+    const params: Record<string, string | number> = { page: this.page(), size: PRODUCT_PAGE_SIZE };
     for (const key of ['q', 'category'] as const) {
       const value = this.query().get(key);
       if (value) {
         params[key] = value;
       }
     }
-    const sort = this.query().get('sort');
-    if (this.sortOptions.some((option) => option.value === sort)) {
-      params['sort'] = sort!;
+    const sort = knownSort(this.query().get('sort'));
+    if (sort) {
+      params['sort'] = sort;
     }
     return { url: '/api/v1/products', params };
   });
-
-  priceRange(item: ProductCard): string {
-    return formatPriceRange(item.minPrice, item.maxPrice);
-  }
 
   chipClass(slug: string | null): string {
     const base = 'shrink-0 rounded-full border px-3 py-1.5 font-medium ';

@@ -13,6 +13,10 @@ export const routes: Routes = [
       import('./features/storefront/product-detail.page').then((m) => m.ProductDetailPageComponent),
   },
   {
+    path: 'shops/:id',
+    loadComponent: () => import('./features/storefront/shop.page').then((m) => m.ShopPageComponent),
+  },
+  {
     path: 'cart',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPageComponent),

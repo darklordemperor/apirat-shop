@@ -10,6 +10,10 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Server,
   },
   {
+    path: 'shops/:id',
+    renderMode: RenderMode.Server,
+  },
+  {
     path: 'seller/**',
     renderMode: RenderMode.Client,
   },

@@ -67,7 +67,12 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
           <div class="text-sm text-ink-muted">
             <p>
-              ขายโดย <span class="font-semibold text-ink-primary">{{ item.shop.name }}</span>
+              ขายโดย
+              <a
+                [routerLink]="['/shops', item.shop.id]"
+                class="font-semibold text-ink-primary hover:underline"
+                >{{ item.shop.name }}</a
+              >
               @if (item.shop.mall) {
                 <app-mall-badge class="ml-1" />
               }

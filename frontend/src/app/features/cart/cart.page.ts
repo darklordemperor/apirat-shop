@@ -49,7 +49,9 @@ const MAX_REQUESTED_COUPONS = 5;
           @for (shop of cart.value().shops; track shop.shopId) {
             <section class="panel" data-testid="cart-shop">
               <h2 class="font-bold">
-                {{ shop.shopName }}
+                <a [routerLink]="['/shops', shop.shopId]" class="hover:underline">{{
+                  shop.shopName
+                }}</a>
                 @if (shop.mall) {
                   <app-mall-badge />
                 }
