@@ -13,6 +13,19 @@ spring:
     name: api-gateway
   reactor:
     context-propagation: auto
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6390}
+      password: ${REDIS_PASSWORD:apirat_redis_dev}
+      connect-timeout: 2s
+      timeout: 2s
+  session:
+    # Without a request; the login page of Keycloak then signs the user in again without a password
+    timeout: 30m
+    data:
+      redis:
+        namespace: apirat:session
   security:
     oauth2:
       client:
