@@ -32,12 +32,12 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 ## Services
 | Service | Port | DB (`user`) | Owns |
 |---|---:|---|---|
-| `api-gateway` | `8080` | *(stateless BFF)* | OIDC login + PKCE, session cookie, CSRF, routing, token relay |
+| `api-gateway` | `8080` | *(none; logins in Redis)* | OIDC login + PKCE, session cookie, CSRF, routing, token relay |
 | `user-service` | `8081` | `user_db` (`user_svc`) | profile, seller application, admin user block, subscription |
 | `catalog-service` | `8082` | `catalog_db` (`catalog_svc`) | products, variants, categories, shop shipping fee, block |
 | `order-service` | `8084` | `order_db` (`order_svc`) | cart, coupons, checkout saga, orders |
 | `inventory-service` | `8083` | `inventory_db` (`inventory_svc`) | stock per variant, reservations |
-| `mock-payment-service` | `8085` | `payment_db` (`payment_svc`) | simulated charge and refund |
+| `mock-payment-service` | `8085` | `payment_db` (`payment_svc`) | simulated charge and refund, wallets |
 
 ## Microservice rules
 - One database per service (one PostgreSQL container, isolated DBs & DB roles). No cross-service `JOIN` or shared tables.
@@ -63,7 +63,8 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 - **Coupons**: `type`: `PRODUCT` | `SHIPPING`. Fixed or percent, min spend, max discount, optional start, expiry, usage limit, optional limit per customer. `issuer`: `PLATFORM` | `SHOP`. `scope`: `ALL` | `SHOP` | `MALL` (include `scope` in schema from start). `min_tier`: none | `BRONZE` | `SILVER` | `GOLD` (platform only). Max 1 `PRODUCT` + 1 `SHIPPING` per checkout, same issuer. `SHOP` coupons only for single-shop checkout matching owner. `POST /api/v1/checkout/preview`. Proportional allocation across orders, last order takes rounding remainder. Usage limits hold under concurrency.
 - **Order lifecycle**: `PENDING_STOCK` -> `PENDING_PAYMENT` -> `PAID` -> `SHIPPED` -> `COMPLETED`, or `CANCELLED`. Seller marks `SHIPPED`, customer confirms `COMPLETED`. Manual cancel is customer-only before `SHIPPED`. Conditional SQL updates on current status. Cancel releases/restores stock and refunds paid amount. Blocking a seller cancels and refunds everything not shipped yet. Coupons returned only when every order in checkout is cancelled and coupon not expired.
 - **Subscription**: Bronze (59/mo, 590/yr, Bronze tier, 2/mo), Silver (129/mo, 1,290/yr, Bronze+Silver, 4/mo), Gold (249/mo, 2,490/yr, all tiers, 8/mo). Configurable prices/quotas, 1 calendar month or 1 year, no auto-renew in v1, monthly quota reset without rollover.
-- **Mock payment**: Own service supporting forced `SUCCESS`, `FAILURE`, `TIMEOUT` for checkout charge, per-order refund, and subscription payment.
+- **Mock payment**: Own service supporting forced `SUCCESS`, `FAILURE`, `TIMEOUT` for checkout charge, per-order refund, and subscription payment. Refunds that failed are tried again by themselves.
+- **Wallet**: Simulated money in `payment_db`; one account per customer and one per seller. Every change is a row in the append-only `wallet_entries`, and a balance is never negative. A payment from the wallet is always refunded to it; other payments go where the customer chooses. A seller is paid when an order is `COMPLETED`: products after the shop's own discount, minus 5%, plus shipping. The platform bears its own coupons. No transfers between users, no mixed payments, no real bank.
 - **Apirat Mall**: Shop applies, admin approves -> `Mall` badge; `MALL` platform coupons discount only Mall shop items.
 
 ## Build order

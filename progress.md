@@ -342,8 +342,27 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Tests**: backend `135/135`, Vitest `76/76`, SSR build passes, Playwright `18/18` (Chromium and mobile Safari) against a separate Compose stack with demo data. There, blocking `seller2` refunded both paid orders within 3 seconds, and one order could be followed through all six services.
 - **Not measured**: load with traces switched on.
 
+### Wallet, addresses and eighteen smaller and larger tasks (`2026-12-23`)
+- **Wallet** (`mock-payment-service`, `WalletLedger`): customers top up at `/wallet`, pay a checkout or membership with it, and choose it for refunds. Sellers see `/seller/earnings` and withdraw. Rules: `HANDOFF.md`.
+  - Repeating an `Idempotency-Key` never moves money twice. Too little money answers 409 `wallet-insufficient` and the payment stays `PENDING`.
+  - `order.order-completed.v1` is new and carries the earnings; `refundToWallet` in `order.order-cancelled.v1` is optional, so older events still work. The rate is `app.order.commission-rate`.
+  - Orders completed before this change pay nothing to the seller; there is no backfill.
+  - `WalletCheckJob` compares balances with the ledger; the alert `WalletsMismatched` reports a difference.
+- **Addresses**: up to 10 at `/addresses`, to choose from in the cart. An order keeps its own copy.
+- **Pictures per option**: for values of the first option group; values without one show the product picture.
+- **Refunds**: `RefundRetryJob` tries failed ones again, later each time, and gives up after five (12 hours at most between two); then the alert and the customer's button remain.
+- **Alerts** go to Alertmanager and from there as emails to Mailpit (http://localhost:8025).
+- **Logins in Redis** (`apirat:session`, 30 minutes): several gateways share them. The gateway needs Redis to start.
+- **Keycloak login page** in Thai with the colors of the shop (`docker/keycloak/themes/apirat`). An existing realm needs two settings, see `README.md`.
+- **Error texts**: services answer a code in `type`, `problem.ts` has the Thai text.
+- **Screens**: page titles, a 404 page with status 404, clearer lists for sellers and admins.
+- New migrations: user V8, catalog V11-V12, inventory V7, payment V8-V9.
+- **Load test** (`load-test/shop.js`, see `README.md`), whole system on one Windows PC with Docker: 40 visitors and 7 customers for 55 seconds, 85 requests per second, none failed. p95: pages 92 ms, API 36 ms, order ready to pay 2.1 s, paid 1.9 s (the outbox is polled every second). Every wallet matched its ledger afterwards. This is not the limit of the system; nobody looked for it.
+- **Tests**: backend `154/154`, Vitest `87/87`, SSR build passes, Playwright `18/18` (Chromium and mobile Safari) against a separate Compose stack. The shopping test now pays by wallet and checks the seller's earnings.
+- **Not checked**: Firefox.
+
 ---
 
 ## Next Steps
 
-Known limits: the gateway keeps logins in memory, so it cannot run as several copies; alerts have no receiver; a failed refund is only tried again by the customer.
+Known limits: Redis has no replica, so losing it signs everybody out; alert emails stay in the local mailbox.

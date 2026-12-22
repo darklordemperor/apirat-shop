@@ -14,6 +14,9 @@ docker compose up -d
 - **PostgreSQL 18**: `localhost:5440` (5 isolated service DBs + `keycloak_db` via `docker/postgres/init-multi-db.sh`)
 - **Kafka 3.9.2 (KRaft)**: `localhost:9094` (internal Docker network: `kafka:29092`)
 - **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`). The realm is imported only into an empty database, so later changes to that file do not reach an existing volume.
+- **Redis**: `localhost:6390`, holds the logins of the gateway, which does not start without it. It keeps nothing on disk: restarting it signs everybody out.
+
+A realm from before the Thai login page needs two settings, once, in the Keycloak admin console (realm `apirat-shop`): *Realm settings > Themes > Login theme* `apirat`, and *Realm settings > Localization* with internationalization on, `th` supported and as default.
 
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
@@ -29,7 +32,7 @@ It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 cou
 
 | Account | What to look at |
 |---|---|
-| `customer1` | 11 orders in most states, one failed refund to retry, a filled cart |
+| `customer1` | 11 orders in most states, one failed refund (tried again by itself soon after the start), a filled cart |
 | `customer2`, `customer3`, `customer4` | Bronze, Silver and Gold membership |
 | `customer5`, `customer6` | Seller application: pending, rejected |
 | `customer7`, `customer8` | Orders only; blocked, cannot log in |
@@ -84,8 +87,15 @@ Set `PUBLIC_BASE_URL` of the frontend to the public address when the shop runs a
 $env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile monitoring up -d --build --wait
 ```
 - http://localhost:3300/d/order: type an order number to see its steps, then choose a trace to see its way through all services with their log lines.
-- http://localhost:9090: Prometheus with alerts.
+- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`).
 
 Services started by hand send their traces and logs too when `OBSERVABILITY_ENABLED` is set for them.
 
- Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.
+Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.
+
+#### Load test
+With the whole system running and the demo data loaded:
+```powershell
+docker run --rm --add-host host.docker.internal:host-gateway -v "${PWD}:/shop:ro" grafana/k6:2.4.0 run /shop/load-test/shop.js
+```
+It takes about a minute: 40 visitors look around while 7 customers buy, pay by wallet and cancel again. It fails when more than 1% of the requests do, or when they get too slow (`thresholds` in `load-test/shop.js`). `-e VISITORS=100` changes the number, `-e BASE_URL=...` the address. Stock and money return, but the cancelled orders stay in the history, so do not run it against data that matters.
