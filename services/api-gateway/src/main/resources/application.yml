@@ -11,6 +11,8 @@ app:
 spring:
   application:
     name: api-gateway
+  reactor:
+    context-propagation: auto
   security:
     oauth2:
       client:
@@ -64,6 +66,24 @@ management:
     web:
       exposure:
         include: health,info
+  observations:
+    enable:
+      spring.security: false
+  # Like observability.yml of the other services, but without logs: the gateway decides nothing about an order
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+    export:
+      enabled: ${OBSERVABILITY_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  otlp:
+    metrics:
+      export:
+        enabled: false
 
 springdoc:
   api-docs:

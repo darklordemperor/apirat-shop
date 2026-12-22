@@ -1,0 +1,38 @@
+# Traces and logs of the domain services, imported by their application.yml. OBSERVABILITY_ENABLED sends them to
+# Jaeger and Loki. Without it a trace ends at the border of the service; X-Request-Id crosses it either way.
+spring:
+  kafka:
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
+
+management:
+  observations:
+    enable:
+      # The outbox alone is read every second
+      tasks.scheduled.execution: false
+      spring.security: false
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+    export:
+      enabled: ${OBSERVABILITY_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OBSERVABILITY_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTLP_LOGS_ENDPOINT:http://localhost:3100/otlp/v1/logs}
+  # Prometheus reads the metrics
+  otlp:
+    metrics:
+      export:
+        enabled: false

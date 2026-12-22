@@ -31,17 +31,20 @@ public class OutboxPublisher {
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
+    private final EventTraces traces;
 
     public OutboxPublisher(
             JdbcClient jdbcClient,
             KafkaTemplate<String, String> kafkaTemplate,
             PlatformTransactionManager transactionManager,
-            Clock clock
+            Clock clock,
+            EventTraces traces
     ) {
         this.jdbcClient = jdbcClient;
         this.kafkaTemplate = kafkaTemplate;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.traces = traces;
     }
 
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval-ms:1000}")
@@ -62,7 +65,7 @@ public class OutboxPublisher {
         }
 
         List<OutboxRow> rows = jdbcClient.sql("""
-                        SELECT id, event_type, aggregate_id, CAST(payload AS TEXT) AS payload
+                        SELECT id, event_type, aggregate_type, aggregate_id, CAST(payload AS TEXT) AS payload, trace_parent
                         FROM outbox_events
                         WHERE published_at IS NULL
                         ORDER BY created_at, id
@@ -72,13 +75,15 @@ public class OutboxPublisher {
                 .query((rs, rowNum) -> new OutboxRow(
                         rs.getObject("id", UUID.class),
                         rs.getString("event_type"),
+                        rs.getString("aggregate_type"),
                         rs.getString("aggregate_id"),
-                        rs.getString("payload")))
+                        rs.getString("payload"),
+                        rs.getString("trace_parent")))
                 .list();
 
         int published = 0;
         for (OutboxRow row : rows) {
-            if (!send(row)) {
+            if (!traces.resume(row.traceParent(), "outbox " + row.topic(), () -> send(row))) {
                 break; // Keep order: retry from this row on the next poll
             }
             jdbcClient.sql("UPDATE outbox_events SET published_at = :now WHERE id = :id")
@@ -93,6 +98,7 @@ public class OutboxPublisher {
     private boolean send(OutboxRow row) {
         try {
             kafkaTemplate.send(row.topic(), row.key(), row.payload()).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            log.info("Sent {} of {} {}", row.topic(), row.aggregateType(), row.key());
             return true;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -103,6 +109,7 @@ public class OutboxPublisher {
         }
     }
 
-    private record OutboxRow(UUID id, String topic, String key, String payload) {
+    private record OutboxRow(
+            UUID id, String topic, String aggregateType, String key, String payload, String traceParent) {
     }
 }

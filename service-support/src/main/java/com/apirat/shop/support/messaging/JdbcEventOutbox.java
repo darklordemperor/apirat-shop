@@ -18,10 +18,12 @@ public class JdbcEventOutbox implements EventOutbox {
 
     private final JdbcClient jdbcClient;
     private final JsonMapper jsonMapper;
+    private final EventTraces traces;
 
-    public JdbcEventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper) {
+    public JdbcEventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper, EventTraces traces) {
         this.jdbcClient = jdbcClient;
         this.jsonMapper = jsonMapper;
+        this.traces = traces;
     }
 
     @Override
@@ -33,9 +35,11 @@ public class JdbcEventOutbox implements EventOutbox {
                 new EventEnvelope<>(eventId, topic, SCHEMA_VERSION, occurredAt, requestId, payload);
         jdbcClient.sql("""
                         INSERT INTO outbox_events
-                            (id, aggregate_type, aggregate_id, event_type, payload, request_id, created_at)
+                            (id, aggregate_type, aggregate_id, event_type, payload, request_id, trace_parent,
+                             created_at)
                         VALUES
-                            (:id, :aggregateType, :aggregateId, :eventType, CAST(:payload AS JSONB), :requestId, :createdAt)
+                            (:id, :aggregateType, :aggregateId, :eventType, CAST(:payload AS JSONB), :requestId,
+                             :traceParent, :createdAt)
                         """)
                 .param("id", eventId)
                 .param("aggregateType", aggregateType)
@@ -43,6 +47,7 @@ public class JdbcEventOutbox implements EventOutbox {
                 .param("eventType", topic)
                 .param("payload", jsonMapper.writeValueAsString(envelope))
                 .param("requestId", requestId)
+                .param("traceParent", traces.current())
                 .param("createdAt", OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC))
                 .update();
     }

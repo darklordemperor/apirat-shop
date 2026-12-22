@@ -7,6 +7,8 @@ server:
 spring:
   application:
     name: inventory-service
+  config:
+    import: classpath:observability.yml
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5440/inventory_db}
     username: ${DB_USERNAME:inventory_svc}

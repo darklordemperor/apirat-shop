@@ -12,6 +12,7 @@ import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.user.UserServiceTestConfiguration.FakeIdentityProvider;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +37,9 @@ import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
+// Traces are followed, but not sent anywhere
+@SpringBootTest(properties = {
+        "management.tracing.export.enabled=true", "management.tracing.export.otlp.enabled=false"})
 @AutoConfigureMockMvc
 @Import(UserServiceTestConfiguration.class)
 class SellerOnboardingIntegrationTest {
@@ -183,6 +186,24 @@ class SellerOnboardingIntegrationTest {
         mockMvc.perform(get("/api/v1/admin/actions/user-service").with(jwt()
                         .authorities(new SimpleGrantedAuthority("ROLE_SELLER"))))
                 .andExpect(status().isForbidden());
+    }
+
+    /** The event is sent later by another thread, and still belongs to the trace of the request. */
+    @Test
+    void eventsContinueTheTraceOfTheRequest() throws Exception {
+        String sub = newSub();
+        submit(sub);
+        String trace = UUID.randomUUID().toString().replace("-", "");
+        mockMvc.perform(patch("/api/v1/admin/users/{id}/block", userIdOf(sub))
+                        .header("traceparent", "00-" + trace + "-00f067aa0ba902b7-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blocked\":true,\"reason\":\"Sold fakes\"}")
+                        .with(admin()))
+                .andExpect(status().isOk());
+
+        var headers = awaitRecord(UserBlockedEvent.TOPIC, sub).headers();
+        assertThat(new String(headers.lastHeader("traceparent").value(), StandardCharsets.UTF_8))
+                .startsWith("00-" + trace + "-");
     }
 
     private List<String> actionsOn(String targetId) {

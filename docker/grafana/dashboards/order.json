@@ -1,0 +1,229 @@
+{
+  "uid": "order",
+  "title": "ติดตามคำสั่งซื้อ",
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "number",
+        "type": "textbox",
+        "label": "เลขที่คำสั่งซื้อ",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "trace",
+        "type": "textbox",
+        "label": "Trace",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "1. ขั้นตอนของคำสั่งซื้อ (กด trace_id เพื่อดูรายละเอียด)",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "บรรทัด log ที่มีเลขที่คำสั่งซื้อ ใช้ 8 ตัวแรกเหมือนที่ลูกค้าเห็นได้",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=~\".+\"} |~ \"(?i)${number:regex}\"",
+          "queryType": "range",
+          "maxLines": 200,
+          "direction": "forward"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "keepTime": false,
+            "replace": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "timestamp",
+                "Line",
+                "body",
+                "service_name",
+                "trace_id"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "timestamp": 0,
+              "service_name": 1,
+              "Line": 2,
+              "body": 2,
+              "trace_id": 3
+            },
+            "renameByName": {
+              "Time": "เวลา",
+              "timestamp": "เวลา",
+              "service_name": "service",
+              "Line": "เหตุการณ์",
+              "body": "เหตุการณ์"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trace_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "ดู trace นี้",
+                    "url": "/d/order?var-number=${number:percentencode}&var-trace=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 290
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "service"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "เวลา"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 2,
+      "type": "traces",
+      "title": "2. เส้นทางผ่านทุก service (เลือก trace_id ในตารางก่อน)",
+      "gridPos": {
+        "h": 16,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "jaeger",
+        "uid": "jaeger"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "jaeger",
+            "uid": "jaeger"
+          },
+          "query": "${trace}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "logs",
+      "title": "3. log ของทุก service ใน trace ที่เลือก",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=~\".+\"} | trace_id = \"${trace:regex}\"",
+          "queryType": "range",
+          "maxLines": 1000,
+          "direction": "forward"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "showLabels": false,
+        "dedupStrategy": "none"
+      }
+    }
+  ]
+}

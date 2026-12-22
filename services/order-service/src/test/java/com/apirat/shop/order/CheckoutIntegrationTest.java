@@ -26,6 +26,7 @@ import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -36,6 +37,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,7 +52,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
+// Traces are followed, but not sent anywhere
+@SpringBootTest(properties = {
+        "management.tracing.export.enabled=true", "management.tracing.export.otlp.enabled=false"})
 @AutoConfigureMockMvc
 @Import(OrderServiceTestConfiguration.class)
 class CheckoutIntegrationTest {
@@ -430,6 +434,30 @@ class CheckoutIntegrationTest {
                         SELECT count(*) FROM outbox_events
                         WHERE event_type = :type AND aggregate_id = :id
                         """).param("type", OrderCancelledEvent.TOPIC).param("id", order.toString()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    /** What a consumer publishes belongs to the trace of the event it received. */
+    @Test
+    void consumersContinueTheTraceOfAnEvent() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
+        addToCart(shirt, 1);
+        UUID checkout = placed(checkout("key-00001", "100.00", shirt));
+        String trace = UUID.randomUUID().toString().replace("-", "");
+        var event = new StockReservationDecidedEvent(checkout, true, Instant.now());
+        var message = new ProducerRecord<String, String>(StockReservationDecidedEvent.TOPIC, jsonMapper.writeValueAsString(
+                new EventEnvelope<>(UUID.randomUUID(), StockReservationDecidedEvent.TOPIC, 1, Instant.now(), "req-trace",
+                        event)));
+        message.headers().add("traceparent", ("00-" + trace + "-00f067aa0ba902b7-01").getBytes(StandardCharsets.UTF_8));
+        // Not the template of the application: it would replace the trace with its own
+        try (var producer = kafkaTemplate.getProducerFactory().createNonTransactionalProducer()) {
+            producer.send(message).get();
+        }
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        assertThat(jdbcClient.sql("""
+                        SELECT trace_parent FROM outbox_events
+                        WHERE aggregate_id = :id ORDER BY created_at DESC LIMIT 1
+                        """).param("id", checkout.toString()).query(String.class).single())
+                .startsWith("00-" + trace + "-");
     }
 
     @Test

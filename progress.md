@@ -311,7 +311,7 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Phone navigation**: the bottom bar has icons, the cart, and only pages the user may open (`mobileLinks` in `app.ts`). Logout is only in the header. Seller pages have tabs on phones, because the sidebar with the coupon link is hidden there.
 - **Sold out**: public `GET /api/v1/inventory/in-stock?productIds=` (at most 100) returns the products with units to sell; the product grid marks the others. Read in the browser, not part of the SSR page. No mark when inventory does not answer. `V5__stock_by_product.sql` adds the index.
 - Inventory does not know about removed options. A product whose only stock is on a removed option is not marked in lists; its page still says that it is sold out.
-- **Order cards**: number (first eight characters of the order id, same for customer and seller), date, and a colour per state. The number cannot be searched for yet.
+- **Order cards**: number (first eight characters of the order id, same for customer and seller), date, and a colour per state. Searching for it came later, see "Ten improvements" below.
 - **Tests**: backend `124/124`, Vitest `50/50`, SSR build passes. Clicked through on the running system at 375 and 1280 px.
 
 ### Selects and form fields (`2026-12-23`)
@@ -325,6 +325,22 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - The violet–pink gradient is gone: wine for the brand, peach behind the Mall badge and discounts. Pink used to mean both "brand" and "error"; errors and removing now have their own red.
 - Tokens are named by role, so the next color change is only in `styles.css`. Paid and shipped orders are blue, to keep them apart from the brand color.
 - **Tests**: Vitest `63/63`, SSR build passes. On 13 screens with four roles every visible text has a contrast of at least 4.5 (disabled buttons and placeholders were not measured).
+
+### Ten improvements (`2026-12-23`)
+- **Local only**: services listen on `127.0.0.1` (`SERVER_ADDRESS`), and so do all ports of `compose.yaml`. The frontend sends a Content Security Policy with a nonce per page (`security-headers.ts`), `nosniff`, and no framing. The policy is off under `ng serve`.
+- **Admin users**: search by name or email, blocked filter, total. `GET /api/v1/admin/users` now answers a page (`items`, `totalItems`, ...) and no longer a list.
+- **Shop settings**: `/seller/shop` changes name and description. A Mall shop cannot change its name, because the badge vouches for it.
+- **Search engines**: description, Open Graph, canonical address, `/robots.txt`, `/sitemap.xml` (kept for 10 minutes). They use `PUBLIC_BASE_URL`.
+- **Blocked seller**: `order-service` keeps `user_block_states` from `user.blocked.v1`; `BlockedSellerJob` cancels unpaid checkouts and refunds paid orders every 5 seconds (`SELLER_BLOCKED`). A checkout is paid as a whole, so goods of other shops go back to the cart. Shipped orders stay.
+- **Orders**: customers and sellers find an order by the beginning of its number; customers also have tabs per state.
+- **Coupons**: optional `starts_at` and `per_customer_limit`. The limit counts while the coupon row is locked, so it holds for simultaneous checkouts; a returned use does not count.
+- **Product filters**: price range and Mall only, kept in the address.
+- **Admin history**: `/admin/actions` reads `admin_actions` of user-service and catalog-service: who, what, why, when. Blocking a user or product and deleting a product need a reason; `DELETE /api/v1/admin/products/{id}` needs a body.
+- **Traces and logs**: OpenTelemetry to Jaeger and Loki, off unless `OBSERVABILITY_ENABLED=true`. `outbox_events.trace_parent` carries the trace to the thread that publishes. Grafana shows one order on one page (`docker/grafana`). Settings: `observability.yml` in `service-support`. Jobs start no trace, and the gateway sends traces but no logs.
+- **Fixed on the way**: the product form lost the SKU when the price was filled in before the page was drawn again.
+- New migrations: user V6-V7, catalog V9-V10, inventory V6, order V10-V12, payment V7.
+- **Tests**: backend `135/135`, Vitest `76/76`, SSR build passes, Playwright `18/18` (Chromium and mobile Safari) against a separate Compose stack with demo data. There, blocking `seller2` refunded both paid orders within 3 seconds, and one order could be followed through all six services.
+- **Not measured**: load with traces switched on.
 
 ---
 

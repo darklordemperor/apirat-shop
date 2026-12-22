@@ -2,6 +2,7 @@ package com.apirat.shop.support;
 
 import com.apirat.shop.support.messaging.EventHistoryCleanup;
 import com.apirat.shop.support.messaging.EventMessagingConfiguration;
+import com.apirat.shop.support.observability.ObservabilityConfiguration;
 import com.apirat.shop.support.persistence.SpringTransactionRunner;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.support.web.DeadLetterController;
@@ -22,7 +23,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 @Configuration
 @EnableScheduling
-@Import({EventMessagingConfiguration.class, DeadLetterController.class})
+@Import({EventMessagingConfiguration.class, DeadLetterController.class, ObservabilityConfiguration.class})
 public class ServiceSupportConfiguration {
 
     @Bean

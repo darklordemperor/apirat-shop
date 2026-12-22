@@ -75,4 +75,17 @@ $env:E2E_BASE_URL = "http://localhost:4200"; npm.cmd run e2e
 ```powershell
 docker compose --profile app up -d --build --wait
 ```
-The containers use the same ports as services started by hand, so stop those first. Add `--profile monitoring` for Prometheus with alerts on http://localhost:9090. Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.
+The containers use the same ports as services started by hand, so stop those first. Every port is open to this machine only.
+
+Set `PUBLIC_BASE_URL` of the frontend to the public address when the shop runs anywhere else than on http://localhost:4200: `sitemap.xml`, `robots.txt` and the previews of shared links need it.
+
+#### Monitoring: follow one order
+```powershell
+$env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile monitoring up -d --build --wait
+```
+- http://localhost:3300/d/order: type an order number to see its steps, then choose a trace to see its way through all services with their log lines.
+- http://localhost:9090: Prometheus with alerts.
+
+Services started by hand send their traces and logs too when `OBSERVABILITY_ENABLED` is set for them.
+
+ Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.

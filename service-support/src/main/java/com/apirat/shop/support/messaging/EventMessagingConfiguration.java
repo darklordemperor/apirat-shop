@@ -2,6 +2,8 @@ package com.apirat.shop.support.messaging;
 
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,8 +23,13 @@ import tools.jackson.databind.json.JsonMapper;
 public class EventMessagingConfiguration {
 
     @Bean
-    public EventOutbox eventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper) {
-        return new JdbcEventOutbox(jdbcClient, jsonMapper);
+    public EventTraces eventTraces(Tracer tracer, Propagator propagator) {
+        return new EventTraces(tracer, propagator);
+    }
+
+    @Bean
+    public EventOutbox eventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper, EventTraces traces) {
+        return new JdbcEventOutbox(jdbcClient, jsonMapper, traces);
     }
 
     @Bean
@@ -30,9 +37,10 @@ public class EventMessagingConfiguration {
             JdbcClient jdbcClient,
             KafkaTemplate<String, String> kafkaTemplate,
             PlatformTransactionManager transactionManager,
-            Clock clock
+            Clock clock,
+            EventTraces traces
     ) {
-        return new OutboxPublisher(jdbcClient, kafkaTemplate, transactionManager, clock);
+        return new OutboxPublisher(jdbcClient, kafkaTemplate, transactionManager, clock, traces);
     }
 
     @Bean
