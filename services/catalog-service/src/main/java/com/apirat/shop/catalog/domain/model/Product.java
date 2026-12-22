@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -52,6 +53,10 @@ public record Product(
                 now,
                 now
         );
+    }
+
+    public BigDecimal lowestPrice() {
+        return variants.stream().map(ProductVariant::price).min(Comparator.naturalOrder()).orElseThrow();
     }
 
     /**

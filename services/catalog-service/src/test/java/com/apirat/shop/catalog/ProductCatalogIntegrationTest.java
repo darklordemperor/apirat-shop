@@ -128,6 +128,45 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void listingSortsByTheCurrentLowestPriceAndPages() throws Exception {
+        Seller seller = approvedSeller();
+        String cheap = create(seller, keyboard("Cheap", 1)).path("id").asString();
+        create(seller, keyboard("Same price", 2));
+        String edited = create(seller, keyboard("Edited", 3)).path("id").asString();
+        String price = """
+                {"version":%d,"product":{"name":"Edited","description":"d","categoryId":"%s","optionGroups":[],
+                 "variants":[{"sku":"E","price":%s,"optionValues":[]}]}}
+                """;
+
+        update(seller, edited, price.formatted(0, ELECTRONICS, "5000")).andExpect(status().isOk());
+        list(seller, "PRICE_DESC", 0).andExpect(jsonPath("$.items[0].id").value(edited))
+                .andExpect(jsonPath("$.items[0].minPrice").value(5000.0))
+                .andExpect(jsonPath("$.items[0].maxPrice").value(5000.0))
+                .andExpect(jsonPath("$.items[0].variantCount").value(1));
+        list(seller, "PRICE_ASC", 2).andExpect(jsonPath("$.items[0].id").value(edited))
+                .andExpect(jsonPath("$.totalItems").value(3));
+
+        update(seller, edited, price.formatted(1, ELECTRONICS, "10.50")).andExpect(status().isOk());
+        list(seller, "PRICE_ASC", 0).andExpect(jsonPath("$.items[0].id").value(edited))
+                .andExpect(jsonPath("$.items[0].minPrice").value(10.5));
+        list(seller, "NEWEST", 2).andExpect(jsonPath("$.items[0].id").value(cheap));
+        list(seller, "NEWEST", 3).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void searchFindsProductAndShopNames() throws Exception {
+        Seller seller = approvedSeller();
+        create(seller, keyboard("คีย์บอร์ดไร้สาย", 1));
+        create(seller, keyboard("Other", 2));
+        jdbcClient.sql("UPDATE shops SET name = 'ร้านอุปกรณ์' WHERE id = :id").param("id", seller.shopId()).update();
+
+        assertFound(seller, "บอร์ด", 1);
+        assertFound(seller, "OTHER", 1);
+        assertFound(seller, "อุปกรณ์", 2);
+        assertFound(seller, "ไม่มี", 0);
+    }
+
+    @Test
     void internalLookupDescribesVariantsAndMarksUnsellableOnes() throws Exception {
         Seller seller = approvedSeller();
         JsonNode created = create(seller, keyboard("Lookup", 0));
@@ -308,6 +347,16 @@ class ProductCatalogIntegrationTest {
 
     private void assertPublicCount(Seller seller, int expected) throws Exception {
         mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()))
+                .andExpect(jsonPath("$.totalItems").value(expected));
+    }
+
+    private ResultActions list(Seller seller, String sort, int page) throws Exception {
+        return mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString())
+                .param("sort", sort).param("size", "1").param("page", String.valueOf(page)));
+    }
+
+    private void assertFound(Seller seller, String text, int expected) throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()).param("q", text))
                 .andExpect(jsonPath("$.totalItems").value(expected));
     }
 

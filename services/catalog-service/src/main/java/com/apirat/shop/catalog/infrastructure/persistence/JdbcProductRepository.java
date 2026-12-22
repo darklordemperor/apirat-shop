@@ -55,9 +55,10 @@ public class JdbcProductRepository implements ProductRepository {
     public void insert(Product product) {
         jdbcClient.sql("""
                         INSERT INTO products
-                            (id, shop_id, category_id, slug, name, description, version, created_at, updated_at)
+                            (id, shop_id, category_id, slug, name, description, min_price, version, created_at, updated_at)
                         VALUES
-                            (:id, :shopId, :categoryId, :slug, :name, :description, :version, :createdAt, :updatedAt)
+                            (:id, :shopId, :categoryId, :slug, :name, :description, :minPrice, :version, :createdAt,
+                             :updatedAt)
                         """)
                 .param("id", product.id())
                 .param("shopId", product.shopId())
@@ -65,6 +66,7 @@ public class JdbcProductRepository implements ProductRepository {
                 .param("slug", product.slug())
                 .param("name", product.name())
                 .param("description", product.description())
+                .param("minPrice", product.lowestPrice())
                 .param("version", product.version())
                 .param("createdAt", JdbcTimestamps.toUtc(product.createdAt()))
                 .param("updatedAt", JdbcTimestamps.toUtc(product.updatedAt()))
@@ -79,12 +81,13 @@ public class JdbcProductRepository implements ProductRepository {
         int updated = jdbcClient.sql("""
                         UPDATE products
                            SET category_id = :categoryId, name = :name, description = :description,
-                               version = :version, updated_at = :updatedAt
+                               min_price = :minPrice, version = :version, updated_at = :updatedAt
                          WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
                         """)
                 .param("categoryId", revised.categoryId())
                 .param("name", revised.name())
                 .param("description", revised.description())
+                .param("minPrice", revised.lowestPrice())
                 .param("version", revised.version())
                 .param("updatedAt", JdbcTimestamps.toUtc(revised.updatedAt()))
                 .param("id", revised.id())

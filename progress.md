@@ -250,18 +250,34 @@ Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 - `node scripts/seed-demo.mjs` fills Keycloak and all five databases (see README). It writes rows directly, without events, and never changes existing rows. A new column or table that the pages need must be added there too.
 - `--products 1000` adds numbered models of the same products (1,917 variants), for search and paging.
 
-#### Product listing at larger sizes (`2026-12-22`, query time only, local PostgreSQL in a temporary copy)
+---
 
-| Query | 1,000 products | 10,000 | 100,000 |
-|---|---|---|---|
-| Newest, page 1 | 0.4 ms | 0.4 ms | 0.6 ms |
-| Newest, last page | 3 ms | 58 ms | 516 ms |
-| Sort by price | 3 ms | 57 ms | 436 ms |
-| Search, counting the matches | 1.4 ms | 13 ms | 126 ms |
+## Phase 9 (Refactor, in progress)
 
-- Cause: `JdbcProductSearch` computes the variant prices of every matching product before it sorts and cuts the page.
-- Tried on 100,000: reading prices only for the 20 products shown makes the last page 76 ms; a stored lowest price with an index makes the price sort 0.5 ms; a `pg_trgm` index makes the count 7 ms, but only when searching the product name without the shop name. None of this is in the code yet.
-- Orders, stock and simultaneous users were not measured.
+### Product listing for large catalogs (`2026-12-22`)
+- **Before**: `JdbcProductSearch` read the variants of every matching product before it sorted and cut the page.
+- **`V4__product_listing_scale.sql`**: `products.min_price` with an index, and a `pg_trgm` index on the product name.
+- `min_price` is a copy of the lowest active variant price. `JdbcProductRepository` writes it with the variants; anything else that changes variant prices must do the same.
+- The page is cut first, then variants are read for the products on it. Shop names are searched before the products, otherwise PostgreSQL does not use the name index.
+
+Response time of `catalog-service` with 100,000 products (temporary database, one request at a time, median):
+
+| Request | Before | After |
+|---|---|---|
+| Newest, page 1 | 45 ms | 30 ms |
+| Newest, last page | 386 ms | 116 ms |
+| Cheapest first, page 1 | 425 ms | 30 ms |
+| Cheapest first, last page | 525 ms | 144 ms |
+| Search by product name | 125 ms | 15 ms |
+| Search by shop name | 108 ms | 17 ms |
+| Search, cheapest first | 252 ms | 97 ms |
+| Search with one letter | 69 ms | 56 ms |
+
+- With 1,000 products nothing was slow before either (about 15 ms through the gateway).
+- Still grows with the catalog: far pages, the total count, and searches shorter than three letters.
+- Same answers as before: 1,287 requests compared between both versions, with 1,000 and with 100,000 products.
+- **Tests**: `mvnw -B -T 3 verify` `114/114`; `6/6` browser checks on the running system.
+- **Not measured**: many orders, stock, simultaneous users. The gateway keeps logins in memory, so it cannot run as several copies yet.
 
 ---
 

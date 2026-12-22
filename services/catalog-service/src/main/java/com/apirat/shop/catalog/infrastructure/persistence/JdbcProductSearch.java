@@ -29,15 +29,26 @@ public class JdbcProductSearch implements ProductSearch {
 
         String orderBy = switch (criteria.sort()) {
             case NEWEST -> "p.created_at DESC, p.id";
-            case PRICE_ASC -> "prices.min_price ASC, p.id";
-            case PRICE_DESC -> "prices.min_price DESC, p.id";
+            case PRICE_ASC -> "p.min_price ASC, p.id";
+            case PRICE_DESC -> "p.min_price DESC, p.id";
         };
         params.put("limit", criteria.size());
         params.put("offset", (long) criteria.page() * criteria.size());
+        // The page is cut first, so variants are read only for the products on it
         List<Summary> items = jdbcClient.sql("""
-                        SELECT p.id, p.slug, p.name, p.shop_id, s.name AS shop_name, s.is_mall, p.blocked,
-                               s.seller_blocked, p.created_at, prices.min_price, prices.max_price, prices.variant_count
-                        """ + filter + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset")
+                        SELECT p.*, variants.max_price, variants.variant_count
+                        FROM (
+                            SELECT p.id, p.slug, p.name, p.shop_id, s.name AS shop_name, s.is_mall, p.blocked,
+                                   s.seller_blocked, p.created_at, p.min_price
+                        """ + filter + " ORDER BY " + orderBy + """
+                             LIMIT :limit OFFSET :offset
+                        ) p
+                        CROSS JOIN LATERAL (
+                            SELECT max(v.price) AS max_price, count(*) AS variant_count
+                            FROM product_variants v
+                            WHERE v.product_id = p.id AND v.active
+                        ) variants
+                        ORDER BY\s""" + orderBy)
                 .params(params)
                 .query((rs, rowNum) -> new Summary(
                         rs.getObject("id", UUID.class),
@@ -57,16 +68,11 @@ public class JdbcProductSearch implements ProductSearch {
     }
 
     /** Only fixed SQL fragments are concatenated; every user value is a bound parameter. */
-    private static String buildFilter(Criteria criteria, Map<String, Object> params) {
+    private String buildFilter(Criteria criteria, Map<String, Object> params) {
         StringBuilder sql = new StringBuilder("""
                  FROM products p
                  JOIN shops s ON s.id = p.shop_id
                  JOIN categories c ON c.id = p.category_id
-                 CROSS JOIN LATERAL (
-                     SELECT min(v.price) AS min_price, max(v.price) AS max_price, count(*) AS variant_count
-                     FROM product_variants v
-                     WHERE v.product_id = p.id AND v.active
-                 ) prices
                  WHERE p.deleted_at IS NULL
                 """);
         if (criteria.publicOnly()) {
@@ -85,10 +91,24 @@ public class JdbcProductSearch implements ProductSearch {
             params.put("categorySlug", criteria.categorySlug());
         }
         if (criteria.text() != null) {
-            sql.append(" AND (p.name ILIKE :text OR s.name ILIKE :text)");
-            params.put("text", "%" + escapeLike(criteria.text()) + "%");
+            String pattern = "%" + escapeLike(criteria.text()) + "%";
+            sql.append(" AND (p.name ILIKE :text OR p.shop_id = ANY (CAST(:namedShops AS UUID[])))");
+            params.put("text", pattern);
+            params.put("namedShops", findShopsNamed(pattern));
         }
         return sql.toString();
+    }
+
+    /**
+     * Looked up before the products: PostgreSQL uses the index on the product name only when it knows how few
+     * shops match.
+     */
+    private String[] findShopsNamed(String pattern) {
+        return jdbcClient.sql("SELECT id FROM shops WHERE name ILIKE :pattern")
+                .param("pattern", pattern)
+                .query((rs, rowNum) -> rs.getString("id"))
+                .list()
+                .toArray(String[]::new);
     }
 
     private static String escapeLike(String text) {

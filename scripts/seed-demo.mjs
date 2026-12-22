@@ -597,6 +597,7 @@ function catalogSql(shops, userIds, subs, categories, existing) {
         slug: product.slug,
         name: product.name,
         description: product.description,
+        min_price: baht(Math.min(...product.variants.map((variant) => variant.price))),
         created_at: product.createdAt,
         updated_at: product.createdAt,
       })),
