@@ -16,6 +16,9 @@ import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
+import com.apirat.shop.payment.application.usecase.RefundOrderUseCase;
+import com.apirat.shop.payment.domain.model.SimulatedOutcome;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,7 +38,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.refund.retry-poll-interval-ms=3600000")
 @AutoConfigureMockMvc
 @Import(MockPaymentServiceTestConfiguration.class)
 class MockPaymentServiceIntegrationTest {
@@ -51,6 +54,10 @@ class MockPaymentServiceIntegrationTest {
     private KafkaTemplate<String, String> kafkaTemplate;
     @Autowired
     private JsonMapper jsonMapper;
+    @Autowired
+    private RefundOrderUseCase refundOrder;
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Test
     void paymentModesRequiresAuthenticatedCustomerAndEchoesRequestId() throws Exception {
@@ -145,6 +152,46 @@ class MockPaymentServiceIntegrationTest {
         awaitStatus(checkout, "REFUNDED");
         assertThat(refundEvents(firstOrder)).containsExactly("SUCCEEDED");
         assertThat(refundEvents(secondOrder)).containsExactly("FAILED", "PROCESSING", "SUCCEEDED");
+    }
+
+    @Test
+    void aFailedRefundIsRetriedByItselfUntilItSucceedsOrIsGivenUp() {
+        UUID recovers = failedRefund();
+        makeRetryDue(recovers);
+        refundOrder.retryDue(SimulatedOutcome.SUCCESS);
+        refundOrder.retryDue(SimulatedOutcome.SUCCESS);
+        assertThat(refundEvents(recovers)).containsExactly("FAILED", "SUCCEEDED");
+
+        double givenUpBefore = meterRegistry.get("apirat.refunds.given.up").gauge().value();
+        UUID neverRecovers = failedRefund();
+        for (int attempts = 1; attempts <= 5; attempts++) {
+            refundOrder.retryDue(SimulatedOutcome.FAILURE);
+            assertThat(refundEvents(neverRecovers)).as("not before its time").hasSize(attempts);
+            makeRetryDue(neverRecovers);
+            refundOrder.retryDue(SimulatedOutcome.FAILURE);
+        }
+        makeRetryDue(neverRecovers);
+        refundOrder.retryDue(SimulatedOutcome.FAILURE);
+        assertThat(refundEvents(neverRecovers)).hasSize(6).containsOnly("FAILED");
+        assertThat(meterRegistry.get("apirat.refunds.given.up").gauge().value()).isEqualTo(givenUpBefore + 1);
+    }
+
+    private UUID failedRefund() {
+        UUID order = UUID.randomUUID();
+        try {
+            UUID checkout = openPayment(Instant.now().plusSeconds(900));
+            charge(checkout, "key-00001", "SUCCESS").andExpect(status().isOk());
+            orderCancelled(checkout, order, "250.50", RefundOutcome.FAILURE);
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+        await().atMost(TIMEOUT).until(() -> refundEvents(order).size() == 1);
+        return order;
+    }
+
+    private void makeRetryDue(UUID order) {
+        jdbcClient.sql("UPDATE refunds SET next_retry_at = now() WHERE order_id = :id AND next_retry_at IS NOT NULL")
+                .param("id", order).update();
     }
 
     @Test

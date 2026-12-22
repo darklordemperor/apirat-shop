@@ -19,10 +19,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Pays back one cancelled order out of its checkout's payment. The first attempt is automatic;
- * when it fails or times out, the customer can ask again.
+ * Pays back one cancelled order out of its checkout's payment. When the first attempt fails or times out, it is
+ * tried again later, and the customer can ask for it sooner.
  */
 public class RefundOrderUseCase {
+
+    private static final int RETRY_BATCH = 50;
 
     private final PaymentRepository payments;
     private final RefundRepository refunds;
@@ -55,11 +57,10 @@ public class RefundOrderUseCase {
             }
             Payment payment = payments.lockByCheckout(event.checkoutId()).orElseThrow(
                     () -> new IllegalStateException("No payment for cancelled order " + event.orderId()));
-            Refund refund = new Refund(
-                    UUID.randomUUID(), payment.id(), event.orderId(), event.refundAmount(), RefundStatus.PENDING);
+            Refund refund = Refund.owed(payment.id(), event.orderId(), event.refundAmount());
             if (refunds.insert(refund, now)) {
-                attempt(payment, refund, eventId.toString(),
-                        SimulatedOutcome.valueOf(event.simulatedRefundOutcome().name()), now);
+                SimulatedOutcome outcome = SimulatedOutcome.valueOf(event.simulatedRefundOutcome().name());
+                record(payment, refund.attempt(outcome, now), eventId.toString(), outcome, now);
             }
             return null;
         });
@@ -79,25 +80,49 @@ public class RefundOrderUseCase {
                 }
                 return refund;
             }
-            return attempt(payment, refund, idempotencyKey, outcome, Instant.now(clock));
+            Instant now = Instant.now(clock);
+            return record(payment, refund.attempt(outcome, now), idempotencyKey, outcome, now);
         });
     }
 
-    private Refund attempt(
+    /** Tries the refunds again whose time has come, each in its own transaction. Returns how many. */
+    public int retryDue(SimulatedOutcome outcome) {
+        int retried = 0;
+        for (UUID orderId : refunds.findOrdersToRetry(Instant.now(clock), RETRY_BATCH)) {
+            if (transactions.inTransaction(() -> retryIfDue(orderId, outcome))) {
+                retried++;
+            }
+        }
+        return retried;
+    }
+
+    private boolean retryIfDue(UUID orderId, SimulatedOutcome outcome) {
+        Payment payment = payments.lockByRefundedOrder(orderId).orElseThrow();
+        Refund refund = refunds.findByOrder(orderId).orElseThrow();
+        Instant now = Instant.now(clock);
+        // The customer or another instance may have been faster
+        if (refund.nextRetryAt() == null || refund.nextRetryAt().isAfter(now)) {
+            return false;
+        }
+        Refund attempted = refund.retryAutomatically(outcome, now);
+        record(payment, attempted, "automatic-" + attempted.automaticRetries(), outcome, now);
+        return true;
+    }
+
+    private Refund record(
             Payment payment,
-            Refund refund,
+            Refund attempted,
             String idempotencyKey,
             SimulatedOutcome outcome,
             Instant now
     ) {
-        Refund attempted = refund.attempt(outcome);
-        refunds.insertAttempt(refund.id(), idempotencyKey, outcome, now);
+        refunds.insertAttempt(attempted.id(), idempotencyKey, outcome, now);
         refunds.updateStatus(attempted, now);
         if (attempted.status() == RefundStatus.SUCCEEDED) {
-            payments.updateStatus(payment.refund(refund.amount()), now);
+            payments.updateStatus(payment.refund(attempted.amount()), now);
         }
-        outbox.append(RefundStatusChangedEvent.TOPIC, "order", refund.orderId().toString(), now,
-                new RefundStatusChangedEvent(refund.orderId(), refund.id(),
+        outbox.append(RefundStatusChangedEvent.TOPIC, "order", attempted.orderId().toString(), now,
+                new RefundStatusChangedEvent(attempted.orderId(), attempted.id(),
                         RefundStatusChangedEvent.Status.valueOf(attempted.status().name()), now));
         return attempted;
     }

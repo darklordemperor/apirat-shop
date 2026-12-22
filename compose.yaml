@@ -316,6 +316,23 @@ services:
     volumes:
       - ./docker/prometheus:/etc/prometheus:ro
 
+  alertmanager:
+    profiles: ["monitoring"]
+    image: prom/alertmanager:v0.28.1
+    container_name: apirat-shop-alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_HOST_PORT:-9093}:9093"
+    volumes:
+      - ./docker/prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  # The mailbox of the alerts
+  mailpit:
+    profiles: ["monitoring"]
+    image: axllent/mailpit:v1.34.1
+    container_name: apirat-shop-mailpit
+    ports:
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
+
   # Traces and logs are for development: they are gone when the containers are removed. The ports of Jaeger and Loki
   # let services that run outside of Docker send theirs too.
   jaeger:

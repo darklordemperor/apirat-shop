@@ -6,6 +6,7 @@ import com.apirat.shop.payment.domain.model.RefundStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,21 +39,43 @@ public class JdbcRefundRepository implements RefundRepository {
 
     @Override
     public Optional<Refund> findByOrder(UUID orderId) {
-        return jdbcClient.sql("SELECT id, payment_id, order_id, amount, status FROM refunds WHERE order_id = :id")
+        return jdbcClient.sql("""
+                        SELECT id, payment_id, order_id, amount, status, automatic_retries, next_retry_at
+                        FROM refunds WHERE order_id = :id
+                        """)
                 .param("id", orderId)
                 .query((rs, rowNum) -> new Refund(
                         rs.getObject("id", UUID.class),
                         rs.getObject("payment_id", UUID.class),
                         rs.getObject("order_id", UUID.class),
                         rs.getBigDecimal("amount"),
-                        RefundStatus.valueOf(rs.getString("status"))))
+                        RefundStatus.valueOf(rs.getString("status")),
+                        rs.getInt("automatic_retries"),
+                        rs.getObject("next_retry_at") == null ? null : JdbcTimestamps.instant(rs, "next_retry_at")))
                 .optional();
     }
 
     @Override
+    public List<UUID> findOrdersToRetry(Instant now, int limit) {
+        return jdbcClient.sql("""
+                        SELECT order_id FROM refunds WHERE next_retry_at <= :now ORDER BY next_retry_at LIMIT :limit
+                        """)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("limit", limit)
+                .query(UUID.class)
+                .list();
+    }
+
+    @Override
     public void updateStatus(Refund refund, Instant updatedAt) {
-        jdbcClient.sql("UPDATE refunds SET status = :status, updated_at = :now WHERE id = :id")
+        jdbcClient.sql("""
+                        UPDATE refunds SET status = :status, automatic_retries = :retries,
+                               next_retry_at = CAST(:nextRetryAt AS TIMESTAMPTZ), updated_at = :now
+                        WHERE id = :id
+                        """)
                 .param("status", refund.status().name())
+                .param("retries", refund.automaticRetries())
+                .param("nextRetryAt", refund.nextRetryAt() == null ? null : JdbcTimestamps.toUtc(refund.nextRetryAt()))
                 .param("now", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", refund.id())
                 .update();

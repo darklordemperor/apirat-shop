@@ -1,0 +1,25 @@
+# Alerts arrive as emails in Mailpit, a mailbox on this computer: http://localhost:8025. To really send them, put
+# another smtp_smarthost and address here, with the password in a file (smtp_auth_password_file), never in Git.
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@apirat.local
+  smtp_require_tls: false
+
+route:
+  receiver: admins
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: admins
+    email_configs:
+      - to: admins@apirat.local
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        html: ''
+        text: |-
+          {{ range .Alerts }}{{ .Status | toUpper }}: {{ .Annotations.summary }}
+          {{ end }}

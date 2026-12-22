@@ -37,6 +37,9 @@ spring:
 app:
   outbox:
     poll-interval-ms: 1000
+  refund:
+    # What the simulated provider answers when a refund is tried again by itself: SUCCESS, FAILURE or TIMEOUT
+    retry-outcome: ${REFUND_RETRY_OUTCOME:SUCCESS}
 
 management:
   endpoints:
