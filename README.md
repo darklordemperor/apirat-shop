@@ -13,12 +13,33 @@ docker compose up -d
 
 - **PostgreSQL 18**: `localhost:5440` (5 isolated service DBs + `keycloak_db` via `docker/postgres/init-multi-db.sh`)
 - **Kafka 3.9.2 (KRaft)**: `localhost:9094` (internal Docker network: `kafka:29092`)
-- **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`)
+- **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`). The realm is imported only into an empty database, so later changes to that file do not reach an existing volume.
 
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
-- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`)
+- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves, or the demo data is loaded
 - `admin1` / `Admin123!` (`CUSTOMER`, `ADMIN`)
+
+#### Optional: demo data
+After every service has started once (Flyway creates the tables), run:
+```powershell
+node scripts/seed-demo.mjs
+```
+It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons and 40 checkouts (50 orders) from the last two months. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
+
+| Account | What to look at |
+|---|---|
+| `customer1` | 11 orders in most states, one failed refund to retry, a filled cart |
+| `customer2`, `customer3`, `customer4` | Bronze, Silver and Gold membership |
+| `customer5`, `customer6` | Seller application: pending, rejected |
+| `customer7`, `customer8` | Orders only; blocked, cannot log in |
+| `seller1`, `seller2` | Shops in Apirat Mall |
+| `seller3`, `seller4`, `seller5`, `seller6` | Mall application: pending, none, rejected, revoked |
+| `admin1` | One seller application and one Mall application to decide |
+
+Product pictures: [scripts/product-images.md](scripts/product-images.md) lists the 48 files to create. The script connects those it finds in `frontend/public/product-images`; the frontend must be built again to serve them.
+
+Orders keep moving: after 7 days a paid order is cancelled and refunded, and a shipped one is completed. Memberships of `customer2` and `customer3` end about 18 days after seeding.
 
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
 ```powershell
@@ -29,6 +50,10 @@ Seeded Keycloak test accounts:
 ```powershell
 $env:JAVA_TOOL_OPTIONS="-Xmx512m"
 .\mvnw.cmd spring-boot:run -pl services/user-service
+.\mvnw.cmd spring-boot:run -pl services/catalog-service
+.\mvnw.cmd spring-boot:run -pl services/inventory-service
+.\mvnw.cmd spring-boot:run -pl services/order-service
+.\mvnw.cmd spring-boot:run -pl services/mock-payment-service
 .\mvnw.cmd spring-boot:run -pl services/api-gateway -Dspring-boot.run.profiles=local
 ```
 

@@ -1,0 +1,438 @@
+package com.apirat.shop.catalog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.SellerApprovedEvent;
+import com.apirat.shop.contracts.events.UserBlockedEvent;
+import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.kafka.KafkaContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(CatalogServiceTestConfiguration.class)
+class ProductCatalogIntegrationTest {
+
+    private static final String ELECTRONICS = "0193f000-0000-7000-8000-000000000001";
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JdbcClient jdbcClient;
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
+    @Autowired
+    private KafkaContainer kafka;
+    @Autowired
+    private JsonMapper jsonMapper;
+
+    private record Seller(UUID userId, String sub, UUID shopId) {
+    }
+
+    @Test
+    void sellerPublishesProductAndCustomerSeesIt() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Keyboard " + seller.shopId(), 0));
+        String slug = created.path("slug").asString();
+
+        mockMvc.perform(get("/api/v1/products/{slug}", slug))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", not(containsString("no-store"))))
+                .andExpect(jsonPath("$.optionGroups[0].name").value("Color"))
+                .andExpect(jsonPath("$.optionGroups[0].values[1]").value("White"))
+                .andExpect(jsonPath("$.variants.length()").value(2))
+                .andExpect(jsonPath("$.shop.id").value(seller.shopId().toString()))
+                .andExpect(jsonPath("$.shop.phone").doesNotExist());
+        mockMvc.perform(get("/api/v1/products/{id}", created.path("id").asString())).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString())
+                        .param("category", "electronics").param("q", "keyb").param("sort", "PRICE_ASC"))
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].minPrice").value(1990.0))
+                .andExpect(jsonPath("$.items[0].maxPrice").value(2490.0));
+        // LIKE wildcards in the search text are literal characters
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()).param("q", "%"))
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        String variantId = created.path("variants").get(0).path("id").asString();
+        assertThat(awaitRecord(VariantCreatedEvent.TOPIC, variantId)).contains(seller.sub());
+    }
+
+    @Test
+    void editKeepsVariantIdentityAndRejectsStaleVersion() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Board", 0));
+        String id = created.path("id").asString();
+        String blackId = created.path("variants").get(0).path("id").asString();
+        String whiteId = created.path("variants").get(1).path("id").asString();
+
+        // Swap the two SKUs: must not trip the unique index
+        String swapped = """
+                {"version":%d,"product":{"name":"Board v2","description":"d","categoryId":"%s",
+                 "optionGroups":[{"name":"Color","values":["Black","White"]}],
+                 "variants":[{"sku":"KB-W","price":10,"optionValues":["Black"]},
+                             {"sku":"KB-B","price":20,"optionValues":["White"]}]}}
+                """;
+        update(seller, id, swapped.formatted(0, ELECTRONICS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.variants[0].id").value(blackId))
+                .andExpect(jsonPath("$.variants[0].sku").value("KB-W"))
+                .andExpect(jsonPath("$.variants[1].id").value(whiteId));
+        update(seller, id, swapped.formatted(0, ELECTRONICS)).andExpect(status().isConflict());
+
+        // Dropping all options retires both variants and creates one default variant
+        update(seller, id, """
+                {"version":1,"product":{"name":"Board v3","description":"d","categoryId":"%s",
+                 "optionGroups":[],"variants":[{"sku":"KB-B","price":15,"optionValues":[]}]}}
+                """.formatted(ELECTRONICS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.variants.length()").value(1))
+                .andExpect(jsonPath("$.optionGroups").isEmpty());
+        assertThat(jdbcClient.sql("SELECT count(*) FROM product_variants WHERE product_id = CAST(:id AS UUID)")
+                .param("id", id).query(Long.class).single()).isEqualTo(3);
+    }
+
+    @Test
+    void listingSortsByTheCurrentLowestPriceAndPages() throws Exception {
+        Seller seller = approvedSeller();
+        String cheap = create(seller, keyboard("Cheap", 1)).path("id").asString();
+        create(seller, keyboard("Same price", 2));
+        String edited = create(seller, keyboard("Edited", 3)).path("id").asString();
+        String price = """
+                {"version":%d,"product":{"name":"Edited","description":"d","categoryId":"%s","optionGroups":[],
+                 "variants":[{"sku":"E","price":%s,"optionValues":[]}]}}
+                """;
+
+        update(seller, edited, price.formatted(0, ELECTRONICS, "5000")).andExpect(status().isOk());
+        list(seller, "PRICE_DESC", 0).andExpect(jsonPath("$.items[0].id").value(edited))
+                .andExpect(jsonPath("$.items[0].minPrice").value(5000.0))
+                .andExpect(jsonPath("$.items[0].maxPrice").value(5000.0))
+                .andExpect(jsonPath("$.items[0].variantCount").value(1));
+        list(seller, "PRICE_ASC", 2).andExpect(jsonPath("$.items[0].id").value(edited))
+                .andExpect(jsonPath("$.totalItems").value(3));
+
+        update(seller, edited, price.formatted(1, ELECTRONICS, "10.50")).andExpect(status().isOk());
+        list(seller, "PRICE_ASC", 0).andExpect(jsonPath("$.items[0].id").value(edited))
+                .andExpect(jsonPath("$.items[0].minPrice").value(10.5));
+        list(seller, "NEWEST", 2).andExpect(jsonPath("$.items[0].id").value(cheap));
+        list(seller, "NEWEST", 3).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void aSellerEditKeepsThePicture() throws Exception {
+        Seller seller = approvedSeller();
+        String id = create(seller, keyboard("Pictured", 0)).path("id").asString();
+        list(seller, "NEWEST", 0).andExpect(jsonPath("$.items[0].imageUrl").isEmpty());
+        jdbcClient.sql("UPDATE products SET image_url = '/product-images/a.webp' WHERE id = CAST(:id AS UUID)")
+                .param("id", id).update();
+
+        update(seller, id, "{\"version\":0,\"product\":%s}".formatted(keyboard("Renamed", 0))).andExpect(status().isOk());
+        list(seller, "NEWEST", 0).andExpect(jsonPath("$.items[0].name").value("Renamed"))
+                .andExpect(jsonPath("$.items[0].imageUrl").value("/product-images/a.webp"));
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.imageUrl").value("/product-images/a.webp"));
+    }
+
+    @Test
+    void searchFindsProductAndShopNames() throws Exception {
+        Seller seller = approvedSeller();
+        create(seller, keyboard("คีย์บอร์ดไร้สาย", 1));
+        create(seller, keyboard("Other", 2));
+        jdbcClient.sql("UPDATE shops SET name = 'ร้านอุปกรณ์' WHERE id = :id").param("id", seller.shopId()).update();
+
+        assertFound(seller, "บอร์ด", 1);
+        assertFound(seller, "OTHER", 1);
+        assertFound(seller, "อุปกรณ์", 2);
+        assertFound(seller, "ไม่มี", 0);
+    }
+
+    @Test
+    void internalLookupDescribesVariantsAndMarksUnsellableOnes() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Lookup", 0));
+        String variantId = created.path("variants").get(0).path("id").asString();
+
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId, UUID.randomUUID().toString()).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].optionLabel").value("Color: Black"))
+                .andExpect(jsonPath("$[0].price").value(1990.0))
+                .andExpect(jsonPath("$[0].sellerKeycloakSub").value(seller.sub()))
+                .andExpect(jsonPath("$[0].mall").value(false))
+                .andExpect(jsonPath("$[0].sellable").value(true));
+
+        blockProduct(created.path("id").asString(), true);
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].sellable").value(false));
+    }
+
+    @Test
+    void validationAndOwnershipAreEnforced() throws Exception {
+        Seller owner = approvedSeller();
+        Seller other = approvedSeller();
+        String id = create(owner, keyboard("Mine", 0)).path("id").asString();
+
+        mockMvc.perform(get("/api/v1/seller/products/{id}", id).with(asSeller(other))).andExpect(status().isNotFound());
+        update(other, id, "{\"version\":0,\"product\":" + keyboard("Stolen", 0) + "}").andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/v1/seller/products/{id}", id).with(asSeller(other)))
+                .andExpect(status().isNotFound());
+
+        // SKUs are unique per shop, not globally
+        post(owner, keyboard("Duplicate SKU", 0)).andExpect(status().isConflict());
+        post(other, keyboard("Same SKU, other shop", 0)).andExpect(status().isCreated());
+
+        post(owner, "{\"name\":\"\",\"optionGroups\":[],\"variants\":[{\"sku\":\"X\",\"price\":-1,\"optionValues\":[]}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").exists())
+                .andExpect(jsonPath("$.errors['variants[0].price']").exists());
+        post(owner, keyboard("Bad option", 9).replace("[\"Black\"]", "[\"Green\"]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid Product"));
+        post(owner, keyboard("Bad category", 8).replace(ELECTRONICS, UUID.randomUUID().toString()))
+                .andExpect(status().isBadRequest());
+
+        // A bad query parameter on a public endpoint is a 400, not a login challenge
+        mockMvc.perform(get("/api/v1/products").param("page", "abc")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void sellerUpdatesShippingFee() throws Exception {
+        Seller seller = approvedSeller();
+        mockMvc.perform(patch("/api/v1/seller/shop").with(asSeller(seller))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"shippingFee\":45.50}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/shops/{id}", seller.shopId()))
+                .andExpect(jsonPath("$.shippingFee").value(45.5));
+        mockMvc.perform(patch("/api/v1/seller/shop").with(asSeller(seller))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"shippingFee\":-1}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminBlocksUnblocksAndDeletesProduct() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Moderated", 0));
+        String id = created.path("id").asString();
+
+        mockMvc.perform(patch("/api/v1/admin/products/{id}/block", id).with(asSeller(seller))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"blocked\":true}"))
+                .andExpect(status().isForbidden());
+
+        blockProduct(id, true);
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(status().isNotFound());
+        assertPublicCount(seller, 0);
+        mockMvc.perform(get("/api/v1/seller/products").with(asSeller(seller)))
+                .andExpect(jsonPath("$.items[0].blocked").value(true));
+
+        blockProduct(id, false);
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/v1/admin/products/{id}", id).with(asAdmin())).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/v1/admin/products/{id}", id).with(asAdmin())).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/seller/products/{id}", id).with(asSeller(seller)))
+                .andExpect(status().isNotFound());
+        // Soft delete keeps the row and frees the SKUs
+        assertThat(jdbcClient.sql("SELECT count(*) FROM products WHERE id = CAST(:id AS UUID)")
+                .param("id", id).query(Long.class).single()).isEqualTo(1);
+        create(seller, keyboard("Replacement", 0));
+    }
+
+    @Test
+    void blockingSellerHidesShopAndStaleEventsAreIgnored() throws Exception {
+        Seller seller = approvedSeller();
+        String id = create(seller, keyboard("Hidden", 0)).path("id").asString();
+        Instant blockedAt = Instant.now();
+
+        publishBlock(seller, true, blockedAt);
+        await().atMost(TIMEOUT).untilAsserted(() -> assertPublicCount(seller, 0));
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/shops/{id}", seller.shopId())).andExpect(status().isNotFound());
+        post(seller, keyboard("While blocked", 5)).andExpect(status().isForbidden());
+
+        // An older unblock delivered late must not undo the block; the newer one must
+        UUID staleEvent = publishBlock(seller, false, blockedAt.minusSeconds(60));
+        await().atMost(TIMEOUT).until(() -> isProcessed(staleEvent));
+        assertPublicCount(seller, 0);
+
+        publishBlock(seller, false, blockedAt.plusSeconds(60));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertPublicCount(seller, 1));
+    }
+
+    @Test
+    void blockReceivedBeforeApprovalStillApplies() {
+        Seller seller = newSeller();
+        UUID blockEvent = publishBlock(seller, true, Instant.now());
+        await().atMost(TIMEOUT).until(() -> isProcessed(blockEvent));
+
+        publishApproval(seller, UUID.randomUUID());
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
+                jdbcClient.sql("SELECT seller_blocked FROM shops WHERE id = :id")
+                        .param("id", seller.shopId()).query(Boolean.class).optional()).contains(true));
+    }
+
+    @Test
+    void duplicateEventIsAppliedOnceAndMalformedEventGoesToDeadLetterTopic() {
+        Seller seller = newSeller();
+        UUID eventId = UUID.randomUUID();
+        publishApproval(seller, eventId);
+        publishApproval(seller, eventId);
+
+        String marker = "not-json-" + UUID.randomUUID();
+        kafkaTemplate.send(SellerApprovedEvent.TOPIC, seller.userId().toString(), marker);
+        assertThat(awaitRecord(SellerApprovedEvent.TOPIC + "-dlt", marker)).isEqualTo(marker);
+
+        // Same key, same partition: the listener moved past the poison message
+        Seller next = new Seller(seller.userId(), seller.sub(), seller.shopId());
+        UUID blockEvent = publishBlock(next, true, Instant.now());
+        await().atMost(TIMEOUT).until(() -> isProcessed(blockEvent));
+        assertThat(jdbcClient.sql("SELECT count(*) FROM shops WHERE owner_user_id = :id")
+                .param("id", seller.userId()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    private static Seller newSeller() {
+        return new Seller(UUID.randomUUID(), "sub-" + UUID.randomUUID(), UUID.randomUUID());
+    }
+
+    private Seller approvedSeller() {
+        Seller seller = newSeller();
+        publishApproval(seller, UUID.randomUUID());
+        await().atMost(TIMEOUT).untilAsserted(() ->
+                mockMvc.perform(get("/api/v1/shops/{id}", seller.shopId())).andExpect(status().isOk()));
+        return seller;
+    }
+
+    private void publishApproval(Seller seller, UUID eventId) {
+        Instant now = Instant.now();
+        send(SellerApprovedEvent.TOPIC, seller, new EventEnvelope<>(eventId, SellerApprovedEvent.TOPIC, 1, now, null,
+                new SellerApprovedEvent(seller.userId(), seller.sub(), seller.shopId(), "Shop", "Desc",
+                        "0812345678", "Bangkok", now)));
+    }
+
+    private UUID publishBlock(Seller seller, boolean blocked, Instant changedAt) {
+        UUID eventId = UUID.randomUUID();
+        send(UserBlockedEvent.TOPIC, seller, new EventEnvelope<>(eventId, UserBlockedEvent.TOPIC, 1, changedAt, null,
+                new UserBlockedEvent(seller.userId(), seller.sub(), blocked, changedAt)));
+        return eventId;
+    }
+
+    private void send(String topic, Seller seller, Object envelope) {
+        kafkaTemplate.send(topic, seller.userId().toString(), jsonMapper.writeValueAsString(envelope)).join();
+    }
+
+    private boolean isProcessed(UUID eventId) {
+        return jdbcClient.sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
+                .param("id", eventId).query(Long.class).single() == 1;
+    }
+
+    private void assertPublicCount(Seller seller, int expected) throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()))
+                .andExpect(jsonPath("$.totalItems").value(expected));
+    }
+
+    private ResultActions list(Seller seller, String sort, int page) throws Exception {
+        return mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString())
+                .param("sort", sort).param("size", "1").param("page", String.valueOf(page)));
+    }
+
+    private void assertFound(Seller seller, String text, int expected) throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()).param("q", text))
+                .andExpect(jsonPath("$.totalItems").value(expected));
+    }
+
+    private void blockProduct(String id, boolean blocked) throws Exception {
+        mockMvc.perform(patch("/api/v1/admin/products/{id}/block", id).with(asAdmin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"blocked\":%s}".formatted(blocked)))
+                .andExpect(status().isNoContent());
+    }
+
+    private JsonNode create(Seller seller, String body) throws Exception {
+        return jsonMapper.readTree(post(seller, body)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsByteArray());
+    }
+
+    private ResultActions post(Seller seller, String body) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/v1/seller/products").with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions update(Seller seller, String id, String body) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/products/{id}", id).with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private String awaitRecord(String topic, String text) {
+        Map<String, Object> config = Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        try (var consumer = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
+            consumer.subscribe(List.of(topic));
+            long deadline = System.nanoTime() + TIMEOUT.toNanos();
+            while (System.nanoTime() < deadline) {
+                for (var consumed : consumer.poll(Duration.ofMillis(500))) {
+                    if (consumed.value().contains(text)) {
+                        return consumed.value();
+                    }
+                }
+            }
+        }
+        throw new AssertionError("No record containing " + text + " on " + topic);
+    }
+
+    private static String keyboard(String name, int skuSuffix) {
+        String suffix = skuSuffix == 0 ? "" : "-" + skuSuffix;
+        return """
+                {"name":"%s","description":"Hot-swappable","categoryId":"%s",
+                 "optionGroups":[{"name":"Color","values":["Black","White"]}],
+                 "variants":[{"sku":"KB-B%s","price":1990,"optionValues":["Black"]},
+                             {"sku":"KB-W%s","price":2490.00,"optionValues":["White"]}]}
+                """.formatted(name, ELECTRONICS, suffix, suffix);
+    }
+
+    private static RequestPostProcessor asSeller(Seller seller) {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_SELLER"))
+                .jwt(builder -> builder.subject(seller.sub()));
+    }
+
+    private static RequestPostProcessor asAdmin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+}

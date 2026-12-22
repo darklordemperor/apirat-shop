@@ -1,0 +1,220 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 'rxjs';
+import {
+  BillingPeriod,
+  Checkout,
+  CheckoutPreview,
+  CheckoutRequest,
+  CouponRequest,
+  MallApplication,
+  MemberTier,
+  Order,
+  Payment,
+  PaymentOutcome,
+  ProductRequest,
+  SellerApplication,
+  SellerApplicationRequest,
+  SellerProduct,
+  Shop,
+  StockItem,
+  SubscriptionPurchase,
+} from './api.models';
+
+const PAYMENT_RETRY_MS = 1000;
+
+/**
+ * State-changing calls to the BFF. Reads use httpResource directly in the pages.
+ */
+@Injectable({ providedIn: 'root' })
+export class ShopApi {
+  private readonly http = inject(HttpClient);
+
+  applyAsSeller(request: SellerApplicationRequest): Promise<SellerApplication> {
+    return this.send(() =>
+      this.http.post<SellerApplication>('/api/v1/seller-applications', request),
+    );
+  }
+
+  approveApplication(id: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/admin/seller-applications/${id}/approve`, {}));
+  }
+
+  rejectApplication(id: string, reason: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/admin/seller-applications/${id}/reject`, { reason }),
+    );
+  }
+
+  applyToMall(statement: string): Promise<MallApplication> {
+    return this.send(() =>
+      this.http.post<MallApplication>('/api/v1/seller/shop/mall-application', { statement }),
+    );
+  }
+
+  approveMallApplication(id: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/admin/mall-applications/${id}/approve`, {}));
+  }
+
+  refuseMallApplication(
+    id: string,
+    decision: 'reject' | 'revoke',
+    reason: string,
+  ): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/admin/mall-applications/${id}/${decision}`, { reason }),
+    );
+  }
+
+  setUserBlocked(id: string, blocked: boolean): Promise<unknown> {
+    return this.send(() => this.http.patch(`/api/v1/admin/users/${id}/block`, { blocked }));
+  }
+
+  setProductBlocked(id: string, blocked: boolean): Promise<unknown> {
+    return this.send(() => this.http.patch(`/api/v1/admin/products/${id}/block`, { blocked }));
+  }
+
+  deleteProductAsAdmin(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/admin/products/${id}`));
+  }
+
+  updateShippingFee(shippingFee: number): Promise<Shop> {
+    return this.send(() => this.http.patch<Shop>('/api/v1/seller/shop', { shippingFee }));
+  }
+
+  createProduct(product: ProductRequest): Promise<SellerProduct> {
+    return this.send(() => this.http.post<SellerProduct>('/api/v1/seller/products', product));
+  }
+
+  updateProduct(id: string, version: number, product: ProductRequest): Promise<SellerProduct> {
+    return this.send(() =>
+      this.http.put<SellerProduct>(`/api/v1/seller/products/${id}`, { version, product }),
+    );
+  }
+
+  deleteProduct(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/seller/products/${id}`));
+  }
+
+  setStock(variantId: string, onHand: number, expectedOnHand: number): Promise<StockItem> {
+    return this.send(() =>
+      this.http.put<StockItem>(`/api/v1/seller/inventory/${variantId}`, { onHand, expectedOnHand }),
+    );
+  }
+
+  addToCart(variantId: string, quantity: number): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/cart/items', { variantId, quantity }));
+  }
+
+  setCartQuantity(variantId: string, quantity: number): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/cart/items/${variantId}`, { quantity }));
+  }
+
+  removeFromCart(variantId: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/cart/items/${variantId}`));
+  }
+
+  previewCheckout(
+    variantIds: readonly string[],
+    couponCodes: readonly string[],
+  ): Promise<CheckoutPreview> {
+    return this.send(() =>
+      this.http.post<CheckoutPreview>('/api/v1/checkout/preview', { variantIds, couponCodes }),
+    );
+  }
+
+  createPlatformCoupon(
+    scope: 'ALL' | 'MALL',
+    minTier: MemberTier | null,
+    terms: CouponRequest,
+  ): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/admin/coupons', { scope, minTier, terms }));
+  }
+
+  createShopCoupon(terms: CouponRequest): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/seller/coupons', terms));
+  }
+
+  setCouponActive(issuer: 'admin' | 'seller', id: string, active: boolean): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/${issuer}/coupons/${id}/active`, { active }));
+  }
+
+  /** Repeating a call with the same key returns the first checkout instead of placing another one. */
+  placeCheckout(request: CheckoutRequest, idempotencyKey: string): Promise<Checkout> {
+    return this.send(() =>
+      this.http.post<Checkout>('/api/v1/checkout', request, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+    );
+  }
+
+  /** Replaces an earlier purchase that is still unpaid. Pay it with {@link pay}. */
+  startSubscriptionPurchase(
+    tier: MemberTier,
+    period: BillingPeriod,
+  ): Promise<SubscriptionPurchase> {
+    return this.send(() =>
+      this.http.post<SubscriptionPurchase>('/api/v1/subscriptions/purchases', { tier, period }),
+    );
+  }
+
+  /**
+   * Pays a checkout or a subscription purchase.
+   *
+   * The payment is opened by an event just after the checkout asks for it, so a quick customer can be
+   * faster (404). Waits for it, with the same key so nothing is ever charged twice.
+   */
+  pay(checkoutId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<Payment> {
+    return this.send(() =>
+      this.http
+        .post<Payment>(
+          `/api/v1/payments/${checkoutId}/charge`,
+          { outcome },
+          { headers: { 'Idempotency-Key': idempotencyKey } },
+        )
+        .pipe(
+          retry({
+            count: 5,
+            delay: (error: unknown) =>
+              error instanceof HttpErrorResponse && error.status === 404
+                ? timer(PAYMENT_RETRY_MS)
+                : throwError(() => error),
+          }),
+        ),
+    );
+  }
+
+  /** Only before payment; a paid order is cancelled with {@link cancelOrder}. */
+  cancelCheckout(checkoutId: string): Promise<Checkout> {
+    return this.send(() => this.http.post<Checkout>(`/api/v1/checkout/${checkoutId}/cancel`, {}));
+  }
+
+  cancelOrder(orderId: string, simulatedRefundOutcome: PaymentOutcome): Promise<Order> {
+    return this.send(() =>
+      this.http.post<Order>(`/api/v1/orders/${orderId}/cancel`, { simulatedRefundOutcome }),
+    );
+  }
+
+  confirmReceived(orderId: string): Promise<Order> {
+    return this.send(() => this.http.post<Order>(`/api/v1/orders/${orderId}/complete`, {}));
+  }
+
+  retryRefund(orderId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(
+        `/api/v1/payments/refunds/${orderId}/retry`,
+        { outcome },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      ),
+    );
+  }
+
+  shipOrder(orderId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, {}));
+  }
+
+  /** The gateway only issues the XSRF-TOKEN cookie on request, so ask for it before every write. */
+  private send<T>(request: () => Observable<T>): Promise<T> {
+    return firstValueFrom(this.http.get('/api/v1/auth/csrf').pipe(switchMap(request)));
+  }
+}

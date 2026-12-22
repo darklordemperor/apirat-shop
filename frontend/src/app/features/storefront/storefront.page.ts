@@ -1,18 +1,18 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Category, Page, ProductCard } from '../../core/api/api.models';
+import { formatPriceRange } from '../../shared/format-price';
+import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
-interface PreviewProduct {
-  readonly slug: string;
-  readonly name: string;
-  readonly shopName: string;
-  readonly priceDisplay: string;
-  readonly variantHint: string;
-}
+const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-storefront-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [MallBadgeComponent, ProductImageComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
@@ -20,101 +20,188 @@ interface PreviewProduct {
       <div
         class="rounded-2xl bg-linear-to-r from-brand-violet to-brand-pink p-6 text-white shadow-sm md:p-8"
       >
-        <div class="max-w-2xl space-y-3">
-          <span
-            class="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide uppercase"
-          >
-            Multi-Vendor Marketplace
-          </span>
-          <h1 class="text-2xl font-bold tracking-tight md:text-3xl">
-            Apirat Shop — ช้อปหลายร้านในตะกร้าเดียว จ่ายครั้งเดียวด้วยระบบจำลอง
-          </h1>
-          <p class="text-sm text-white/90 md:text-base">
-            Phase 1 SSR Storefront Shell พร้อมเชื่อมต่อ Catalog, Multi-shop Cart และ Checkout Saga ในเฟสถัดไป
-          </p>
-        </div>
+        <h1 class="text-2xl font-bold tracking-tight md:text-3xl">
+          ช้อปหลายร้านในที่เดียวกับ Apirat Shop
+        </h1>
+        <p class="mt-2 text-sm text-white/90 md:text-base">เลือกสินค้าจากร้านค้าที่ผ่านการอนุมัติแล้วทุกร้าน</p>
       </div>
 
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-ink-primary">สินค้าแนะนำ (SSR Public Grid)</h2>
-          <p class="text-xs text-ink-muted">Responsive 2 / 3 / 5 columns ตามสเปก Mobile-first</p>
-        </div>
-      </div>
-
-      <!-- Mobile-first product grid: 2 cols mobile, 3 cols tablet, 5 cols desktop -->
-      <div
-        data-testid="product-grid"
-        class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5"
+      <form
+        role="search"
+        class="flex flex-wrap gap-2"
+        (submit)="$event.preventDefault(); navigate({ q: search.value || null })"
       >
-        @for (item of previewProducts(); track item.slug) {
-          <article
-            class="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-2xs transition-shadow hover:shadow-sm"
-          >
-            <div class="space-y-2.5">
-              <div
-                class="flex aspect-square items-center justify-center rounded-xl bg-surface-canvas text-xs font-medium text-ink-muted"
-              >
-                {{ item.shopName }}
-              </div>
-              <div class="space-y-1">
-                <a
-                  [routerLink]="['/products', item.slug]"
-                  class="line-clamp-2 text-sm font-semibold text-ink-primary hover:underline"
-                >
-                  {{ item.name }}
-                </a>
-                <p class="text-xs text-ink-muted">{{ item.variantHint }}</p>
-              </div>
-            </div>
+        <input
+          #search
+          type="search"
+          name="q"
+          aria-label="ค้นหาสินค้าหรือร้านค้า"
+          placeholder="ค้นหาสินค้าหรือร้านค้า"
+          class="field-input min-w-0 flex-1"
+          [value]="query().get('q') ?? ''"
+        />
+        <app-shop-button type="submit">ค้นหา</app-shop-button>
+        <select
+          aria-label="เรียงลำดับ"
+          class="field-input sm:w-auto"
+          (change)="navigate({ sort: sort.value })"
+          #sort
+        >
+          @for (option of sortOptions; track option.value) {
+            <option [value]="option.value" [selected]="option.value === query().get('sort')">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </form>
 
-            <div class="mt-3 flex items-center justify-between gap-2 pt-2">
-              <span class="text-sm font-bold text-brand-violet">฿{{ item.priceDisplay }}</span>
-              <!-- Permitted gradient element #3: Primary Button -->
-              <app-shop-button variant="primary">ดูสินค้า</app-shop-button>
-            </div>
-          </article>
+      <nav aria-label="หมวดหมู่สินค้า" class="flex gap-2 overflow-x-auto pb-1 text-sm">
+        <button type="button" [class]="chipClass(null)" (click)="navigate({ category: null })">
+          ทั้งหมด
+        </button>
+        @if (categories.hasValue()) {
+          @for (category of categories.value(); track category.id) {
+            <button
+              type="button"
+              [class]="chipClass(category.slug)"
+              (click)="navigate({ category: category.slug })"
+            >
+              {{ category.name }}
+            </button>
+          }
         }
-      </div>
+      </nav>
+
+      @if (products.error()) {
+        <div class="panel text-center text-sm text-ink-muted" role="alert">
+          <p>โหลดสินค้าไม่สำเร็จ</p>
+          <div class="mt-3">
+            <app-shop-button variant="secondary" (pressed)="products.reload()">
+              ลองใหม่
+            </app-shop-button>
+          </div>
+        </div>
+      } @else if (products.hasValue()) {
+        <p class="text-xs text-ink-muted">พบ {{ products.value().totalItems }} รายการ</p>
+        <!-- Mobile-first product grid: 2 cols mobile, 3 cols tablet, 5 cols desktop -->
+        <div
+          data-testid="product-grid"
+          class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5"
+        >
+          @for (item of products.value().items; track item.id) {
+            <article
+              class="relative flex flex-col rounded-2xl border border-border-subtle bg-surface-card p-3.5 transition-shadow hover:shadow-sm"
+            >
+              <app-product-image
+                class="text-3xl"
+                [name]="item.name"
+                [url]="item.imageUrl"
+                [lazy]="true"
+              />
+              <a
+                [routerLink]="['/products', item.slug]"
+                class="mt-2.5 line-clamp-2 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
+              >
+                {{ item.name }}
+              </a>
+              <p class="mt-1 truncate text-xs text-ink-muted">
+                @if (item.mall) {
+                  <app-mall-badge />
+                }
+                {{ item.shopName }}
+                @if (item.variantCount > 1) {
+                  · {{ item.variantCount }} ตัวเลือก
+                }
+              </p>
+              <p class="mt-auto pt-2 text-sm font-bold text-brand-violet">
+                {{ priceRange(item) }}
+              </p>
+            </article>
+          } @empty {
+            <p class="panel col-span-full text-center text-sm text-ink-muted">
+              ไม่พบสินค้าที่ตรงกับเงื่อนไข
+            </p>
+          }
+        </div>
+
+        @if (products.value().totalPages > 1) {
+          <nav aria-label="หน้าสินค้า" class="flex items-center justify-center gap-3 text-sm">
+            <app-shop-button
+              variant="secondary"
+              [disabled]="page() === 0"
+              (pressed)="goToPage(page() - 1)"
+            >
+              ก่อนหน้า
+            </app-shop-button>
+            <span>{{ page() + 1 }} / {{ products.value().totalPages }}</span>
+            <app-shop-button
+              variant="secondary"
+              [disabled]="page() + 1 >= products.value().totalPages"
+              (pressed)="goToPage(page() + 1)"
+            >
+              ถัดไป
+            </app-shop-button>
+          </nav>
+        }
+      } @else {
+        <p class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+      }
     </section>
   `,
 })
 export class StorefrontPageComponent {
-  readonly previewProducts = signal<readonly PreviewProduct[]>([
-    {
-      slug: 'wireless-mechanical-keyboard',
-      name: 'Wireless Mechanical Keyboard 75%',
-      shopName: 'Nicha Tech Gear',
-      priceDisplay: '2,490.00',
-      variantHint: '3 switches • 2 colors',
-    },
-    {
-      slug: 'specialty-drip-coffee-set',
-      name: 'Chiang Mai Single Origin Drip Set',
-      shopName: 'Doi Brew Roastery',
-      priceDisplay: '390.00',
-      variantHint: 'Light / Medium roast',
-    },
-    {
-      slug: 'ergonomic-desk-mat-xl',
-      name: 'Minimalist Felt & Leather Desk Mat',
-      shopName: 'Workspace Studio',
-      priceDisplay: '650.00',
-      variantHint: '2 sizes • 4 colors',
-    },
-    {
-      slug: 'usb-c-gan-charger-100w',
-      name: '100W GaN Fast Charger 4-Port',
-      shopName: 'Nicha Tech Gear',
-      priceDisplay: '1,290.00',
-      variantHint: 'Default variant',
-    },
-    {
-      slug: 'linen-oversized-shirt',
-      name: 'Breathable Linen Oversized Shirt',
-      shopName: 'Bangkok Loom',
-      priceDisplay: '790.00',
-      variantHint: 'S / M / L / XL',
-    },
-  ]);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly sortOptions = [
+    { value: 'NEWEST', label: 'มาใหม่' },
+    { value: 'PRICE_ASC', label: 'ราคาต่ำ → สูง' },
+    { value: 'PRICE_DESC', label: 'ราคาสูง → ต่ำ' },
+  ] as const;
+
+  // Filters live in the URL so results can be shared, bookmarked and rendered on the server
+  readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  readonly page = computed(() => Math.max(0, Math.trunc(Number(this.query().get('page')) || 0)));
+
+  readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
+  readonly products = httpResource<Page<ProductCard>>(() => {
+    const params: Record<string, string | number> = { page: this.page(), size: PAGE_SIZE };
+    for (const key of ['q', 'category'] as const) {
+      const value = this.query().get(key);
+      if (value) {
+        params[key] = value;
+      }
+    }
+    const sort = this.query().get('sort');
+    if (this.sortOptions.some((option) => option.value === sort)) {
+      params['sort'] = sort!;
+    }
+    return { url: '/api/v1/products', params };
+  });
+
+  priceRange(item: ProductCard): string {
+    return formatPriceRange(item.minPrice, item.maxPrice);
+  }
+
+  chipClass(slug: string | null): string {
+    const base = 'shrink-0 rounded-full border px-3 py-1.5 font-medium ';
+    return this.query().get('category') === slug
+      ? base + 'border-brand-violet text-brand-violet'
+      : base + 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
+  }
+
+  /** Changing a filter always returns to the first page. */
+  navigate(queryParams: Record<string, string | number | null>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: null, ...queryParams },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  goToPage(page: number): void {
+    this.navigate({ page: page === 0 ? null : page });
+  }
 }

@@ -1,0 +1,141 @@
+package com.apirat.shop.catalog.presentation;
+
+import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.domain.model.OptionGroup;
+import com.apirat.shop.catalog.domain.model.ProductDraft;
+import com.apirat.shop.catalog.domain.model.ProductDraft.VariantDraft;
+import com.apirat.shop.catalog.presentation.CatalogResponses.ManagedProductResponse;
+import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
+import com.apirat.shop.catalog.presentation.CatalogResponses.SellerProductResponse;
+import com.apirat.shop.catalog.presentation.CatalogResponses.ShopResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/seller")
+@PreAuthorize("hasRole('SELLER')")
+public class SellerCatalogController {
+
+    private final ManageSellerCatalogUseCase sellerCatalog;
+
+    public SellerCatalogController(ManageSellerCatalogUseCase sellerCatalog) {
+        this.sellerCatalog = sellerCatalog;
+    }
+
+    @GetMapping("/shop")
+    public ShopResponse getShop(@AuthenticationPrincipal Jwt jwt) {
+        return ShopResponse.from(sellerCatalog.getShop(jwt.getSubject()));
+    }
+
+    @PatchMapping("/shop")
+    public ShopResponse updateShop(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateShopRequest request) {
+        return ShopResponse.from(sellerCatalog.updateShippingFee(jwt.getSubject(), request.shippingFee()));
+    }
+
+    @GetMapping("/products")
+    public PageResponse<ManagedProductResponse> listProducts(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return PageResponse.from(
+                sellerCatalog.listProducts(jwt.getSubject(), q, page, size), ManagedProductResponse::from);
+    }
+
+    @GetMapping("/products/{id}")
+    public SellerProductResponse getProduct(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return SellerProductResponse.from(sellerCatalog.getProduct(jwt.getSubject(), id));
+    }
+
+    @PostMapping("/products")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SellerProductResponse createProduct(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ProductRequest request
+    ) {
+        return SellerProductResponse.from(sellerCatalog.createProduct(jwt.getSubject(), request.toDraft()));
+    }
+
+    @PutMapping("/products/{id}")
+    public SellerProductResponse updateProduct(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateProductRequest request
+    ) {
+        return SellerProductResponse.from(sellerCatalog.updateProduct(
+                jwt.getSubject(), id, request.version(), request.product().toDraft()));
+    }
+
+    @DeleteMapping("/products/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteProduct(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        sellerCatalog.deleteProduct(jwt.getSubject(), id);
+    }
+
+    public record UpdateShopRequest(
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal shippingFee
+    ) {
+    }
+
+    /** {@code version} is the value last read by the client; a stale version is rejected with 409. */
+    public record UpdateProductRequest(@NotNull Long version, @NotNull @Valid ProductRequest product) {
+    }
+
+    public record ProductRequest(
+            @NotBlank @Size(max = 150) String name,
+            @NotBlank @Size(max = 5000) String description,
+            @NotNull UUID categoryId,
+            @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS) List<@NotNull @Valid OptionGroupRequest> optionGroups,
+            @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants
+    ) {
+        ProductDraft toDraft() {
+            return new ProductDraft(
+                    name,
+                    description,
+                    categoryId,
+                    optionGroups.stream().map(group -> new OptionGroup(group.name(), group.values())).toList(),
+                    variants.stream()
+                            .map(variant -> new VariantDraft(variant.sku(), variant.price(), variant.optionValues()))
+                            .toList());
+        }
+    }
+
+    public record OptionGroupRequest(
+            @NotBlank @Size(max = 50) String name,
+            @NotEmpty @Size(max = ProductDraft.MAX_VALUES_PER_GROUP) List<@NotBlank @Size(max = 50) String> values
+    ) {
+    }
+
+    /** {@code optionValues}: one value per option group in the same order; empty without option groups. */
+    public record VariantRequest(
+            @NotBlank @Size(max = 64) String sku,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal price,
+            @NotNull List<@NotBlank String> optionValues
+    ) {
+    }
+}

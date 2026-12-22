@@ -1,0 +1,58 @@
+package com.apirat.shop.order.presentation;
+
+import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/orders")
+@PreAuthorize("hasRole('CUSTOMER')")
+public class OrderController {
+
+    private final OrderLifecycleUseCase orders;
+
+    public OrderController(OrderLifecycleUseCase orders) {
+        this.orders = orders;
+    }
+
+    @GetMapping
+    public OrderPageResponse<OrderResponse> listOrders(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return OrderPageResponse.from(orders.listForCustomer(jwt.getSubject(), page, size), OrderResponse::from);
+    }
+
+    @PostMapping("/{id}/complete")
+    public OrderResponse confirmReceived(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return OrderResponse.from(orders.confirmReceived(jwt.getSubject(), id));
+    }
+
+    /** The refund follows asynchronously, see {@code refundStatus}. */
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestBody(required = false) CancelRequest request
+    ) {
+        RefundOutcome outcome = request == null || request.simulatedRefundOutcome() == null
+                ? RefundOutcome.SUCCESS
+                : request.simulatedRefundOutcome();
+        return OrderResponse.from(orders.cancel(jwt.getSubject(), id, outcome));
+    }
+
+    /** Optional: which provider result to simulate. SUCCESS when left out. */
+    public record CancelRequest(RefundOutcome simulatedRefundOutcome) {
+    }
+}

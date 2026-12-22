@@ -56,10 +56,21 @@ export class AuthStore {
       );
       this.sessionState.set(response);
       this.initializedState.set(true);
+      if (response.authenticated) {
+        this.provisionProfile();
+      }
       return response;
     } finally {
       this.loadingState.set(false);
     }
+  }
+
+  /** user-service creates the account row on first contact; without this, admins cannot see the user. */
+  private provisionProfile(): void {
+    this.http
+      .get('/api/v1/users/me')
+      .pipe(catchError(() => of(null)))
+      .subscribe();
   }
 
   setSessionForTest(session: AuthSessionResponse): void {

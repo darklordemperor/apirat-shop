@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 1 completed by **Antigravity**)
+Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -16,12 +16,12 @@ Last updated: `2026-12-22` (Phase 1 completed by **Antigravity**)
 | Phase | Scope | Status | Owner / Notes |
 |---:|---|---|---|
 | **1** | Skeleton, Docker Compose, API Gateway (BFF), Keycloak, Roles, CI | **DONE** | Completed & verified `2026-12-22` |
-| **2** | Seller application, admin seller approval, catalog with option groups & variants | **NEXT (TODO)** | Ready to start on top of `user-service`, `catalog-service`, `frontend` |
-| **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **TODO** | `outbox_events` & `processed_events` baseline tables already migrated |
-| **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **TODO** | Use conditional status SQL updates + `Idempotency-Key` |
-| **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **TODO** | Include `scope` column from start; concurrent usage limit safety |
-| **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **TODO** | Configurable prices & quotas |
-| **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **TODO** | Schema `scope` already planned in Phase 5 |
+| **2** | Seller application, admin seller approval, catalog with option groups & variants | **DONE** | Completed & verified `2026-12-22` |
+| **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **DONE** | Completed & verified `2026-12-22` |
+| **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **DONE** | Completed & verified `2026-12-22` |
+| **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **DONE** | Completed & verified `2026-12-22` |
+| **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **DONE** | Completed & verified `2026-12-22` |
+| **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **DONE** | Completed & verified `2026-12-22` |
 
 ---
 
@@ -86,17 +86,208 @@ Last updated: `2026-12-22` (Phase 1 completed by **Antigravity**)
 
 ---
 
-## Next Steps for Phase 2 Agent (Seller Application & Catalog with Variants)
+## Phase 2 Deliverables Completed
 
-1. **`user-service`**:
-   - Add `V2__seller_applications.sql` (`seller_applications` table: `id`, `user_id`, `shop_name`, `description`, `phone`, `pickup_address`, `status` [`PENDING`, `APPROVED`, `REJECTED`], `reviewed_by`, `reviewed_at`, `created_at`).
-   - Endpoints: `POST /api/v1/seller-applications` (`CUSTOMER`), `GET /api/v1/seller-applications/me`, `GET /api/v1/admin/seller-applications` (`ADMIN`), `POST /api/v1/admin/seller-applications/{id}/approve` & `/reject` (`ADMIN`), and `PATCH /api/v1/admin/users/{id}/block` (`ADMIN`, non-admin targets only).
-   - On approval: assign `SELLER` role in Keycloak Admin API (keep `CUSTOMER` role!) and write `SellerApprovedEvent` (`user.seller-approved.v1`) into `outbox_events` + outbox publisher.
-   - On user block: disable user in Keycloak + write `UserBlockedEvent` (`user.blocked.v1`) into `outbox_events`.
-2. **`catalog-service`**:
-   - Add `V2__catalog_schema.sql`: `shops` (replicated from `SellerApprovedEvent` with flat `shipping_fee NUMERIC(19,2)`, `is_mall BOOLEAN DEFAULT FALSE`, `seller_blocked BOOLEAN DEFAULT FALSE`), `categories`, `products` (soft-delete/block flags), `product_option_groups`, `product_option_values`, `product_variants` (`price NUMERIC(19,2)`, SKU, default-variant rule when product has no options).
-   - Consume `user.seller-approved.v1` and `user.blocked.v1` idempotently using `processed_events` + dead-letter topic.
-   - Emit `catalog.variant-created.v1` to `outbox_events` (for `inventory-service` in Phase 3).
-   - Public SSR-friendly read endpoints (`GET /api/v1/categories`, `GET /api/v1/products`, `GET /api/v1/products/{idOrSlug}`, `GET /api/v1/shops/{id}` — hiding blocked products and products of blocked sellers), Seller CRUD (`/api/v1/seller/products/**` enforcing shop ownership), and Admin product block/soft-delete (`/api/v1/admin/products/**`).
-3. **`frontend`**:
-   - Customer "Apply to Become a Seller" form, Admin seller approval & user/product moderation screens, Seller product + option group + variant editor, and real SSR catalog listing & product detail integration.
+- **`user-service`**: `V2__seller_applications.sql`; apply / view own application / admin list, approve, reject (`/api/v1/seller-applications`, `/api/v1/admin/seller-applications`), `PATCH /api/v1/admin/users/{id}/block`. Approval grants the Keycloak `SELLER` role (keeps `CUSTOMER`) through the `apirat-user-admin` service account; if Keycloak fails the request returns `503` and nothing is stored. Outbox publisher for `user.seller-approved.v1` and `user.blocked.v1`.
+- **`catalog-service`**: `V2__catalog_schema.sql` (6 seeded categories); idempotent consumers with `-dlt` topics; public listing (search, category, sort, paging), product and shop reads; seller shop (`GET|PATCH /api/v1/seller/shop`) and product CRUD with `version` optimistic locking; admin block / soft delete; emits `catalog.variant-created.v1` (`VariantCreatedEvent` in `shared-contracts`). The Phase 1 stub `CatalogBoundaryController` was removed.
+- **`frontend`**: `/sell` (apply, status, rejection reason, reapply), `/seller` (shop fee, products), `/seller/products/new|:id` (option groups + variant matrix), `/admin/seller-applications|users|products`, SSR listing and product detail with real `404`. `server.ts` proxies `/api`, `/oauth2`, `/login` to the gateway (`API_GATEWAY_INTERNAL_URL`), as `proxy.conf.json` does in development.
+- **Infra**: gateway routes `/api/v1/seller/shop/**` to catalog; Keycloak has a fixed public issuer (`KC_HOSTNAME`) and accepts the `http://localhost:4200` login redirect; `NG_ALLOWED_HOSTS=localhost` for the frontend container (Angular SSR rejects unlisted hosts).
+
+### Behaviour the next phases rely on
+- `shops.id` equals the approved seller application id. A product without options has exactly one variant with empty `optionValues`.
+- Variants are retired (`active = false`), never deleted, so stock and order rows can keep referring to them.
+- Limits: 3 option groups, 20 values per group, 100 variants per product. A new shop's shipping fee is `0` until the seller changes it.
+- The `SELLER` role arrives with the next login, so an approved seller must log out and in once.
+- `seller1` is seeded with the `SELLER` role but has no shop until they apply and are approved.
+- There are no product images; the spec does not define them. Pages show the product's initial.
+- Public catalog `GET`s are sent without credentials on purpose: Angular does not reuse credentialed SSR responses in the browser.
+- Keycloak imports the realm only into an empty database. A volume created before Phase 2 needs a realm re-import (or the same changes made by hand) before seller approval works.
+
+### Phase 2 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `49/49` tests.
+- **Frontend**: Vitest `14/14` tests; SSR production build succeeds.
+- **Live flow**: `28/28` browser checks through the production SSR server on `:4200` with the real gateway, user and catalog services, PostgreSQL, Kafka and a cleanly imported Keycloak: login, apply, reject, reapply, approve, seller login, create/edit product, SSR pages, block/unblock product and user. SSR and the login redirect were also checked under `ng serve`.
+- **Not run**: `docker compose --profile app` (container images) and `npm run e2e` (the pinned Playwright browser is not installed on this machine; the spec needs the gateway and catalog running and is not part of CI).
+
+---
+
+## Phase 3 Deliverables Completed
+
+- **Saga** (choreographed over Kafka, all events through the outbox, order-service owns the state):
+  1. `POST /api/v1/checkout` stores one checkout and one order per shop in `PENDING_STOCK`.
+  2. `inventory-service` reserves every line or none and answers with `inventory.reservation-decided.v1`.
+  3. Reserved: `PENDING_PAYMENT` with a 15 minute deadline, bought lines leave the cart. Not reserved: `CANCELLED` / `OUT_OF_STOCK`.
+  4. `mock-payment-service` opens a payment for the server-side amount and answers a charge with `payment.decided.v1`.
+  5. Succeeded: `PAID`, stock is committed. Failed: `CANCELLED` / `PAYMENT_FAILED`, stock is released and the cart is restored.
+  - Every state change is published as `order.checkout-status-changed.v1`, keyed by checkout id so consumers see the steps in order.
+- **`order-service`**: `V2__cart_and_checkout.sql`; cart (`/api/v1/cart`, `/api/v1/cart/items/**`), checkout (`POST /api/v1/checkout`, `GET /api/v1/checkout/{id}`), customer order list (`GET /api/v1/orders`), `PaymentExpiryJob`. Reads catalog and stock over REST with 1 s connect / 2 s read timeouts, relaying the user's token and `X-Request-Id`; answers `503` when they are down.
+- **`inventory-service`**: `V2__inventory_schema.sql`; zero-stock row per variant from `catalog.variant-created.v1`; public `GET /api/v1/inventory/availability?variantIds=`; seller `GET /api/v1/seller/inventory?productId=` and `PUT /api/v1/seller/inventory/{variantId}` (`onHand`, `expectedOnHand`; a stale expected value returns `409`).
+- **`mock-payment-service`**: `V2__payment_schema.sql`; `GET /api/v1/payments/{checkoutId}`, `POST /api/v1/payments/{checkoutId}/charge` with `SUCCESS` / `FAILURE` / `TIMEOUT` and `Idempotency-Key`.
+- **`catalog-service`**: `GET /internal/v1/variants?ids=` (needs a token; `/internal/**` stays blocked at the gateway).
+- **`frontend`**: add to cart with live stock on the product page, `/cart`, `/checkout/:id` (polls the saga, simulated payment buttons), `/orders`, `/seller/products/:id/stock`.
+
+### Behaviour the next phases rely on
+- `checkouts` holds the payment; `orders` is the per-shop part and already stores `seller_keycloak_sub` for the seller order list. Checkout transitions move all orders of a checkout together; after payment each order moves on its own (Phase 4).
+- `expectedTotal` in the checkout request is what the customer saw. A different server total returns `409`; it is never used as the price. Phase 5 discounts must be included in it.
+- `TIMEOUT` emits nothing, leaves the payment `PROCESSING` and can be retried with a new key. `FAILURE` is final for that checkout.
+- The 15 minute payment expiry was planned for Phase 4 but is **already implemented**, because a timed-out payment would otherwise hold stock forever (`app.checkout.payment-window`).
+- When a checkout is cancelled after its charge succeeded, `mock-payment-service` marks the payment `REFUNDED` in full.
+- Stock for `PAID` orders has left `on_hand`. Cancelling a paid order adds it back (Phase 4).
+- The checkout asks for recipient name, phone and address. The specification does not mention them; they are stored on `checkouts`.
+- Limits: 50 different items per cart, quantity 1–99.
+
+### Phase 3 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `67/67` tests, including 20 concurrent checkouts for 5 units (no oversell, no deadlock) and duplicate events.
+- **Frontend**: Vitest `16/16` tests; SSR production build succeeds.
+- **Live flow**: `28/28` browser checks through the production SSR server with all six services, PostgreSQL, Kafka and Keycloak: product creation, stock page, two-shop cart, success, timeout then retry, failure, expiry, stock taken before checkout, price change. One shop was created through the UI, the second was inserted with SQL; expiry was triggered by moving the deadline in the database.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Phase 4 Deliverables Completed
+
+- **`order-service`**: `V3__order_lifecycle.sql`; `OrderLifecycleUseCase` with per-order conditional updates.
+  - Customer: `POST /api/v1/orders/{id}/cancel` (only `PAID`), `POST /api/v1/orders/{id}/complete` (only `SHIPPED`), `POST /api/v1/checkout/{id}/cancel` (only before payment; cancels everything and restores the cart).
+  - Seller: `GET /api/v1/seller/orders?status=`, `POST /api/v1/seller/orders/{id}/ship`.
+  - `OrderTimeoutJob`: `PAID` for 7 days is cancelled and refunded (`NOT_SHIPPED`), `SHIPPED` for 7 days becomes `COMPLETED` (`app.order.ship-within`, `app.order.complete-after`).
+- **Refund** (over Kafka): `order.order-cancelled.v1` makes `mock-payment-service` refund the order total (items + shipping fee) and `inventory-service` put the units back on sale; `payment.refund-status-changed.v1` brings the result back to `orders.refund_status`.
+- **`mock-payment-service`**: `V3__order_refunds.sql`; one refund per order, `PARTIALLY_REFUNDED` / `REFUNDED`, `POST /api/v1/payments/refunds/{orderId}/retry` with `Idempotency-Key`.
+- **`frontend`**: cancel, confirm and refund retry on `/orders`, cancel on `/checkout/:id`, `/seller/orders`.
+- **Fixed from Phase 3**: paying within about a second of the reservation could answer "Payment not found", because the payment is opened by an event. `ShopApi.pay` now waits and repeats with the same key.
+
+### Behaviour the next phases rely on
+- `checkouts.status` stays `PAID` after payment; from then on only `orders.status` changes. "Every order in the checkout is cancelled" (Phase 5 coupon return) must be computed from `orders`.
+- `orders.total` is what gets refunded. Phase 5 must store the discounted total per order, or refunds will exceed the payment (the database refuses that).
+- Repeating ship / complete / cancel returns the order unchanged, so these endpoints take no `Idempotency-Key`. The first refund attempt uses the event id as its key.
+- The cancel request may carry `simulatedRefundOutcome` (`SUCCESS` by default). A failed or unanswered refund stays owed until the customer retries; nothing retries it automatically.
+- Sellers see only orders that were paid, and the customer's address only while an order is `PAID` or `SHIPPED`.
+
+### Phase 4 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `74/74` tests, including ship and cancel racing on the same order.
+- **Frontend**: Vitest `18/18` tests; SSR production build succeeds.
+- **Live flow**: `19/19` browser checks through the production SSR server with all six services. Shops, products and stock were inserted with SQL; the 7 day timeouts were triggered by moving timestamps in the database, with the job polling every 3 seconds instead of 60.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Phase 5 Deliverables Completed
+
+- **`order-service`**: `V4__coupons.sql` (`coupons`, `checkout_coupons`, discount columns on `checkouts` and `orders`). Rules live in the domain: `Coupon` (eligibility, discount, allocation), `CouponSelection` (one per type, one issuer, fallback), `Quote` (price per shop).
+  - Customer: `GET /api/v1/coupons?shopIds=`, `POST /api/v1/checkout/preview`, optional `couponCodes` on `POST /api/v1/checkout`.
+  - Admin: `GET|POST /api/v1/admin/coupons`, `PUT /api/v1/admin/coupons/{id}/active`. Seller: the same under `/api/v1/seller/coupons`.
+- **`catalog-service`**: the internal variant lookup also returns `mall`. `order-service` finds a seller's shop with the existing `GET /api/v1/seller/shop`.
+- **`mock-payment-service`**: `V4__free_orders.sql`; a refund of 0 is accepted, because a coupon can make an order free.
+- **`frontend`**: coupons in the cart (pick, type a code, reason for removal, replacement), discount on order cards, `/seller/coupons`, `/admin/coupons`.
+
+### Behaviour the next phases rely on
+- Only the preview replaces a coupon. Placing a checkout with a coupon that no longer applies answers `409`, so nothing changes behind the customer's back.
+- A removed `SHOP` coupon is replaced only by a `PLATFORM` coupon of the same `type`, and not while another `SHOP` coupon is still used (same-issuer rule).
+- `min_spend` counts goods only, without shipping, and for `MALL` coupons only the goods of Mall shops.
+- Coupon terms cannot be edited, only stopped and resumed. A stopped coupon does not affect checkouts already placed.
+- `usage_limit` is for all customers together; there is no limit per customer.
+- Uses are taken when the checkout is placed and returned when every order is cancelled, also before payment, unless the coupon has expired.
+- `min_tier` works in the API and the domain, but `CheckoutUseCase` passes `NO_MEMBERSHIP`, so nobody can use such a coupon before Phase 6. The admin page does not offer the field yet.
+- `MALL` coupons already work from `shops.is_mall`; nothing sets that column before Phase 7.
+
+### Phase 5 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `89/89` tests, including 20 concurrent checkouts for 5 uses and the last two orders cancelled at the same moment.
+- **Frontend**: Vitest `22/22` tests; SSR production build succeeds.
+- **Live flow**: `20/20` browser checks through the production SSR server with all six services. Coupons were created in the UI; shops (one marked as Mall), products and stock were inserted with SQL.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Phase 6 Deliverables Completed
+
+- **`user-service`** owns subscriptions (as HANDOFF says): `V3__subscriptions.sql` (`subscription_terms`, `subscription_purchases`), first Kafka consumer of this service (`payment.decided.v1`, with `-dlt`). Rules live in the domain: `Subscription` (what can be bought), `SubscriptionTerm` (calendar months, prorated price, quota month).
+  - `GET /api/v1/subscriptions/me` (term, next term, pending purchase, plans, offers), `POST /api/v1/subscriptions/purchases`, internal `GET /internal/v1/memberships/me`.
+  - Prices, quotas, payment window and time zone: `app.subscription.*` in `application.yml`.
+- **`mock-payment-service`**: opens a payment for `user.subscription-purchase-changed.v1` under the purchase id, so `POST /api/v1/payments/{id}/charge` works unchanged. A replaced purchase is closed, or refunded when it was already charged.
+- **`order-service`**: `V5__member_coupon_quotas.sql`; tier and quota are asked from `user-service` (`USER_SERVICE_URI`), only when a member coupon is involved. New removal reason `QUOTA_USED_UP`, `GET /api/v1/coupons/quota`.
+- **`frontend`**: `/membership`, quota line in the cart, minimum tier in the admin coupon form. The simulated payment buttons are now shared with the checkout page (`payment-simulator.component.ts`).
+
+### Behaviour the next phases rely on
+- Upgrade: same billing period only, same end date, price = (new full price − current full price) × time left / term length. Same or lower tier: full price, starts when the current term ends. Only one term can be paid in advance; after an upgrade that paid term stays as it is.
+- An unpaid purchase never blocks anything: choosing another plan replaces it. It expires after 15 minutes.
+- The quota month starts on the day the term started (Asia/Bangkok), not on the 1st. An upgrade keeps the month and the uses, only the limit grows.
+- Every coupon with a `min_tier` counts as one use, so a product and a shipping coupon in one checkout count as two.
+- Uses return together with the coupon (all orders cancelled, coupon not expired), to the month they were taken from.
+- Without `user-service`, a checkout with a member coupon answers `503`; all other checkouts work.
+- `PaymentDecidedEvent.checkoutId` may be a subscription purchase. Consumers must ignore ids they do not know.
+- A paid subscription cannot be cancelled or refunded; the specification does not mention it.
+
+### Phase 6 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `107/107` tests, including 12 concurrent checkouts for a quota of 2.
+- **Frontend**: Vitest `24/24` tests; SSR production build succeeds.
+- **Live flow**: `23/23` browser checks through the production SSR server with all six services: decline, timeout, join, quota, refund, upgrade, downgrade. Shops, products and stock were inserted with SQL, and the term dates were moved with SQL to test the half-term price and the change of term.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Phase 7 Deliverables Completed
+
+- **`catalog-service`**: `V3__mall_applications.sql`, `ManageMallUseCase`. Status: `PENDING` -> `APPROVED` or `REJECTED`; `APPROVED` -> `REVOKED`. Approving and revoking set `shops.is_mall` in the same transaction.
+  - Seller: `GET|POST /api/v1/seller/shop/mall-application`.
+  - Admin: `GET /api/v1/admin/mall-applications?status=`, `POST .../{id}/approve`, `/reject` and `/revoke` (both with a reason).
+- **`order-service`**: the cart response also says `mall` per shop. Coupon rules did not change.
+- **`frontend`**: application panel in Seller Center, `/admin/mall`, `Mall` badge on product cards, the product page and the cart.
+
+### Behaviour to know
+- Decided here, because the specification has one line about Mall: any shop whose seller is not blocked may apply, with one text field and no documents or fee; a rejected or revoked shop may apply again; an admin can revoke.
+- Joining or leaving affects new checkouts only. A placed checkout keeps its discount. A cart that still uses a `MALL` coupon after the shop left gets `409` and shows the full price again.
+- Mall status does not change when a seller is blocked; the shop's products are hidden anyway.
+- A shop with `is_mall` set by SQL has no application, so it cannot be revoked in the admin page.
+- Order cards show no badge: an order does not store whether the shop was in Mall.
+
+### Phase 7 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `112/112` tests.
+- **Frontend**: Vitest `27/27` tests; SSR production build succeeds.
+- **Live flow**: `22/22` browser checks through the production SSR server with all six services: apply, reject, apply again, approve, badges, `MALL` coupon, revoke while the coupon is in an open cart. Shops, products and stock were inserted with SQL.
+- **`e2e/storefront.spec.ts`**: `2/2` with an installed Chromium 1259 and a temporary config. `npm run e2e` itself fails to start: the browser versions of Playwright 1.66 (for example WebKit 2413) are not installed, so the mobile Safari project never ran.
+- **Not run**: `docker compose --profile app` (container images).
+
+### Demo data
+- `node scripts/seed-demo.mjs` fills Keycloak and all five databases (see README). It writes rows directly, without events, and never changes existing rows. A new column or table that the pages need must be added there too.
+- `--products 1000` adds numbered models of the same products (1,917 variants), for search and paging.
+
+---
+
+## Phase 9 (Refactor, in progress)
+
+### Product listing for large catalogs (`2026-12-22`)
+- **Before**: `JdbcProductSearch` read the variants of every matching product before it sorted and cut the page.
+- **`V4__product_listing_scale.sql`**: `products.min_price` with an index, and a `pg_trgm` index on the product name.
+- `min_price` is a copy of the lowest active variant price. `JdbcProductRepository` writes it with the variants; anything else that changes variant prices must do the same.
+- The page is cut first, then variants are read for the products on it. Shop names are searched before the products, otherwise PostgreSQL does not use the name index.
+
+Response time of `catalog-service` with 100,000 products (temporary database, one request at a time, median):
+
+| Request | Before | After |
+|---|---|---|
+| Newest, page 1 | 45 ms | 30 ms |
+| Newest, last page | 386 ms | 116 ms |
+| Cheapest first, page 1 | 425 ms | 30 ms |
+| Cheapest first, last page | 525 ms | 144 ms |
+| Search by product name | 125 ms | 15 ms |
+| Search by shop name | 108 ms | 17 ms |
+| Search, cheapest first | 252 ms | 97 ms |
+| Search with one letter | 69 ms | 56 ms |
+
+- With 1,000 products nothing was slow before either (about 15 ms through the gateway).
+- Still grows with the catalog: far pages, the total count, and searches shorter than three letters.
+- Same answers as before: 1,287 requests compared between both versions, with 1,000 and with 100,000 products.
+- **Tests**: `mvnw -B -T 3 verify` `114/114`; `6/6` browser checks on the running system.
+- **Not measured**: many orders, stock, simultaneous users. The gateway keeps logins in memory, so it cannot run as several copies yet.
+
+### Product pictures (`2026-12-22`)
+- `V5__product_image.sql`: `products.image_url`, optional. Cards and the product page show it (`product-image.component.ts`), or the first letter of the name as before. A seller edit keeps it.
+- The pictures are static files of the frontend, created outside this repository's code from `scripts/product-images.md`. `seed-demo.mjs` sets the address, with a hash so that a replaced file is loaded again.
+- Sellers cannot upload a picture. The cart and the orders do not show pictures.
+- All 48 pictures are in the repository (1.5 MB).
+- **Tests**: backend `115/115`, Vitest `28/28`, `4/4` browser checks with one sample picture.
+
+---
+
+## Next Steps
+
+All seven phases are done. Open: run `docker compose --profile app` once, run `npm run e2e` with the matching browsers, and merge the stacked branches `feat/phase-2-seller-catalog` to `feat/phase-7-mall` into `main`.

@@ -6,12 +6,15 @@ import static org.springframework.security.test.web.reactive.server.SecurityMock
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.springSecurity;
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.context.ApplicationContext;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -50,6 +53,24 @@ class GatewaySecurityAndRoutingTest {
                 "order-service",
                 "mock-payment-service"
         );
+    }
+
+    @Test
+    void routesEachPathToExactlyOneService() {
+        assertThat(matchingRouteIds("/api/v1/seller/shop")).containsExactly("catalog-service");
+        assertThat(matchingRouteIds("/api/v1/inventory/availability")).containsExactly("inventory-service");
+        assertThat(matchingRouteIds("/api/v1/cart")).containsExactly("order-service");
+        assertThat(matchingRouteIds("/api/v1/checkout")).containsExactly("order-service");
+        assertThat(matchingRouteIds("/internal/v1/variants")).isEmpty();
+    }
+
+    private List<String> matchingRouteIds(String path) {
+        var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path));
+        return routeLocator.getRoutes()
+                .filterWhen(route -> route.getPredicate().apply(exchange))
+                .map(route -> route.getId())
+                .collectList()
+                .block();
     }
 
     @Test

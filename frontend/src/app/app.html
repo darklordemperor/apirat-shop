@@ -15,8 +15,13 @@
 
       <nav class="hidden items-center gap-5 text-sm font-medium md:flex">
         <a routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
+        @if (auth.isCustomer()) {
+          <a routerLink="/orders" class="text-white/90 hover:text-white">คำสั่งซื้อ</a>
+        }
         @if (auth.isSeller()) {
           <a routerLink="/seller" class="text-white/90 hover:text-white">Seller Center</a>
+        } @else {
+          <a routerLink="/sell" class="text-white/90 hover:text-white">เปิดร้านกับเรา</a>
         }
         @if (auth.isAdmin()) {
           <a routerLink="/admin" class="text-white/90 hover:text-white">Admin Console</a>
@@ -24,6 +29,10 @@
       </nav>
 
       <div class="flex items-center gap-2.5">
+        @if (auth.isCustomer()) {
+          <a routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">สมาชิก</a>
+          <a routerLink="/cart" class="text-sm font-medium text-white/90 hover:text-white">ตะกร้า</a>
+        }
         @if (auth.isAuthenticated()) {
           <span class="hidden text-xs text-white/90 sm:inline">
             {{ auth.currentUser()?.displayName }}
@@ -58,9 +67,24 @@
               <a
                 routerLink="/seller"
                 routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                [routerLinkActiveOptions]="{ exact: true }"
                 class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
               >
                 ภาพรวมร้านค้า
+              </a>
+              <a
+                routerLink="/seller/orders"
+                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
+              >
+                คำสั่งซื้อของร้าน
+              </a>
+              <a
+                routerLink="/seller/coupons"
+                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
+              >
+                คูปองของร้าน
               </a>
             }
             @if (auth.isAdmin()) {
@@ -115,11 +139,11 @@
       >
         <span>หน้าแรก</span>
       </a>
-      <a routerLink="/seller" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
+      <a [routerLink]="auth.isSeller() ? '/seller' : '/sell'" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
         <span>ร้านค้า</span>
       </a>
-      <a routerLink="/admin" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
-        <span>แอดมิน</span>
+      <a [routerLink]="auth.isAdmin() ? '/admin' : '/orders'" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
+        <span>{{ auth.isAdmin() ? 'แอดมิน' : 'คำสั่งซื้อ' }}</span>
       </a>
       @if (auth.isAuthenticated()) {
         <button

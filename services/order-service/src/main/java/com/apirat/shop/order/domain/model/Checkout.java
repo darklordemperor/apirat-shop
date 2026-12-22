@@ -1,0 +1,77 @@
+package com.apirat.shop.order.domain.model;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * One purchase with one payment, split into one order per shop.
+ */
+public record Checkout(
+        UUID id,
+        String customerKeycloakSub,
+        OrderStatus status,
+        CancelReason cancelReason,
+        BigDecimal merchandiseTotal,
+        BigDecimal shippingTotal,
+        BigDecimal productDiscount,
+        BigDecimal shippingDiscount,
+        BigDecimal grandTotal,
+        ShippingAddress shippingAddress,
+        Instant paymentExpiresAt,
+        Instant createdAt,
+        List<Order> orders
+) {
+
+    public static Checkout place(
+            String customerKeycloakSub,
+            Quote quote,
+            ShippingAddress shippingAddress,
+            Instant now
+    ) {
+        UUID checkoutId = UUID.randomUUID();
+        List<Order> orders = quote.shops().stream()
+                .map(shop -> new Order(
+                        UUID.randomUUID(),
+                        checkoutId,
+                        customerKeycloakSub,
+                        shop.lines().shopId(),
+                        shop.lines().shopName(),
+                        shop.lines().sellerKeycloakSub(),
+                        OrderStatus.PENDING_STOCK,
+                        null,
+                        null,
+                        shop.lines().subtotal(),
+                        shop.lines().shippingFee(),
+                        shop.productDiscount(),
+                        shop.shippingDiscount(),
+                        shop.total(),
+                        shippingAddress,
+                        now,
+                        now,
+                        shop.lines().lines().stream().map(OrderItem::snapshot).toList()))
+                .toList();
+        return new Checkout(
+                checkoutId,
+                customerKeycloakSub,
+                OrderStatus.PENDING_STOCK,
+                null,
+                quote.merchandiseTotal(),
+                quote.shippingTotal(),
+                quote.productDiscount(),
+                quote.shippingDiscount(),
+                quote.grandTotal(),
+                shippingAddress,
+                null,
+                now,
+                orders);
+    }
+
+    public List<CartLine> lines() {
+        return orders.stream()
+                .flatMap(order -> order.items().stream())
+                .map(item -> new CartLine(item.variantId(), item.quantity()))
+                .toList();
+    }
+}

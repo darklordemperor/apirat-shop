@@ -1,0 +1,74 @@
+package com.apirat.shop.catalog.infrastructure.config;
+
+import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.EventOutbox;
+import com.apirat.shop.catalog.application.port.MallApplicationRepository;
+import com.apirat.shop.catalog.application.port.ProcessedEvents;
+import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.application.port.TransactionRunner;
+import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
+import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
+import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
+import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class CatalogUseCaseConfiguration {
+
+    @Bean
+    public BrowseCatalogUseCase browseCatalogUseCase(
+            ProductSearch productSearch,
+            ProductRepository products,
+            ShopRepository shops,
+            CategoryRepository categories
+    ) {
+        return new BrowseCatalogUseCase(productSearch, products, shops, categories);
+    }
+
+    @Bean
+    public ManageSellerCatalogUseCase manageSellerCatalogUseCase(
+            ShopRepository shops,
+            ProductRepository products,
+            ProductSearch productSearch,
+            CategoryRepository categories,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ManageSellerCatalogUseCase(shops, products, productSearch, categories, outbox, transactions, clock);
+    }
+
+    @Bean
+    public ModerateProductUseCase moderateProductUseCase(
+            ProductRepository products,
+            ProductSearch productSearch,
+            Clock clock
+    ) {
+        return new ModerateProductUseCase(products, productSearch, clock);
+    }
+
+    @Bean
+    public ManageMallUseCase manageMallUseCase(
+            MallApplicationRepository applications,
+            ShopRepository shops,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ManageMallUseCase(applications, shops, transactions, clock);
+    }
+
+    @Bean
+    public ReplicateSellerUseCase replicateSellerUseCase(
+            ShopRepository shops,
+            ProcessedEvents processedEvents,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ReplicateSellerUseCase(shops, processedEvents, transactions, clock);
+    }
+}

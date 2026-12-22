@@ -1,0 +1,64 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Order } from '../../core/api/api.models';
+import { OrdersPageComponent } from './orders.page';
+
+function order(id: string, extra: Partial<Order>): Order {
+  return {
+    id,
+    checkoutId: 'c1',
+    shopName: id,
+    status: 'PAID',
+    cancelReason: null,
+    refundStatus: null,
+    subtotal: 10,
+    shippingFee: 0,
+    productDiscount: 0,
+    shippingDiscount: 0,
+    total: 10,
+    createdAt: '2026-12-22T00:00:00Z',
+    items: [],
+    ...extra,
+  };
+}
+
+describe('OrdersPageComponent', () => {
+  let fixture: ComponentFixture<OrdersPageComponent>;
+
+  async function show(...items: Order[]): Promise<string[]> {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    fixture = TestBed.createComponent(OrdersPageComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.url === '/api/v1/orders')
+      .flush({ items, page: 0, size: 20, totalItems: items.length, totalPages: 1 });
+    await fixture.whenStable();
+    const cards: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('[data-testid=order]')];
+    return cards.map((card) => card.querySelector('button')?.textContent?.trim() ?? '');
+  }
+
+  it('offers only the action that fits each order', async () => {
+    const actions = await show(
+      order('paid', {}),
+      order('shipped', { status: 'SHIPPED' }),
+      order('done', { status: 'COMPLETED' }),
+      order('unpaid', { status: 'CANCELLED', cancelReason: 'PAYMENT_EXPIRED' }),
+      order('refunded', {
+        status: 'CANCELLED',
+        cancelReason: 'NOT_SHIPPED',
+        refundStatus: 'SUCCEEDED',
+      }),
+      order('owed', {
+        status: 'CANCELLED',
+        cancelReason: 'CUSTOMER_CANCELLED',
+        refundStatus: 'FAILED',
+      }),
+    );
+    expect(actions).toEqual(['ยกเลิกและขอคืนเงิน', 'ได้รับสินค้าแล้ว', '', '', '', 'ขอคืนเงินอีกครั้ง']);
+    expect(fixture.nativeElement.textContent).toContain('ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด');
+  });
+});

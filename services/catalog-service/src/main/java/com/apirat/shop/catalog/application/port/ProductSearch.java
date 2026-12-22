@@ -1,0 +1,68 @@
+package com.apirat.shop.catalog.application.port;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Read model for product lists.
+ */
+public interface ProductSearch {
+
+    Page search(Criteria criteria);
+
+    enum Sort {
+        NEWEST,
+        PRICE_ASC,
+        PRICE_DESC
+    }
+
+    /**
+     * Null filters are ignored. {@code publicOnly} hides blocked products and products of blocked sellers.
+     */
+    record Criteria(
+            boolean publicOnly,
+            String text,
+            String categorySlug,
+            UUID shopId,
+            Boolean blocked,
+            Sort sort,
+            int page,
+            int size
+    ) {
+        private static final int MAX_SIZE = 60;
+
+        public Criteria {
+            text = text == null || text.isBlank() ? null : text.strip();
+            categorySlug = categorySlug == null || categorySlug.isBlank() ? null : categorySlug;
+            sort = sort == null ? Sort.NEWEST : sort;
+            page = Math.max(0, page);
+            size = Math.clamp(size, 1, MAX_SIZE);
+        }
+    }
+
+    record Summary(
+            UUID id,
+            String slug,
+            String name,
+            String imageUrl,
+            UUID shopId,
+            String shopName,
+            boolean mall,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            int variantCount,
+            boolean blocked,
+            boolean sellerBlocked,
+            Instant createdAt
+    ) {
+    }
+
+    record Page(List<Summary> items, int page, int size, long totalItems) {
+
+        public static Page empty(Criteria criteria) {
+            return new Page(List.of(), criteria.page(), criteria.size(), 0);
+        }
+    }
+}

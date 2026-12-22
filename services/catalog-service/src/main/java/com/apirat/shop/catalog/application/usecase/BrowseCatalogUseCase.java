@@ -1,0 +1,71 @@
+package com.apirat.shop.catalog.application.usecase;
+
+import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.catalog.domain.model.Category;
+import com.apirat.shop.catalog.domain.model.Product;
+import com.apirat.shop.catalog.domain.model.Shop;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * Public storefront reads. Blocked products and everything of a blocked seller look like they do not exist.
+ */
+public class BrowseCatalogUseCase {
+
+    private static final Pattern UUID_FORMAT =
+            Pattern.compile("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$");
+
+    private final ProductSearch productSearch;
+    private final ProductRepository products;
+    private final ShopRepository shops;
+    private final CategoryRepository categories;
+
+    public BrowseCatalogUseCase(
+            ProductSearch productSearch,
+            ProductRepository products,
+            ShopRepository shops,
+            CategoryRepository categories
+    ) {
+        this.productSearch = productSearch;
+        this.products = products;
+        this.shops = shops;
+        this.categories = categories;
+    }
+
+    public record ProductDetail(Product product, Shop shop, Category category) {
+    }
+
+    public List<Category> listCategories() {
+        return categories.findAll();
+    }
+
+    public ProductSearch.Page search(ProductSearch.Criteria criteria) {
+        return productSearch.search(criteria);
+    }
+
+    public ProductDetail getProduct(String idOrSlug) {
+        Optional<Product> found = UUID_FORMAT.matcher(idOrSlug).matches()
+                ? products.findById(UUID.fromString(idOrSlug))
+                : products.findBySlug(idOrSlug);
+        Product product = found
+                .filter(candidate -> !candidate.blocked())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Shop shop = shops.findById(product.shopId())
+                .filter(candidate -> !candidate.sellerBlocked())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Category category = categories.findById(product.categoryId()).orElseThrow();
+        return new ProductDetail(product, shop, category);
+    }
+
+    public Shop getShop(UUID id) {
+        return shops.findById(id)
+                .filter(shop -> !shop.sellerBlocked())
+                .orElseThrow(() -> new ResourceNotFoundException("Shop not found"));
+    }
+}

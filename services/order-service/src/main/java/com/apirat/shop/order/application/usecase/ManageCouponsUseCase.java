@@ -1,0 +1,128 @@
+package com.apirat.shop.order.application.usecase;
+
+import com.apirat.shop.order.application.port.CatalogClient;
+import com.apirat.shop.order.application.port.CouponRepository;
+import com.apirat.shop.order.application.port.MembershipClient;
+import com.apirat.shop.order.domain.exception.BusinessConflictException;
+import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.order.domain.model.Coupon;
+import com.apirat.shop.order.domain.model.CouponIssuer;
+import com.apirat.shop.order.domain.model.CouponScope;
+import com.apirat.shop.order.domain.model.CouponType;
+import com.apirat.shop.order.domain.model.DiscountKind;
+import com.apirat.shop.order.domain.model.MemberTier;
+import com.apirat.shop.order.domain.model.Membership;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * The terms of a coupon never change after it was created; it can only be stopped and resumed. So what a
+ * customer saw in the preview is what the checkout applies.
+ */
+public class ManageCouponsUseCase {
+
+    private final CouponRepository coupons;
+    private final CatalogClient catalog;
+    private final MembershipClient memberships;
+    private final Clock clock;
+
+    public ManageCouponsUseCase(
+            CouponRepository coupons,
+            CatalogClient catalog,
+            MembershipClient memberships,
+            Clock clock
+    ) {
+        this.coupons = coupons;
+        this.catalog = catalog;
+        this.memberships = memberships;
+        this.clock = clock;
+    }
+
+    /** {@code maxDiscount} is optional. */
+    public record Terms(
+            String code,
+            CouponType type,
+            DiscountKind discountKind,
+            BigDecimal discountValue,
+            BigDecimal minSpend,
+            BigDecimal maxDiscount,
+            Instant expiresAt,
+            int usageLimit
+    ) {
+    }
+
+    /** Member coupons used this month. */
+    public record MemberQuota(Membership membership, int used) {
+    }
+
+    /** Codes are not case sensitive. */
+    static String normalizeCode(String code) {
+        return code.strip().toUpperCase(Locale.ROOT);
+    }
+
+    public List<Coupon> listUsable(Collection<UUID> shopIds) {
+        return coupons.findUsable(shopIds, Instant.now(clock));
+    }
+
+    /** Empty without a membership. */
+    public Optional<MemberQuota> findMemberQuota(String customerKeycloakSub) {
+        return memberships.findOwnMembership().map(membership -> new MemberQuota(
+                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart())));
+    }
+
+    public List<Coupon> listPlatformCoupons() {
+        return coupons.findPlatformCoupons();
+    }
+
+    public List<Coupon> listForSeller(String sellerKeycloakSub) {
+        return coupons.findBySeller(sellerKeycloakSub);
+    }
+
+    public Coupon createPlatformCoupon(Terms terms, CouponScope scope, MemberTier minTier) {
+        return create(terms, CouponIssuer.PLATFORM, scope, null, null, minTier);
+    }
+
+    public Coupon createShopCoupon(String sellerKeycloakSub, Terms terms) {
+        UUID shopId = catalog.findOwnShopId()
+                .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
+        return create(terms, CouponIssuer.SHOP, CouponScope.SHOP, shopId, sellerKeycloakSub, null);
+    }
+
+    public Coupon setPlatformCouponActive(UUID id, boolean active) {
+        return setActive(id, active, coupon -> coupon.issuer() == CouponIssuer.PLATFORM);
+    }
+
+    public Coupon setShopCouponActive(String sellerKeycloakSub, UUID id, boolean active) {
+        return setActive(id, active, coupon -> sellerKeycloakSub.equals(coupon.sellerKeycloakSub()));
+    }
+
+    private Coupon create(
+            Terms terms,
+            CouponIssuer issuer,
+            CouponScope scope,
+            UUID shopId,
+            String sellerKeycloakSub,
+            MemberTier minTier
+    ) {
+        Coupon coupon = new Coupon(UUID.randomUUID(), normalizeCode(terms.code()), issuer, scope, shopId,
+                sellerKeycloakSub, terms.type(), terms.discountKind(), terms.discountValue(), terms.minSpend(),
+                terms.maxDiscount(), minTier, terms.expiresAt(), terms.usageLimit(), 0, true, Instant.now(clock));
+        if (!coupons.insert(coupon)) {
+            throw new BusinessConflictException("Coupon code is already taken");
+        }
+        return coupon;
+    }
+
+    private Coupon setActive(UUID id, boolean active, Predicate<Coupon> owned) {
+        coupons.findById(id).filter(owned).orElseThrow(() -> new ResourceNotFoundException("Coupon not found"));
+        coupons.setActive(id, active, Instant.now(clock));
+        return coupons.findById(id).orElseThrow();
+    }
+}

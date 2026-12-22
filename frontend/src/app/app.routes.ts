@@ -13,16 +13,109 @@ export const routes: Routes = [
       import('./features/storefront/product-detail.page').then((m) => m.ProductDetailPageComponent),
   },
   {
+    path: 'cart',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPageComponent),
+  },
+  {
+    path: 'checkout/:id',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/checkout/checkout.page').then((m) => m.CheckoutPageComponent),
+  },
+  {
+    path: 'orders',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
+  },
+  {
+    path: 'membership',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
+  },
+  {
+    path: 'sell',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/seller/apply-seller.page').then((m) => m.ApplySellerPageComponent),
+  },
+  {
     path: 'seller',
     canActivate: [requireRole('SELLER')],
-    loadComponent: () =>
-      import('./features/seller/seller-dashboard.page').then((m) => m.SellerDashboardPageComponent),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/seller/seller-dashboard.page').then(
+            (m) => m.SellerDashboardPageComponent,
+          ),
+      },
+      {
+        path: 'orders',
+        loadComponent: () =>
+          import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
+      },
+      {
+        path: 'coupons',
+        data: { issuer: 'seller' },
+        loadComponent: () =>
+          import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
+      },
+      {
+        path: 'products/new',
+        loadComponent: () =>
+          import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
+      },
+      {
+        path: 'products/:id',
+        loadComponent: () =>
+          import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
+      },
+      {
+        path: 'products/:id/stock',
+        loadComponent: () =>
+          import('./features/seller/product-stock.page').then((m) => m.ProductStockPageComponent),
+      },
+    ],
   },
   {
     path: 'admin',
     canActivate: [requireRole('ADMIN')],
     loadComponent: () =>
       import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPageComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'seller-applications' },
+      {
+        path: 'seller-applications',
+        loadComponent: () =>
+          import('./features/admin/admin-applications.page').then(
+            (m) => m.AdminApplicationsPageComponent,
+          ),
+      },
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./features/admin/admin-users.page').then((m) => m.AdminUsersPageComponent),
+      },
+      {
+        path: 'products',
+        loadComponent: () =>
+          import('./features/admin/admin-products.page').then((m) => m.AdminProductsPageComponent),
+      },
+      {
+        path: 'mall',
+        loadComponent: () =>
+          import('./features/admin/admin-mall.page').then((m) => m.AdminMallPageComponent),
+      },
+      {
+        path: 'coupons',
+        data: { issuer: 'admin' },
+        loadComponent: () =>
+          import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
+      },
+    ],
   },
   {
     path: 'unauthorized',

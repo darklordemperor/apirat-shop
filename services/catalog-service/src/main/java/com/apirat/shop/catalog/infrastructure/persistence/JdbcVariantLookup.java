@@ -1,0 +1,61 @@
+package com.apirat.shop.catalog.infrastructure.persistence;
+
+import com.apirat.shop.catalog.application.port.VariantLookup;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcVariantLookup implements VariantLookup {
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcVariantLookup(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public List<VariantSnapshot> findByIds(Collection<UUID> variantIds) {
+        if (variantIds.isEmpty()) {
+            return List.of();
+        }
+        // A retired variant can have more values than the product now has groups; those lose their name only
+        return jdbcClient.sql("""
+                        SELECT v.id, v.product_id, p.slug, p.name, v.sku, v.price, v.shop_id, s.name AS shop_name,
+                               s.shipping_fee, s.owner_keycloak_sub, s.is_mall,
+                               (v.active AND p.deleted_at IS NULL AND NOT p.blocked AND NOT s.seller_blocked)
+                                   AS sellable,
+                               COALESCE((
+                                   SELECT string_agg(COALESCE(g.name || ': ', '') || o.value, ', ' ORDER BY o.ord)
+                                   FROM unnest(v.option_values) WITH ORDINALITY AS o (value, ord)
+                                   LEFT JOIN (
+                                       SELECT name, row_number() OVER (ORDER BY position) AS ord
+                                       FROM product_option_groups
+                                       WHERE product_id = v.product_id
+                                   ) g ON g.ord = o.ord
+                               ), '') AS option_label
+                        FROM product_variants v
+                        JOIN products p ON p.id = v.product_id
+                        JOIN shops s ON s.id = v.shop_id
+                        WHERE v.id IN (:ids)
+                        """)
+                .param("ids", variantIds)
+                .query((rs, rowNum) -> new VariantSnapshot(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("product_id", UUID.class),
+                        rs.getString("slug"),
+                        rs.getString("name"),
+                        rs.getString("option_label"),
+                        rs.getString("sku"),
+                        rs.getBigDecimal("price"),
+                        rs.getObject("shop_id", UUID.class),
+                        rs.getString("shop_name"),
+                        rs.getBigDecimal("shipping_fee"),
+                        rs.getString("owner_keycloak_sub"),
+                        rs.getBoolean("sellable"),
+                        rs.getBoolean("is_mall")))
+                .list();
+    }
+}

@@ -1,0 +1,365 @@
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
+export interface Category {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+}
+
+export interface Shop {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly shippingFee: number;
+  readonly mall: boolean;
+}
+
+export type MallApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
+
+export interface MallApplication {
+  readonly id: string;
+  readonly statement: string;
+  readonly status: MallApplicationStatus;
+  /** Set when it was rejected or revoked. */
+  readonly decisionReason: string | null;
+}
+
+export interface AdminMallApplication {
+  readonly shopName: string;
+  readonly shopDescription: string;
+  readonly application: MallApplication;
+}
+
+export interface ProductCard {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  /** Null when the product has no picture. */
+  readonly imageUrl: string | null;
+  readonly shopId: string;
+  readonly shopName: string;
+  readonly mall: boolean;
+  readonly minPrice: number;
+  readonly maxPrice: number;
+  readonly variantCount: number;
+}
+
+export interface ManagedProduct {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly shopName: string;
+  readonly minPrice: number;
+  readonly maxPrice: number;
+  readonly variantCount: number;
+  readonly blocked: boolean;
+  readonly sellerBlocked: boolean;
+}
+
+export interface OptionGroup {
+  readonly name: string;
+  readonly values: readonly string[];
+}
+
+export interface ProductVariant {
+  readonly id: string;
+  readonly sku: string;
+  readonly price: number;
+  /** One value per option group, in group order. Empty for the default variant. */
+  readonly optionValues: readonly string[];
+}
+
+export interface ProductDetail {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly imageUrl: string | null;
+  readonly category: Category;
+  readonly shop: Shop;
+  readonly optionGroups: readonly OptionGroup[];
+  readonly variants: readonly ProductVariant[];
+}
+
+export interface SellerProduct {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly categoryId: string;
+  readonly blocked: boolean;
+  readonly version: number;
+  readonly optionGroups: readonly OptionGroup[];
+  readonly variants: readonly ProductVariant[];
+}
+
+export interface ProductRequest {
+  readonly name: string;
+  readonly description: string;
+  readonly categoryId: string;
+  readonly optionGroups: readonly OptionGroup[];
+  readonly variants: readonly Omit<ProductVariant, 'id'>[];
+}
+
+export type SellerApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface SellerApplicationRequest {
+  readonly shopName: string;
+  readonly description: string;
+  readonly phone: string;
+  readonly pickupAddress: string;
+}
+
+export interface SellerApplication extends SellerApplicationRequest {
+  readonly id: string;
+  readonly status: SellerApplicationStatus;
+  readonly rejectionReason: string | null;
+  readonly createdAt: string;
+}
+
+export interface AdminSellerApplication {
+  readonly userId: string;
+  readonly username: string;
+  readonly email: string;
+  readonly application: SellerApplication;
+}
+
+export interface UserProfile {
+  readonly id: string;
+  readonly username: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly blocked: boolean;
+}
+
+export interface VariantAvailability {
+  readonly variantId: string;
+  readonly available: number;
+}
+
+export interface StockItem extends VariantAvailability {
+  readonly onHand: number;
+  readonly reserved: number;
+}
+
+export interface CartItem {
+  readonly variantId: string;
+  readonly productSlug: string;
+  readonly productName: string;
+  readonly optionLabel: string;
+  readonly unitPrice: number;
+  readonly quantity: number;
+  readonly lineTotal: number;
+  readonly sellable: boolean;
+  readonly available: number;
+}
+
+export interface CartShop {
+  readonly shopId: string;
+  readonly shopName: string;
+  readonly mall: boolean;
+  readonly shippingFee: number;
+  readonly items: readonly CartItem[];
+}
+
+export interface Cart {
+  readonly shops: readonly CartShop[];
+}
+
+/** Lowest first; a tier includes the coupons of the tiers below it. */
+export type MemberTier = 'BRONZE' | 'SILVER' | 'GOLD';
+export type BillingPeriod = 'MONTHLY' | 'ANNUAL';
+export type PurchaseKind = 'START' | 'UPGRADE' | 'NEXT_TERM';
+
+export interface SubscriptionTerm {
+  readonly tier: MemberTier;
+  readonly period: BillingPeriod;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+/** A plan the customer can buy right now. */
+export interface SubscriptionOffer extends SubscriptionTerm {
+  readonly kind: PurchaseKind;
+  /** Less than the full price for an upgrade. */
+  readonly amount: number;
+  readonly fullPrice: number;
+}
+
+/** Paid like a checkout, with its id. */
+export interface SubscriptionPurchase {
+  readonly id: string;
+  readonly kind: PurchaseKind;
+  readonly tier: MemberTier;
+  readonly period: BillingPeriod;
+  readonly amount: number;
+  readonly expiresAt: string;
+}
+
+export interface SubscriptionOverview {
+  readonly current: SubscriptionTerm | null;
+  /** Already paid; starts when the current term ends. */
+  readonly next: SubscriptionTerm | null;
+  readonly pendingPurchase: SubscriptionPurchase | null;
+  readonly plans: readonly {
+    readonly tier: MemberTier;
+    readonly monthlyPrice: number;
+    readonly annualPrice: number;
+    readonly monthlyCouponQuota: number;
+  }[];
+  readonly offers: readonly SubscriptionOffer[];
+}
+
+export interface MemberQuota {
+  readonly tier: MemberTier;
+  readonly monthlyQuota: number;
+  readonly used: number;
+  readonly periodEnd: string;
+}
+
+export type CouponType = 'PRODUCT' | 'SHIPPING';
+export type DiscountKind = 'FIXED' | 'PERCENT';
+export type CouponIssuer = 'PLATFORM' | 'SHOP';
+
+export type CouponRejection =
+  | 'NOT_FOUND'
+  | 'INACTIVE'
+  | 'EXPIRED'
+  | 'USED_UP'
+  | 'OTHER_SHOP'
+  | 'MALL_ONLY'
+  | 'TIER_REQUIRED'
+  | 'QUOTA_USED_UP'
+  | 'MIN_SPEND'
+  | 'NOTHING_TO_DISCOUNT'
+  | 'SAME_TYPE'
+  | 'OTHER_ISSUER';
+
+export interface CouponTerms {
+  readonly code: string;
+  readonly type: CouponType;
+  readonly discountKind: DiscountKind;
+  readonly discountValue: number;
+  readonly minSpend: number;
+  readonly maxDiscount: number | null;
+  readonly expiresAt: string;
+}
+
+export interface Coupon extends CouponTerms {
+  readonly id: string;
+  readonly issuer: CouponIssuer;
+  readonly scope: 'ALL' | 'SHOP' | 'MALL';
+  readonly minTier: MemberTier | null;
+}
+
+export interface CouponRequest extends CouponTerms {
+  readonly usageLimit: number;
+}
+
+export interface ManagedCoupon {
+  readonly coupon: Coupon;
+  readonly usageLimit: number;
+  readonly usedCount: number;
+  readonly active: boolean;
+}
+
+export interface AppliedCoupon {
+  readonly code: string;
+  readonly issuer: CouponIssuer;
+  readonly type: CouponType;
+  readonly discount: number;
+  /** Chosen by the platform in place of a shop coupon that does not apply. */
+  readonly replacement: boolean;
+}
+
+export interface CheckoutPreview {
+  readonly merchandiseTotal: number;
+  readonly shippingTotal: number;
+  readonly productDiscount: number;
+  readonly shippingDiscount: number;
+  readonly grandTotal: number;
+  readonly appliedCoupons: readonly AppliedCoupon[];
+  readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
+}
+
+export interface CheckoutRequest {
+  readonly variantIds: readonly string[];
+  readonly couponCodes: readonly string[];
+  readonly expectedTotal: number;
+  readonly recipientName: string;
+  readonly phone: string;
+  readonly address: string;
+}
+
+export type OrderStatus =
+  'PENDING_STOCK' | 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+
+export type CancelReason =
+  'OUT_OF_STOCK' | 'PAYMENT_FAILED' | 'PAYMENT_EXPIRED' | 'CUSTOMER_CANCELLED' | 'NOT_SHIPPED';
+
+export interface OrderItem {
+  readonly variantId: string;
+  readonly productSlug: string;
+  readonly productName: string;
+  readonly optionLabel: string;
+  readonly unitPrice: number;
+  readonly quantity: number;
+}
+
+export interface Order {
+  readonly id: string;
+  readonly checkoutId: string;
+  readonly shopName: string;
+  readonly status: OrderStatus;
+  readonly cancelReason: CancelReason | null;
+  /** Only set when the order was cancelled after payment. */
+  readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
+  readonly subtotal: number;
+  readonly shippingFee: number;
+  readonly productDiscount: number;
+  readonly shippingDiscount: number;
+  readonly total: number;
+  readonly createdAt: string;
+  readonly items: readonly OrderItem[];
+}
+
+export interface Checkout {
+  readonly id: string;
+  readonly status: OrderStatus;
+  readonly cancelReason: CancelReason | null;
+  readonly merchandiseTotal: number;
+  readonly shippingTotal: number;
+  readonly productDiscount: number;
+  readonly shippingDiscount: number;
+  readonly grandTotal: number;
+  readonly recipientName: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly paymentExpiresAt: string | null;
+  readonly orders: readonly Order[];
+}
+
+export interface SellerOrder {
+  readonly order: Order;
+  /** Present only while the seller has to deliver. */
+  readonly shipTo: {
+    readonly recipientName: string;
+    readonly phone: string;
+    readonly address: string;
+  } | null;
+  /** When the platform cancels an unshipped order or completes a shipped one. */
+  readonly deadline: string | null;
+}
+
+export type PaymentOutcome = 'SUCCESS' | 'FAILURE' | 'TIMEOUT';
+
+export interface Payment {
+  readonly checkoutId: string;
+  readonly amount: number;
+  readonly status: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+}

@@ -1,0 +1,196 @@
+package com.apirat.shop.order.presentation;
+
+import com.apirat.shop.contracts.http.HttpHeaderNames;
+import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.CheckoutUseCase.PlaceCommand;
+import com.apirat.shop.order.application.usecase.CheckoutUseCase.Preview;
+import com.apirat.shop.order.domain.model.CancelReason;
+import com.apirat.shop.order.domain.model.CartLine;
+import com.apirat.shop.order.domain.model.Checkout;
+import com.apirat.shop.order.domain.model.CouponIssuer;
+import com.apirat.shop.order.domain.model.CouponSelection;
+import com.apirat.shop.order.domain.model.CouponType;
+import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.Quote;
+import com.apirat.shop.order.domain.model.ShippingAddress;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@PreAuthorize("hasRole('CUSTOMER')")
+public class CheckoutController {
+
+    /** One product and one shipping coupon. */
+    private static final int MAX_COUPONS = 2;
+    private static final int MAX_PREVIEWED_COUPONS = 5;
+
+    private final CheckoutUseCase checkouts;
+
+    public CheckoutController(CheckoutUseCase checkouts) {
+        this.checkouts = checkouts;
+    }
+
+    /** Accepted, not finished: poll the checkout until stock is reserved and it can be paid. */
+    @PostMapping("/api/v1/checkout")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public CheckoutResponse placeCheckout(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
+            @Valid @RequestBody CheckoutRequest request
+    ) {
+        return CheckoutResponse.from(checkouts.place(jwt.getSubject(), idempotencyKey, request.toCommand()));
+    }
+
+    /** Reads only: prices the selection with the requested coupons and explains those that do not apply. */
+    @PostMapping("/api/v1/checkout/preview")
+    public PreviewResponse preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewRequest request) {
+        return PreviewResponse.from(
+                checkouts.preview(jwt.getSubject(), request.variantIds(), orNone(request.couponCodes())));
+    }
+
+    @GetMapping("/api/v1/checkout/{id}")
+    public CheckoutResponse getCheckout(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return CheckoutResponse.from(checkouts.getCheckout(jwt.getSubject(), id));
+    }
+
+    /** Only before payment. A paid order is cancelled with {@code POST /api/v1/orders/{id}/cancel}. */
+    @PostMapping("/api/v1/checkout/{id}/cancel")
+    public CheckoutResponse cancelCheckout(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return CheckoutResponse.from(checkouts.cancel(jwt.getSubject(), id));
+    }
+
+    public record CheckoutRequest(
+            @NotEmpty @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> variantIds,
+            @Size(max = MAX_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
+            @NotNull @PositiveOrZero BigDecimal expectedTotal,
+            @NotBlank @Size(max = 100) String recipientName,
+            @NotNull @Pattern(regexp = "^\\+?[0-9][0-9 -]{7,18}$", message = "must be a valid phone number")
+            String phone,
+            @NotBlank @Size(max = 500) String address
+    ) {
+        PlaceCommand toCommand() {
+            return new PlaceCommand(variantIds, orNone(couponCodes), expectedTotal,
+                    new ShippingAddress(recipientName, phone, address));
+        }
+    }
+
+    /** {@code couponCodes} may name more coupons than can be combined; the first of each type wins. */
+    public record PreviewRequest(
+            @NotEmpty @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> variantIds,
+            @Size(max = MAX_PREVIEWED_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes
+    ) {
+    }
+
+    public record PreviewResponse(
+            BigDecimal merchandiseTotal,
+            BigDecimal shippingTotal,
+            BigDecimal productDiscount,
+            BigDecimal shippingDiscount,
+            BigDecimal grandTotal,
+            List<ShopPreview> shops,
+            List<AppliedCoupon> appliedCoupons,
+            List<CouponSelection.Removed> removedCoupons
+    ) {
+        static PreviewResponse from(Preview preview) {
+            Quote quote = preview.quote();
+            return new PreviewResponse(
+                    quote.merchandiseTotal(),
+                    quote.shippingTotal(),
+                    quote.productDiscount(),
+                    quote.shippingDiscount(),
+                    quote.grandTotal(),
+                    quote.shops().stream().map(ShopPreview::from).toList(),
+                    quote.coupons().stream().map(AppliedCoupon::from).toList(),
+                    preview.removed());
+        }
+    }
+
+    public record ShopPreview(
+            UUID shopId,
+            String shopName,
+            BigDecimal subtotal,
+            BigDecimal shippingFee,
+            BigDecimal productDiscount,
+            BigDecimal shippingDiscount,
+            BigDecimal total
+    ) {
+        static ShopPreview from(Quote.ShopQuote shop) {
+            return new ShopPreview(shop.lines().shopId(), shop.lines().shopName(), shop.lines().subtotal(),
+                    shop.lines().shippingFee(), shop.productDiscount(), shop.shippingDiscount(), shop.total());
+        }
+    }
+
+    /** {@code replacement}: chosen by the platform in place of a shop coupon that was removed. */
+    public record AppliedCoupon(
+            String code,
+            CouponIssuer issuer,
+            CouponType type,
+            BigDecimal discount,
+            boolean replacement
+    ) {
+        static AppliedCoupon from(CouponSelection.Applied applied) {
+            return new AppliedCoupon(applied.coupon().code(), applied.coupon().issuer(), applied.coupon().type(),
+                    applied.discount(), applied.replacement());
+        }
+    }
+
+    private static List<String> orNone(List<String> couponCodes) {
+        return couponCodes == null ? List.of() : couponCodes;
+    }
+
+    public record CheckoutResponse(
+            UUID id,
+            OrderStatus status,
+            CancelReason cancelReason,
+            BigDecimal merchandiseTotal,
+            BigDecimal shippingTotal,
+            BigDecimal productDiscount,
+            BigDecimal shippingDiscount,
+            BigDecimal grandTotal,
+            String recipientName,
+            String phone,
+            String address,
+            Instant paymentExpiresAt,
+            Instant createdAt,
+            List<OrderResponse> orders
+    ) {
+        static CheckoutResponse from(Checkout checkout) {
+            return new CheckoutResponse(
+                    checkout.id(),
+                    checkout.status(),
+                    checkout.cancelReason(),
+                    checkout.merchandiseTotal(),
+                    checkout.shippingTotal(),
+                    checkout.productDiscount(),
+                    checkout.shippingDiscount(),
+                    checkout.grandTotal(),
+                    checkout.shippingAddress().recipientName(),
+                    checkout.shippingAddress().phone(),
+                    checkout.shippingAddress().address(),
+                    checkout.paymentExpiresAt(),
+                    checkout.createdAt(),
+                    checkout.orders().stream().map(OrderResponse::from).toList());
+        }
+    }
+}

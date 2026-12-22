@@ -60,7 +60,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_dev_pass}
       KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME_STRICT: "false"
+      # Tokens always carry the public issuer, even when requested through http://keycloak:8080
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_HOST_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     volumes:
       - ./docker/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
     healthcheck:
@@ -95,6 +97,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
+      KEYCLOAK_INTERNAL_BASE_URL: http://keycloak:8080
+      KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:-apirat-user-admin-dev-secret}
 
   catalog-service:
     profiles: ["app"]
@@ -176,6 +180,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
+      CATALOG_SERVICE_URI: http://catalog-service:8082
+      INVENTORY_SERVICE_URI: http://inventory-service:8083
+      USER_SERVICE_URI: http://user-service:8081
 
   mock-payment-service:
     profiles: ["app"]
@@ -252,6 +259,8 @@ services:
       - "4200:4200"
     environment:
       API_GATEWAY_INTERNAL_URL: http://api-gateway:8080
+      # Angular SSR rejects requests for any host not listed here
+      NG_ALLOWED_HOSTS: localhost
 
 volumes:
   apirat_postgres_data:

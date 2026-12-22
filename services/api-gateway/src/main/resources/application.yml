@@ -44,11 +44,11 @@ spring:
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/mall-applications/**
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/mall-applications/**
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URI:http://localhost:8083}
               predicates:
-                - Path=/api/v1/seller/inventory/**
+                - Path=/api/v1/inventory/**,/api/v1/seller/inventory/**
             - id: order-service
               uri: ${ORDER_SERVICE_URI:http://localhost:8084}
               predicates:

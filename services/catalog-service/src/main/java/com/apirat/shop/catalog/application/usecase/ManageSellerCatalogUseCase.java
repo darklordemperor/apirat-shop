@@ -1,0 +1,142 @@
+package com.apirat.shop.catalog.application.usecase;
+
+import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.EventOutbox;
+import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.application.port.TransactionRunner;
+import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
+import com.apirat.shop.catalog.domain.exception.InvalidProductException;
+import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.catalog.domain.exception.SellerBlockedException;
+import com.apirat.shop.catalog.domain.model.Product;
+import com.apirat.shop.catalog.domain.model.ProductDraft;
+import com.apirat.shop.catalog.domain.model.ProductVariant;
+import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Seller operations. The shop is always derived from the caller's identity, and another shop's
+ * product is reported as not found.
+ */
+public class ManageSellerCatalogUseCase {
+
+    private final ShopRepository shops;
+    private final ProductRepository products;
+    private final ProductSearch productSearch;
+    private final CategoryRepository categories;
+    private final EventOutbox outbox;
+    private final TransactionRunner transactions;
+    private final Clock clock;
+
+    public ManageSellerCatalogUseCase(
+            ShopRepository shops,
+            ProductRepository products,
+            ProductSearch productSearch,
+            CategoryRepository categories,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        this.shops = shops;
+        this.products = products;
+        this.productSearch = productSearch;
+        this.categories = categories;
+        this.outbox = outbox;
+        this.transactions = transactions;
+        this.clock = clock;
+    }
+
+    public Shop getShop(String sellerSub) {
+        return shops.findByOwner(sellerSub)
+                .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
+    }
+
+    public Shop updateShippingFee(String sellerSub, BigDecimal shippingFee) {
+        return shops.updateShippingFee(requireActiveShop(sellerSub).id(), shippingFee, Instant.now(clock));
+    }
+
+    public ProductSearch.Page listProducts(String sellerSub, String text, int page, int size) {
+        return shops.findByOwner(sellerSub)
+                .map(shop -> productSearch.search(criteria(shop.id(), text, page, size)))
+                .orElseGet(() -> ProductSearch.Page.empty(criteria(null, text, page, size)));
+    }
+
+    public Product getProduct(String sellerSub, UUID productId) {
+        return requireOwnedProduct(getShop(sellerSub), productId);
+    }
+
+    public Product createProduct(String sellerSub, ProductDraft draft) {
+        return transactions.inTransaction(() -> {
+            Shop shop = requireActiveShop(sellerSub);
+            requireCategory(draft.categoryId());
+            Instant now = Instant.now(clock);
+            Product product = Product.create(shop.id(), draft, now);
+            products.insert(product);
+            publishNewVariants(shop, product, product.variants(), now);
+            return product;
+        });
+    }
+
+    public Product updateProduct(String sellerSub, UUID productId, long expectedVersion, ProductDraft draft) {
+        return transactions.inTransaction(() -> {
+            Shop shop = requireActiveShop(sellerSub);
+            Product current = requireOwnedProduct(shop, productId);
+            requireCategory(draft.categoryId());
+            Instant now = Instant.now(clock);
+            Product revised = current.revise(draft, now);
+            if (current.version() != expectedVersion || !products.update(revised)) {
+                throw new BusinessConflictException("Product was changed by someone else. Reload and try again.");
+            }
+            publishNewVariants(shop, revised, revised.variantsAddedSince(current), now);
+            return revised;
+        });
+    }
+
+    public void deleteProduct(String sellerSub, UUID productId) {
+        requireOwnedProduct(requireActiveShop(sellerSub), productId);
+        products.softDelete(productId, Instant.now(clock));
+    }
+
+    private void publishNewVariants(Shop shop, Product product, List<ProductVariant> variants, Instant now) {
+        for (ProductVariant variant : variants) {
+            outbox.append(
+                    VariantCreatedEvent.TOPIC,
+                    "product-variant",
+                    variant.id().toString(),
+                    now,
+                    new VariantCreatedEvent(
+                            variant.id(), product.id(), shop.id(), shop.ownerKeycloakSub(), variant.sku(), now));
+        }
+    }
+
+    private Shop requireActiveShop(String sellerSub) {
+        Shop shop = getShop(sellerSub);
+        if (shop.sellerBlocked()) {
+            throw new SellerBlockedException();
+        }
+        return shop;
+    }
+
+    private Product requireOwnedProduct(Shop shop, UUID productId) {
+        return products.findById(productId)
+                .filter(product -> product.shopId().equals(shop.id()))
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+    }
+
+    private void requireCategory(UUID categoryId) {
+        if (categories.findById(categoryId).isEmpty()) {
+            throw new InvalidProductException("Category does not exist");
+        }
+    }
+
+    private static ProductSearch.Criteria criteria(UUID shopId, String text, int page, int size) {
+        return new ProductSearch.Criteria(false, text, null, shopId, null, null, page, size);
+    }
+}

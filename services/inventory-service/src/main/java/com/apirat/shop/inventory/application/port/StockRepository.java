@@ -1,0 +1,30 @@
+package com.apirat.shop.inventory.application.port;
+
+import com.apirat.shop.inventory.domain.model.StockItem;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface StockRepository {
+
+    /** Opens an empty stock record. Does nothing when the variant already has one. */
+    void open(UUID variantId, UUID productId, UUID shopId, String sellerKeycloakSub, Instant createdAt);
+
+    List<StockItem> findByIds(Collection<UUID> variantIds);
+
+    List<StockItem> findOwnedByProduct(String sellerKeycloakSub, UUID productId);
+
+    /** Locks one record of this seller until the transaction ends. Empty when it is not theirs. */
+    Optional<StockItem> lockOwned(String sellerKeycloakSub, UUID variantId);
+
+    void setOnHand(UUID variantId, int onHand, Instant updatedAt);
+
+    /** Locks the records in a fixed order, so checkouts sharing variants cannot deadlock. */
+    List<StockItem> lockAll(Collection<UUID> variantIds);
+
+    /** Applies the given changes per unit reserved: +1/-1/0 to on-hand and to reserved. */
+    void adjust(Map<UUID, Integer> quantities, int onHandSign, int reservedSign, Instant updatedAt);
+}
