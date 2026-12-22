@@ -13,9 +13,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Category, ProductRequest, SellerProduct } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
-import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { PicturePickerComponent } from './picture-picker.component';
 import { squarePicture } from './square-picture';
 import {
   buildRows,
@@ -31,11 +31,16 @@ import {
 } from './variant-matrix';
 
 const MAX_OPTION_GROUPS = 3;
-const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
+
+/** Chosen but not uploaded yet. */
+interface NewPicture {
+  readonly file: Blob;
+  readonly url: string;
+}
 
 @Component({
   selector: 'app-product-editor-page',
-  imports: [OnlyCharactersDirective, ProductImageComponent, RouterLink, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, PicturePickerComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
@@ -97,38 +102,16 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
           </label>
         </div>
 
-        <div class="panel flex flex-wrap items-center gap-4">
-          <app-product-image class="w-32 text-5xl" [name]="name()" [url]="pictureUrl()" />
-          <div class="space-y-2 text-sm">
-            <p class="font-medium" id="picture-label">รูปสินค้า</p>
-            <!-- The button of a file input is in the language of the browser, so it is only there for keyboards -->
-            <label
-              class="inline-block cursor-pointer rounded-xl border border-border-subtle bg-surface-card px-4 py-2 font-medium focus-within:outline-2 focus-within:outline-brand-primary hover:bg-surface-canvas"
-            >
-              {{ pictureUrl() ? 'เปลี่ยนรูป' : 'เลือกรูป' }}
-              <input
-                class="sr-only"
-                type="file"
-                aria-describedby="picture-label"
-                name="picture"
-                [accept]="pictureTypes"
-                (change)="
-                  choosePicture($any($event.target).files[0]); $any($event.target).value = ''
-                "
-              />
-            </label>
-            <p class="text-xs text-ink-muted">JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ</p>
-            @if (pictureUrl()) {
-              <button
-                type="button"
-                class="font-medium text-danger hover:underline"
-                (click)="clearPicture()"
-              >
-                ลบรูป
-              </button>
-            }
-          </div>
-        </div>
+        <app-picture-picker
+          class="panel"
+          label="รูปสินค้า"
+          [name]="name()"
+          [url]="pictureUrl()"
+          (chosen)="choosePicture($event)"
+          (cleared)="clearPicture()"
+        >
+          <p class="text-xs text-ink-muted">JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ</p>
+        </app-picture-picker>
 
         <div class="panel space-y-3">
           <div class="flex items-center justify-between gap-3">
@@ -177,6 +160,29 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
             </div>
           }
         </div>
+
+        @if (picturedValues().length > 0) {
+          <div class="panel space-y-3">
+            <div>
+              <h2 class="font-bold">รูปของแต่ละ{{ groupDrafts()[0].name || 'ตัวเลือก' }}</h2>
+              <p class="text-xs text-ink-muted">ไม่บังคับ แบบที่ไม่มีรูปจะใช้รูปสินค้า</p>
+            </div>
+            <ul class="grid gap-3 sm:grid-cols-2">
+              @for (value of picturedValues(); track value) {
+                <li>
+                  <app-picture-picker
+                    [small]="true"
+                    [label]="'รูป ' + value"
+                    [name]="value"
+                    [url]="optionPictureUrl(value)"
+                    (chosen)="chooseOptionPicture(value, $event)"
+                    (cleared)="clearOptionPicture(value)"
+                  />
+                </li>
+              }
+            </ul>
+          </div>
+        }
 
         <div class="panel space-y-3">
           <div class="flex items-center justify-between gap-3">
@@ -268,25 +274,31 @@ export class ProductEditorPageComponent {
   readonly categoryId = signal('');
   readonly groupDrafts = signal<readonly OptionGroupDraft[]>([]);
   private readonly edits = signal<VariantEdits>({});
-  readonly pictureTypes = PICTURE_TYPES;
   /** Chosen but not uploaded yet. */
-  readonly newPicture = signal<{ readonly file: Blob; readonly url: string } | null>(null);
+  readonly newPicture = signal<NewPicture | null>(null);
   private readonly savedPictureUrl = signal<string | null>(null);
   readonly pictureUrl = computed(() => this.newPicture()?.url ?? this.savedPictureUrl());
   private pictureRemoved = false;
+  /** Not saved yet, by option value. Null for a picture to take away. */
+  private readonly optionPictureEdits = signal<Readonly<Record<string, NewPicture | null>>>({});
+  private readonly savedOptionPictures = signal<Readonly<Record<string, string>>>({});
   /** Also set after creating a product, so a failed picture upload does not create it again. */
   private saved: { readonly id: string; readonly version: number } | null = null;
   readonly saving = signal(false);
   readonly error = signal('');
 
   private readonly groups = computed(() => parseGroups(this.groupDrafts()));
+  readonly picturedValues = computed(() => this.groups()[0]?.values ?? []);
   readonly tooManyVariants = computed(() => countCombinations(this.groups()) > MAX_VARIANTS);
   readonly rows = computed(() =>
     this.tooManyVariants() ? [] : buildRows(this.groups(), this.edits()),
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.releasePreview());
+    inject(DestroyRef).onDestroy(() => {
+      this.releasePreview();
+      Object.values(this.optionPictureEdits()).forEach(release);
+    });
     effect(() => {
       if (this.existing.hasValue()) {
         const product = this.existing.value();
@@ -324,18 +336,27 @@ export class ProductEditorPageComponent {
   }
 
   async choosePicture(file: File | undefined): Promise<void> {
-    if (!file) {
-      return;
-    }
-    this.error.set('');
-    try {
-      // Decoding decides, not file.type: browsers leave it empty for types that the system does not know
-      const picture = await squarePicture(file);
+    const picture = await this.open(file);
+    if (picture) {
       this.releasePreview();
-      this.newPicture.set({ file: picture, url: URL.createObjectURL(picture) });
-    } catch {
-      this.error.set('เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP');
+      this.newPicture.set(picture);
     }
+  }
+
+  async chooseOptionPicture(value: string, file: File | undefined): Promise<void> {
+    const picture = await this.open(file);
+    if (picture) {
+      this.editOptionPicture(value, picture);
+    }
+  }
+
+  clearOptionPicture(value: string): void {
+    this.editOptionPicture(value, null);
+  }
+
+  optionPictureUrl(value: string): string | null {
+    const edit = this.optionPictureEdits()[value];
+    return edit === undefined ? (this.savedOptionPictures()[value] ?? null) : (edit?.url ?? null);
   }
 
   clearPicture(): void {
@@ -370,10 +391,14 @@ export class ProductEditorPageComponent {
         ? await this.api.updateProduct(this.saved.id, this.saved.version, request)
         : await this.api.createProduct(request);
       const picture = this.newPicture();
-      if (picture) {
-        await this.api.setProductPicture(this.saved.id, picture.file);
-      } else if (this.pictureRemoved) {
-        await this.api.removeProductPicture(this.saved.id);
+      if (picture || this.pictureRemoved) {
+        await this.api.setProductPicture(this.saved.id, picture?.file ?? null);
+      }
+      for (const [value, edit] of Object.entries(this.optionPictureEdits())) {
+        // The picture of a value that is gone is gone too
+        if (this.picturedValues().includes(value) && (edit || this.savedOptionPictures()[value])) {
+          await this.api.setOptionPicture(this.saved.id, value, edit?.file ?? null);
+        }
       }
       await this.router.navigateByUrl('/seller');
     } catch (error) {
@@ -383,16 +408,35 @@ export class ProductEditorPageComponent {
     }
   }
 
-  private releasePreview(): void {
-    const picture = this.newPicture();
-    if (picture) {
-      URL.revokeObjectURL(picture.url);
+  /** Undefined without a file, and when it is not a picture. */
+  private async open(file: File | undefined): Promise<NewPicture | undefined> {
+    if (!file) {
+      return undefined;
     }
+    this.error.set('');
+    try {
+      // Decoding decides, not file.type: browsers leave it empty for types that the system does not know
+      const picture = await squarePicture(file);
+      return { file: picture, url: URL.createObjectURL(picture) };
+    } catch {
+      this.error.set('เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP');
+      return undefined;
+    }
+  }
+
+  private editOptionPicture(value: string, picture: NewPicture | null): void {
+    release(this.optionPictureEdits()[value]);
+    this.optionPictureEdits.update((edits) => ({ ...edits, [value]: picture }));
+  }
+
+  private releasePreview(): void {
+    release(this.newPicture());
   }
 
   private load(product: SellerProduct): void {
     this.saved = product;
     this.savedPictureUrl.set(product.imageUrl);
+    this.savedOptionPictures.set(product.optionImageUrls);
     this.name.set(product.name);
     this.description.set(product.description);
     this.categoryId.set(product.categoryId);
@@ -403,5 +447,11 @@ export class ProductEditorPageComponent {
       })),
     );
     this.edits.set(editsFromProduct(product.optionGroups, product.variants));
+  }
+}
+
+function release(picture: NewPicture | null | undefined): void {
+  if (picture) {
+    URL.revokeObjectURL(picture.url);
   }
 }

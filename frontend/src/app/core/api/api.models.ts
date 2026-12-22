@@ -88,6 +88,8 @@ export interface ProductDetail {
   readonly name: string;
   readonly description: string;
   readonly imageUrl: string | null;
+  /** Pictures of values of the first option group. Only values that have their own are in it. */
+  readonly optionImageUrls: Readonly<Record<string, string>>;
   readonly category: Category;
   readonly shop: Shop;
   readonly optionGroups: readonly OptionGroup[];
@@ -99,6 +101,7 @@ export interface SellerProduct {
   readonly name: string;
   readonly description: string;
   readonly imageUrl: string | null;
+  readonly optionImageUrls: Readonly<Record<string, string>>;
   readonly categoryId: string;
   readonly blocked: boolean;
   readonly version: number;

@@ -268,6 +268,58 @@ class ProductCatalogIntegrationTest {
         mockMvc.perform(get(latest)).andExpect(status().isNotFound());
     }
 
+    @Test
+    void anOptionValueCanHaveItsOwnPicture() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Colors", 0));
+        String id = created.path("id").asString();
+        String black = created.path("variants").get(0).path("id").asString();
+        String white = created.path("variants").get(1).path("id").asString();
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
+        String main = pictureUrl(uploadPicture(seller, id, jpeg));
+
+        uploadOptionPicture(approvedSeller(), id, "Black", jpeg).andExpect(status().isNotFound());
+        uploadOptionPicture(seller, id, "Green", jpeg).andExpect(status().isNotFound());
+        String first = pictureUrl(uploadOptionPicture(seller, id, "White", jpeg));
+        String blackUrl = pictureUrl(uploadOptionPicture(seller, id, "Black", jpeg));
+        String latest = first;
+        for (int i = 0; i < 6; i++) {
+            latest = pictureUrl(uploadOptionPicture(seller, id, "White", jpeg));
+        }
+        // Old ones go, but never one that is still shown, however old it is
+        mockMvc.perform(get(first)).andExpect(status().isNotFound());
+        for (String shown : List.of(main, blackUrl, latest)) {
+            mockMvc.perform(get(shown)).andExpect(status().isOk());
+        }
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.imageUrl").value(main))
+                .andExpect(jsonPath("$.optionImageUrls.Black").value(blackUrl))
+                .andExpect(jsonPath("$.optionImageUrls.White").value(latest));
+        expectVariantPicture(white, latest);
+
+        mockMvc.perform(delete("/api/v1/seller/products/{id}/option-picture", id).param("value", "White")
+                .with(asSeller(seller))).andExpect(status().isNoContent());
+        expectVariantPicture(white, main);
+        expectVariantPicture(black, blackUrl);
+
+        // A value that is gone takes its picture with it
+        update(seller, id, "{\"version\":0,\"product\":%s}".formatted(
+                keyboard("Colors", 0).replace("Black", "Gray"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.optionImageUrls").isEmpty());
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(jsonPath("$.optionImageUrls").isEmpty());
+    }
+
+    private void expectVariantPicture(String variantId, String url) throws Exception {
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].imageUrl").value(url));
+    }
+
+    private ResultActions uploadOptionPicture(Seller seller, String id, String value, byte[] content)
+            throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/products/{id}/option-picture", id).queryParam("value", value)
+                .with(asSeller(seller)).contentType(MediaType.IMAGE_PNG).content(content));
+    }
+
     private ResultActions uploadPicture(Seller seller, String id, byte[] content) throws Exception {
         return mockMvc.perform(put("/api/v1/seller/products/{id}/picture", id).with(asSeller(seller))
                 .contentType(MediaType.IMAGE_PNG).content(content));

@@ -15,7 +15,8 @@ import java.util.stream.Collectors;
 
 /**
  * Product aggregate: details, option groups and active variants. {@code version} guards concurrent edits.
- * {@code imageUrl} is null for a product without a picture.
+ * {@code imageUrl} is null for a product without a picture. {@code optionImageUrls} has the pictures of the values
+ * of the first option group that have their own.
  */
 public record Product(
         UUID id,
@@ -25,6 +26,7 @@ public record Product(
         String name,
         String description,
         String imageUrl,
+        Map<String, String> optionImageUrls,
         boolean blocked,
         long version,
         List<OptionGroup> optionGroups,
@@ -35,6 +37,7 @@ public record Product(
     private static final int MAX_SLUG_BASE_LENGTH = 80;
 
     public Product {
+        optionImageUrls = Map.copyOf(optionImageUrls);
         optionGroups = List.copyOf(optionGroups);
         variants = List.copyOf(variants);
     }
@@ -49,6 +52,7 @@ public record Product(
                 draft.name(),
                 draft.description(),
                 null,
+                Map.of(),
                 false,
                 0,
                 draft.optionGroups(),
@@ -77,6 +81,9 @@ public record Product(
                 draft.name(),
                 draft.description(),
                 imageUrl,
+                optionImageUrls.entrySet().stream()
+                        .filter(image -> picturedValues(draft.optionGroups()).contains(image.getKey()))
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
                 blocked,
                 version + 1,
                 draft.optionGroups(),
@@ -89,6 +96,15 @@ public record Product(
                 createdAt,
                 now
         );
+    }
+
+    /** The option values that can have their own picture. */
+    public List<String> picturedValues() {
+        return picturedValues(optionGroups);
+    }
+
+    private static List<String> picturedValues(List<OptionGroup> groups) {
+        return groups.isEmpty() ? List.of() : groups.getFirst().values();
     }
 
     /** Variants present here but not in {@code previous}. */

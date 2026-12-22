@@ -11,6 +11,13 @@ public interface ProductPictures {
     /** Makes it the picture of the product. The oldest pictures of the product are deleted beyond a small number. */
     void replace(UUID productId, UUID pictureId, String url, PictureFile file, Instant now);
 
+    /** Makes it the picture of a value of the first option group. Old ones are deleted in the same way. */
+    void replaceForOption(
+            UUID productId, String optionValue, UUID pictureId, String url, PictureFile file, Instant now);
+
+    /** The option value shows the picture of the product afterwards. */
+    void removeForOption(UUID productId, String optionValue, Instant now);
+
     /** The product has no picture afterwards. */
     void remove(UUID productId, Instant now);
 

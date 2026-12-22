@@ -141,6 +141,7 @@ public class JdbcStockRepository implements StockRepository {
                 .param("sub", sellerKeycloakSub)
                 .param("ids", productIds)
                 .query((rs, rowNum) -> Map.entry(rs.getObject("product_id", UUID.class), rs.getInt("available")))
+                .list()
                 .stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }

@@ -93,7 +93,7 @@ class AddressBookIntegrationTest {
         send(customer, get(BOOK))
                 .andExpect(jsonPath("$[*].recipientName", contains(names)))
                 .andExpect(jsonPath("$[0].isDefault").value(true))
-                .andExpect(jsonPath("$[?(@.isDefault)].recipientName", hasSize(1)));
+                .andExpect(jsonPath("$[?(@.isDefault == true)].recipientName", hasSize(1)));
     }
 
     private String add(String customer, String name) throws Exception {

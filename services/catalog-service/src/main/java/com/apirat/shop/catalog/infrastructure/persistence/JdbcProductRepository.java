@@ -10,8 +10,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -99,6 +101,13 @@ public class JdbcProductRepository implements ProductRepository {
 
         jdbcClient.sql("DELETE FROM product_option_groups WHERE product_id = :id").param("id", revised.id()).update();
         insertOptionGroups(revised);
+        jdbcClient.sql("""
+                        DELETE FROM product_option_pictures
+                        WHERE product_id = :id AND option_value <> ALL (CAST(:values AS TEXT[]))
+                        """)
+                .param("id", revised.id())
+                .param("values", revised.picturedValues().toArray(String[]::new))
+                .update();
         // Retire all first, then re-activate the kept ones: this lets two variants swap SKUs without
         // tripping the partial unique indexes halfway through
         jdbcClient.sql("UPDATE product_variants SET active = FALSE WHERE product_id = :id AND active")
@@ -234,9 +243,18 @@ public class JdbcProductRepository implements ProductRepository {
                         rs.getBigDecimal("price"),
                         textArray(rs, "option_values")))
                 .list();
+        Map<String, String> optionImageUrls = jdbcClient.sql("""
+                        SELECT option_value, image_url FROM product_option_pictures WHERE product_id = :productId
+                        """)
+                .param("productId", row.id())
+                .query((rs, rowNum) -> Map.entry(rs.getString("option_value"), rs.getString("image_url")))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         return new Product(
                 row.id(), row.shopId(), row.categoryId(), row.slug(), row.name(), row.description(),
-                row.imageUrl(), row.blocked(), row.version(), groups, variants, row.createdAt(), row.updatedAt());
+                row.imageUrl(), optionImageUrls, row.blocked(), row.version(), groups, variants, row.createdAt(),
+                row.updatedAt());
     }
 
     private static List<String> textArray(ResultSet rs, String column) throws SQLException {

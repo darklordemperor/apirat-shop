@@ -13,6 +13,7 @@ const PRODUCT: ProductDetail = {
   name: 'Tee',
   description: 'Soft',
   imageUrl: '/product-images/tee.webp',
+  optionImageUrls: { White: '/white.webp' },
   category: { id: 'c1', slug: 'fashion', name: 'Fashion' },
   shop: { id: 's1', name: 'Shop', description: '', shippingFee: 40, mall: false },
   optionGroups: [
@@ -65,10 +66,15 @@ describe('ProductDetailPageComponent', () => {
     expect(price()).toBe('฿100.00');
     expect(text()).toContain('สินค้าหมด');
 
+    const picture = () =>
+      fixture.nativeElement.querySelector('app-product-image img').getAttribute('src');
+
     await pick('M');
     expect(price()).toBe('ไม่มีตัวเลือกนี้');
+    expect(picture()).toBe('/product-images/tee.webp');
 
     await pick('White');
+    expect(picture()).toBe('/white.webp');
     expect(price()).toBe('฿1,500.00');
     expect(text()).toContain('W-M');
     expect(text()).toContain('เหลือ 2 ชิ้น');

@@ -110,16 +110,14 @@ export class ShopApi {
     );
   }
 
-  setProductPicture(id: string, picture: Blob): Promise<unknown> {
-    return this.send(() =>
-      this.http.put(`/api/v1/seller/products/${id}/picture`, picture, {
-        headers: { 'Content-Type': picture.type },
-      }),
-    );
+  /** Null takes the picture away. */
+  setProductPicture(id: string, picture: Blob | null): Promise<unknown> {
+    return this.setPicture(`/api/v1/seller/products/${id}/picture`, picture);
   }
 
-  removeProductPicture(id: string): Promise<unknown> {
-    return this.send(() => this.http.delete(`/api/v1/seller/products/${id}/picture`));
+  /** For one value of the first option group. */
+  setOptionPicture(id: string, value: string, picture: Blob | null): Promise<unknown> {
+    return this.setPicture(`/api/v1/seller/products/${id}/option-picture`, picture, { value });
   }
 
   deleteProduct(id: string): Promise<unknown> {
@@ -257,6 +255,18 @@ export class ShopApi {
 
   shipOrder(orderId: string): Promise<unknown> {
     return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, {}));
+  }
+
+  private setPicture(
+    url: string,
+    picture: Blob | null,
+    params: Record<string, string> = {},
+  ): Promise<unknown> {
+    return this.send(() =>
+      picture
+        ? this.http.put(url, picture, { params, headers: { 'Content-Type': picture.type } })
+        : this.http.delete(url, { params }),
+    );
   }
 
   /** The gateway only issues the XSRF-TOKEN cookie on request, so ask for it before every write. */

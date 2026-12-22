@@ -77,7 +77,8 @@ public class ManageSellerCatalogUseCase {
     public Shop updateProfile(String sellerSub, String name, String description) {
         Shop shop = requireActiveShop(sellerSub);
         if (shop.mall() && !shop.name().equals(name)) {
-            throw new BusinessConflictException("A shop in Apirat Mall cannot change its name");
+            throw new BusinessConflictException(
+                    "mall-name-fixed", "A shop in Apirat Mall cannot change its name");
         }
         return shops.updateProfile(shop.id(), name, description, Instant.now(clock));
     }
@@ -135,6 +136,29 @@ public class ManageSellerCatalogUseCase {
     public void removePicture(String sellerSub, UUID productId) {
         requireOwnedProduct(requireActiveShop(sellerSub), productId);
         pictures.remove(productId, Instant.now(clock));
+    }
+
+    /** For a value of the first option group. Returns the address of the new picture. */
+    public String replaceOptionPicture(String sellerSub, UUID productId, String optionValue, byte[] content) {
+        PictureFile file = PictureFile.check(content);
+        return transactions.inTransaction(() -> {
+            Product product = requireOwnedProduct(requireActiveShop(sellerSub), productId);
+            if (!product.picturedValues().contains(optionValue)) {
+                throw new ResourceNotFoundException("Option value not found");
+            }
+            UUID pictureId = UUID.randomUUID();
+            String url = PICTURE_PATH + pictureId;
+            pictures.replaceForOption(productId, optionValue, pictureId, url, file, Instant.now(clock));
+            return url;
+        });
+    }
+
+    public void removeOptionPicture(String sellerSub, UUID productId, String optionValue) {
+        transactions.inTransaction(() -> {
+            requireOwnedProduct(requireActiveShop(sellerSub), productId);
+            pictures.removeForOption(productId, optionValue, Instant.now(clock));
+            return null;
+        });
     }
 
     public void deleteProduct(String sellerSub, UUID productId) {

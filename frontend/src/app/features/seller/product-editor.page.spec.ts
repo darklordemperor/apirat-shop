@@ -47,6 +47,37 @@ describe('ProductEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/seller');
   });
 
+  it('sends pictures of option values that still exist', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
+    page.addGroup();
+    page.updateGroup(0, { name: 'สี', valuesText: 'ดำ, ขาว' });
+    const file = new Blob(['jpeg'], { type: 'image/jpeg' });
+    page['optionPictureEdits'].set({
+      ดำ: { file, url: 'blob:1' },
+      แดง: { file, url: 'blob:2' },
+      ขาว: null,
+    });
+    expect([page.optionPictureUrl('ดำ'), page.optionPictureUrl('ขาว')]).toEqual(['blob:1', null]);
+
+    const saving = page.save();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http.expectOne('/api/v1/seller/products').flush({ id: 'p1', version: 0 });
+    await tick();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const upload = http.expectOne(
+      (request) => request.url === '/api/v1/seller/products/p1/option-picture',
+    );
+    expect([upload.request.method, upload.request.params.get('value')]).toEqual(['PUT', 'ดำ']);
+    upload.flush({});
+    await saving;
+    http.expectNone((request) => request.url.endsWith('/option-picture'));
+  });
+
   it('refuses a file that is not a picture', async () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],

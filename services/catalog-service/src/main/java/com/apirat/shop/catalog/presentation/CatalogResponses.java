@@ -10,6 +10,7 @@ import com.apirat.shop.catalog.domain.model.Shop;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -117,6 +118,7 @@ final class CatalogResponses {
             String name,
             String description,
             String imageUrl,
+            Map<String, String> optionImageUrls,
             CategoryResponse category,
             ShopResponse shop,
             List<OptionGroupResponse> optionGroups,
@@ -130,6 +132,7 @@ final class CatalogResponses {
                     product.name(),
                     product.description(),
                     product.imageUrl(),
+                    product.optionImageUrls(),
                     CategoryResponse.from(detail.category()),
                     ShopResponse.from(detail.shop()),
                     product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
@@ -143,6 +146,7 @@ final class CatalogResponses {
             String name,
             String description,
             String imageUrl,
+            Map<String, String> optionImageUrls,
             UUID categoryId,
             boolean blocked,
             long version,
@@ -156,6 +160,7 @@ final class CatalogResponses {
                     product.name(),
                     product.description(),
                     product.imageUrl(),
+                    product.optionImageUrls(),
                     product.categoryId(),
                     product.blocked(),
                     product.version(),

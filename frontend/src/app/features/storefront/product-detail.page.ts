@@ -44,7 +44,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     @if (product.hasValue()) {
       @let item = product.value();
       <article class="panel mt-3 grid gap-6 md:grid-cols-2">
-        <app-product-image class="text-7xl" [name]="item.name" [url]="item.imageUrl" />
+        <app-product-image class="text-7xl" [name]="item.name" [url]="pictureUrl()" />
 
         <div class="space-y-5">
           <div>
@@ -62,10 +62,14 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 @for (value of group.values; track value) {
                   <button
                     type="button"
+                    class="flex items-center gap-2"
                     [attr.aria-pressed]="selection()[groupIndex] === value"
                     [class]="optionClass(groupIndex, value)"
                     (click)="select(groupIndex, value)"
                   >
+                    @if (groupIndex === 0 && item.optionImageUrls[value]; as url) {
+                      <img class="size-8 rounded-lg object-cover" alt="" [src]="url" />
+                    }
                     {{ value }}
                   </button>
                 }
@@ -177,6 +181,16 @@ export class ProductDetailPageComponent {
   );
   readonly selectedVariant = computed(() => this.findVariant(this.selection()));
 
+  /** The value of the first group that the customer picked. The page starts with the picture of the product. */
+  private readonly pictured = linkedSignal(() => {
+    this.product.value();
+    return '';
+  });
+  readonly pictureUrl = computed(() => {
+    const product = this.product.value();
+    return product?.optionImageUrls[this.pictured()] ?? product?.imageUrl ?? null;
+  });
+
   /** Stock changes all the time, so it is read in the browser and never becomes part of the SSR page. */
   private readonly stock = httpResource<readonly VariantAvailability[]>(() =>
     this.isBrowser && this.product.hasValue()
@@ -247,6 +261,9 @@ export class ProductDetailPageComponent {
 
   select(groupIndex: number, value: string): void {
     this.added.set(false);
+    if (groupIndex === 0) {
+      this.pictured.set(value);
+    }
     this.selection.update((current) => replaceAt(current, groupIndex, value));
   }
 

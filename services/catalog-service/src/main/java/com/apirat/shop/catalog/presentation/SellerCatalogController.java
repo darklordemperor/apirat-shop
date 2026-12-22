@@ -119,6 +119,26 @@ public class SellerCatalogController {
         sellerCatalog.removePicture(jwt.getSubject(), id);
     }
 
+    /** {@code value} is a value of the first option group. It is a parameter because it can contain a slash. */
+    @PutMapping(path = "/products/{id}/option-picture",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
+    public PictureResponse replaceOptionPicture(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestParam String value,
+            InputStream body
+    ) throws IOException {
+        byte[] content = body.readNBytes(PictureFile.MAX_BYTES + 1);
+        return new PictureResponse(sellerCatalog.replaceOptionPicture(jwt.getSubject(), id, value, content));
+    }
+
+    @DeleteMapping("/products/{id}/option-picture")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeOptionPicture(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestParam String value) {
+        sellerCatalog.removeOptionPicture(jwt.getSubject(), id, value);
+    }
+
     @DeleteMapping("/products/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
