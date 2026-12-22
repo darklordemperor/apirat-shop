@@ -15,11 +15,7 @@
 
 @utility field-input {
   @apply w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-sm text-ink-primary focus-visible:outline-2 focus-visible:outline-brand-primary disabled:opacity-50;
-
-  &.ng-invalid.ng-touched,
-  &:user-invalid {
-    border-color: var(--color-danger);
-  }
+  @apply user-invalid:border-danger [&.ng-invalid.ng-touched]:border-danger;
 }
 
 @utility field-error {

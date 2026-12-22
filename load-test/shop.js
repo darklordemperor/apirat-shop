@@ -3,7 +3,6 @@
 //
 // Everything it buys is cancelled, so stock and money return; the orders stay in the history.
 import { check, fail, group, sleep } from 'k6';
-import exec from 'k6/execution';
 import http from 'k6/http';
 import { Trend } from 'k6/metrics';
 
@@ -171,7 +170,7 @@ function send(method, path, body) {
     ...API,
     headers: {
       'Content-Type': 'application/json',
-      'Idempotency-Key': `load-${exec.scenario.name}-${Date.now()}-${Math.random()}`,
+      'Idempotency-Key': crypto.randomUUID(),
       [csrf.headerName]: csrf.token,
     },
   });
