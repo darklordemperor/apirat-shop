@@ -112,7 +112,8 @@ public class ManageSellerCatalogUseCase {
             Instant now = Instant.now(clock);
             Product revised = current.revise(draft, now);
             if (current.version() != expectedVersion || !products.update(revised)) {
-                throw new BusinessConflictException("Product was changed by someone else. Reload and try again.");
+                throw new BusinessConflictException(
+                        "product-changed", "Product was changed by someone else. Reload and try again.");
             }
             publishNewVariants(shop, revised, revised.variantsAddedSince(current), now);
             return revised;
@@ -169,7 +170,7 @@ public class ManageSellerCatalogUseCase {
 
     private void requireCategory(UUID categoryId) {
         if (categories.findById(categoryId).isEmpty()) {
-            throw new InvalidProductException("Category does not exist");
+            throw new InvalidProductException("category-missing", "Category does not exist");
         }
     }
 

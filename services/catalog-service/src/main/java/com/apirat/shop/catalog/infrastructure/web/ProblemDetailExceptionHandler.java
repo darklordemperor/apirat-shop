@@ -26,11 +26,11 @@ public class ProblemDetailExceptionHandler extends ProblemDetailSupport {
 
     @ExceptionHandler(BusinessConflictException.class)
     public ProblemDetail handleConflict(BusinessConflictException ex, HttpServletRequest request) {
-        return problem(HttpStatus.CONFLICT, "Conflict", "conflict", ex.getMessage(), request);
+        return problem(HttpStatus.CONFLICT, "Conflict", ex.code(), ex.getMessage(), request);
     }
 
     @ExceptionHandler(InvalidProductException.class)
     public ProblemDetail handleInvalidProduct(InvalidProductException ex, HttpServletRequest request) {
-        return problem(HttpStatus.BAD_REQUEST, "Invalid Product", "invalid-product", ex.getMessage(), request);
+        return problem(HttpStatus.BAD_REQUEST, "Invalid Product", ex.code(), ex.getMessage(), request);
     }
 }

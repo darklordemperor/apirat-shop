@@ -69,7 +69,7 @@ public class ManageMallUseCase {
             MallApplication approved = decide(applicationId, MallApplicationStatus.PENDING,
                     MallApplicationStatus.APPROVED, null, admin, now);
             if (shops.setMall(approved.shopId(), true, now).sellerBlocked()) {
-                throw new BusinessConflictException("The seller of this shop is blocked");
+                throw new BusinessConflictException("seller-is-blocked", "The seller of this shop is blocked");
             }
             return approved;
         });
@@ -102,7 +102,7 @@ public class ManageMallUseCase {
         MallApplication decided = applications.decide(applicationId, from, to, reason, admin.keycloakSub(), now)
                 .orElseThrow(() -> applications.findById(applicationId)
                         .<RuntimeException>map(existing -> new BusinessConflictException(
-                                "Application is " + existing.status() + ", not " + from))
+                                "already-reviewed", "Application is " + existing.status() + ", not " + from))
                         .orElseGet(() -> new ResourceNotFoundException("Mall application not found")));
         String shopName = shops.findById(decided.shopId()).map(Shop::name).orElseThrow();
         actions.append(admin, "MALL_" + to, new Target(decided.shopId(), shopName), reason, now);

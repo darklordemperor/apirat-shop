@@ -5,6 +5,12 @@ import { map } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
+const ACCOUNTS: Readonly<Record<string, string>> = {
+  CUSTOMER: 'บัญชีลูกค้า',
+  SELLER: 'บัญชีผู้ขาย',
+  ADMIN: 'บัญชีผู้ดูแลระบบ',
+};
+
 @Component({
   selector: 'app-unauthorized-page',
   imports: [RouterLink, ShopButtonComponent],
@@ -13,7 +19,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     <div class="mx-auto max-w-md rounded-2xl border border-border-subtle bg-surface-card p-6 text-center">
       <h1 class="text-lg font-bold text-ink-primary">ไม่มีสิทธิ์เข้าถึงหน้านี้</h1>
       <p class="mt-2 text-sm text-ink-muted">
-        ต้องเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์ <span class="font-semibold">{{ requiredRole() }}</span>
+        ต้องเข้าสู่ระบบด้วย<span class="font-semibold">{{ requiredAccount() }}</span>
       </p>
       <div class="mt-5 flex items-center justify-center gap-3">
         @if (!auth.isAuthenticated()) {
@@ -31,8 +37,8 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 export class UnauthorizedPageComponent {
   readonly auth = inject(AuthStore);
   private readonly route = inject(ActivatedRoute);
-  readonly requiredRole = toSignal(
-    this.route.queryParamMap.pipe(map((params) => params.get('required') ?? 'AUTHENTICATED')),
-    { initialValue: 'AUTHENTICATED' },
+  readonly requiredAccount = toSignal(
+    this.route.queryParamMap.pipe(map((params) => ACCOUNTS[params.get('required') ?? ''] ?? 'บัญชีของคุณ')),
+    { initialValue: 'บัญชีของคุณ' },
   );
 }

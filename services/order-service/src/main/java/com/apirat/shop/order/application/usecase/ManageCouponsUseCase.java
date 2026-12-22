@@ -123,7 +123,7 @@ public class ManageCouponsUseCase {
                 terms.maxDiscount(), minTier, terms.startsAt(), terms.expiresAt(), terms.usageLimit(),
                 terms.perCustomerLimit(), 0, true, Instant.now(clock));
         if (!coupons.insert(coupon)) {
-            throw new BusinessConflictException("Coupon code is already taken");
+            throw new BusinessConflictException("coupon-code-taken", "Coupon code is already taken");
         }
         return coupon;
     }

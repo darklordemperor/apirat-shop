@@ -175,7 +175,7 @@ public class OrderLifecycleUseCase {
             Order current = orders.findById(orderId).orElseThrow();
             if (!changed && current.status() != target) {
                 throw new BusinessConflictException(
-                        "Order is %s and cannot become %s".formatted(current.status(), target));
+                        "order-status-changed", "Order is %s and cannot become %s".formatted(current.status(), target));
             }
             return current;
         });

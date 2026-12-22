@@ -205,7 +205,7 @@ public class JdbcProductRepository implements ProductRepository {
             }
         } catch (DuplicateKeyException ex) {
             // Option combinations are already unique in ProductDraft, so only the shop-wide SKU can collide
-            throw new BusinessConflictException("A SKU is already used by another product in your shop");
+            throw new BusinessConflictException("sku-taken", "A SKU is already used by another product in your shop");
         }
     }
 

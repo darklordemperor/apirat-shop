@@ -73,11 +73,11 @@ public class ManageStockUseCase {
                     .orElseThrow(() -> new ResourceNotFoundException("Stock item not found"));
             if (current.onHand() != expectedOnHand) {
                 throw new BusinessConflictException(
-                        "Stock changed to %d since it was loaded".formatted(current.onHand()));
+                        "stock-changed", "Stock changed to %d since it was loaded".formatted(current.onHand()));
             }
             if (onHand < current.reserved()) {
                 throw new BusinessConflictException(
-                        "%d units are reserved by open checkouts".formatted(current.reserved()));
+                        "stock-reserved", "%d units are reserved by open checkouts".formatted(current.reserved()));
             }
             stock.setOnHand(variantId, onHand, Instant.now(clock));
             announcer.announceChanges(List.of(current));

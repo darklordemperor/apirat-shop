@@ -122,7 +122,8 @@ public class SubscriptionUseCase {
             Instant now = Instant.now(clock);
             Subscription subscription = subscriptions.findSubscription(user.id(), now);
             Subscription.Offer offer = subscription.offer(settings.plans().get(tier), period, now, settings.zone())
-                    .orElseThrow(() -> new BusinessConflictException("This plan cannot be bought right now"));
+                    .orElseThrow(() -> new BusinessConflictException(
+                            "plan-unavailable", "This plan cannot be bought right now"));
 
             subscriptions.findPendingPurchase(user.id()).ifPresent(replaced -> {
                 subscriptions.decidePurchase(replaced.id(), PurchaseStatus.CANCELLED, now);

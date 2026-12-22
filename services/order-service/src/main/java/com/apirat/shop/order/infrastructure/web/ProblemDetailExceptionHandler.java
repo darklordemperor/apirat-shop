@@ -24,7 +24,7 @@ public class ProblemDetailExceptionHandler extends ProblemDetailSupport {
 
     @ExceptionHandler(BusinessConflictException.class)
     public ProblemDetail handleConflict(BusinessConflictException ex, HttpServletRequest request) {
-        return problem(HttpStatus.CONFLICT, "Conflict", "conflict", ex.getMessage(), request);
+        return problem(HttpStatus.CONFLICT, "Conflict", ex.code(), ex.getMessage(), request);
     }
 
     @ExceptionHandler(DownstreamUnavailableException.class)

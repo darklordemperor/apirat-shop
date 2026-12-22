@@ -64,7 +64,8 @@ public class ManageCartUseCase {
         List<CartLine> current = carts.findLines(customerKeycloakSub);
         boolean newLine = current.stream().noneMatch(existing -> existing.variantId().equals(line.variantId()));
         if (newLine && current.size() >= CartLine.MAX_LINES) {
-            throw new BusinessConflictException("A cart can hold %d different items".formatted(CartLine.MAX_LINES));
+            throw new BusinessConflictException(
+                    "cart-full", "A cart can hold %d different items".formatted(CartLine.MAX_LINES));
         }
         carts.add(customerKeycloakSub, line, Instant.now(clock));
     }

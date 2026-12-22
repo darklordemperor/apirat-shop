@@ -65,9 +65,14 @@ public abstract class ProblemDetailSupport extends ResponseEntityExceptionHandle
     ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(title);
-        problem.setType(URI.create("https://apirat.local/errors/" + type));
+        problem.setType(typeOf(type));
         attachTracing(problem, request);
         return problem;
+    }
+
+    /** The last part is the code by which the frontend finds its own text (problem.ts). */
+    static URI typeOf(String code) {
+        return URI.create("https://apirat.local/errors/" + code);
     }
 
     private void attachTracing(ProblemDetail problem, HttpServletRequest request) {

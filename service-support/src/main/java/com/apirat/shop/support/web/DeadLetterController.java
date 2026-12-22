@@ -5,16 +5,17 @@ import com.apirat.shop.support.messaging.DeadLetterInbox.DeadLetter;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Each service answers under its own name, so the gateway can tell them apart. */
 @RestController
@@ -49,10 +50,16 @@ public class DeadLetterController {
         switch (result) {
             case DONE -> {
             }
-            case NOT_FOUND -> throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Dead letter not found or already decided");
-            case EXPIRED -> throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "The event is too old to be replayed safely; it can only be discarded");
+            case NOT_FOUND -> throw failure(
+                    HttpStatus.NOT_FOUND, "dead-letter-decided", "Dead letter not found or already decided");
+            case EXPIRED -> throw failure(HttpStatus.CONFLICT, "dead-letter-expired",
+                    "The event is too old to be replayed safely; it can only be discarded");
         }
+    }
+
+    private static ErrorResponseException failure(HttpStatus status, String code, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setType(ProblemDetailSupport.typeOf(code));
+        return new ErrorResponseException(status, problem, null);
     }
 }

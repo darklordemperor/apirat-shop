@@ -2,6 +2,12 @@
   "realm": "apirat-shop",
   "enabled": true,
   "displayName": "Apirat Shop",
+  "loginTheme": "apirat",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "th"
+  ],
+  "defaultLocale": "th",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,

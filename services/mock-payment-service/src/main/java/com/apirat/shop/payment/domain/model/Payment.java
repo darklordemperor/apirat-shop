@@ -20,10 +20,10 @@ public record Payment(
 
     public Payment charge(SimulatedOutcome outcome, Instant now) {
         if (status != PaymentStatus.PENDING && status != PaymentStatus.PROCESSING) {
-            throw new BusinessConflictException("Payment is already " + status);
+            throw new BusinessConflictException("payment-decided", "Payment is already " + status);
         }
         if (!now.isBefore(expiresAt)) {
-            throw new BusinessConflictException("Payment window has expired");
+            throw new BusinessConflictException("payment-expired", "Payment window has expired");
         }
         return withStatus(outcome.resultingStatus());
     }

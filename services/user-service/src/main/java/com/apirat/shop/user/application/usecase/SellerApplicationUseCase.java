@@ -81,7 +81,7 @@ public class SellerApplicationUseCase {
             UserAccount applicant = users.findByIdForUpdate(approved.userId())
                     .orElseThrow(() -> new ResourceNotFoundException("Applicant account not found"));
             if (applicant.blocked()) {
-                throw new BusinessConflictException("Applicant account is blocked");
+                throw new BusinessConflictException("applicant-blocked", "Applicant account is blocked");
             }
 
             outbox.append(
@@ -120,7 +120,7 @@ public class SellerApplicationUseCase {
         SellerApplication reviewed = applications.review(applicationId, decision, reason, reviewer.keycloakSub(), now)
                 .orElseThrow(() -> applications.findById(applicationId)
                         .<RuntimeException>map(existing -> new BusinessConflictException(
-                                "Application was already reviewed: " + existing.status()))
+                                "already-reviewed", "Application was already reviewed: " + existing.status()))
                         .orElseGet(() -> new ResourceNotFoundException("Seller application not found")));
         actions.append(reviewer, "SELLER_" + decision, new Target(applicationId, reviewed.shopName()), reason, now);
         return reviewed;

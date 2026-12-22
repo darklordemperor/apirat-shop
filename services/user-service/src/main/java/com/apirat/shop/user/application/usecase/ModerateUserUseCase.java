@@ -48,7 +48,7 @@ public class ModerateUserUseCase {
             UserAccount user = users.findByIdForUpdate(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found"));
             if (blocked && identityProvider.isAdmin(user.keycloakSub())) {
-                throw new BusinessConflictException("Admin accounts cannot be blocked");
+                throw new BusinessConflictException("admin-not-blockable", "Admin accounts cannot be blocked");
             }
 
             UserAccount result = user;

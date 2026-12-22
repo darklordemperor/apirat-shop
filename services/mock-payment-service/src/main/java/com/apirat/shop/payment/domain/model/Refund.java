@@ -11,7 +11,7 @@ public record Refund(UUID id, UUID paymentId, UUID orderId, BigDecimal amount, R
 
     public Refund attempt(SimulatedOutcome outcome) {
         if (status == RefundStatus.SUCCEEDED) {
-            throw new BusinessConflictException("Order is already refunded");
+            throw new BusinessConflictException("already-refunded", "Order is already refunded");
         }
         return new Refund(id, paymentId, orderId, amount, switch (outcome) {
             case SUCCESS -> RefundStatus.SUCCEEDED;

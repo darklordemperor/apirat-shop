@@ -148,7 +148,8 @@ public class CheckoutUseCase {
         Checkout checkout = Checkout.place(
                 customerKeycloakSub, Quote.of(shops, selection.applied()), command.shippingAddress(), now);
         if (checkout.grandTotal().compareTo(command.expectedTotal()) != 0) {
-            throw new BusinessConflictException("Prices changed since the cart was loaded; please review the cart");
+            throw new BusinessConflictException(
+                    "price-changed", "Prices changed since the cart was loaded; please review the cart");
         }
 
         boolean inserted = transactions.inTransaction(() -> {
@@ -186,7 +187,8 @@ public class CheckoutUseCase {
             cancelAndRestoreCart(checkoutId, OrderStatus.PENDING_PAYMENT, CancelReason.CUSTOMER_CANCELLED, now);
             Checkout current = checkouts.findById(checkoutId).orElseThrow();
             if (current.status() != OrderStatus.CANCELLED) {
-                throw new BusinessConflictException("Checkout is already paid; cancel its orders instead");
+                throw new BusinessConflictException(
+                        "checkout-paid", "Checkout is already paid; cancel its orders instead");
             }
             return current;
         });
@@ -336,7 +338,8 @@ public class CheckoutUseCase {
         int memberCoupons = choice.selection().memberCoupons();
         if (memberCoupons > 0
                 && !coupons.takeMemberQuota(checkout.customerKeycloakSub(), choice.membership(), memberCoupons)) {
-            throw new BusinessConflictException("The member coupons of this month are used up; please review the cart");
+            throw new BusinessConflictException(
+                    "member-coupons-used-up", "The member coupons of this month are used up; please review the cart");
         }
         choice.selection().applied().stream()
                 .sorted(Comparator.comparing(use -> use.coupon().id().toString()))
@@ -349,7 +352,8 @@ public class CheckoutUseCase {
     }
 
     private static BusinessConflictException couponUnavailable(String code) {
-        return new BusinessConflictException("Coupon %s can no longer be used; please review the cart".formatted(code));
+        return new BusinessConflictException(
+                "coupon-unavailable", "Coupon %s can no longer be used; please review the cart".formatted(code));
     }
 
     private static List<String> normalized(List<String> couponCodes) {
@@ -361,20 +365,21 @@ public class CheckoutUseCase {
                 .filter(line -> variantIds.contains(line.variantId()))
                 .toList();
         if (selected.size() != variantIds.size()) {
-            throw new BusinessConflictException("Some items are no longer in the cart");
+            throw new BusinessConflictException("cart-changed", "Some items are no longer in the cart");
         }
         Map<UUID, VariantSnapshot> variants = catalog.findVariants(variantIds).stream()
                 .filter(VariantSnapshot::sellable)
                 .collect(Collectors.toMap(VariantSnapshot::variantId, Function.identity()));
         if (variants.size() != selected.size()) {
-            throw new BusinessConflictException("Some items are no longer available");
+            throw new BusinessConflictException("items-unavailable", "Some items are no longer available");
         }
         return selected.stream().map(line -> new PricedLine(variants.get(line.variantId()), line.quantity())).toList();
     }
 
     private Checkout replay(PlacedRequest placed, String fingerprint) {
         if (!placed.requestFingerprint().equals(fingerprint)) {
-            throw new BusinessConflictException("Idempotency-Key was already used for a different request");
+            throw new BusinessConflictException(
+                    "key-reused", "Idempotency-Key was already used for a different request");
         }
         return checkouts.findById(placed.checkoutId()).orElseThrow();
     }

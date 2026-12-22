@@ -93,7 +93,8 @@ public class ProcessPaymentUseCase {
             Optional<SimulatedOutcome> previous = payments.findAttempt(payment.id(), idempotencyKey);
             if (previous.isPresent()) {
                 if (previous.get() != outcome) {
-                    throw new BusinessConflictException("Idempotency-Key was already used for a different request");
+                    throw new BusinessConflictException(
+                            "key-reused", "Idempotency-Key was already used for a different request");
                 }
                 return payment;
             }

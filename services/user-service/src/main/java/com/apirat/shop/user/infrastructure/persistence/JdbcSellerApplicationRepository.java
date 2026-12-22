@@ -49,7 +49,8 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
                     .param("createdAt", toUtc(application.createdAt()))
                     .update();
         } catch (DuplicateKeyException ex) {
-            throw new BusinessConflictException("You already have a pending or approved seller application");
+            throw new BusinessConflictException(
+                    "already-applied", "You already have a pending or approved seller application");
         }
     }
 

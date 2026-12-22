@@ -42,7 +42,8 @@ public class JdbcMallApplicationRepository implements MallApplicationRepository 
                     .param("createdAt", JdbcTimestamps.toUtc(application.createdAt()))
                     .update();
         } catch (DuplicateKeyException ex) {
-            throw new BusinessConflictException("The shop already has a pending or approved Mall application");
+            throw new BusinessConflictException(
+                    "already-applied", "The shop already has a pending or approved Mall application");
         }
     }
 

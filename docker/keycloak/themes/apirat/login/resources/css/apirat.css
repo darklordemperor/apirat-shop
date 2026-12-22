@@ -1,0 +1,28 @@
+:root {
+    --keycloak-card-top-color: #881337;
+    --pf-v5-global--primary-color--100: #881337;
+    --pf-v5-global--primary-color--200: #6b0f2b;
+    --pf-v5-global--link--Color: #881337;
+    --pf-v5-global--link--Color--hover: #6b0f2b;
+    --pf-v5-global--active-color--100: #881337;
+    --pf-v5-global--danger-color--100: #d11f1f;
+    --pf-v5-global--BorderRadius--sm: 0.75rem;
+    --pf-v5-global--FontFamily--text: system-ui, "Noto Sans Thai", "Leelawadee UI", Thonburi, sans-serif;
+    --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
+}
+
+.login-pf body {
+    background: #fdf8f6;
+}
+
+.pf-v5-c-login__main {
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
+#kc-header-wrapper {
+    color: #881337 !important;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+}

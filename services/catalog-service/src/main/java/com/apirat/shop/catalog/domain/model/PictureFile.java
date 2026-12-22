@@ -23,7 +23,7 @@ public final class PictureFile {
     /** For a file that a seller sends. */
     public static PictureFile check(byte[] content) {
         if (content.length > MAX_BYTES) {
-            throw new InvalidProductException("The picture is larger than 1 MB");
+            throw new InvalidProductException("picture-too-large", "The picture is larger than 1 MB");
         }
         return new PictureFile(detectType(content), content);
     }
@@ -51,7 +51,7 @@ public final class PictureFile {
         if (hasText(content, 0, "RIFF") && hasText(content, 8, "WEBP")) {
             return "image/webp";
         }
-        throw new InvalidProductException("The picture must be a JPEG, PNG or WebP file");
+        throw new InvalidProductException("picture-type", "The picture must be a JPEG, PNG or WebP file");
     }
 
     private static boolean hasText(byte[] content, int offset, String text) {

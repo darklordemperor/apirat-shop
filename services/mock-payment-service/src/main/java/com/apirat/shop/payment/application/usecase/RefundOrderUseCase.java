@@ -74,7 +74,8 @@ public class RefundOrderUseCase {
             Optional<SimulatedOutcome> previous = refunds.findAttempt(refund.id(), idempotencyKey);
             if (previous.isPresent()) {
                 if (previous.get() != outcome) {
-                    throw new BusinessConflictException("Idempotency-Key was already used for a different request");
+                    throw new BusinessConflictException(
+                            "key-reused", "Idempotency-Key was already used for a different request");
                 }
                 return refund;
             }
