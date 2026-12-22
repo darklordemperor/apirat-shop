@@ -2,6 +2,7 @@
 //
 //   docker compose up -d        then start every service once, so Flyway creates the tables
 //   node scripts/seed-demo.mjs
+//   node scripts/seed-demo.mjs --products 1000     fills the shops up to that many demo products
 //
 // Running it again adds only what is missing and changes nothing that exists. Rows are written straight to
 // the databases, without Kafka events, so the same facts are repeated in every service that needs them.
@@ -9,12 +10,14 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REALM = 'apirat-shop';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const NOW = Date.now();
+const { values: ARGS } = parseArgs({ options: { products: { type: 'string', default: '0' } } });
 const ago = (days, minutes = 0) => new Date(NOW - days * DAY + minutes * MINUTE);
 
 // ---------------------------------------------------------------------------------------------- helpers
@@ -355,6 +358,34 @@ function buildShops(users) {
   });
 }
 
+/**
+ * More products for lists, search and paging: numbered models of the products above. They are older than those,
+ * so the first pages stay the same, and no order contains them.
+ */
+function addModels(shops, target) {
+  const originals = shops.flatMap((shop) => shop.products.map((product) => ({ shop, product })));
+  for (let n = originals.length; n < target; n++) {
+    const { shop, product } = originals[n % originals.length];
+    const model = Math.floor(n / originals.length) + 1;
+    const slug = `${product.slug}-${model}`;
+    const percent = random(70, 160);
+    shop.products.push({
+      ...product,
+      id: id(`product:${slug}`),
+      slug,
+      name: `${product.name} รุ่น ${model}`,
+      createdAt: ago(random(33, 82), random(0, 600)),
+      variants: product.variants.map((variant) => ({
+        ...variant,
+        id: id(`variant:${slug}:${variant.position}`),
+        sku: `${slug}${variant.values.length ? `-V${variant.position + 1}` : ''}`.toUpperCase(),
+        price: Math.round((variant.price * percent) / 10_000) * 100,
+        stock: random(0, 80),
+      })),
+    });
+  }
+}
+
 function buildCoupons(shops) {
   return COUPONS.map((coupon) => ({
     ...coupon,
@@ -518,8 +549,11 @@ function seedMemberships(userIds, subs) {
   );
 }
 
-function catalogSql(shops, userIds, subs, categories) {
-  const products = shops.flatMap((shop) => shop.products.map((product) => ({ shop, product })));
+function catalogSql(shops, userIds, subs, categories, existing) {
+  // A seller may have changed the options of an existing product since
+  const products = shops
+    .flatMap((shop) => shop.products.map((product) => ({ shop, product })))
+    .filter(({ product }) => !existing.has(product.id));
   const groups = products.flatMap(({ product }) =>
     Object.entries(product.options).map(([name, values], position) => ({
       id: id(`group:${product.slug}:${position}`), product, name, values, position,
@@ -639,7 +673,7 @@ function inventorySql(shops, checkouts) {
   );
 }
 
-function orderSql(shops, coupons, checkouts, subs, terms) {
+function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
   const quotas = new Map();
   for (const checkout of checkouts) {
     const uses = checkout.coupons.filter((coupon) => coupon.tier).length;
@@ -752,7 +786,7 @@ function orderSql(shops, coupons, checkouts, subs, terms) {
     ) +
     insert(
       'cart_items',
-      CART.products.map((slug, index) => ({
+      (firstRun ? CART.products : []).map((slug, index) => ({
         customer_keycloak_sub: subs.get(CART.customer),
         variant_id: shops.flatMap((shop) => shop.products).find((product) => product.slug === slug).variants[0].id,
         quantity: index + 1,
@@ -842,6 +876,10 @@ function paymentSql(checkouts, subs) {
 // ------------------------------------------------------------------------------------------------- main
 
 function main() {
+  const target = Number(ARGS.products);
+  if (!Number.isInteger(target) || target < 0 || target > 20_000) {
+    throw new Error('--products must be a whole number up to 20000');
+  }
   requireTables();
   const subs = importUsers();
   const shops = buildShops(subs);
@@ -859,10 +897,15 @@ function main() {
   const terms = seedMemberships(userIds, subs);
   const coupons = buildCoupons(shops);
   const checkouts = buildCheckouts(shops, coupons, new Map([...terms].map(([name, start]) => [name, new Date(start)])));
-  sql('catalog_db', catalogSql(shops, userIds, subs, categories));
+  addModels(shops, target);
+  const existing = new Set(query('catalog_db', 'SELECT id FROM products').map((product) => product.id));
+  const firstRun = query('order_db', `SELECT 1 FROM checkouts WHERE id = ${literal(id('checkout:1'))}`).length === 0;
+  sql('catalog_db', catalogSql(shops, userIds, subs, categories, existing));
   sql('inventory_db', inventorySql(shops, checkouts));
-  sql('order_db', orderSql(shops, coupons, checkouts, subs, terms));
+  sql('order_db', orderSql(shops, coupons, checkouts, subs, terms, firstRun));
   sql('payment_db', paymentSql(checkouts, subs));
+  // Without fresh statistics PostgreSQL picks slow plans until autovacuum gets to the new rows
+  for (const database of ['user_db', 'catalog_db', 'inventory_db', 'order_db', 'payment_db']) sql(database, 'ANALYZE;');
 
   console.log('Rows in the databases now:');
   for (const [database, tables] of [

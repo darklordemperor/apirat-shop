@@ -25,7 +25,7 @@ After every service has started once (Flyway creates the tables), run:
 ```powershell
 node scripts/seed-demo.mjs
 ```
-It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons and 40 checkouts (50 orders) from the last two months. Running it again adds only what is missing. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
+It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons and 40 checkouts (50 orders) from the last two months. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
 
 | Account | What to look at |
 |---|---|

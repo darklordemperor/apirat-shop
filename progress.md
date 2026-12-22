@@ -248,6 +248,20 @@ Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 
 ### Demo data
 - `node scripts/seed-demo.mjs` fills Keycloak and all five databases (see README). It writes rows directly, without events, and never changes existing rows. A new column or table that the pages need must be added there too.
+- `--products 1000` adds numbered models of the same products (1,917 variants), for search and paging.
+
+#### Product listing at larger sizes (`2026-12-22`, query time only, local PostgreSQL in a temporary copy)
+
+| Query | 1,000 products | 10,000 | 100,000 |
+|---|---|---|---|
+| Newest, page 1 | 0.4 ms | 0.4 ms | 0.6 ms |
+| Newest, last page | 3 ms | 58 ms | 516 ms |
+| Sort by price | 3 ms | 57 ms | 436 ms |
+| Search, counting the matches | 1.4 ms | 13 ms | 126 ms |
+
+- Cause: `JdbcProductSearch` computes the variant prices of every matching product before it sorts and cuts the page.
+- Tried on 100,000: reading prices only for the 20 products shown makes the last page 76 ms; a stored lowest price with an index makes the price sort 0.5 ms; a `pg_trgm` index makes the count 7 ms, but only when searching the product name without the shop name. None of this is in the code yet.
+- Orders, stock and simultaneous users were not measured.
 
 ---
 
