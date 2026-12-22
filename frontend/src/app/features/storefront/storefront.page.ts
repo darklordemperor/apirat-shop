@@ -5,13 +5,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Category, Page, ProductCard } from '../../core/api/api.models';
 import { formatPriceRange } from '../../shared/format-price';
 import { productInitial } from '../../shared/product-initial';
+import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-storefront-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [MallBadgeComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
@@ -104,6 +105,9 @@ const PAGE_SIZE = 20;
                 {{ item.name }}
               </a>
               <p class="mt-1 truncate text-xs text-ink-muted">
+                @if (item.mall) {
+                  <app-mall-badge />
+                }
                 {{ item.shopName }}
                 @if (item.variantCount > 1) {
                   · {{ item.variantCount }} ตัวเลือก

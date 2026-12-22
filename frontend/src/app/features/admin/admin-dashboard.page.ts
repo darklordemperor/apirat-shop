@@ -27,6 +27,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 export class AdminDashboardPageComponent {
   readonly tabs = [
     { path: '/admin/seller-applications', label: 'ใบสมัครร้านค้า' },
+    { path: '/admin/mall', label: 'Apirat Mall' },
     { path: '/admin/users', label: 'ผู้ใช้' },
     { path: '/admin/products', label: 'สินค้า' },
     { path: '/admin/coupons', label: 'คูปอง' },

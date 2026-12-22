@@ -13,6 +13,7 @@ import { Cart, CartItem, Coupon, MemberQuota } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
+import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
 import { TIER_NAMES } from '../membership/membership-text';
@@ -23,7 +24,7 @@ const MAX_REQUESTED_COUPONS = 5;
 
 @Component({
   selector: 'app-cart-page',
-  imports: [ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [MallBadgeComponent, ReactiveFormsModule, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="text-xl font-bold text-ink-primary">ตะกร้าสินค้า</h1>
@@ -47,7 +48,12 @@ const MAX_REQUESTED_COUPONS = 5;
         <div class="space-y-4">
           @for (shop of cart.value().shops; track shop.shopId) {
             <section class="panel" data-testid="cart-shop">
-              <h2 class="font-bold">{{ shop.shopName }}</h2>
+              <h2 class="font-bold">
+                {{ shop.shopName }}
+                @if (shop.mall) {
+                  <app-mall-badge />
+                }
+              </h2>
               <p class="text-xs text-ink-muted">ค่าจัดส่ง {{ price(shop.shippingFee) }}</p>
               <ul>
                 @for (item of shop.items; track item.variantId) {

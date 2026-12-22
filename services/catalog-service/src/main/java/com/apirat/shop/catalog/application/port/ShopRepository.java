@@ -14,6 +14,9 @@ public interface ShopRepository {
 
     Shop updateShippingFee(UUID id, BigDecimal shippingFee, Instant updatedAt);
 
+    /** Adds the shop to Apirat Mall or takes it out. */
+    Shop setMall(UUID id, boolean mall, Instant updatedAt);
+
     /** Serializes approval and block events of one user until the current transaction ends. */
     void lockOwner(UUID ownerUserId);
 

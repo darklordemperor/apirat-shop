@@ -56,6 +56,21 @@ public class JdbcShopRepository implements ShopRepository {
     }
 
     @Override
+    public Shop setMall(UUID id, boolean mall, Instant updatedAt) {
+        return jdbcClient.sql("""
+                        UPDATE shops
+                           SET is_mall = :mall, updated_at = :updatedAt
+                         WHERE id = :id
+                        RETURNING
+                        """ + COLUMNS)
+                .param("mall", mall)
+                .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
+                .param("id", id)
+                .query(this::mapRow)
+                .single();
+    }
+
+    @Override
     public void lockOwner(UUID ownerUserId) {
         // The row may not exist yet, so lock on the user id itself instead of a table row
         jdbcClient.sql("SELECT CAST(pg_advisory_xact_lock(hashtextextended(:userId, 0)) AS TEXT)")

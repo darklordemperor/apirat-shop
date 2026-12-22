@@ -82,6 +82,7 @@ class CheckoutIntegrationTest {
         downstream.stock.put(shirt.variantId(), 7);
         mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.shops[0].shippingFee").value(40.0))
+                .andExpect(jsonPath("$.shops[0].mall").value(false))
                 .andExpect(jsonPath("$.shops[0].items[0].quantity").value(99))
                 .andExpect(jsonPath("$.shops[0].items[0].lineTotal").value(9900.0))
                 .andExpect(jsonPath("$.shops[0].items[0].available").value(7));

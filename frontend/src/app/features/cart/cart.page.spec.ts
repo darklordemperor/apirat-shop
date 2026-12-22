@@ -23,6 +23,7 @@ describe('CartPageComponent coupons', () => {
         {
           shopId: 's1',
           shopName: 'Shop',
+          mall: true,
           shippingFee: 40,
           items: [
             {
@@ -55,6 +56,7 @@ describe('CartPageComponent coupons', () => {
   it('orders with the coupons and the total of the preview, and says why one was removed', async () => {
     const page = fixture.componentInstance;
     expect(text('[data-testid=cart-total]')).toBe('฿140.00');
+    expect(text('[data-testid=mall-badge]')).toBe('Mall');
     expect(text('[data-testid=member-quota]')).toContain('สมาชิก Gold · ใช้คูปองสมาชิกแล้ว 3 / 8');
 
     page.applyCoupon(' shop10 ');

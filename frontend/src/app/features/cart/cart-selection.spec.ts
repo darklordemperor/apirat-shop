@@ -18,10 +18,17 @@ function item(variantId: string, lineTotal: number, extra: Partial<CartItem> = {
 
 const CART: Cart = {
   shops: [
-    { shopId: 's1', shopName: 'A', shippingFee: 40, items: [item('a', 0.1), item('b', 0.2)] },
+    {
+      shopId: 's1',
+      shopName: 'A',
+      mall: false,
+      shippingFee: 40,
+      items: [item('a', 0.1), item('b', 0.2)],
+    },
     {
       shopId: 's2',
       shopName: 'B',
+      mall: false,
       shippingFee: 15.5,
       items: [
         item('c', 10),

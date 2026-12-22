@@ -6,10 +6,11 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPriceRange } from '../../shared/format-price';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { MallApplicationComponent } from './mall-application.component';
 
 @Component({
   selector: 'app-seller-dashboard-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [MallApplicationComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-5">
@@ -58,6 +59,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             <app-shop-button type="submit" variant="secondary">บันทึก</app-shop-button>
           </form>
         </div>
+        <app-mall-application />
       }
 
       @if (notice()) {

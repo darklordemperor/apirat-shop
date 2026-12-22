@@ -21,11 +21,12 @@ import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { formatPrice } from '../../shared/format-price';
 import { productInitial } from '../../shared/product-initial';
+import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
   selector: 'app-product-detail-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [MallBadgeComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
@@ -72,6 +73,9 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           <div class="text-sm text-ink-muted">
             <p>
               ขายโดย <span class="font-semibold text-ink-primary">{{ item.shop.name }}</span>
+              @if (item.shop.mall) {
+                <app-mall-badge />
+              }
             </p>
             <p>ค่าจัดส่งต่อร้าน {{ price(item.shop.shippingFee) }}</p>
             @if (selectedVariant(); as variant) {

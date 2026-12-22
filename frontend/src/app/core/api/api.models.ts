@@ -20,6 +20,22 @@ export interface Shop {
   readonly mall: boolean;
 }
 
+export type MallApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
+
+export interface MallApplication {
+  readonly id: string;
+  readonly statement: string;
+  readonly status: MallApplicationStatus;
+  /** Set when it was rejected or revoked. */
+  readonly decisionReason: string | null;
+}
+
+export interface AdminMallApplication {
+  readonly shopName: string;
+  readonly shopDescription: string;
+  readonly application: MallApplication;
+}
+
 export interface ProductCard {
   readonly id: string;
   readonly slug: string;
@@ -143,6 +159,7 @@ export interface CartItem {
 export interface CartShop {
   readonly shopId: string;
   readonly shopName: string;
+  readonly mall: boolean;
   readonly shippingFee: number;
   readonly items: readonly CartItem[];
 }

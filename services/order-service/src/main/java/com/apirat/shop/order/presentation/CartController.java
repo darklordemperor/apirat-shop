@@ -85,14 +85,16 @@ public class CartController {
     public record CartShopResponse(
             UUID shopId,
             String shopName,
+            boolean mall,
             BigDecimal shippingFee,
             List<CartItemResponse> items
     ) {
         static CartShopResponse from(ShopLines shop, CartView view) {
-            return new CartShopResponse(shop.shopId(), shop.shopName(), shop.shippingFee(), shop.lines().stream()
-                    .map(line -> CartItemResponse.from(
-                            line, view.availability().getOrDefault(line.variant().variantId(), 0)))
-                    .toList());
+            return new CartShopResponse(
+                    shop.shopId(), shop.shopName(), shop.mall(), shop.shippingFee(), shop.lines().stream()
+                            .map(line -> CartItemResponse.from(
+                                    line, view.availability().getOrDefault(line.variant().variantId(), 0)))
+                            .toList());
         }
     }
 

@@ -7,6 +7,7 @@ import {
   CheckoutPreview,
   CheckoutRequest,
   CouponRequest,
+  MallApplication,
   MemberTier,
   Order,
   Payment,
@@ -42,6 +43,26 @@ export class ShopApi {
   rejectApplication(id: string, reason: string): Promise<unknown> {
     return this.send(() =>
       this.http.post(`/api/v1/admin/seller-applications/${id}/reject`, { reason }),
+    );
+  }
+
+  applyToMall(statement: string): Promise<MallApplication> {
+    return this.send(() =>
+      this.http.post<MallApplication>('/api/v1/seller/shop/mall-application', { statement }),
+    );
+  }
+
+  approveMallApplication(id: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/admin/mall-applications/${id}/approve`, {}));
+  }
+
+  refuseMallApplication(
+    id: string,
+    decision: 'reject' | 'revoke',
+    reason: string,
+  ): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/admin/mall-applications/${id}/${decision}`, { reason }),
     );
   }
 

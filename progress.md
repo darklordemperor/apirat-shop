@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 6 completed by **Claude Code**)
+Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -21,7 +21,7 @@ Last updated: `2026-12-22` (Phase 6 completed by **Claude Code**)
 | **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **DONE** | Completed & verified `2026-12-22` |
 | **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **DONE** | Completed & verified `2026-12-22` |
 | **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **DONE** | Completed & verified `2026-12-22` |
-| **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **NEXT (TODO)** | Schema `scope` already planned in Phase 5 |
+| **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **DONE** | Completed & verified `2026-12-22` |
 
 ---
 
@@ -224,8 +224,30 @@ Last updated: `2026-12-22` (Phase 6 completed by **Claude Code**)
 
 ---
 
-## Next Steps for Phase 7 Agent (Apirat Mall)
+## Phase 7 Deliverables Completed
 
-1. Shop application for Mall and admin approval, setting `shops.is_mall` in `catalog-service` (nothing sets it today). The seller application in `user-service` shows the pattern.
-2. `Mall` badge on products, shop and cart.
-3. `MALL` scope coupons already work from `shops.is_mall`; only check them end to end.
+- **`catalog-service`**: `V3__mall_applications.sql`, `ManageMallUseCase`. Status: `PENDING` -> `APPROVED` or `REJECTED`; `APPROVED` -> `REVOKED`. Approving and revoking set `shops.is_mall` in the same transaction.
+  - Seller: `GET|POST /api/v1/seller/shop/mall-application`.
+  - Admin: `GET /api/v1/admin/mall-applications?status=`, `POST .../{id}/approve`, `/reject` and `/revoke` (both with a reason).
+- **`order-service`**: the cart response also says `mall` per shop. Coupon rules did not change.
+- **`frontend`**: application panel in Seller Center, `/admin/mall`, `Mall` badge on product cards, the product page and the cart.
+
+### Behaviour to know
+- Decided here, because the specification has one line about Mall: any shop whose seller is not blocked may apply, with one text field and no documents or fee; a rejected or revoked shop may apply again; an admin can revoke.
+- Joining or leaving affects new checkouts only. A placed checkout keeps its discount. A cart that still uses a `MALL` coupon after the shop left gets `409` and shows the full price again.
+- Mall status does not change when a seller is blocked; the shop's products are hidden anyway.
+- A shop with `is_mall` set by SQL has no application, so it cannot be revoked in the admin page.
+- Order cards show no badge: an order does not store whether the shop was in Mall.
+
+### Phase 7 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `112/112` tests.
+- **Frontend**: Vitest `27/27` tests; SSR production build succeeds.
+- **Live flow**: `22/22` browser checks through the production SSR server with all six services: apply, reject, apply again, approve, badges, `MALL` coupon, revoke while the coupon is in an open cart. Shops, products and stock were inserted with SQL.
+- **`e2e/storefront.spec.ts`**: `2/2` with an installed Chromium 1259 and a temporary config. `npm run e2e` itself fails to start: the browser versions of Playwright 1.66 (for example WebKit 2413) are not installed, so the mobile Safari project never ran.
+- **Not run**: `docker compose --profile app` (container images).
+
+---
+
+## Next Steps
+
+All seven phases are done. Open: run `docker compose --profile app` once, run `npm run e2e` with the matching browsers, and merge the stacked branches `feat/phase-2-seller-catalog` to `feat/phase-7-mall` into `main`.
