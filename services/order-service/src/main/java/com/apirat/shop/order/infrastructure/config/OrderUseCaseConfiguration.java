@@ -6,6 +6,7 @@ import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.EventOutbox;
 import com.apirat.shop.order.application.port.InventoryClient;
+import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.ProcessedEvents;
 import com.apirat.shop.order.application.port.TransactionRunner;
@@ -18,6 +19,7 @@ import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
 import com.apirat.shop.order.infrastructure.client.RequestContextInterceptor;
 import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
 import com.apirat.shop.order.infrastructure.client.RestInventoryClient;
+import com.apirat.shop.order.infrastructure.client.RestMembershipClient;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -43,6 +45,11 @@ public class OrderUseCaseConfiguration {
     }
 
     @Bean
+    public MembershipClient membershipClient(DownstreamProperties properties) {
+        return new RestMembershipClient(restClient(properties.userBaseUrl()));
+    }
+
+    @Bean
     public ManageCartUseCase manageCartUseCase(
             CartRepository carts,
             CatalogClient catalog,
@@ -58,6 +65,7 @@ public class OrderUseCaseConfiguration {
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
+            MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -65,12 +73,18 @@ public class OrderUseCaseConfiguration {
             @Value("${app.checkout.payment-window}") Duration paymentWindow
     ) {
         return new CheckoutUseCase(
-                checkouts, carts, catalog, coupons, processedEvents, outbox, transactions, clock, paymentWindow);
+                checkouts, carts, catalog, coupons, memberships, processedEvents, outbox, transactions, clock,
+                paymentWindow);
     }
 
     @Bean
-    public ManageCouponsUseCase manageCouponsUseCase(CouponRepository coupons, CatalogClient catalog, Clock clock) {
-        return new ManageCouponsUseCase(coupons, catalog, clock);
+    public ManageCouponsUseCase manageCouponsUseCase(
+            CouponRepository coupons,
+            CatalogClient catalog,
+            MembershipClient memberships,
+            Clock clock
+    ) {
+        return new ManageCouponsUseCase(coupons, catalog, memberships, clock);
     }
 
     @Bean

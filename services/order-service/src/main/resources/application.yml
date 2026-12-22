@@ -43,6 +43,7 @@ app:
   downstream:
     catalog-base-url: ${CATALOG_SERVICE_URI:http://localhost:8082}
     inventory-base-url: ${INVENTORY_SERVICE_URI:http://localhost:8083}
+    user-base-url: ${USER_SERVICE_URI:http://localhost:8081}
 
 management:
   endpoints:

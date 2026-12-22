@@ -30,7 +30,7 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             Map<String, Coupon> known,
             List<Coupon> usable,
             List<ShopLines> shops,
-            MemberTier customerTier,
+            MemberBenefits benefits,
             Instant now
     ) {
         List<Applied> applied = new ArrayList<>();
@@ -40,7 +40,8 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             Coupon coupon = known.get(code);
             Optional<CouponRejection> rejection = coupon == null
                     ? Optional.of(CouponRejection.NOT_FOUND)
-                    : coupon.rejectionFor(shops, customerTier, now).or(() -> conflict(coupon, applied));
+                    : coupon.rejectionFor(shops, benefits.tier(), now)
+                            .or(() -> conflict(coupon, applied, benefits));
             if (rejection.isEmpty()) {
                 applied.add(new Applied(coupon, coupon.discountFor(shops), false));
                 continue;
@@ -51,7 +52,7 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             }
         }
         for (CouponType type : lostShopCoupons) {
-            bestPlatformCoupon(type, usable, applied, shops, customerTier, now)
+            bestPlatformCoupon(type, usable, applied, shops, benefits, now)
                     .ifPresent(best -> applied.add(new Applied(best, best.discountFor(shops), true)));
         }
         return new CouponSelection(List.copyOf(applied), List.copyOf(removed));
@@ -63,24 +64,36 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             List<Coupon> usable,
             List<Applied> applied,
             List<ShopLines> shops,
-            MemberTier customerTier,
+            MemberBenefits benefits,
             Instant now
     ) {
         return usable.stream()
                 .filter(coupon -> coupon.issuer() == CouponIssuer.PLATFORM && coupon.type() == type)
-                .filter(coupon -> coupon.rejectionFor(shops, customerTier, now).isEmpty())
-                .filter(coupon -> conflict(coupon, applied).isEmpty())
+                .filter(coupon -> coupon.rejectionFor(shops, benefits.tier(), now).isEmpty())
+                .filter(coupon -> conflict(coupon, applied, benefits).isEmpty())
                 .max(Comparator.comparing((Coupon coupon) -> coupon.discountFor(shops))
                         .thenComparing(Coupon::expiresAt, Comparator.reverseOrder())
                         .thenComparing(Coupon::code, Comparator.reverseOrder()));
     }
 
-    private static Optional<CouponRejection> conflict(Coupon coupon, List<Applied> applied) {
+    /** How many of the applied coupons count against the monthly quota. */
+    public int memberCoupons() {
+        return countMemberCoupons(applied);
+    }
+
+    private static int countMemberCoupons(List<Applied> applied) {
+        return (int) applied.stream().filter(use -> use.coupon().membersOnly()).count();
+    }
+
+    private static Optional<CouponRejection> conflict(Coupon coupon, List<Applied> applied, MemberBenefits benefits) {
         if (applied.stream().anyMatch(other -> other.coupon().type() == coupon.type())) {
             return Optional.of(CouponRejection.SAME_TYPE);
         }
-        return applied.stream().anyMatch(other -> other.coupon().issuer() != coupon.issuer())
-                ? Optional.of(CouponRejection.OTHER_ISSUER)
+        if (applied.stream().anyMatch(other -> other.coupon().issuer() != coupon.issuer())) {
+            return Optional.of(CouponRejection.OTHER_ISSUER);
+        }
+        return coupon.membersOnly() && countMemberCoupons(applied) >= benefits.memberCouponsLeft()
+                ? Optional.of(CouponRejection.QUOTA_USED_UP)
                 : Optional.empty();
     }
 }

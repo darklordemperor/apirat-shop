@@ -13,6 +13,9 @@ spring:
     enabled: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    consumer:
+      group-id: user-service
+      auto-offset-reset: earliest
     producer:
       acks: all
       properties:
@@ -30,6 +33,23 @@ spring:
 app:
   outbox:
     poll-interval-ms: 1000
+  subscription:
+    # Decides when a calendar month ends
+    zone: Asia/Bangkok
+    payment-window: 15m
+    plans:
+      bronze:
+        monthly-price: 59
+        annual-price: 590
+        monthly-coupon-quota: 2
+      silver:
+        monthly-price: 129
+        annual-price: 1290
+        monthly-coupon-quota: 4
+      gold:
+        monthly-price: 249
+        annual-price: 2490
+        monthly-coupon-quota: 8
   keycloak-admin:
     base-url: ${KEYCLOAK_INTERNAL_BASE_URL:http://localhost:8180}
     realm: apirat-shop

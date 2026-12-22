@@ -13,6 +13,8 @@ public enum CouponRejection {
     /** Nothing in the cart is sold by an Apirat Mall shop. */
     MALL_ONLY,
     TIER_REQUIRED,
+    /** The member coupons of this month are used up. */
+    QUOTA_USED_UP,
     MIN_SPEND,
     /** For example a shipping coupon when shipping is already free. */
     NOTHING_TO_DISCOUNT,

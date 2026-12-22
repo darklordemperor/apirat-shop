@@ -151,6 +151,57 @@ export interface Cart {
   readonly shops: readonly CartShop[];
 }
 
+/** Lowest first; a tier includes the coupons of the tiers below it. */
+export type MemberTier = 'BRONZE' | 'SILVER' | 'GOLD';
+export type BillingPeriod = 'MONTHLY' | 'ANNUAL';
+export type PurchaseKind = 'START' | 'UPGRADE' | 'NEXT_TERM';
+
+export interface SubscriptionTerm {
+  readonly tier: MemberTier;
+  readonly period: BillingPeriod;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+/** A plan the customer can buy right now. */
+export interface SubscriptionOffer extends SubscriptionTerm {
+  readonly kind: PurchaseKind;
+  /** Less than the full price for an upgrade. */
+  readonly amount: number;
+  readonly fullPrice: number;
+}
+
+/** Paid like a checkout, with its id. */
+export interface SubscriptionPurchase {
+  readonly id: string;
+  readonly kind: PurchaseKind;
+  readonly tier: MemberTier;
+  readonly period: BillingPeriod;
+  readonly amount: number;
+  readonly expiresAt: string;
+}
+
+export interface SubscriptionOverview {
+  readonly current: SubscriptionTerm | null;
+  /** Already paid; starts when the current term ends. */
+  readonly next: SubscriptionTerm | null;
+  readonly pendingPurchase: SubscriptionPurchase | null;
+  readonly plans: readonly {
+    readonly tier: MemberTier;
+    readonly monthlyPrice: number;
+    readonly annualPrice: number;
+    readonly monthlyCouponQuota: number;
+  }[];
+  readonly offers: readonly SubscriptionOffer[];
+}
+
+export interface MemberQuota {
+  readonly tier: MemberTier;
+  readonly monthlyQuota: number;
+  readonly used: number;
+  readonly periodEnd: string;
+}
+
 export type CouponType = 'PRODUCT' | 'SHIPPING';
 export type DiscountKind = 'FIXED' | 'PERCENT';
 export type CouponIssuer = 'PLATFORM' | 'SHOP';
@@ -163,6 +214,7 @@ export type CouponRejection =
   | 'OTHER_SHOP'
   | 'MALL_ONLY'
   | 'TIER_REQUIRED'
+  | 'QUOTA_USED_UP'
   | 'MIN_SPEND'
   | 'NOTHING_TO_DISCOUNT'
   | 'SAME_TYPE'
@@ -182,7 +234,7 @@ export interface Coupon extends CouponTerms {
   readonly id: string;
   readonly issuer: CouponIssuer;
   readonly scope: 'ALL' | 'SHOP' | 'MALL';
-  readonly minTier: 'BRONZE' | 'SILVER' | 'GOLD' | null;
+  readonly minTier: MemberTier | null;
 }
 
 export interface CouponRequest extends CouponTerms {

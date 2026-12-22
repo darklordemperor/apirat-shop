@@ -2,6 +2,7 @@ package com.apirat.shop.order.application.port;
 
 import com.apirat.shop.order.domain.model.Coupon;
 import com.apirat.shop.order.domain.model.CouponSelection;
+import com.apirat.shop.order.domain.model.Membership;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -29,14 +30,25 @@ public interface CouponRepository {
 
     void setActive(UUID id, boolean active, Instant now);
 
-    /**
-     * Takes one use for the checkout. Returns false when the coupon was used up, stopped or expired in the
-     * meantime; the caller must then roll back.
-     */
-    boolean redeem(UUID checkoutId, CouponSelection.Applied applied, Instant now);
+    /** Member coupons the customer used in the month that starts at {@code periodStart}. */
+    int countMemberCoupons(String customerKeycloakSub, Instant periodStart);
 
     /**
-     * Gives the uses of a checkout back once all of its orders are cancelled, except for expired coupons.
+     * Counts {@code uses} more member coupons in this month. Returns false, counting nothing, when that would
+     * exceed the quota. Must come before {@link #redeem}, so that all transactions lock in the same order.
+     */
+    boolean takeMemberQuota(String customerKeycloakSub, Membership membership, int uses);
+
+    /**
+     * Takes one use for the checkout. Returns false when the coupon was used up, stopped or expired in the
+     * meantime; the caller must then roll back. {@code quotaPeriodStart} is null unless the coupon was counted
+     * by {@link #takeMemberQuota}.
+     */
+    boolean redeem(UUID checkoutId, CouponSelection.Applied applied, Instant quotaPeriodStart, Instant now);
+
+    /**
+     * Gives the uses of a checkout, and their member quota, back once all of its orders are cancelled, except
+     * for expired coupons.
      * Does nothing while an order is still alive or when they were already returned.
      */
     void returnUses(UUID checkoutId, Instant now);

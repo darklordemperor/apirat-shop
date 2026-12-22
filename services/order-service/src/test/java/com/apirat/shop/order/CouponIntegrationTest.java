@@ -16,6 +16,8 @@ import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
+import com.apirat.shop.order.domain.model.MemberTier;
+import com.apirat.shop.order.domain.model.Membership;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -66,6 +68,8 @@ class CouponIntegrationTest {
     @AfterEach
     void stopCoupons() {
         jdbcClient.sql("UPDATE coupons SET active = FALSE").update();
+        downstream.membership = null;
+        downstream.membershipDown = false;
     }
 
     @Test
@@ -230,6 +234,85 @@ class CouponIntegrationTest {
         assertThat(usedCount(shipping)).isEqualTo(5);
         assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Long.class).single()).isEqualTo(5);
+    }
+
+    @Test
+    void memberCouponsNeedATierAndCountAgainstTheMonthlyQuota() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        String silver = code();
+        String shipping = code();
+        memberCoupon(silver, "PRODUCT", "SILVER");
+        memberCoupon(shipping, "SHIPPING", "BRONZE");
+        addToCart(shirt);
+        mockMvc.perform(get("/api/v1/coupons/quota").with(user("CUSTOMER", customer)))
+                .andExpect(status().isNoContent());
+        preview(List.of(silver), shirt).andExpect(jsonPath("$.removedCoupons[0].reason").value("TIER_REQUIRED"));
+
+        downstream.membership = membership(MemberTier.SILVER, 3, Instant.parse("2027-01-01T00:00:00.123456Z"));
+        UUID first = placed(checkout("key-00001", "120.00", List.of(silver, shipping), shirt)
+                .andExpect(status().isAccepted()));
+        expectQuotaUsed(2);
+        preview(List.of(silver, shipping), shirt)
+                .andExpect(jsonPath("$.appliedCoupons.length()").value(1))
+                .andExpect(jsonPath("$.removedCoupons[0].reason").value("QUOTA_USED_UP"));
+
+        // The next month starts from zero; the cancelled checkout returns its uses to the month it used
+        downstream.membership = membership(MemberTier.SILVER, 3, Instant.parse("2027-02-01T00:00:00Z"));
+        expectQuotaUsed(0);
+        checkout("key-00002", "130.00", List.of(silver), shirt).andExpect(status().isAccepted());
+        mockMvc.perform(post("/api/v1/checkout/{id}/cancel", first).with(user("CUSTOMER", customer)))
+                .andExpect(status().isOk());
+        expectQuotaUsed(1);
+        downstream.membership = membership(MemberTier.SILVER, 3, Instant.parse("2027-01-01T00:00:00.123456Z"));
+        expectQuotaUsed(0);
+    }
+
+    @Test
+    void memberQuotaHoldsForConcurrentCheckouts() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        String product = code();
+        String shipping = code();
+        memberCoupon(product, "PRODUCT", "BRONZE");
+        memberCoupon(shipping, "SHIPPING", "BRONZE");
+        downstream.membership = membership(MemberTier.BRONZE, 2, Instant.now());
+        addToCart(shirt);
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            List<Callable<Integer>> requests = IntStream.range(0, 12).<Callable<Integer>>mapToObj(i -> () ->
+                    checkout("key-%05d".formatted(i), "130.00", List.of(i % 2 == 0 ? product : shipping), shirt)
+                            .andReturn().getResponse().getStatus()).toList();
+            List<Integer> statuses = executor.invokeAll(requests).stream().map(result -> result.resultNow()).toList();
+            assertThat(statuses).containsOnly(202, 409);
+            assertThat(statuses.stream().filter(status -> status == 202)).hasSize(2);
+        }
+        assertThat(usedCount(product) + usedCount(shipping)).isEqualTo(2);
+    }
+
+    @Test
+    void onlyMemberCouponsNeedTheUserService() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
+        String everyone = code();
+        String members = code();
+        platformCoupon(everyone, "PRODUCT", "FIXED", "10", 5);
+        memberCoupon(members, "PRODUCT", "BRONZE");
+        addToCart(shirt);
+        downstream.membershipDown = true;
+        checkout("key-00001", "90.00", List.of(members), shirt).andExpect(status().isServiceUnavailable());
+        checkout("key-00001", "90.00", List.of(everyone), shirt).andExpect(status().isAccepted());
+    }
+
+    private void memberCoupon(String code, String type, String tier) throws Exception {
+        create("admin", "{\"scope\":\"ALL\",\"minTier\":\"%s\",\"terms\":%s}"
+                .formatted(tier, terms(code, type, "FIXED", "10", "0", 100)), user("ADMIN", "admin"))
+                .andExpect(status().isCreated());
+    }
+
+    private static Membership membership(MemberTier tier, int quota, Instant periodStart) {
+        return new Membership(tier, quota, periodStart, periodStart.plus(Duration.ofDays(30)));
+    }
+
+    private void expectQuotaUsed(int used) throws Exception {
+        mockMvc.perform(get("/api/v1/coupons/quota").with(user("CUSTOMER", customer)))
+                .andExpect(jsonPath("$.used").value(used));
     }
 
     private static String code() {

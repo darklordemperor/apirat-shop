@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Function;
@@ -138,10 +139,39 @@ class CouponTest {
         assertThat(codes(selection)).containsExactly("SHOPSHIP");
     }
 
+    @Test
+    void memberCouponsStopAtTheMonthlyQuota() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
+        Coupon product = new Terms().tier(MemberTier.BRONZE).platform("PROD");
+        Coupon shipping = new Terms().shipping().tier(MemberTier.SILVER).platform("SHIP");
+        Map<String, Coupon> known = Map.of("PROD", product, "SHIP", shipping);
+        List<String> both = List.of("PROD", "SHIP");
+
+        CouponSelection oneLeft = CouponSelection.select(
+                both, known, List.of(), cart, new MemberBenefits(MemberTier.GOLD, 1), NOW);
+        assertThat(codes(oneLeft)).containsExactly("PROD");
+        assertThat(oneLeft.removed())
+                .containsExactly(new CouponSelection.Removed("SHIP", CouponRejection.QUOTA_USED_UP));
+        CouponSelection twoLeft = CouponSelection.select(
+                both, known, List.of(), cart, new MemberBenefits(MemberTier.GOLD, 2), NOW);
+        assertThat(twoLeft.memberCoupons()).isEqualTo(2);
+        CouponSelection bronze = CouponSelection.select(
+                both, known, List.of(), cart, new MemberBenefits(MemberTier.BRONZE, 2), NOW);
+        assertThat(bronze.removed())
+                .containsExactly(new CouponSelection.Removed("SHIP", CouponRejection.TIER_REQUIRED));
+
+        // A replacement uses the quota too
+        Coupon shopCoupon = new Terms().minSpend("999").shop("SHOP", SHOP_A);
+        CouponSelection replaced = CouponSelection.select(List.of("SHOP"), Map.of("SHOP", shopCoupon),
+                List.of(product), cart, new MemberBenefits(MemberTier.GOLD, 0), NOW);
+        assertThat(replaced.applied()).isEmpty();
+    }
+
     private static CouponSelection select(
             List<ShopLines> cart, List<Coupon> known, List<Coupon> usable, String... codes) {
         return CouponSelection.select(List.of(codes),
-                known.stream().collect(Collectors.toMap(Coupon::code, Function.identity())), usable, cart, null, NOW);
+                known.stream().collect(Collectors.toMap(Coupon::code, Function.identity())), usable, cart,
+                MemberBenefits.NONE, NOW);
     }
 
     private static List<String> codes(CouponSelection selection) {

@@ -2,6 +2,7 @@ package com.apirat.shop.order.application.usecase;
 
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CouponRepository;
+import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.Coupon;
@@ -10,12 +11,14 @@ import com.apirat.shop.order.domain.model.CouponScope;
 import com.apirat.shop.order.domain.model.CouponType;
 import com.apirat.shop.order.domain.model.DiscountKind;
 import com.apirat.shop.order.domain.model.MemberTier;
+import com.apirat.shop.order.domain.model.Membership;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -27,11 +30,18 @@ public class ManageCouponsUseCase {
 
     private final CouponRepository coupons;
     private final CatalogClient catalog;
+    private final MembershipClient memberships;
     private final Clock clock;
 
-    public ManageCouponsUseCase(CouponRepository coupons, CatalogClient catalog, Clock clock) {
+    public ManageCouponsUseCase(
+            CouponRepository coupons,
+            CatalogClient catalog,
+            MembershipClient memberships,
+            Clock clock
+    ) {
         this.coupons = coupons;
         this.catalog = catalog;
+        this.memberships = memberships;
         this.clock = clock;
     }
 
@@ -48,6 +58,10 @@ public class ManageCouponsUseCase {
     ) {
     }
 
+    /** Member coupons used this month. */
+    public record MemberQuota(Membership membership, int used) {
+    }
+
     /** Codes are not case sensitive. */
     static String normalizeCode(String code) {
         return code.strip().toUpperCase(Locale.ROOT);
@@ -55,6 +69,12 @@ public class ManageCouponsUseCase {
 
     public List<Coupon> listUsable(Collection<UUID> shopIds) {
         return coupons.findUsable(shopIds, Instant.now(clock));
+    }
+
+    /** Empty without a membership. */
+    public Optional<MemberQuota> findMemberQuota(String customerKeycloakSub) {
+        return memberships.findOwnMembership().map(membership -> new MemberQuota(
+                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart())));
     }
 
     public List<Coupon> listPlatformCoupons() {

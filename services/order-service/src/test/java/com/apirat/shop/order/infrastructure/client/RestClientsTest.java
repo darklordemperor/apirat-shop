@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.application.port.DownstreamUnavailableException;
+import com.apirat.shop.order.domain.model.MemberTier;
+import com.apirat.shop.order.domain.model.Membership;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -77,6 +81,24 @@ class RestClientsTest {
         assertThat(catalog.findOwnShopId()).contains(FIRST);
         assertThat(catalog.findOwnShopId()).isEmpty();
         assertThatThrownBy(catalog::findOwnShopId).isInstanceOf(DownstreamUnavailableException.class);
+    }
+
+    @Test
+    void readsTheMembershipOrNoneFromAnEmptyAnswer() {
+        String uri = "http://service/internal/v1/memberships/me";
+        server.expect(requestTo(uri)).andExpect(header("Authorization", "Bearer user-token"))
+                .andRespond(withSuccess("""
+                        {"tier":"SILVER","monthlyQuota":4,"periodStart":"2027-01-01T00:00:00.123456Z",
+                         "periodEnd":"2027-02-01T00:00:00.123456Z"}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri)).andRespond(withNoContent());
+        server.expect(requestTo(uri)).andRespond(withServerError());
+
+        RestMembershipClient memberships = new RestMembershipClient(restClient);
+        assertThat(memberships.findOwnMembership()).contains(new Membership(MemberTier.SILVER, 4,
+                Instant.parse("2027-01-01T00:00:00.123456Z"), Instant.parse("2027-02-01T00:00:00.123456Z")));
+        assertThat(memberships.findOwnMembership()).isEmpty();
+        assertThatThrownBy(memberships::findOwnMembership).isInstanceOf(DownstreamUnavailableException.class);
     }
 
     @Test

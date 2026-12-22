@@ -36,6 +36,11 @@ public record Coupon(
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final int MONEY_SCALE = 2;
 
+    /** Such a coupon also counts against the monthly quota of the membership. */
+    public boolean membersOnly() {
+        return minTier != null;
+    }
+
     /** Empty when the coupon can be used. {@code customerTier} is null for customers without a membership. */
     public Optional<CouponRejection> rejectionFor(List<ShopLines> shops, MemberTier customerTier, Instant now) {
         return Optional.ofNullable(findRejection(shops, customerTier, now));

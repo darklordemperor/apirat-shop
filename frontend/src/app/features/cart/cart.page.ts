@@ -9,12 +9,13 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Cart, CartItem, Coupon } from '../../core/api/api.models';
+import { Cart, CartItem, Coupon, MemberQuota } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
+import { TIER_NAMES } from '../membership/membership-text';
 import { buyableIds, isBuyable, selectedTotals } from './cart-selection';
 
 const EMPTY_CART: Cart = { shops: [] };
@@ -114,6 +115,19 @@ const MAX_REQUESTED_COUPONS = 5;
         <div class="space-y-4">
           <section class="panel space-y-3 text-sm" aria-labelledby="coupon-heading">
             <h2 id="coupon-heading" class="font-bold">คูปองส่วนลด</h2>
+            @if (quota.hasValue()) {
+              <p class="text-xs text-ink-muted" data-testid="member-quota">
+                @if (quota.value(); as member) {
+                  สมาชิก {{ tiers[member.tier] }} · ใช้คูปองสมาชิกแล้ว {{ member.used }} /
+                  {{ member.monthlyQuota }} ครั้งในเดือนนี้
+                } @else {
+                  คูปองสมาชิกใช้ได้เมื่อ
+                  <a routerLink="/membership" class="font-medium text-brand-violet hover:underline">
+                    สมัครสมาชิก
+                  </a>
+                }
+              </p>
+            }
             <form
               class="flex gap-2"
               (submit)="$event.preventDefault(); applyCoupon(code.value); code.value = ''"
@@ -313,6 +327,8 @@ export class CartPageComponent {
     const shopIds = this.shopIds();
     return shopIds.length > 0 ? { url: '/api/v1/coupons', params: { shopIds } } : undefined;
   });
+  /** Null without a membership. An error only hides the line. */
+  readonly quota = httpResource<MemberQuota | null>(() => '/api/v1/coupons/quota');
   /** An error only hides the list; a code can still be typed. */
   readonly offers = computed(() =>
     this.usableCoupons.hasValue()
@@ -327,6 +343,7 @@ export class CartPageComponent {
   readonly message = problemMessage;
   readonly reasons = COUPON_REJECTION_LABELS;
   readonly describe = describeCoupon;
+  readonly tiers = TIER_NAMES;
 
   readonly address = new FormGroup({
     recipientName: requiredText(),
@@ -401,6 +418,7 @@ export class CartPageComponent {
     });
     if (this.error()) {
       this.cart.reload(); // Show the price or stock that changed
+      this.quota.reload();
     }
   }
 

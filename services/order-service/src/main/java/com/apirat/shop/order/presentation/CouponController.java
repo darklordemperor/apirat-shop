@@ -1,6 +1,7 @@
 package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
+import com.apirat.shop.order.application.usecase.ManageCouponsUseCase.MemberQuota;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase.Terms;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Coupon;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -52,6 +54,16 @@ public class CouponController {
             @RequestParam(defaultValue = "") @Size(max = CartLine.MAX_LINES) List<UUID> shopIds
     ) {
         return coupons.listUsable(shopIds).stream().map(CouponResponse::from).toList();
+    }
+
+    /** Member coupons used this month, or 204 without a membership. */
+    @GetMapping("/api/v1/coupons/quota")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<MemberQuotaResponse> getMemberQuota(@AuthenticationPrincipal Jwt jwt) {
+        return coupons.findMemberQuota(jwt.getSubject())
+                .map(MemberQuotaResponse::from)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/api/v1/admin/coupons")
@@ -137,6 +149,13 @@ public class CouponController {
     }
 
     public record ActiveRequest(@NotNull Boolean active) {
+    }
+
+    public record MemberQuotaResponse(MemberTier tier, int monthlyQuota, int used, Instant periodEnd) {
+        static MemberQuotaResponse from(MemberQuota quota) {
+            return new MemberQuotaResponse(quota.membership().tier(), quota.membership().monthlyQuota(),
+                    quota.used(), quota.membership().periodEnd());
+        }
     }
 
     public record CouponResponse(

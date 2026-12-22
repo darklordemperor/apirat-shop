@@ -43,12 +43,19 @@ describe('CartPageComponent coupons', () => {
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     http.expectOne((request) => request.url === '/api/v1/coupons').flush([]);
+    http.expectOne('/api/v1/coupons/quota').flush({
+      tier: 'GOLD',
+      monthlyQuota: 8,
+      used: 3,
+      periodEnd: '2027-02-01T00:00:00Z',
+    });
     await fixture.whenStable();
   });
 
   it('orders with the coupons and the total of the preview, and says why one was removed', async () => {
     const page = fixture.componentInstance;
     expect(text('[data-testid=cart-total]')).toBe('฿140.00');
+    expect(text('[data-testid=member-quota]')).toContain('สมาชิก Gold · ใช้คูปองสมาชิกแล้ว 3 / 8');
 
     page.applyCoupon(' shop10 ');
     fixture.detectChanges();

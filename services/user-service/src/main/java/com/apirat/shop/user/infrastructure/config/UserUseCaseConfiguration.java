@@ -2,11 +2,14 @@ package com.apirat.shop.user.infrastructure.config;
 
 import com.apirat.shop.user.application.port.EventOutbox;
 import com.apirat.shop.user.application.port.IdentityProvider;
+import com.apirat.shop.user.application.port.ProcessedEvents;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
+import com.apirat.shop.user.application.port.SubscriptionRepository;
 import com.apirat.shop.user.application.port.TransactionRunner;
 import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
+import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
 import com.apirat.shop.user.infrastructure.identity.KeycloakAdminProperties;
 import com.apirat.shop.user.infrastructure.identity.KeycloakIdentityProvider;
 import java.net.http.HttpClient;
@@ -19,7 +22,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties(KeycloakAdminProperties.class)
+@EnableConfigurationProperties({KeycloakAdminProperties.class, SubscriptionProperties.class})
 public class UserUseCaseConfiguration {
 
     @Bean
@@ -52,5 +55,19 @@ public class UserUseCaseConfiguration {
             Clock clock
     ) {
         return new ModerateUserUseCase(users, identityProvider, outbox, transactions, clock);
+    }
+
+    @Bean
+    public SubscriptionUseCase subscriptionUseCase(
+            SubscriptionRepository subscriptions,
+            UserAccountRepository users,
+            ProcessedEvents processedEvents,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock,
+            SubscriptionProperties properties
+    ) {
+        return new SubscriptionUseCase(
+                subscriptions, users, processedEvents, outbox, transactions, clock, properties.toSettings());
     }
 }

@@ -70,5 +70,5 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 3. Inventory, multi-shop cart, checkout, mock payment *(Phase 3 — Completed)*
 4. Order lifecycle, auto-cancel, refund *(Phase 4 — Completed)*
 5. Coupons *(Phase 5 — Completed)*
-6. Subscription
+6. Subscription *(Phase 6 — Completed)*
 7. Apirat Mall

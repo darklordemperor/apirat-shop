@@ -14,6 +14,7 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -144,6 +145,29 @@ class MockPaymentServiceIntegrationTest {
         awaitStatus(checkout, "REFUNDED");
         assertThat(refundEvents(firstOrder)).containsExactly("SUCCEEDED");
         assertThat(refundEvents(secondOrder)).containsExactly("FAILED", "PROCESSING", "SUCCEEDED");
+    }
+
+    @Test
+    void subscriptionPurchasesArePaidLikeCheckoutsAndAReplacedOneIsRefunded() throws Exception {
+        UUID paid = UUID.randomUUID();
+        UUID replaced = UUID.randomUUID();
+        for (UUID purchase : List.of(paid, replaced)) {
+            purchaseChanged(purchase, SubscriptionPurchaseChangedEvent.Status.OPENED);
+            awaitStatus(purchase, "PENDING");
+            charge(purchase, "key-00001", "SUCCESS").andExpect(jsonPath("$.amount").value(129));
+        }
+        assertThat(decisions(paid)).containsExactly("true");
+
+        purchaseChanged(replaced, SubscriptionPurchaseChangedEvent.Status.CANCELLED);
+        awaitStatus(replaced, "REFUNDED");
+        awaitStatus(paid, "SUCCEEDED");
+    }
+
+    private void purchaseChanged(UUID purchase, SubscriptionPurchaseChangedEvent.Status status) {
+        kafkaTemplate.send(SubscriptionPurchaseChangedEvent.TOPIC, purchase.toString(), jsonMapper.writeValueAsString(
+                new EventEnvelope<>(UUID.randomUUID(), SubscriptionPurchaseChangedEvent.TOPIC, 1, Instant.now(), null,
+                        new SubscriptionPurchaseChangedEvent(purchase, CUSTOMER, status, new BigDecimal("129.00"),
+                                Instant.now().plusSeconds(900), Instant.now())))).join();
     }
 
     private void orderCancelled(UUID checkout, UUID order, String amount, RefundOutcome outcome) {

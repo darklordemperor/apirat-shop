@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { CouponType, DiscountKind, ManagedCoupon } from '../../core/api/api.models';
+import { CouponType, DiscountKind, ManagedCoupon, MemberTier } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -39,6 +39,15 @@ import { describeCoupon } from './coupon-text';
               <select class="field-input mt-1" formControlName="scope">
                 <option value="ALL">ทุกร้าน</option>
                 <option value="MALL">เฉพาะร้าน Apirat Mall</option>
+              </select>
+            </label>
+            <label class="block font-medium">
+              ระดับสมาชิกขั้นต่ำ
+              <select class="field-input mt-1" formControlName="minTier">
+                <option value="">ทุกคน</option>
+                <option value="BRONZE">Bronze</option>
+                <option value="SILVER">Silver</option>
+                <option value="GOLD">Gold</option>
               </select>
             </label>
           }
@@ -148,6 +157,7 @@ export class CouponsPageComponent {
     }),
     type: new FormControl<CouponType>('PRODUCT', { nonNullable: true }),
     scope: new FormControl<'ALL' | 'MALL'>('ALL', { nonNullable: true }),
+    minTier: new FormControl<MemberTier | ''>('', { nonNullable: true }),
     discountKind: new FormControl<DiscountKind>('FIXED', { nonNullable: true }),
     discountValue: new FormControl<number | null>(null, [
       Validators.required,
@@ -174,7 +184,7 @@ export class CouponsPageComponent {
       this.error.set('กรุณากรอกข้อมูลคูปองให้ครบและถูกต้อง');
       return;
     }
-    const { scope, discountValue, minSpend, usageLimit, expiresAt, ...rest } =
+    const { scope, minTier, discountValue, minSpend, usageLimit, expiresAt, ...rest } =
       this.form.getRawValue();
     const terms = {
       ...rest,
@@ -185,7 +195,7 @@ export class CouponsPageComponent {
     };
     await this.run(async () => {
       await (this.isAdmin
-        ? this.api.createPlatformCoupon(scope, terms)
+        ? this.api.createPlatformCoupon(scope, minTier || null, terms)
         : this.api.createShopCoupon(terms));
       this.form.reset(this.initialTerms);
     });

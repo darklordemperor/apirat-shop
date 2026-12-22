@@ -2,6 +2,7 @@ package com.apirat.shop.payment.application.usecase;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
+import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.payment.application.port.EventOutbox;
 import com.apirat.shop.payment.application.port.PaymentRepository;
 import com.apirat.shop.payment.application.port.ProcessedEvents;
@@ -55,6 +56,22 @@ public class ProcessPaymentUseCase {
                     case PENDING_STOCK, PAID -> {
                         // Nothing to collect yet, or already collected
                     }
+                }
+            }
+            return null;
+        });
+    }
+
+    public void onSubscriptionPurchaseChanged(UUID eventId, SubscriptionPurchaseChangedEvent event) {
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, SubscriptionPurchaseChangedEvent.TOPIC, now)) {
+                switch (event.status()) {
+                    case OPENED -> payments.insert(new Payment(
+                            UUID.randomUUID(), event.purchaseId(), event.customerKeycloakSub(), event.amount(),
+                            BigDecimal.ZERO, PaymentStatus.PENDING, event.paymentExpiresAt()), now);
+                    case CANCELLED -> payments.lockByCheckout(event.purchaseId())
+                            .ifPresent(payment -> payments.updateStatus(payment.cancel(), now));
                 }
             }
             return null;

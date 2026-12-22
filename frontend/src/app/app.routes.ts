@@ -30,6 +30,12 @@ export const routes: Routes = [
       import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
   },
   {
+    path: 'membership',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
+  },
+  {
     path: 'sell',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>

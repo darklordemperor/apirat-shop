@@ -5,6 +5,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * {@code checkoutId} names what is paid for: a checkout or a subscription purchase.
+ */
 public record Payment(
         UUID id,
         UUID checkoutId,

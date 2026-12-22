@@ -2,10 +2,12 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 'rxjs';
 import {
+  BillingPeriod,
   Checkout,
   CheckoutPreview,
   CheckoutRequest,
   CouponRequest,
+  MemberTier,
   Order,
   Payment,
   PaymentOutcome,
@@ -15,6 +17,7 @@ import {
   SellerProduct,
   Shop,
   StockItem,
+  SubscriptionPurchase,
 } from './api.models';
 
 const PAYMENT_RETRY_MS = 1000;
@@ -99,8 +102,12 @@ export class ShopApi {
     );
   }
 
-  createPlatformCoupon(scope: 'ALL' | 'MALL', terms: CouponRequest): Promise<unknown> {
-    return this.send(() => this.http.post('/api/v1/admin/coupons', { scope, terms }));
+  createPlatformCoupon(
+    scope: 'ALL' | 'MALL',
+    minTier: MemberTier | null,
+    terms: CouponRequest,
+  ): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/admin/coupons', { scope, minTier, terms }));
   }
 
   createShopCoupon(terms: CouponRequest): Promise<unknown> {
@@ -120,7 +127,19 @@ export class ShopApi {
     );
   }
 
+  /** Replaces an earlier purchase that is still unpaid. Pay it with {@link pay}. */
+  startSubscriptionPurchase(
+    tier: MemberTier,
+    period: BillingPeriod,
+  ): Promise<SubscriptionPurchase> {
+    return this.send(() =>
+      this.http.post<SubscriptionPurchase>('/api/v1/subscriptions/purchases', { tier, period }),
+    );
+  }
+
   /**
+   * Pays a checkout or a subscription purchase.
+   *
    * The payment is opened by an event just after the checkout asks for it, so a quick customer can be
    * faster (404). Waits for it, with the same key so nothing is ever charged twice.
    */

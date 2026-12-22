@@ -9,6 +9,7 @@ export const COUPON_REJECTION_LABELS: Readonly<Record<CouponRejection, string>> 
   OTHER_SHOP: 'ใช้ได้เมื่อสั่งสินค้าจากร้านที่ออกคูปองเพียงร้านเดียว',
   MALL_ONLY: 'ใช้ได้กับสินค้าจากร้าน Apirat Mall เท่านั้น',
   TIER_REQUIRED: 'ระดับสมาชิกของคุณยังใช้คูปองนี้ไม่ได้',
+  QUOTA_USED_UP: 'ใช้คูปองสมาชิกครบโควตาของเดือนนี้แล้ว',
   MIN_SPEND: 'ยอดสินค้ายังไม่ถึงขั้นต่ำ',
   NOTHING_TO_DISCOUNT: 'ไม่มียอดที่คูปองนี้ลดให้ได้',
   SAME_TYPE: 'ใช้คูปองประเภทเดียวกันได้ครั้งละ 1 ใบ',

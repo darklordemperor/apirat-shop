@@ -30,6 +30,7 @@
 
       <div class="flex items-center gap-2.5">
         @if (auth.isCustomer()) {
+          <a routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">สมาชิก</a>
           <a routerLink="/cart" class="text-sm font-medium text-white/90 hover:text-white">ตะกร้า</a>
         }
         @if (auth.isAuthenticated()) {

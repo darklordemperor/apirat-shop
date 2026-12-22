@@ -10,6 +10,7 @@ import com.apirat.shop.order.application.port.CheckoutRepository.PlacedRequest;
 import com.apirat.shop.order.application.port.CheckoutRepository.Transition;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.EventOutbox;
+import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.application.port.ProcessedEvents;
 import com.apirat.shop.order.application.port.TransactionRunner;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
@@ -18,8 +19,10 @@ import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Checkout;
 import com.apirat.shop.order.domain.model.Coupon;
+import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponSelection;
-import com.apirat.shop.order.domain.model.MemberTier;
+import com.apirat.shop.order.domain.model.MemberBenefits;
+import com.apirat.shop.order.domain.model.Membership;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.Quote;
@@ -33,6 +36,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -53,13 +57,12 @@ import java.util.stream.Collectors;
 public class CheckoutUseCase {
 
     private static final int EXPIRY_BATCH_SIZE = 100;
-    /** Tiers arrive with memberships; until then no customer can use a coupon that needs one. */
-    private static final MemberTier NO_MEMBERSHIP = null;
 
     private final CheckoutRepository checkouts;
     private final CartRepository carts;
     private final CatalogClient catalog;
     private final CouponRepository coupons;
+    private final MembershipClient memberships;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -71,6 +74,7 @@ public class CheckoutUseCase {
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
+            MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -81,6 +85,7 @@ public class CheckoutUseCase {
         this.carts = carts;
         this.catalog = catalog;
         this.coupons = coupons;
+        this.memberships = memberships;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -108,7 +113,8 @@ public class CheckoutUseCase {
     public Preview preview(String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes) {
         List<ShopLines> shops = ShopLines.group(priceSelectedLines(customerKeycloakSub, variantIds));
         Instant now = Instant.now(clock);
-        CouponSelection selection = select(couponCodes, coupons.findUsable(List.of(), now), shops, now);
+        CouponSelection selection = choose(
+                customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
         return new Preview(Quote.of(shops, selection.applied()), selection.removed());
     }
 
@@ -122,7 +128,8 @@ public class CheckoutUseCase {
         List<ShopLines> shops = ShopLines.group(priceSelectedLines(customerKeycloakSub, command.variantIds()));
         Instant now = Instant.now(clock);
         // Nothing is replaced here: the customer agreed to exactly these coupons
-        CouponSelection selection = select(command.couponCodes(), List.of(), shops, now);
+        Choice choice = choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
+        CouponSelection selection = choice.selection();
         if (!selection.removed().isEmpty()) {
             throw couponUnavailable(selection.removed().getFirst().code());
         }
@@ -135,7 +142,7 @@ public class CheckoutUseCase {
         boolean inserted = transactions.inTransaction(() -> {
             boolean stored = checkouts.insert(checkout, idempotencyKey, fingerprint);
             if (stored) {
-                redeem(checkout, selection.applied());
+                redeem(checkout, choice);
                 publish(checkout, checkout.createdAt());
             }
             return stored;
@@ -258,7 +265,12 @@ public class CheckoutUseCase {
         });
     }
 
-    private CouponSelection select(
+    /** {@code membership} is null when the customer has none or when no coupon asked for one. */
+    private record Choice(CouponSelection selection, Membership membership) {
+    }
+
+    private Choice choose(
+            String customerKeycloakSub,
             List<String> couponCodes,
             List<Coupon> replacements,
             List<ShopLines> shops,
@@ -267,16 +279,37 @@ public class CheckoutUseCase {
         List<String> codes = normalized(couponCodes);
         Map<String, Coupon> known = coupons.findByCodes(codes).stream()
                 .collect(Collectors.toMap(Coupon::code, Function.identity()));
-        return CouponSelection.select(codes, known, replacements, shops, NO_MEMBERSHIP, now);
+        Membership membership = needsMembership(known.values(), replacements)
+                ? memberships.findOwnMembership().orElse(null)
+                : null;
+        MemberBenefits benefits = membership == null ? MemberBenefits.NONE : MemberBenefits.of(
+                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
+        return new Choice(
+                CouponSelection.select(codes, known, replacements, shops, benefits, now), membership);
     }
 
-    /** Always by coupon id, so two checkouts taking the same coupons cannot deadlock. */
-    private void redeem(Checkout checkout, List<CouponSelection.Applied> applied) {
-        applied.stream().sorted(Comparator.comparing(use -> use.coupon().id().toString())).forEach(use -> {
-            if (!coupons.redeem(checkout.id(), use, checkout.createdAt())) {
-                throw couponUnavailable(use.coupon().code());
-            }
-        });
+    /** Asks user-service only when the answer matters, so other checkouts work without it. */
+    private static boolean needsMembership(Collection<Coupon> requested, List<Coupon> replacements) {
+        return requested.stream().anyMatch(Coupon::membersOnly)
+                || requested.stream().anyMatch(coupon -> coupon.issuer() == CouponIssuer.SHOP)
+                && replacements.stream().anyMatch(Coupon::membersOnly);
+    }
+
+    /** Quota first, then always by coupon id, so two checkouts taking the same coupons cannot deadlock. */
+    private void redeem(Checkout checkout, Choice choice) {
+        int memberCoupons = choice.selection().memberCoupons();
+        if (memberCoupons > 0
+                && !coupons.takeMemberQuota(checkout.customerKeycloakSub(), choice.membership(), memberCoupons)) {
+            throw new BusinessConflictException("The member coupons of this month are used up; please review the cart");
+        }
+        choice.selection().applied().stream()
+                .sorted(Comparator.comparing(use -> use.coupon().id().toString()))
+                .forEach(use -> {
+                    Instant quotaPeriod = use.coupon().membersOnly() ? choice.membership().periodStart() : null;
+                    if (!coupons.redeem(checkout.id(), use, quotaPeriod, checkout.createdAt())) {
+                        throw couponUnavailable(use.coupon().code());
+                    }
+                });
     }
 
     private static BusinessConflictException couponUnavailable(String code) {

@@ -3,6 +3,8 @@ package com.apirat.shop.order;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.DownstreamUnavailableException;
 import com.apirat.shop.order.application.port.InventoryClient;
+import com.apirat.shop.order.application.port.MembershipClient;
+import com.apirat.shop.order.domain.model.Membership;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.util.Collection;
 import java.util.HashMap;
@@ -44,13 +46,15 @@ class OrderServiceTestConfiguration {
         return new FakeDownstream();
     }
 
-    /** Stands in for catalog-service and inventory-service. */
-    static class FakeDownstream implements CatalogClient, InventoryClient {
+    /** Stands in for catalog-service, inventory-service and user-service. */
+    static class FakeDownstream implements CatalogClient, InventoryClient, MembershipClient {
 
         final Map<UUID, VariantSnapshot> variants = new ConcurrentHashMap<>();
         final Map<UUID, Integer> stock = new ConcurrentHashMap<>();
         volatile boolean catalogDown;
         volatile UUID ownShopId;
+        volatile Membership membership;
+        volatile boolean membershipDown;
 
         @Override
         public List<VariantSnapshot> findVariants(Collection<UUID> variantIds) {
@@ -63,6 +67,14 @@ class OrderServiceTestConfiguration {
         @Override
         public Optional<UUID> findOwnShopId() {
             return Optional.ofNullable(ownShopId);
+        }
+
+        @Override
+        public Optional<Membership> findOwnMembership() {
+            if (membershipDown) {
+                throw new DownstreamUnavailableException("Membership is temporarily unavailable", null);
+            }
+            return Optional.ofNullable(membership);
         }
 
         @Override

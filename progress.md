@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 5 completed by **Claude Code**)
+Last updated: `2026-12-22` (Phase 6 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -20,8 +20,8 @@ Last updated: `2026-12-22` (Phase 5 completed by **Claude Code**)
 | **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **DONE** | Completed & verified `2026-12-22` |
 | **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **DONE** | Completed & verified `2026-12-22` |
 | **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **DONE** | Completed & verified `2026-12-22` |
-| **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **NEXT (TODO)** | Configurable prices & quotas |
-| **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **TODO** | Schema `scope` already planned in Phase 5 |
+| **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **DONE** | Completed & verified `2026-12-22` |
+| **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **NEXT (TODO)** | Schema `scope` already planned in Phase 5 |
 
 ---
 
@@ -197,10 +197,35 @@ Last updated: `2026-12-22` (Phase 5 completed by **Claude Code**)
 
 ---
 
-## Next Steps for Phase 6 Agent (Subscription)
+## Phase 6 Deliverables Completed
 
-1. Decide which service owns subscriptions; the specification does not say. `order-service` needs the customer's current tier for every preview and checkout.
-2. Replace `NO_MEMBERSHIP` in `CheckoutUseCase` with that tier and add `min_tier` to the admin coupon form.
-3. Monthly tier coupon quota (2 / 4 / 8, no rollover): count it when a `min_tier` coupon is used and give it back together with the coupon in `CouponRepository.returnUses`.
-4. Subscription payment through `mock-payment-service` (`SUCCESS`, `FAILURE`, `TIMEOUT`, `Idempotency-Key`). Its payments are keyed by checkout today.
-5. Upgrade applies immediately and is prorated; downgrade applies next term. Prices and quotas are configurable.
+- **`user-service`** owns subscriptions (as HANDOFF says): `V3__subscriptions.sql` (`subscription_terms`, `subscription_purchases`), first Kafka consumer of this service (`payment.decided.v1`, with `-dlt`). Rules live in the domain: `Subscription` (what can be bought), `SubscriptionTerm` (calendar months, prorated price, quota month).
+  - `GET /api/v1/subscriptions/me` (term, next term, pending purchase, plans, offers), `POST /api/v1/subscriptions/purchases`, internal `GET /internal/v1/memberships/me`.
+  - Prices, quotas, payment window and time zone: `app.subscription.*` in `application.yml`.
+- **`mock-payment-service`**: opens a payment for `user.subscription-purchase-changed.v1` under the purchase id, so `POST /api/v1/payments/{id}/charge` works unchanged. A replaced purchase is closed, or refunded when it was already charged.
+- **`order-service`**: `V5__member_coupon_quotas.sql`; tier and quota are asked from `user-service` (`USER_SERVICE_URI`), only when a member coupon is involved. New removal reason `QUOTA_USED_UP`, `GET /api/v1/coupons/quota`.
+- **`frontend`**: `/membership`, quota line in the cart, minimum tier in the admin coupon form. The simulated payment buttons are now shared with the checkout page (`payment-simulator.component.ts`).
+
+### Behaviour the next phases rely on
+- Upgrade: same billing period only, same end date, price = (new full price − current full price) × time left / term length. Same or lower tier: full price, starts when the current term ends. Only one term can be paid in advance; after an upgrade that paid term stays as it is.
+- An unpaid purchase never blocks anything: choosing another plan replaces it. It expires after 15 minutes.
+- The quota month starts on the day the term started (Asia/Bangkok), not on the 1st. An upgrade keeps the month and the uses, only the limit grows.
+- Every coupon with a `min_tier` counts as one use, so a product and a shipping coupon in one checkout count as two.
+- Uses return together with the coupon (all orders cancelled, coupon not expired), to the month they were taken from.
+- Without `user-service`, a checkout with a member coupon answers `503`; all other checkouts work.
+- `PaymentDecidedEvent.checkoutId` may be a subscription purchase. Consumers must ignore ids they do not know.
+- A paid subscription cannot be cancelled or refunded; the specification does not mention it.
+
+### Phase 6 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `107/107` tests, including 12 concurrent checkouts for a quota of 2.
+- **Frontend**: Vitest `24/24` tests; SSR production build succeeds.
+- **Live flow**: `23/23` browser checks through the production SSR server with all six services: decline, timeout, join, quota, refund, upgrade, downgrade. Shops, products and stock were inserted with SQL, and the term dates were moved with SQL to test the half-term price and the change of term.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Next Steps for Phase 7 Agent (Apirat Mall)
+
+1. Shop application for Mall and admin approval, setting `shops.is_mall` in `catalog-service` (nothing sets it today). The seller application in `user-service` shows the pattern.
+2. `Mall` badge on products, shop and cart.
+3. `MALL` scope coupons already work from `shops.is_mall`; only check them end to end.

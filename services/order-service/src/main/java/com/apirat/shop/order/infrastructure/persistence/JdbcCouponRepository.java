@@ -8,8 +8,10 @@ import com.apirat.shop.order.domain.model.CouponSelection;
 import com.apirat.shop.order.domain.model.CouponType;
 import com.apirat.shop.order.domain.model.DiscountKind;
 import com.apirat.shop.order.domain.model.MemberTier;
+import com.apirat.shop.order.domain.model.Membership;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -116,7 +118,35 @@ public class JdbcCouponRepository implements CouponRepository {
     }
 
     @Override
-    public boolean redeem(UUID checkoutId, CouponSelection.Applied applied, Instant now) {
+    public int countMemberCoupons(String customerKeycloakSub, Instant periodStart) {
+        return jdbcClient.sql("""
+                        SELECT used FROM member_coupon_quotas
+                        WHERE customer_keycloak_sub = :sub AND period_start = :periodStart
+                        """)
+                .param("sub", customerKeycloakSub)
+                .param("periodStart", JdbcTimestamps.toUtc(periodStart))
+                .query(Integer.class)
+                .optional()
+                .orElse(0);
+    }
+
+    @Override
+    public boolean takeMemberQuota(String customerKeycloakSub, Membership membership, int uses) {
+        return jdbcClient.sql("""
+                        INSERT INTO member_coupon_quotas AS quota (customer_keycloak_sub, period_start, used)
+                        SELECT :sub, :periodStart, :uses WHERE :uses <= :limit
+                        ON CONFLICT (customer_keycloak_sub, period_start) DO UPDATE SET used = quota.used + :uses
+                            WHERE quota.used + :uses <= :limit
+                        """)
+                .param("sub", customerKeycloakSub)
+                .param("periodStart", JdbcTimestamps.toUtc(membership.periodStart()))
+                .param("uses", uses)
+                .param("limit", membership.monthlyQuota())
+                .update() == 1;
+    }
+
+    @Override
+    public boolean redeem(UUID checkoutId, CouponSelection.Applied applied, Instant quotaPeriodStart, Instant now) {
         UUID couponId = applied.coupon().id();
         boolean taken = jdbcClient.sql("""
                         UPDATE coupons SET used_count = used_count + 1, updated_at = :now
@@ -127,13 +157,16 @@ public class JdbcCouponRepository implements CouponRepository {
                 .update() == 1;
         if (taken) {
             jdbcClient.sql("""
-                            INSERT INTO checkout_coupons (checkout_id, coupon_id, type, discount)
-                            VALUES (:checkoutId, :couponId, :type, :discount)
+                            INSERT INTO checkout_coupons (checkout_id, coupon_id, type, discount, quota_period_start)
+                            VALUES (:checkoutId, :couponId, :type, :discount, :quotaPeriodStart)
                             """)
                     .param("checkoutId", checkoutId)
                     .param("couponId", couponId)
                     .param("type", applied.coupon().type().name())
                     .param("discount", applied.discount())
+                    .param("quotaPeriodStart",
+                            quotaPeriodStart == null ? null : JdbcTimestamps.toUtc(quotaPeriodStart),
+                            Types.TIMESTAMP_WITH_TIMEZONE)
                     .update();
         }
         return taken;
@@ -146,7 +179,7 @@ public class JdbcCouponRepository implements CouponRepository {
                 .param("id", checkoutId)
                 .query(UUID.class)
                 .single();
-        // By coupon id, the order in which checkouts take them, so the two can never deadlock
+        // Quota first, then by coupon id: the order in which checkouts take them, so the two can never deadlock
         List<UUID> returnable = jdbcClient.sql("""
                         SELECT c.id
                         FROM checkout_coupons used JOIN coupons c ON c.id = used.coupon_id
@@ -159,6 +192,24 @@ public class JdbcCouponRepository implements CouponRepository {
                 .param("now", JdbcTimestamps.toUtc(now))
                 .query(UUID.class)
                 .list();
+        if (returnable.isEmpty()) {
+            return;
+        }
+        jdbcClient.sql("""
+                        UPDATE member_coupon_quotas quota SET used = quota.used - returned.uses
+                        FROM (
+                            SELECT c.customer_keycloak_sub, used.quota_period_start, count(*) AS uses
+                            FROM checkout_coupons used JOIN checkouts c ON c.id = used.checkout_id
+                            WHERE used.checkout_id = :id AND used.coupon_id IN (:couponIds)
+                              AND used.quota_period_start IS NOT NULL
+                            GROUP BY c.customer_keycloak_sub, used.quota_period_start
+                        ) returned
+                        WHERE quota.customer_keycloak_sub = returned.customer_keycloak_sub
+                          AND quota.period_start = returned.quota_period_start
+                        """)
+                .param("id", checkoutId)
+                .param("couponIds", returnable)
+                .update();
         for (UUID couponId : returnable) {
             jdbcClient.sql("UPDATE coupons SET used_count = used_count - 1, updated_at = :now WHERE id = :id")
                     .param("now", JdbcTimestamps.toUtc(now))

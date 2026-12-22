@@ -12,7 +12,7 @@ import { CancelReason, Checkout, PaymentOutcome } from '../../core/api/api.model
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
-import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { PaymentSimulatorComponent } from '../../shared/ui/payment-simulator.component';
 import { OrderCardComponent } from './order-card.component';
 
 const FAST_POLL_MS = 1000;
@@ -28,7 +28,7 @@ const CANCEL_REASONS = {
 
 @Component({
   selector: 'app-checkout-page',
-  imports: [OrderCardComponent, RouterLink, ShopButtonComponent],
+  imports: [OrderCardComponent, PaymentSimulatorComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -46,33 +46,11 @@ const CANCEL_REASONS = {
               @if (awaitingResult()) {
                 <p class="mt-3 text-sm font-medium text-brand-violet">กำลังยืนยันการชำระเงิน…</p>
               } @else {
-                @if (timedOut()) {
-                  <p class="mt-3 text-sm text-brand-pink" role="alert">
-                    ผู้ให้บริการไม่ตอบกลับ ยังไม่มีการเก็บเงิน ลองใหม่ได้
-                  </p>
-                }
-                <p class="mt-4 text-xs text-ink-muted">
-                  ระบบชำระเงินจำลอง ไม่มีการใช้เงินจริง เลือกผลลัพธ์ที่ต้องการทดสอบ
-                </p>
-                <div class="mt-2 flex flex-wrap gap-2">
-                  <app-shop-button [disabled]="paying()" (pressed)="pay('SUCCESS')">
-                    ชำระเงินสำเร็จ
-                  </app-shop-button>
-                  <app-shop-button
-                    variant="secondary"
-                    [disabled]="paying()"
-                    (pressed)="pay('FAILURE')"
-                  >
-                    จำลองถูกปฏิเสธ
-                  </app-shop-button>
-                  <app-shop-button
-                    variant="secondary"
-                    [disabled]="paying()"
-                    (pressed)="pay('TIMEOUT')"
-                  >
-                    จำลองไม่ตอบกลับ
-                  </app-shop-button>
-                </div>
+                <app-payment-simulator
+                  [disabled]="paying()"
+                  [timedOut]="timedOut()"
+                  (pay)="pay($event)"
+                />
               }
             }
             @case ('CANCELLED') {
