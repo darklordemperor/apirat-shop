@@ -3,6 +3,7 @@ package com.apirat.shop.order.infrastructure.config;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
+import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.EventOutbox;
 import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.application.port.OrderRepository;
@@ -10,6 +11,7 @@ import com.apirat.shop.order.application.port.ProcessedEvents;
 import com.apirat.shop.order.application.port.TransactionRunner;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
+import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
@@ -55,6 +57,7 @@ public class OrderUseCaseConfiguration {
             CheckoutRepository checkouts,
             CartRepository carts,
             CatalogClient catalog,
+            CouponRepository coupons,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -62,7 +65,12 @@ public class OrderUseCaseConfiguration {
             @Value("${app.checkout.payment-window}") Duration paymentWindow
     ) {
         return new CheckoutUseCase(
-                checkouts, carts, catalog, processedEvents, outbox, transactions, clock, paymentWindow);
+                checkouts, carts, catalog, coupons, processedEvents, outbox, transactions, clock, paymentWindow);
+    }
+
+    @Bean
+    public ManageCouponsUseCase manageCouponsUseCase(CouponRepository coupons, CatalogClient catalog, Clock clock) {
+        return new ManageCouponsUseCase(coupons, catalog, clock);
     }
 
     @Bean
@@ -76,13 +84,14 @@ public class OrderUseCaseConfiguration {
     @Bean
     public OrderLifecycleUseCase orderLifecycleUseCase(
             OrderRepository orders,
+            CouponRepository coupons,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
             OrderDeadlines deadlines
     ) {
-        return new OrderLifecycleUseCase(orders, processedEvents, outbox, transactions, clock, deadlines);
+        return new OrderLifecycleUseCase(orders, coupons, processedEvents, outbox, transactions, clock, deadlines);
     }
 
     private static RestClient restClient(String baseUrl) {

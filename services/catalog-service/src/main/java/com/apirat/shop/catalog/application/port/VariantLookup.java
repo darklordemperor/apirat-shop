@@ -26,7 +26,8 @@ public interface VariantLookup {
             String shopName,
             BigDecimal shippingFee,
             String sellerKeycloakSub,
-            boolean sellable
+            boolean sellable,
+            boolean mall
     ) {
     }
 }

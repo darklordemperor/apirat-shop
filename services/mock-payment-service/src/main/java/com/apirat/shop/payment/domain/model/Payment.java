@@ -34,8 +34,11 @@ public record Payment(
         };
     }
 
-    /** Pays back part of a completed charge. */
+    /** Pays back part of a completed charge. Nothing changes for an order that coupons made free. */
     public Payment refund(BigDecimal refundAmount) {
+        if (refundAmount.signum() == 0) {
+            return this;
+        }
         BigDecimal total = refundedAmount.add(refundAmount);
         if (status != PaymentStatus.SUCCEEDED && status != PaymentStatus.PARTIALLY_REFUNDED
                 || total.compareTo(amount) > 0) {

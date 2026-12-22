@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -55,13 +56,27 @@ class RestClientsTest {
                 .andExpect(header("Authorization", "Bearer user-token"))
                 .andExpect(header(HttpHeaderNames.X_REQUEST_ID, "req-12345678"))
                 .andRespond(withSuccess("""
-                        [{"variantId":"%s","productName":"Shirt","price":10.50,"sellable":true}]
+                        [{"variantId":"%s","productName":"Shirt","price":10.50,"sellable":true,"mall":true}]
                         """.formatted(FIRST), MediaType.APPLICATION_JSON));
 
         var variants = new RestCatalogClient(restClient).findVariants(List.of(FIRST, SECOND));
         assertThat(variants).singleElement()
                 .satisfies(variant -> assertThat(variant.price()).isEqualByComparingTo("10.50"));
         server.verify();
+    }
+
+    @Test
+    void tellsASellerWithoutAShopFromACatalogFailure() {
+        String uri = "http://service/api/v1/seller/shop";
+        server.expect(requestTo(uri)).andRespond(withSuccess(
+                "{\"id\":\"%s\",\"name\":\"Shop\"}".formatted(FIRST), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri)).andRespond(withResourceNotFound());
+        server.expect(requestTo(uri)).andRespond(withServerError());
+
+        RestCatalogClient catalog = new RestCatalogClient(restClient);
+        assertThat(catalog.findOwnShopId()).contains(FIRST);
+        assertThat(catalog.findOwnShopId()).isEmpty();
+        assertThatThrownBy(catalog::findOwnShopId).isInstanceOf(DownstreamUnavailableException.class);
     }
 
     @Test

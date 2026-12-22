@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 4 completed by **Claude Code**)
+Last updated: `2026-12-22` (Phase 5 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -19,8 +19,8 @@ Last updated: `2026-12-22` (Phase 4 completed by **Claude Code**)
 | **2** | Seller application, admin seller approval, catalog with option groups & variants | **DONE** | Completed & verified `2026-12-22` |
 | **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **DONE** | Completed & verified `2026-12-22` |
 | **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **DONE** | Completed & verified `2026-12-22` |
-| **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **NEXT (TODO)** | Include `scope` column from start; concurrent usage limit safety |
-| **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **TODO** | Configurable prices & quotas |
+| **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **DONE** | Completed & verified `2026-12-22` |
+| **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **NEXT (TODO)** | Configurable prices & quotas |
 | **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **TODO** | Schema `scope` already planned in Phase 5 |
 
 ---
@@ -170,9 +170,37 @@ Last updated: `2026-12-22` (Phase 4 completed by **Claude Code**)
 
 ---
 
-## Next Steps for Phase 5 Agent (Coupons)
+## Phase 5 Deliverables Completed
 
-1. **`order-service`** owns coupons: `type` (`PRODUCT` / `SHIPPING`), `issuer` (`PLATFORM` / `SHOP`), `scope` (`ALL` / `SHOP` / `MALL`) and `min_tier` from the start. Gateway routes for `/api/v1/coupons/**`, `/api/v1/seller/coupons/**` and `/api/v1/admin/coupons/**` already exist.
-2. `POST /api/v1/checkout/preview` with the confirmed fallback rule (an invalid `SHOP` coupon is replaced by the best `PLATFORM` one, with the reason). `expectedTotal` must then include the discount.
-3. Allocate discounts proportionally across orders (the last order takes the rounding remainder) and store them per order, so refunds stay correct.
-4. Usage limits must hold under concurrency; return a coupon only when every order of the checkout is cancelled and the coupon has not expired.
+- **`order-service`**: `V4__coupons.sql` (`coupons`, `checkout_coupons`, discount columns on `checkouts` and `orders`). Rules live in the domain: `Coupon` (eligibility, discount, allocation), `CouponSelection` (one per type, one issuer, fallback), `Quote` (price per shop).
+  - Customer: `GET /api/v1/coupons?shopIds=`, `POST /api/v1/checkout/preview`, optional `couponCodes` on `POST /api/v1/checkout`.
+  - Admin: `GET|POST /api/v1/admin/coupons`, `PUT /api/v1/admin/coupons/{id}/active`. Seller: the same under `/api/v1/seller/coupons`.
+- **`catalog-service`**: the internal variant lookup also returns `mall`. `order-service` finds a seller's shop with the existing `GET /api/v1/seller/shop`.
+- **`mock-payment-service`**: `V4__free_orders.sql`; a refund of 0 is accepted, because a coupon can make an order free.
+- **`frontend`**: coupons in the cart (pick, type a code, reason for removal, replacement), discount on order cards, `/seller/coupons`, `/admin/coupons`.
+
+### Behaviour the next phases rely on
+- Only the preview replaces a coupon. Placing a checkout with a coupon that no longer applies answers `409`, so nothing changes behind the customer's back.
+- A removed `SHOP` coupon is replaced only by a `PLATFORM` coupon of the same `type`, and not while another `SHOP` coupon is still used (same-issuer rule).
+- `min_spend` counts goods only, without shipping, and for `MALL` coupons only the goods of Mall shops.
+- Coupon terms cannot be edited, only stopped and resumed. A stopped coupon does not affect checkouts already placed.
+- `usage_limit` is for all customers together; there is no limit per customer.
+- Uses are taken when the checkout is placed and returned when every order is cancelled, also before payment, unless the coupon has expired.
+- `min_tier` works in the API and the domain, but `CheckoutUseCase` passes `NO_MEMBERSHIP`, so nobody can use such a coupon before Phase 6. The admin page does not offer the field yet.
+- `MALL` coupons already work from `shops.is_mall`; nothing sets that column before Phase 7.
+
+### Phase 5 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `89/89` tests, including 20 concurrent checkouts for 5 uses and the last two orders cancelled at the same moment.
+- **Frontend**: Vitest `22/22` tests; SSR production build succeeds.
+- **Live flow**: `20/20` browser checks through the production SSR server with all six services. Coupons were created in the UI; shops (one marked as Mall), products and stock were inserted with SQL.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Next Steps for Phase 6 Agent (Subscription)
+
+1. Decide which service owns subscriptions; the specification does not say. `order-service` needs the customer's current tier for every preview and checkout.
+2. Replace `NO_MEMBERSHIP` in `CheckoutUseCase` with that tier and add `min_tier` to the admin coupon form.
+3. Monthly tier coupon quota (2 / 4 / 8, no rollover): count it when a `min_tier` coupon is used and give it back together with the coupon in `CouponRepository.returnUses`.
+4. Subscription payment through `mock-payment-service` (`SUCCESS`, `FAILURE`, `TIMEOUT`, `Idempotency-Key`). Its payments are keyed by checkout today.
+5. Upgrade applies immediately and is prorated; downgrade applies next term. Prices and quotas are configurable.

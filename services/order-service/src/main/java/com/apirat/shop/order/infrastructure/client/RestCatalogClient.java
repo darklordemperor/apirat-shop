@@ -5,8 +5,10 @@ import com.apirat.shop.order.application.port.DownstreamUnavailableException;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -30,7 +32,26 @@ public class RestCatalogClient implements CatalogClient {
                     .retrieve()
                     .body(VARIANTS);
         } catch (RestClientException ex) {
-            throw new DownstreamUnavailableException("Catalog is temporarily unavailable", ex);
+            throw unavailable(ex);
         }
+    }
+
+    @Override
+    public Optional<UUID> findOwnShopId() {
+        try {
+            return Optional.ofNullable(restClient.get().uri("/api/v1/seller/shop").retrieve().body(OwnShop.class))
+                    .map(OwnShop::id);
+        } catch (HttpClientErrorException.NotFound ex) {
+            return Optional.empty();
+        } catch (RestClientException ex) {
+            throw unavailable(ex);
+        }
+    }
+
+    private static DownstreamUnavailableException unavailable(RestClientException ex) {
+        return new DownstreamUnavailableException("Catalog is temporarily unavailable", ex);
+    }
+
+    private record OwnShop(UUID id) {
     }
 }

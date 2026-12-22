@@ -165,7 +165,8 @@ class CheckoutIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         downstream.variants.put(shirt.variantId(), new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug",
-                "Shirt", "", "SKU", shirt.price(), shirt.shopId(), "Shop", shirt.shippingFee(), "seller", false));
+                "Shirt", "", "SKU", shirt.price(), shirt.shopId(), "Shop", shirt.shippingFee(), "seller", false,
+                false));
         checkout("key-00001", "15.00", shirt).andExpect(status().isConflict());
         assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Long.class).single()).isZero();
@@ -429,7 +430,8 @@ class CheckoutIntegrationTest {
     private VariantSnapshot variant(UUID shopId, String price, String shippingFee) {
         UUID id = UUID.randomUUID();
         VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "Size: M", "SKU",
-                new BigDecimal(price), shopId, "Shop " + shopId, new BigDecimal(shippingFee), "seller-" + shopId, true);
+                new BigDecimal(price), shopId, "Shop " + shopId, new BigDecimal(shippingFee), "seller-" + shopId, true,
+                false);
         downstream.variants.put(id, variant);
         return variant;
     }

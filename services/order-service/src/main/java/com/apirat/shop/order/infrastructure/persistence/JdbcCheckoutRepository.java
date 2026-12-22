@@ -34,9 +34,9 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
         boolean inserted = jdbcClient.sql("""
                         INSERT INTO checkouts
                             (id, customer_keycloak_sub, idempotency_key, request_fingerprint, status,
-                             merchandise_total, shipping_total, grand_total,
+                             merchandise_total, shipping_total, product_discount, shipping_discount, grand_total,
                              recipient_name, recipient_phone, shipping_address, created_at, updated_at)
-                        VALUES (:id, :sub, :key, :fingerprint, :status, :merchandise, :shipping, :grand,
+                        VALUES (:id, :sub, :key, :fingerprint, :status, :merchandise, :shipping, :productDiscount, :shippingDiscount, :grand,
                                 :recipientName, :phone, :address, :now, :now)
                         ON CONFLICT (customer_keycloak_sub, idempotency_key) DO NOTHING
                         """)
@@ -47,6 +47,8 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .param("status", checkout.status().name())
                 .param("merchandise", checkout.merchandiseTotal())
                 .param("shipping", checkout.shippingTotal())
+                .param("productDiscount", checkout.productDiscount())
+                .param("shippingDiscount", checkout.shippingDiscount())
                 .param("grand", checkout.grandTotal())
                 .param("recipientName", checkout.shippingAddress().recipientName())
                 .param("phone", checkout.shippingAddress().phone())
@@ -63,9 +65,9 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
         jdbcClient.sql("""
                         INSERT INTO orders
                             (id, checkout_id, customer_keycloak_sub, shop_id, shop_name, seller_keycloak_sub, status,
-                             subtotal, shipping_fee, total, created_at, updated_at, status_changed_at)
+                             subtotal, shipping_fee, product_discount, shipping_discount, total, created_at, updated_at, status_changed_at)
                         VALUES (:id, :checkoutId, :sub, :shopId, :shopName, :sellerSub, :status,
-                                :subtotal, :shippingFee, :total, :now, :now, :now)
+                                :subtotal, :shippingFee, :productDiscount, :shippingDiscount, :total, :now, :now, :now)
                         """)
                 .param("id", order.id())
                 .param("checkoutId", checkout.id())
@@ -76,6 +78,8 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .param("status", order.status().name())
                 .param("subtotal", order.subtotal())
                 .param("shippingFee", order.shippingFee())
+                .param("productDiscount", order.productDiscount())
+                .param("shippingDiscount", order.shippingDiscount())
                 .param("total", order.total())
                 .param("now", JdbcTimestamps.toUtc(order.createdAt()))
                 .update();
@@ -120,7 +124,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
         List<Order> orders = orderRepository.findByCheckout(id);
         return jdbcClient.sql("""
                         SELECT id, customer_keycloak_sub, status, cancel_reason, merchandise_total, shipping_total,
-                               grand_total, recipient_name, recipient_phone, shipping_address, payment_expires_at,
+                               product_discount, shipping_discount, grand_total, recipient_name, recipient_phone, shipping_address, payment_expires_at,
                                created_at
                         FROM checkouts WHERE id = :id
                         """)
@@ -185,6 +189,8 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 cancelReason == null ? null : CancelReason.valueOf(cancelReason),
                 rs.getBigDecimal("merchandise_total"),
                 rs.getBigDecimal("shipping_total"),
+                rs.getBigDecimal("product_discount"),
+                rs.getBigDecimal("shipping_discount"),
                 rs.getBigDecimal("grand_total"),
                 new ShippingAddress(
                         rs.getString("recipient_name"),

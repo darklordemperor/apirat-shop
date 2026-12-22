@@ -52,6 +52,12 @@ export const routes: Routes = [
           import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
       },
       {
+        path: 'coupons',
+        data: { issuer: 'seller' },
+        loadComponent: () =>
+          import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
+      },
+      {
         path: 'products/new',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
@@ -91,6 +97,12 @@ export const routes: Routes = [
         path: 'products',
         loadComponent: () =>
           import('./features/admin/admin-products.page').then((m) => m.AdminProductsPageComponent),
+      },
+      {
+        path: 'coupons',
+        data: { issuer: 'admin' },
+        loadComponent: () =>
+          import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
       },
     ],
   },

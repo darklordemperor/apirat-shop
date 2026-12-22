@@ -29,6 +29,11 @@ public record ShopLines(UUID shopId, List<PricedLine> lines) {
         return lines.getFirst().variant().sellerKeycloakSub();
     }
 
+    /** Whether the shop belongs to Apirat Mall. */
+    public boolean mall() {
+        return lines.getFirst().variant().mall();
+    }
+
     public BigDecimal shippingFee() {
         return lines.getFirst().variant().shippingFee();
     }

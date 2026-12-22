@@ -20,13 +20,15 @@ public record OrderResponse(
         RefundStatus refundStatus,
         BigDecimal subtotal,
         BigDecimal shippingFee,
+        BigDecimal productDiscount,
+        BigDecimal shippingDiscount,
         BigDecimal total,
         Instant createdAt,
         List<OrderItem> items
 ) {
     static OrderResponse from(Order order) {
         return new OrderResponse(order.id(), order.checkoutId(), order.shopId(), order.shopName(), order.status(),
-                order.cancelReason(), order.refundStatus(), order.subtotal(), order.shippingFee(), order.total(),
-                order.createdAt(), order.items());
+                order.cancelReason(), order.refundStatus(), order.subtotal(), order.shippingFee(),
+                order.productDiscount(), order.shippingDiscount(), order.total(), order.createdAt(), order.items());
     }
 }

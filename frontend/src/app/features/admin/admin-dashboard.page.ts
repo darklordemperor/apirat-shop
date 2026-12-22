@@ -29,5 +29,6 @@ export class AdminDashboardPageComponent {
     { path: '/admin/seller-applications', label: 'ใบสมัครร้านค้า' },
     { path: '/admin/users', label: 'ผู้ใช้' },
     { path: '/admin/products', label: 'สินค้า' },
+    { path: '/admin/coupons', label: 'คูปอง' },
   ];
 }

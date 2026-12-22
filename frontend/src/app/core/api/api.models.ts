@@ -151,8 +151,73 @@ export interface Cart {
   readonly shops: readonly CartShop[];
 }
 
+export type CouponType = 'PRODUCT' | 'SHIPPING';
+export type DiscountKind = 'FIXED' | 'PERCENT';
+export type CouponIssuer = 'PLATFORM' | 'SHOP';
+
+export type CouponRejection =
+  | 'NOT_FOUND'
+  | 'INACTIVE'
+  | 'EXPIRED'
+  | 'USED_UP'
+  | 'OTHER_SHOP'
+  | 'MALL_ONLY'
+  | 'TIER_REQUIRED'
+  | 'MIN_SPEND'
+  | 'NOTHING_TO_DISCOUNT'
+  | 'SAME_TYPE'
+  | 'OTHER_ISSUER';
+
+export interface CouponTerms {
+  readonly code: string;
+  readonly type: CouponType;
+  readonly discountKind: DiscountKind;
+  readonly discountValue: number;
+  readonly minSpend: number;
+  readonly maxDiscount: number | null;
+  readonly expiresAt: string;
+}
+
+export interface Coupon extends CouponTerms {
+  readonly id: string;
+  readonly issuer: CouponIssuer;
+  readonly scope: 'ALL' | 'SHOP' | 'MALL';
+  readonly minTier: 'BRONZE' | 'SILVER' | 'GOLD' | null;
+}
+
+export interface CouponRequest extends CouponTerms {
+  readonly usageLimit: number;
+}
+
+export interface ManagedCoupon {
+  readonly coupon: Coupon;
+  readonly usageLimit: number;
+  readonly usedCount: number;
+  readonly active: boolean;
+}
+
+export interface AppliedCoupon {
+  readonly code: string;
+  readonly issuer: CouponIssuer;
+  readonly type: CouponType;
+  readonly discount: number;
+  /** Chosen by the platform in place of a shop coupon that does not apply. */
+  readonly replacement: boolean;
+}
+
+export interface CheckoutPreview {
+  readonly merchandiseTotal: number;
+  readonly shippingTotal: number;
+  readonly productDiscount: number;
+  readonly shippingDiscount: number;
+  readonly grandTotal: number;
+  readonly appliedCoupons: readonly AppliedCoupon[];
+  readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
+}
+
 export interface CheckoutRequest {
   readonly variantIds: readonly string[];
+  readonly couponCodes: readonly string[];
   readonly expectedTotal: number;
   readonly recipientName: string;
   readonly phone: string;
@@ -184,6 +249,8 @@ export interface Order {
   readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
   readonly subtotal: number;
   readonly shippingFee: number;
+  readonly productDiscount: number;
+  readonly shippingDiscount: number;
   readonly total: number;
   readonly createdAt: string;
   readonly items: readonly OrderItem[];
@@ -195,6 +262,8 @@ export interface Checkout {
   readonly cancelReason: CancelReason | null;
   readonly merchandiseTotal: number;
   readonly shippingTotal: number;
+  readonly productDiscount: number;
+  readonly shippingDiscount: number;
   readonly grandTotal: number;
   readonly recipientName: string;
   readonly phone: string;

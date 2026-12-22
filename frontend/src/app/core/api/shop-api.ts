@@ -3,7 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 'rxjs';
 import {
   Checkout,
+  CheckoutPreview,
   CheckoutRequest,
+  CouponRequest,
   Order,
   Payment,
   PaymentOutcome,
@@ -86,6 +88,27 @@ export class ShopApi {
 
   removeFromCart(variantId: string): Promise<unknown> {
     return this.send(() => this.http.delete(`/api/v1/cart/items/${variantId}`));
+  }
+
+  previewCheckout(
+    variantIds: readonly string[],
+    couponCodes: readonly string[],
+  ): Promise<CheckoutPreview> {
+    return this.send(() =>
+      this.http.post<CheckoutPreview>('/api/v1/checkout/preview', { variantIds, couponCodes }),
+    );
+  }
+
+  createPlatformCoupon(scope: 'ALL' | 'MALL', terms: CouponRequest): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/admin/coupons', { scope, terms }));
+  }
+
+  createShopCoupon(terms: CouponRequest): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/seller/coupons', terms));
+  }
+
+  setCouponActive(issuer: 'admin' | 'seller', id: string, active: boolean): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/${issuer}/coupons/${id}/active`, { active }));
   }
 
   /** Repeating a call with the same key returns the first checkout instead of placing another one. */

@@ -3,6 +3,7 @@ package com.apirat.shop.order.application.usecase;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
+import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.EventOutbox;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
@@ -31,6 +32,7 @@ public class OrderLifecycleUseCase {
     private static final int TIMEOUT_BATCH_SIZE = 100;
 
     private final OrderRepository orders;
+    private final CouponRepository coupons;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -39,6 +41,7 @@ public class OrderLifecycleUseCase {
 
     public OrderLifecycleUseCase(
             OrderRepository orders,
+            CouponRepository coupons,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -46,6 +49,7 @@ public class OrderLifecycleUseCase {
             OrderDeadlines deadlines
     ) {
         this.orders = orders;
+        this.coupons = coupons;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -113,6 +117,7 @@ public class OrderLifecycleUseCase {
             return false;
         }
         Order order = orders.findById(orderId).orElseThrow();
+        coupons.returnUses(order.checkoutId(), now);
         outbox.append(OrderCancelledEvent.TOPIC, "order", orderId.toString(), now, new OrderCancelledEvent(
                 orderId,
                 order.checkoutId(),

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Order } from '../../core/api/api.models';
 import { formatPrice } from '../../shared/format-price';
@@ -31,6 +31,9 @@ import { CANCEL_REASON_LABELS, ORDER_STATUS_LABELS, REFUND_STATUS_LABELS } from 
       </ul>
       <p class="border-t border-border-subtle pt-2 text-right">
         <span class="text-xs text-ink-muted">รวมค่าจัดส่ง {{ price(order().shippingFee) }}</span>
+        @if (discount() > 0) {
+          <span class="ml-2 text-xs text-brand-pink">ส่วนลดคูปอง −{{ price(discount()) }}</span>
+        }
         <span class="ml-2 font-bold text-brand-violet">{{ price(order().total) }}</span>
       </p>
       @if (order().cancelReason; as reason) {
@@ -47,6 +50,7 @@ import { CANCEL_REASON_LABELS, ORDER_STATUS_LABELS, REFUND_STATUS_LABELS } from 
 })
 export class OrderCardComponent {
   readonly order = input.required<Order>();
+  readonly discount = computed(() => this.order().productDiscount + this.order().shippingDiscount);
   readonly labels = ORDER_STATUS_LABELS;
   readonly cancelReasons = CANCEL_REASON_LABELS;
   readonly refundLabels = REFUND_STATUS_LABELS;

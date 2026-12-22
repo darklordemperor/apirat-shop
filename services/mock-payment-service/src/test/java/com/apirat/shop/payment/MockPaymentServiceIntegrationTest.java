@@ -127,6 +127,11 @@ class MockPaymentServiceIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PARTIALLY_REFUNDED"))
                 .andExpect(jsonPath("$.refundedAmount").value(100.5));
 
+        // Coupons can make an order free; its cancellation must not get stuck
+        UUID freeOrder = UUID.randomUUID();
+        orderCancelled(checkout, freeOrder, "0.00", RefundOutcome.SUCCESS);
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(refundEvents(freeOrder)).containsExactly("SUCCEEDED"));
+
         // A failed refund stays owed: the customer retries, first without an answer, then successfully
         retryRefund(secondOrder, "someone-else", "key-00001", "SUCCESS").andExpect(status().isNotFound());
         retryRefund(secondOrder, CUSTOMER, "key-00001", "TIMEOUT").andExpect(jsonPath("$.status").value("PROCESSING"));

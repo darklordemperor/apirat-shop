@@ -8,6 +8,7 @@ import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CheckoutRepository.PlacedRequest;
 import com.apirat.shop.order.application.port.CheckoutRepository.Transition;
+import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.EventOutbox;
 import com.apirat.shop.order.application.port.ProcessedEvents;
 import com.apirat.shop.order.application.port.TransactionRunner;
@@ -16,9 +17,14 @@ import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Checkout;
+import com.apirat.shop.order.domain.model.Coupon;
+import com.apirat.shop.order.domain.model.CouponSelection;
+import com.apirat.shop.order.domain.model.MemberTier;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
+import com.apirat.shop.order.domain.model.Quote;
 import com.apirat.shop.order.domain.model.ShippingAddress;
+import com.apirat.shop.order.domain.model.ShopLines;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +33,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +53,13 @@ import java.util.stream.Collectors;
 public class CheckoutUseCase {
 
     private static final int EXPIRY_BATCH_SIZE = 100;
+    /** Tiers arrive with memberships; until then no customer can use a coupon that needs one. */
+    private static final MemberTier NO_MEMBERSHIP = null;
 
     private final CheckoutRepository checkouts;
     private final CartRepository carts;
     private final CatalogClient catalog;
+    private final CouponRepository coupons;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -60,6 +70,7 @@ public class CheckoutUseCase {
             CheckoutRepository checkouts,
             CartRepository carts,
             CatalogClient catalog,
+            CouponRepository coupons,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -69,6 +80,7 @@ public class CheckoutUseCase {
         this.checkouts = checkouts;
         this.carts = carts;
         this.catalog = catalog;
+        this.coupons = coupons;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -77,7 +89,27 @@ public class CheckoutUseCase {
     }
 
     /** {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. */
-    public record PlaceCommand(Set<UUID> variantIds, BigDecimal expectedTotal, ShippingAddress shippingAddress) {
+    public record PlaceCommand(
+            Set<UUID> variantIds,
+            List<String> couponCodes,
+            BigDecimal expectedTotal,
+            ShippingAddress shippingAddress
+    ) {
+    }
+
+    /** {@code removed} are the requested coupons that do not apply, each with its reason. */
+    public record Preview(Quote quote, List<CouponSelection.Removed> removed) {
+    }
+
+    /**
+     * Prices the selected lines. A shop coupon that does not apply is replaced by the best platform coupon
+     * of the same type.
+     */
+    public Preview preview(String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes) {
+        List<ShopLines> shops = ShopLines.group(priceSelectedLines(customerKeycloakSub, variantIds));
+        Instant now = Instant.now(clock);
+        CouponSelection selection = select(couponCodes, coupons.findUsable(List.of(), now), shops, now);
+        return new Preview(Quote.of(shops, selection.applied()), selection.removed());
     }
 
     public Checkout place(String customerKeycloakSub, String idempotencyKey, PlaceCommand command) {
@@ -87,11 +119,15 @@ public class CheckoutUseCase {
             return replay(replayed.get(), fingerprint);
         }
 
+        List<ShopLines> shops = ShopLines.group(priceSelectedLines(customerKeycloakSub, command.variantIds()));
+        Instant now = Instant.now(clock);
+        // Nothing is replaced here: the customer agreed to exactly these coupons
+        CouponSelection selection = select(command.couponCodes(), List.of(), shops, now);
+        if (!selection.removed().isEmpty()) {
+            throw couponUnavailable(selection.removed().getFirst().code());
+        }
         Checkout checkout = Checkout.place(
-                customerKeycloakSub,
-                priceSelectedLines(customerKeycloakSub, command.variantIds()),
-                command.shippingAddress(),
-                Instant.now(clock));
+                customerKeycloakSub, Quote.of(shops, selection.applied()), command.shippingAddress(), now);
         if (checkout.grandTotal().compareTo(command.expectedTotal()) != 0) {
             throw new BusinessConflictException("Prices changed since the cart was loaded; please review the cart");
         }
@@ -99,6 +135,7 @@ public class CheckoutUseCase {
         boolean inserted = transactions.inTransaction(() -> {
             boolean stored = checkouts.insert(checkout, idempotencyKey, fingerprint);
             if (stored) {
+                redeem(checkout, selection.applied());
                 publish(checkout, checkout.createdAt());
             }
             return stored;
@@ -189,6 +226,9 @@ public class CheckoutUseCase {
         if (!checkouts.transition(checkoutId, from, to, now)) {
             return Optional.empty();
         }
+        if (to.status() == OrderStatus.CANCELLED) {
+            coupons.returnUses(checkoutId, now);
+        }
         Checkout changed = checkouts.findById(checkoutId).orElseThrow();
         publish(changed, now);
         return Optional.of(changed);
@@ -218,6 +258,35 @@ public class CheckoutUseCase {
         });
     }
 
+    private CouponSelection select(
+            List<String> couponCodes,
+            List<Coupon> replacements,
+            List<ShopLines> shops,
+            Instant now
+    ) {
+        List<String> codes = normalized(couponCodes);
+        Map<String, Coupon> known = coupons.findByCodes(codes).stream()
+                .collect(Collectors.toMap(Coupon::code, Function.identity()));
+        return CouponSelection.select(codes, known, replacements, shops, NO_MEMBERSHIP, now);
+    }
+
+    /** Always by coupon id, so two checkouts taking the same coupons cannot deadlock. */
+    private void redeem(Checkout checkout, List<CouponSelection.Applied> applied) {
+        applied.stream().sorted(Comparator.comparing(use -> use.coupon().id().toString())).forEach(use -> {
+            if (!coupons.redeem(checkout.id(), use, checkout.createdAt())) {
+                throw couponUnavailable(use.coupon().code());
+            }
+        });
+    }
+
+    private static BusinessConflictException couponUnavailable(String code) {
+        return new BusinessConflictException("Coupon %s can no longer be used; please review the cart".formatted(code));
+    }
+
+    private static List<String> normalized(List<String> couponCodes) {
+        return couponCodes.stream().map(ManageCouponsUseCase::normalizeCode).distinct().toList();
+    }
+
     private List<PricedLine> priceSelectedLines(String customerKeycloakSub, Set<UUID> variantIds) {
         List<CartLine> selected = carts.findLines(customerKeycloakSub).stream()
                 .filter(line -> variantIds.contains(line.variantId()))
@@ -245,6 +314,7 @@ public class CheckoutUseCase {
         ShippingAddress address = command.shippingAddress();
         String canonical = String.join("\u0000",
                 command.variantIds().stream().map(UUID::toString).sorted().collect(Collectors.joining(",")),
+                String.join(",", normalized(command.couponCodes())),
                 command.expectedTotal().stripTrailingZeros().toPlainString(),
                 address.recipientName(), address.phone(), address.address());
         try {

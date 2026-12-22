@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -49,6 +50,7 @@ class OrderServiceTestConfiguration {
         final Map<UUID, VariantSnapshot> variants = new ConcurrentHashMap<>();
         final Map<UUID, Integer> stock = new ConcurrentHashMap<>();
         volatile boolean catalogDown;
+        volatile UUID ownShopId;
 
         @Override
         public List<VariantSnapshot> findVariants(Collection<UUID> variantIds) {
@@ -56,6 +58,11 @@ class OrderServiceTestConfiguration {
                 throw new DownstreamUnavailableException("Catalog is temporarily unavailable", null);
             }
             return variantIds.stream().map(variants::get).filter(Objects::nonNull).toList();
+        }
+
+        @Override
+        public Optional<UUID> findOwnShopId() {
+            return Optional.ofNullable(ownShopId);
         }
 
         @Override

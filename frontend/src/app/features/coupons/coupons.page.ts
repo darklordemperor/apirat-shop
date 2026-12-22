@@ -1,0 +1,210 @@
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { CouponType, DiscountKind, ManagedCoupon } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { describeCoupon } from './coupon-text';
+
+/** Coupons of the platform or of the seller's shop, depending on the `issuer` in the route data. */
+@Component({
+  selector: 'app-coupons-page',
+  imports: [ReactiveFormsModule, ShopButtonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="space-y-4">
+      <h1 class="text-xl font-bold text-ink-primary">
+        {{ isAdmin ? 'คูปองแพลตฟอร์ม' : 'คูปองของร้าน' }}
+      </h1>
+
+      <form class="panel space-y-4 text-sm" [formGroup]="form" (ngSubmit)="create()">
+        <h2 class="font-bold">สร้างคูปอง</h2>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label class="block font-medium">
+            รหัส (A–Z, 0–9 ความยาว 4–20)
+            <input class="field-input mt-1 uppercase" maxlength="20" formControlName="code" />
+          </label>
+          <label class="block font-medium">
+            ส่วนลดสำหรับ
+            <select class="field-input mt-1" formControlName="type">
+              <option value="PRODUCT">ค่าสินค้า</option>
+              <option value="SHIPPING">ค่าจัดส่ง</option>
+            </select>
+          </label>
+          @if (isAdmin) {
+            <label class="block font-medium">
+              ใช้ได้กับ
+              <select class="field-input mt-1" formControlName="scope">
+                <option value="ALL">ทุกร้าน</option>
+                <option value="MALL">เฉพาะร้าน Apirat Mall</option>
+              </select>
+            </label>
+          }
+          <label class="block font-medium">
+            รูปแบบ
+            <select class="field-input mt-1" formControlName="discountKind">
+              <option value="FIXED">จำนวนเงิน (บาท)</option>
+              <option value="PERCENT">เปอร์เซ็นต์ (%)</option>
+            </select>
+          </label>
+          <label class="block font-medium">
+            มูลค่าส่วนลด
+            <input
+              class="field-input mt-1"
+              type="number"
+              min="0.01"
+              step="0.01"
+              formControlName="discountValue"
+            />
+          </label>
+          <label class="block font-medium">
+            ลดสูงสุด (บาท, ไม่บังคับ)
+            <input
+              class="field-input mt-1"
+              type="number"
+              min="0.01"
+              step="0.01"
+              formControlName="maxDiscount"
+            />
+          </label>
+          <label class="block font-medium">
+            ยอดสินค้าขั้นต่ำ (บาท)
+            <input
+              class="field-input mt-1"
+              type="number"
+              min="0"
+              step="0.01"
+              formControlName="minSpend"
+            />
+          </label>
+          <label class="block font-medium">
+            จำนวนสิทธิ์
+            <input class="field-input mt-1" type="number" min="1" formControlName="usageLimit" />
+          </label>
+          <label class="block font-medium">
+            หมดอายุ
+            <input class="field-input mt-1" type="datetime-local" formControlName="expiresAt" />
+          </label>
+        </div>
+        <p class="text-xs text-ink-muted">เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดใช้งานคูปองได้ตลอด</p>
+        @if (error()) {
+          <p class="text-brand-pink" role="alert">{{ error() }}</p>
+        }
+        <app-shop-button type="submit" [disabled]="busy()">สร้างคูปอง</app-shop-button>
+      </form>
+
+      @if (coupons.error()) {
+        <p class="panel text-sm text-brand-pink" role="alert">{{ message(coupons.error()) }}</p>
+      } @else if (coupons.hasValue()) {
+        <ul class="space-y-3">
+          @for (row of coupons.value(); track row.coupon.id) {
+            <li
+              class="panel flex flex-wrap items-center justify-between gap-3 text-sm"
+              data-testid="managed-coupon"
+            >
+              <div>
+                <p class="font-bold">{{ row.coupon.code }}</p>
+                <p>{{ describe(row.coupon) }}</p>
+                <p class="text-xs text-ink-muted">
+                  ใช้แล้ว {{ row.usedCount }} / {{ row.usageLimit }} · หมดอายุ
+                  {{ date(row.coupon.expiresAt) }}
+                  @if (!row.active) {
+                    · <span class="font-semibold text-brand-pink">ปิดใช้งาน</span>
+                  }
+                </p>
+              </div>
+              <app-shop-button variant="secondary" [disabled]="busy()" (pressed)="toggle(row)">
+                {{ row.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}
+              </app-shop-button>
+            </li>
+          } @empty {
+            <li class="panel text-center text-sm text-ink-muted">ยังไม่มีคูปอง</li>
+          }
+        </ul>
+      } @else {
+        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      }
+    </section>
+  `,
+})
+export class CouponsPageComponent {
+  private readonly api = inject(ShopApi);
+  private readonly issuer = inject(ActivatedRoute).snapshot.data['issuer'] as 'admin' | 'seller';
+
+  readonly isAdmin = this.issuer === 'admin';
+  readonly coupons = httpResource<ManagedCoupon[]>(() => `/api/v1/${this.issuer}/coupons`);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly message = problemMessage;
+  readonly describe = describeCoupon;
+
+  private readonly initialTerms = { minSpend: 0, usageLimit: 100 };
+  readonly form = new FormGroup({
+    code: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^[A-Za-z0-9]{4,20}$/)],
+    }),
+    type: new FormControl<CouponType>('PRODUCT', { nonNullable: true }),
+    scope: new FormControl<'ALL' | 'MALL'>('ALL', { nonNullable: true }),
+    discountKind: new FormControl<DiscountKind>('FIXED', { nonNullable: true }),
+    discountValue: new FormControl<number | null>(null, [
+      Validators.required,
+      Validators.min(0.01),
+    ]),
+    maxDiscount: new FormControl<number | null>(null, Validators.min(0.01)),
+    minSpend: new FormControl<number | null>(this.initialTerms.minSpend, [
+      Validators.required,
+      Validators.min(0),
+    ]),
+    usageLimit: new FormControl<number | null>(this.initialTerms.usageLimit, [
+      Validators.required,
+      Validators.min(1),
+    ]),
+    expiresAt: new FormControl('', { nonNullable: true, validators: Validators.required }),
+  });
+
+  date(value: string): string {
+    return new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  async create(): Promise<void> {
+    if (this.form.invalid) {
+      this.error.set('กรุณากรอกข้อมูลคูปองให้ครบและถูกต้อง');
+      return;
+    }
+    const { scope, discountValue, minSpend, usageLimit, expiresAt, ...rest } =
+      this.form.getRawValue();
+    const terms = {
+      ...rest,
+      discountValue: discountValue!,
+      minSpend: minSpend!,
+      usageLimit: usageLimit!,
+      expiresAt: new Date(expiresAt).toISOString(),
+    };
+    await this.run(async () => {
+      await (this.isAdmin
+        ? this.api.createPlatformCoupon(scope, terms)
+        : this.api.createShopCoupon(terms));
+      this.form.reset(this.initialTerms);
+    });
+  }
+
+  async toggle(row: ManagedCoupon): Promise<void> {
+    await this.run(() => this.api.setCouponActive(this.issuer, row.coupon.id, !row.active));
+  }
+
+  private async run(action: () => Promise<unknown>): Promise<void> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await action();
+      this.coupons.reload();
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

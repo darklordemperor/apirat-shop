@@ -140,6 +140,7 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$[0].optionLabel").value("Color: Black"))
                 .andExpect(jsonPath("$[0].price").value(1990.0))
                 .andExpect(jsonPath("$[0].sellerKeycloakSub").value(seller.sub()))
+                .andExpect(jsonPath("$[0].mall").value(false))
                 .andExpect(jsonPath("$[0].sellable").value(true));
 
         blockProduct(created.path("id").asString(), true);

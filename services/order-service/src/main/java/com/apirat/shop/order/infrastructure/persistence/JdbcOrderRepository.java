@@ -24,7 +24,8 @@ public class JdbcOrderRepository implements OrderRepository {
 
     private static final String SELECT = """
             SELECT o.id, o.checkout_id, o.customer_keycloak_sub, o.shop_id, o.shop_name, o.seller_keycloak_sub,
-                   o.status, o.cancel_reason, o.refund_status, o.subtotal, o.shipping_fee, o.total,
+                   o.status, o.cancel_reason, o.refund_status, o.subtotal, o.shipping_fee,
+                   o.product_discount, o.shipping_discount, o.total,
                    o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address
             FROM orders o JOIN checkouts c ON c.id = o.checkout_id
             """;
@@ -165,7 +166,8 @@ public class JdbcOrderRepository implements OrderRepository {
         return orders.stream()
                 .map(order -> new Order(order.id(), order.checkoutId(), order.customerKeycloakSub(), order.shopId(),
                         order.shopName(), order.sellerKeycloakSub(), order.status(), order.cancelReason(),
-                        order.refundStatus(), order.subtotal(), order.shippingFee(), order.total(),
+                        order.refundStatus(), order.subtotal(), order.shippingFee(),
+                        order.productDiscount(), order.shippingDiscount(), order.total(),
                         order.shippingAddress(), order.createdAt(), order.statusChangedAt(),
                         itemsByOrder.getOrDefault(order.id(), List.of())))
                 .toList();
@@ -186,6 +188,8 @@ public class JdbcOrderRepository implements OrderRepository {
                 refundStatus == null ? null : RefundStatus.valueOf(refundStatus),
                 rs.getBigDecimal("subtotal"),
                 rs.getBigDecimal("shipping_fee"),
+                rs.getBigDecimal("product_discount"),
+                rs.getBigDecimal("shipping_discount"),
                 rs.getBigDecimal("total"),
                 new ShippingAddress(
                         rs.getString("recipient_name"),

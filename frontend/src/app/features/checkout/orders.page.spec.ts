@@ -15,6 +15,8 @@ function order(id: string, extra: Partial<Order>): Order {
     refundStatus: null,
     subtotal: 10,
     shippingFee: 0,
+    productDiscount: 0,
+    shippingDiscount: 0,
     total: 10,
     createdAt: '2026-12-22T00:00:00Z',
     items: [],

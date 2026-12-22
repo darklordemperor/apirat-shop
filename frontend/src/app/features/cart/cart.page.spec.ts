@@ -1,0 +1,109 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { CartPageComponent } from './cart.page';
+
+describe('CartPageComponent coupons', () => {
+  let fixture: ComponentFixture<CartPageComponent>;
+  let http: HttpTestingController;
+
+  const text = (selector: string): string =>
+    fixture.nativeElement.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CartPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/cart').flush({
+      shops: [
+        {
+          shopId: 's1',
+          shopName: 'Shop',
+          shippingFee: 40,
+          items: [
+            {
+              variantId: 'v1',
+              productSlug: 'shirt',
+              productName: 'Shirt',
+              optionLabel: '',
+              unitPrice: 100,
+              quantity: 1,
+              lineTotal: 100,
+              sellable: true,
+              available: 5,
+            },
+          ],
+        },
+      ],
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    http.expectOne((request) => request.url === '/api/v1/coupons').flush([]);
+    await fixture.whenStable();
+  });
+
+  it('orders with the coupons and the total of the preview, and says why one was removed', async () => {
+    const page = fixture.componentInstance;
+    expect(text('[data-testid=cart-total]')).toBe('฿140.00');
+
+    page.applyCoupon(' shop10 ');
+    fixture.detectChanges();
+    const asked = await answerPreview({
+      merchandiseTotal: 100,
+      shippingTotal: 40,
+      productDiscount: 15,
+      shippingDiscount: 0,
+      grandTotal: 125,
+      appliedCoupons: [
+        { code: 'BEST15', issuer: 'PLATFORM', type: 'PRODUCT', discount: 15, replacement: true },
+      ],
+      removedCoupons: [{ code: 'SHOP10', reason: 'OTHER_SHOP' }],
+    });
+    expect(asked).toEqual({ variantIds: ['v1'], couponCodes: ['SHOP10'] });
+    expect(text('[data-testid=applied-coupon]')).toContain('BEST15');
+    expect(text('[data-testid=removed-coupon]')).toContain('ร้านที่ออกคูปองเพียงร้านเดียว');
+    expect(text('[data-testid=cart-total]')).toBe('฿125.00');
+
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.address.setValue({ recipientName: 'A', phone: '0812345678', address: 'B' });
+    const placing = page.checkout();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const placed = http.expectOne('/api/v1/checkout');
+    expect(placed.request.body).toMatchObject({ couponCodes: ['BEST15'], expectedTotal: 125 });
+    placed.flush({ id: 'c1' });
+    await placing;
+  });
+
+  it('does not let the customer order while the discount is unknown', async () => {
+    const page = fixture.componentInstance;
+    page.applyCoupon('BROKEN');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(page.awaitingQuote()).toBe(true);
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http
+      .expectOne('/api/v1/checkout/preview')
+      .flush({ detail: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    expect(page.awaitingQuote()).toBe(true);
+
+    page.couponCodes.set([]);
+    await fixture.whenStable();
+    expect(page.awaitingQuote()).toBe(false);
+    expect(text('[data-testid=cart-total]')).toBe('฿140.00');
+  });
+
+  /** Every write asks for the CSRF token first. */
+  async function answerPreview(body: object): Promise<unknown> {
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne('/api/v1/checkout/preview');
+    request.flush(body);
+    await fixture.whenStable();
+    return request.request.body;
+  }
+});

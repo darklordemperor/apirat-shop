@@ -20,6 +20,8 @@ public record Order(
         RefundStatus refundStatus,
         BigDecimal subtotal,
         BigDecimal shippingFee,
+        BigDecimal productDiscount,
+        BigDecimal shippingDiscount,
         BigDecimal total,
         ShippingAddress shippingAddress,
         Instant createdAt,

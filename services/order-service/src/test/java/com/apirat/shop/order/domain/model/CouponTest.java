@@ -1,0 +1,244 @@
+package com.apirat.shop.order.domain.model;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+class CouponTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-22T00:00:00Z");
+    private static final UUID SHOP_A = UUID.randomUUID();
+    private static final UUID SHOP_B = UUID.randomUUID();
+
+    @Test
+    void computesFixedPercentAndCappedDiscounts() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "199.99", "40", false));
+        assertThat(platform("FIX", CouponType.PRODUCT, DiscountKind.FIXED, "50").discountFor(cart))
+                .isEqualByComparingTo("50");
+        assertThat(platform("PCT", CouponType.PRODUCT, DiscountKind.PERCENT, "15").discountFor(cart))
+                .isEqualByComparingTo("30.00");
+        assertThat(new Terms().percent("50").max("20").platform("CAP").discountFor(cart)).isEqualByComparingTo("20");
+        // A coupon never gives money back
+        assertThat(platform("BIG", CouponType.SHIPPING, DiscountKind.FIXED, "500").discountFor(cart))
+                .isEqualByComparingTo("40");
+    }
+
+    @Test
+    void explainsEveryReasonACouponCannotBeUsed() {
+        List<ShopLines> oneShop = List.of(shop(SHOP_A, "100", "0", false));
+        List<ShopLines> twoShops = List.of(oneShop.getFirst(), shop(SHOP_B, "50", "10", true));
+
+        assertThat(reason(new Terms().inactive().platform("C"), oneShop, null)).isEqualTo(CouponRejection.INACTIVE);
+        assertThat(reason(new Terms().expires(NOW).platform("C"), oneShop, null)).isEqualTo(CouponRejection.EXPIRED);
+        assertThat(reason(new Terms().usedUp().platform("C"), oneShop, null)).isEqualTo(CouponRejection.USED_UP);
+        assertThat(reason(new Terms().shop("C", SHOP_B), oneShop, null)).isEqualTo(CouponRejection.OTHER_SHOP);
+        assertThat(reason(new Terms().shop("C", SHOP_A), twoShops, null)).isEqualTo(CouponRejection.OTHER_SHOP);
+        assertThat(reason(new Terms().shop("C", SHOP_A), oneShop, null)).isNull();
+        assertThat(reason(new Terms().mall("C"), oneShop, null)).isEqualTo(CouponRejection.MALL_ONLY);
+        assertThat(reason(new Terms().minSpend("150.01").platform("C"), twoShops, null))
+                .isEqualTo(CouponRejection.MIN_SPEND);
+        assertThat(reason(new Terms().minSpend("150").platform("C"), twoShops, null)).isNull();
+        assertThat(reason(platform("C", CouponType.SHIPPING, DiscountKind.FIXED, "10"), oneShop, null))
+                .isEqualTo(CouponRejection.NOTHING_TO_DISCOUNT);
+
+        Coupon silver = new Terms().tier(MemberTier.SILVER).platform("C");
+        assertThat(reason(silver, oneShop, null)).isEqualTo(CouponRejection.TIER_REQUIRED);
+        assertThat(reason(silver, oneShop, MemberTier.BRONZE)).isEqualTo(CouponRejection.TIER_REQUIRED);
+        assertThat(reason(silver, oneShop, MemberTier.GOLD)).isNull();
+    }
+
+    @Test
+    void mallCouponLooksOnlyAtTheMallPartOfTheCart() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "1000", "40", false), shop(SHOP_B, "50", "10", true));
+        Coupon coupon = new Terms().percent("10").minSpend("60").mall("MALL");
+        assertThat(reason(coupon, cart, null)).isEqualTo(CouponRejection.MIN_SPEND);
+        Coupon low = new Terms().percent("10").minSpend("50").mall("MALL");
+        assertThat(low.discountFor(cart)).isEqualByComparingTo("5");
+        assertThat(low.allocate(cart)).containsOnlyKeys(SHOP_B);
+    }
+
+    @Test
+    void lastShopTakesTheRoundingRemainder() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "10", "0", false), shop(SHOP_B, "10", "0", false),
+                shop(UUID.randomUUID(), "10", "0", false));
+        assertThat(platform("C", CouponType.PRODUCT, DiscountKind.FIXED, "10").allocate(cart).values())
+                .containsExactly(new BigDecimal("3.33"), new BigDecimal("3.33"), new BigDecimal("3.34"));
+    }
+
+    @Test
+    void sharesAlwaysAddUpAndNeverExceedWhatTheyReduce() {
+        Random random = new Random(7);
+        for (int round = 0; round < 2_000; round++) {
+            List<ShopLines> cart = IntStream.range(0, 1 + random.nextInt(6))
+                    .mapToObj(i -> shop(UUID.randomUUID(), satang(random.nextInt(1, 300)), "0", false))
+                    .toList();
+            Coupon coupon = platform("C", CouponType.PRODUCT, DiscountKind.FIXED, satang(random.nextInt(1, 900)));
+            Quote quote = Quote.of(cart, List.of(new CouponSelection.Applied(coupon, coupon.discountFor(cart), false)));
+            assertThat(quote.productDiscount()).isEqualByComparingTo(coupon.discountFor(cart));
+            assertThat(quote.shops()).allSatisfy(shop -> {
+                assertThat(shop.productDiscount()).isNotNegative();
+                assertThat(shop.total()).isNotNegative();
+            });
+        }
+    }
+
+    @Test
+    void takesOneCouponPerTypeFromOneIssuer() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
+        Coupon product = platform("PROD", CouponType.PRODUCT, DiscountKind.FIXED, "10");
+        Coupon second = platform("PROD2", CouponType.PRODUCT, DiscountKind.FIXED, "20");
+        Coupon shipping = platform("SHIP", CouponType.SHIPPING, DiscountKind.FIXED, "10");
+        Coupon shopShipping = new Terms().shipping().shop("SHOPSHIP", SHOP_A);
+
+        CouponSelection selection = select(cart, List.of(product, second, shopShipping), List.of(),
+                "PROD", "PROD2", "SHOPSHIP", "NOPE");
+        assertThat(codes(selection)).containsExactly("PROD");
+        assertThat(selection.removed()).containsExactly(
+                new CouponSelection.Removed("PROD2", CouponRejection.SAME_TYPE),
+                new CouponSelection.Removed("SHOPSHIP", CouponRejection.OTHER_ISSUER),
+                new CouponSelection.Removed("NOPE", CouponRejection.NOT_FOUND));
+        assertThat(codes(select(cart, List.of(product, shipping), List.of(), "PROD", "SHIP")))
+                .containsExactly("PROD", "SHIP");
+    }
+
+    @Test
+    void removedShopCouponIsReplacedByTheBestPlatformCouponOfItsType() {
+        List<ShopLines> twoShops = List.of(shop(SHOP_A, "100", "40", false), shop(SHOP_B, "100", "40", false));
+        Coupon shopCoupon = new Terms().shop("SHOP", SHOP_A);
+        List<Coupon> usable = List.of(
+                platform("SMALL", CouponType.PRODUCT, DiscountKind.FIXED, "10"),
+                platform("BEST", CouponType.PRODUCT, DiscountKind.PERCENT, "10"),
+                new Terms().percent("90").tier(MemberTier.GOLD).platform("GOLD"),
+                platform("SHIP", CouponType.SHIPPING, DiscountKind.FIXED, "80"));
+
+        CouponSelection selection = select(twoShops, List.of(shopCoupon), usable, "SHOP");
+        assertThat(selection.removed())
+                .containsExactly(new CouponSelection.Removed("SHOP", CouponRejection.OTHER_SHOP));
+        assertThat(selection.applied()).singleElement().satisfies(applied -> {
+            assertThat(applied.coupon().code()).isEqualTo("BEST");
+            assertThat(applied.replacement()).isTrue();
+        });
+    }
+
+    @Test
+    void doesNotReplaceWhileAnotherShopCouponIsStillUsed() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
+        Coupon tooExpensive = new Terms().minSpend("500").shop("SHOPPROD", SHOP_A);
+        Coupon shipping = new Terms().shipping().shop("SHOPSHIP", SHOP_A);
+        CouponSelection selection = select(cart, List.of(tooExpensive, shipping),
+                List.of(platform("PLAT", CouponType.PRODUCT, DiscountKind.FIXED, "10")), "SHOPPROD", "SHOPSHIP");
+        assertThat(codes(selection)).containsExactly("SHOPSHIP");
+    }
+
+    private static CouponSelection select(
+            List<ShopLines> cart, List<Coupon> known, List<Coupon> usable, String... codes) {
+        return CouponSelection.select(List.of(codes),
+                known.stream().collect(Collectors.toMap(Coupon::code, Function.identity())), usable, cart, null, NOW);
+    }
+
+    private static List<String> codes(CouponSelection selection) {
+        return selection.applied().stream().map(applied -> applied.coupon().code()).toList();
+    }
+
+    private static CouponRejection reason(Coupon coupon, List<ShopLines> cart, MemberTier tier) {
+        return coupon.rejectionFor(cart, tier, NOW).orElse(null);
+    }
+
+    private static String satang(int amount) {
+        return BigDecimal.valueOf(amount, 2).toString();
+    }
+
+    private static ShopLines shop(UUID id, String subtotal, String shippingFee, boolean mall) {
+        return new ShopLines(id, List.of(new PricedLine(new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(),
+                "slug", "Product", "", "SKU", new BigDecimal(subtotal), id, "Shop", new BigDecimal(shippingFee),
+                "seller", true, mall), 1)));
+    }
+
+    private static Coupon platform(String code, CouponType type, DiscountKind kind, String value) {
+        Terms terms = new Terms();
+        terms.type = type;
+        terms.kind = kind;
+        terms.value = value;
+        return terms.platform(code);
+    }
+
+    /** Defaults to an unlimited-looking platform coupon of 1 baht. */
+    private static final class Terms {
+        private CouponType type = CouponType.PRODUCT;
+        private DiscountKind kind = DiscountKind.FIXED;
+        private String value = "1";
+        private String minSpend = "0";
+        private String max;
+        private MemberTier tier;
+        private Instant expires = NOW.plusSeconds(1);
+        private int used;
+        private boolean active = true;
+
+        Terms shipping() {
+            type = CouponType.SHIPPING;
+            return this;
+        }
+
+        Terms percent(String percent) {
+            kind = DiscountKind.PERCENT;
+            value = percent;
+            return this;
+        }
+
+        Terms max(String amount) {
+            max = amount;
+            return this;
+        }
+
+        Terms minSpend(String amount) {
+            minSpend = amount;
+            return this;
+        }
+
+        Terms tier(MemberTier minTier) {
+            tier = minTier;
+            return this;
+        }
+
+        Terms expires(Instant instant) {
+            expires = instant;
+            return this;
+        }
+
+        Terms usedUp() {
+            used = 10;
+            return this;
+        }
+
+        Terms inactive() {
+            active = false;
+            return this;
+        }
+
+        Coupon platform(String code) {
+            return build(code, CouponIssuer.PLATFORM, CouponScope.ALL, null);
+        }
+
+        Coupon mall(String code) {
+            return build(code, CouponIssuer.PLATFORM, CouponScope.MALL, null);
+        }
+
+        Coupon shop(String code, UUID shopId) {
+            return build(code, CouponIssuer.SHOP, CouponScope.SHOP, shopId);
+        }
+
+        private Coupon build(String code, CouponIssuer issuer, CouponScope scope, UUID shopId) {
+            return new Coupon(UUID.randomUUID(), code, issuer, scope, shopId, shopId == null ? null : "seller", type,
+                    kind, new BigDecimal(value), new BigDecimal(minSpend), max == null ? null : new BigDecimal(max),
+                    tier, expires, 10, used, active, NOW);
+        }
+    }
+}
