@@ -21,12 +21,19 @@ import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { formatPrice } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
   selector: 'app-product-detail-page',
-  imports: [MallBadgeComponent, ProductImageComponent, RouterLink, ShopButtonComponent],
+  imports: [
+    MallBadgeComponent,
+    OnlyCharactersDirective,
+    ProductImageComponent,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
@@ -93,6 +100,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               <div class="flex items-center gap-2">
                 <input
                   #quantity
+                  appOnly="digits"
                   type="number"
                   class="field-input w-20"
                   min="1"

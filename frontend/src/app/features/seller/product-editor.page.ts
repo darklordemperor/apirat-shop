@@ -14,6 +14,7 @@ import { Category, ProductRequest, SellerProduct } from '../../core/api/api.mode
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { squarePicture } from './square-picture';
 import {
@@ -34,7 +35,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
 
 @Component({
   selector: 'app-product-editor-page',
-  imports: [ProductImageComponent, RouterLink, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, ProductImageComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/seller" class="text-sm font-medium text-brand-violet hover:underline">
@@ -58,6 +59,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
               name="name"
               required
               maxlength="150"
+              placeholder="เช่น แก้วเซรามิกทำมือ"
               [value]="name()"
               (input)="name.set($any($event.target).value)"
             />
@@ -65,7 +67,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
           <label class="block text-sm font-medium">
             หมวดหมู่
             <select
-              class="field-input mt-1"
+              class="field-select mt-1"
               name="category"
               required
               (change)="categoryId.set($any($event.target).value)"
@@ -88,6 +90,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
               rows="5"
               required
               maxlength="5000"
+              placeholder="วัสดุ ขนาด วิธีใช้ และสิ่งที่อยู่ในกล่อง"
               [value]="description()"
               (input)="description.set($any($event.target).value)"
             ></textarea>
@@ -203,8 +206,9 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
                 }
               </label>
               <input
+                appOnly="sku"
                 class="field-input"
-                placeholder="SKU"
+                placeholder="SKU เช่น MUG-RED"
                 maxlength="64"
                 [attr.aria-label]="'SKU ' + row.optionValues.join(' / ')"
                 [required]="row.enabled"
@@ -213,9 +217,11 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
                 (input)="updateRow(row, { sku: $any($event.target).value })"
               />
               <input
+                appOnly="decimal"
                 class="field-input"
                 type="number"
                 min="0.01"
+                max="999999999.99"
                 step="0.01"
                 placeholder="ราคา (บาท)"
                 [attr.aria-label]="'ราคา ' + row.optionValues.join(' / ')"

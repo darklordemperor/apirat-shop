@@ -40,7 +40,7 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
         <app-shop-button type="submit">ค้นหา</app-shop-button>
         <select
           aria-label="เรียงลำดับ"
-          class="field-input sm:w-auto"
+          class="field-select sm:w-44"
           (change)="navigate({ sort: sort.value })"
           #sort
         >
@@ -52,7 +52,10 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
         </select>
       </form>
 
-      <nav aria-label="หมวดหมู่สินค้า" class="flex gap-2 overflow-x-auto pb-1 text-sm">
+      <nav
+        aria-label="หมวดหมู่สินค้า"
+        class="-mx-4 flex gap-2 scroll-row px-4 text-sm sm:mx-0 sm:flex-wrap sm:px-0"
+      >
         <button type="button" [class]="chipClass(null)" (click)="navigate({ category: null })">
           ทั้งหมด
         </button>

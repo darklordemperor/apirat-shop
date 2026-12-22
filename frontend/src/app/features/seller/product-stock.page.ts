@@ -4,11 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SellerProduct, StockItem } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
   selector: 'app-product-stock-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/seller" class="text-sm font-medium text-brand-violet hover:underline">
@@ -43,6 +44,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               >
                 <input
                   #onHand
+                  appOnly="digits"
                   type="number"
                   class="field-input w-28"
                   required

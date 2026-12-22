@@ -16,7 +16,7 @@ import { OrderCardComponent } from '../checkout/order-card.component';
       <h1 class="text-xl font-bold text-ink-primary">คำสั่งซื้อของร้าน</h1>
       <select
         aria-label="สถานะคำสั่งซื้อ"
-        class="field-input sm:w-56"
+        class="field-select sm:w-56"
         (change)="filter($any($event.target).value)"
       >
         @for (option of statuses; track option.value) {

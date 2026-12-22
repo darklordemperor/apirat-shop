@@ -46,7 +46,7 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
           <select
             #sort
             aria-label="เรียงลำดับ"
-            class="field-input w-auto"
+            class="field-select w-44"
             (change)="navigate({ sort: sort.value, page: null })"
           >
             @for (option of sortOptions; track option.value) {

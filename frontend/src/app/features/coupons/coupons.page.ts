@@ -1,17 +1,37 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { CouponType, DiscountKind, ManagedCoupon, MemberTier } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { describeCoupon } from './coupon-text';
+
+/** At most 10 digits and 2 decimals, like the service accepts. */
+const MONEY = Validators.pattern(/^\d{1,10}(\.\d{1,2})?$/);
+
+function inFuture(control: AbstractControl<string>): ValidationErrors | null {
+  return new Date(control.value) > new Date() ? null : { past: true };
+}
+
+function percentUpTo100(form: AbstractControl): ValidationErrors | null {
+  const { discountKind, discountValue } = form.value;
+  return discountKind === 'PERCENT' && discountValue > 100 ? { percent: true } : null;
+}
 
 /** Coupons of the platform or of the seller's shop, depending on the `issuer` in the route data. */
 @Component({
   selector: 'app-coupons-page',
-  imports: [ReactiveFormsModule, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, ReactiveFormsModule, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -24,11 +44,20 @@ import { describeCoupon } from './coupon-text';
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label class="block font-medium">
             รหัส (A–Z, 0–9 ความยาว 4–20)
-            <input class="field-input mt-1 uppercase" maxlength="20" formControlName="code" />
+            <input
+              appOnly="code"
+              class="field-input mt-1 uppercase placeholder:normal-case"
+              maxlength="20"
+              placeholder="เช่น SAVE50"
+              formControlName="code"
+            />
+            @if (invalid('code')) {
+              <span class="field-error">ใช้ A–Z และ 0–9 รวม 4–20 ตัว</span>
+            }
           </label>
           <label class="block font-medium">
             ส่วนลดสำหรับ
-            <select class="field-input mt-1" formControlName="type">
+            <select class="field-select mt-1" formControlName="type">
               <option value="PRODUCT">ค่าสินค้า</option>
               <option value="SHIPPING">ค่าจัดส่ง</option>
             </select>
@@ -36,14 +65,14 @@ import { describeCoupon } from './coupon-text';
           @if (isAdmin) {
             <label class="block font-medium">
               ใช้ได้กับ
-              <select class="field-input mt-1" formControlName="scope">
+              <select class="field-select mt-1" formControlName="scope">
                 <option value="ALL">ทุกร้าน</option>
                 <option value="MALL">เฉพาะร้าน Apirat Mall</option>
               </select>
             </label>
             <label class="block font-medium">
               ระดับสมาชิกขั้นต่ำ
-              <select class="field-input mt-1" formControlName="minTier">
+              <select class="field-select mt-1" formControlName="minTier">
                 <option value="">ทุกคน</option>
                 <option value="BRONZE">Bronze</option>
                 <option value="SILVER">Silver</option>
@@ -53,7 +82,7 @@ import { describeCoupon } from './coupon-text';
           }
           <label class="block font-medium">
             รูปแบบ
-            <select class="field-input mt-1" formControlName="discountKind">
+            <select class="field-select mt-1" formControlName="discountKind">
               <option value="FIXED">จำนวนเงิน (บาท)</option>
               <option value="PERCENT">เปอร์เซ็นต์ (%)</option>
             </select>
@@ -63,38 +92,65 @@ import { describeCoupon } from './coupon-text';
             <input
               class="field-input mt-1"
               type="number"
+              appOnly="decimal"
               min="0.01"
               step="0.01"
               formControlName="discountValue"
             />
+            @if (invalid('discountValue')) {
+              <span class="field-error">มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง</span>
+            } @else if (form.hasError('percent')) {
+              <span class="field-error">เปอร์เซ็นต์ต้องไม่เกิน 100</span>
+            }
           </label>
           <label class="block font-medium">
             ลดสูงสุด (บาท, ไม่บังคับ)
             <input
               class="field-input mt-1"
               type="number"
+              appOnly="decimal"
               min="0.01"
               step="0.01"
               formControlName="maxDiscount"
             />
+            @if (invalid('maxDiscount')) {
+              <span class="field-error">มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง หรือเว้นว่าง</span>
+            }
           </label>
           <label class="block font-medium">
             ยอดสินค้าขั้นต่ำ (บาท)
             <input
               class="field-input mt-1"
               type="number"
+              appOnly="decimal"
               min="0"
               step="0.01"
               formControlName="minSpend"
             />
+            @if (invalid('minSpend')) {
+              <span class="field-error">0 ขึ้นไป ทศนิยมไม่เกิน 2 ตำแหน่ง</span>
+            }
           </label>
           <label class="block font-medium">
             จำนวนสิทธิ์
-            <input class="field-input mt-1" type="number" min="1" formControlName="usageLimit" />
+            <input
+              class="field-input mt-1"
+              type="number"
+              appOnly="digits"
+              min="1"
+              max="1000000"
+              formControlName="usageLimit"
+            />
+            @if (invalid('usageLimit')) {
+              <span class="field-error">จำนวนเต็ม 1–1,000,000</span>
+            }
           </label>
           <label class="block font-medium">
             หมดอายุ
             <input class="field-input mt-1" type="datetime-local" formControlName="expiresAt" />
+            @if (invalid('expiresAt')) {
+              <span class="field-error">เลือกเวลาในอนาคต</span>
+            }
           </label>
         </div>
         <p class="text-xs text-ink-muted">เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดใช้งานคูปองได้ตลอด</p>
@@ -150,36 +206,49 @@ export class CouponsPageComponent {
   readonly describe = describeCoupon;
 
   private readonly initialTerms = { minSpend: 0, usageLimit: 100 };
-  readonly form = new FormGroup({
-    code: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^[A-Za-z0-9]{4,20}$/)],
-    }),
-    type: new FormControl<CouponType>('PRODUCT', { nonNullable: true }),
-    scope: new FormControl<'ALL' | 'MALL'>('ALL', { nonNullable: true }),
-    minTier: new FormControl<MemberTier | ''>('', { nonNullable: true }),
-    discountKind: new FormControl<DiscountKind>('FIXED', { nonNullable: true }),
-    discountValue: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(0.01),
-    ]),
-    maxDiscount: new FormControl<number | null>(null, Validators.min(0.01)),
-    minSpend: new FormControl<number | null>(this.initialTerms.minSpend, [
-      Validators.required,
-      Validators.min(0),
-    ]),
-    usageLimit: new FormControl<number | null>(this.initialTerms.usageLimit, [
-      Validators.required,
-      Validators.min(1),
-    ]),
-    expiresAt: new FormControl('', { nonNullable: true, validators: Validators.required }),
-  });
+  readonly form = new FormGroup(
+    {
+      code: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.pattern(/^[A-Za-z0-9]{4,20}$/)],
+      }),
+      type: new FormControl<CouponType>('PRODUCT', { nonNullable: true }),
+      scope: new FormControl<'ALL' | 'MALL'>('ALL', { nonNullable: true }),
+      minTier: new FormControl<MemberTier | ''>('', { nonNullable: true }),
+      discountKind: new FormControl<DiscountKind>('FIXED', { nonNullable: true }),
+      discountValue: new FormControl<number | null>(null, [
+        Validators.required,
+        Validators.min(0.01),
+        MONEY,
+      ]),
+      maxDiscount: new FormControl<number | null>(null, [Validators.min(0.01), MONEY]),
+      minSpend: new FormControl<number | null>(this.initialTerms.minSpend, [
+        Validators.required,
+        Validators.min(0),
+        MONEY,
+      ]),
+      usageLimit: new FormControl<number | null>(this.initialTerms.usageLimit, [
+        Validators.required,
+        Validators.min(1),
+        Validators.max(1_000_000),
+        Validators.pattern(/^\d+$/),
+      ]),
+      expiresAt: new FormControl('', { nonNullable: true, validators: inFuture }),
+    },
+    { validators: percentUpTo100 },
+  );
+
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.touched && control.invalid;
+  }
 
   date(value: string): string {
     return new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   async create(): Promise<void> {
+    this.form.markAllAsTouched();
     if (this.form.invalid) {
       this.error.set('กรุณากรอกข้อมูลคูปองให้ครบและถูกต้อง');
       return;

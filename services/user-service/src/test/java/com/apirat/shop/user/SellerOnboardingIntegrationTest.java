@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 class SellerOnboardingIntegrationTest {
 
     private static final String VALID_APPLICATION = """
-            {"shopName":"  Nicha Tech  ","description":"Keyboards","phone":"081-234-5678","pickupAddress":"1 Rama IV, Bangkok"}
+            {"shopName":"  Nicha Tech  ","description":"Keyboards","phone":"0812345678","pickupAddress":"1 Rama IV, Bangkok"}
             """;
 
     @Autowired

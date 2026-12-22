@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --color-brand-violet: #6d28d9;
@@ -12,8 +12,86 @@
 
 @utility field-input {
   @apply w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-sm text-ink-primary focus-visible:outline-2 focus-visible:outline-brand-violet disabled:opacity-50;
+
+  &.ng-invalid.ng-touched,
+  &:user-invalid {
+    border-color: var(--color-brand-pink);
+  }
+}
+
+@utility field-error {
+  @apply mt-1 block text-xs font-normal text-brand-pink;
+}
+
+@utility field-select {
+  @apply field-input cursor-pointer appearance-none bg-no-repeat pr-9 hover:border-brand-violet;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b5777' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+/* A row that scrolls sideways on phones, without the scrollbar of desktop browsers */
+@utility scroll-row {
+  @apply overflow-x-auto;
+  scrollbar-width: none;
 }
 
 @utility panel {
   @apply rounded-2xl border border-border-subtle bg-surface-card p-5;
+}
+
+/* The open list. Browsers that cannot style it (Firefox, Safari) show their own. */
+@supports (appearance: base-select) {
+  .field-select,
+  .field-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .field-select::picker-icon {
+    display: none;
+  }
+
+  .field-select:open {
+    border-color: var(--color-brand-violet);
+  }
+
+  .field-select::picker(select) {
+    margin-block: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
+    background: var(--color-surface-card);
+    box-shadow: 0 10px 25px rgb(30 27 75 / 0.12);
+  }
+
+  .field-select option {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    color: var(--color-ink-primary);
+    cursor: pointer;
+  }
+
+  .field-select option:hover,
+  .field-select option:focus-visible {
+    background: var(--color-surface-canvas);
+    outline: none;
+  }
+
+  .field-select option:focus-visible {
+    outline: 2px solid var(--color-brand-violet);
+    outline-offset: -2px;
+  }
+
+  .field-select option:checked {
+    background: var(--color-surface-canvas);
+    color: var(--color-brand-violet);
+    font-weight: 600;
+  }
+
+  .field-select option::checkmark {
+    order: 1;
+  }
 }

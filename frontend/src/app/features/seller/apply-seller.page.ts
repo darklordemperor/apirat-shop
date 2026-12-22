@@ -6,11 +6,13 @@ import { SellerApplication } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
+import { THAI_PHONE } from '../../shared/phone-number';
+import { PhoneInputComponent } from '../../shared/ui/phone-input.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
   selector: 'app-apply-seller-page',
-  imports: [ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [PhoneInputComponent, ReactiveFormsModule, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-xl space-y-4">
@@ -60,7 +62,15 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             <form class="panel space-y-4" [formGroup]="form" (ngSubmit)="submit()">
               <label class="block text-sm font-medium">
                 ชื่อร้าน
-                <input class="field-input mt-1" formControlName="shopName" maxlength="100" />
+                <input
+                  class="field-input mt-1"
+                  formControlName="shopName"
+                  maxlength="100"
+                  placeholder="เช่น บ้านเซรามิก"
+                />
+                @if (invalid('shopName')) {
+                  <span class="field-error">กรอกชื่อร้าน</span>
+                }
               </label>
               <label class="block text-sm font-medium">
                 รายละเอียดร้าน
@@ -69,20 +79,19 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                   rows="3"
                   formControlName="description"
                   maxlength="1000"
+                  placeholder="ร้านขายอะไร และเด่นเรื่องอะไร"
                 ></textarea>
+                @if (invalid('description')) {
+                  <span class="field-error">กรอกรายละเอียดร้าน</span>
+                }
               </label>
               <label class="block text-sm font-medium">
                 เบอร์โทรศัพท์
-                <input
-                  class="field-input mt-1"
-                  type="tel"
-                  autocomplete="tel"
-                  formControlName="phone"
-                />
+                <app-phone-input class="mt-1" formControlName="phone" />
+                @if (invalid('phone')) {
+                  <span class="field-error">เบอร์มือถือ 9 หลัก หรือเบอร์บ้าน 8 หลัก ต่อจาก +66</span>
+                }
               </label>
-              @if (form.controls.phone.touched && form.controls.phone.invalid) {
-                <p class="text-xs text-brand-pink">กรอกเบอร์โทร 9–19 หลัก เช่น 081-234-5678</p>
-              }
               <label class="block text-sm font-medium">
                 ที่อยู่รับสินค้า
                 <textarea
@@ -90,7 +99,11 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                   rows="3"
                   formControlName="pickupAddress"
                   maxlength="500"
+                  placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"
                 ></textarea>
+                @if (invalid('pickupAddress')) {
+                  <span class="field-error">กรอกที่อยู่รับสินค้า</span>
+                }
               </label>
               @if (error()) {
                 <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
@@ -123,10 +136,15 @@ export class ApplySellerPageComponent {
     description: requiredText(),
     phone: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^\+?[0-9][0-9 -]{7,18}$/)],
+      validators: [Validators.required, Validators.pattern(THAI_PHONE)],
     }),
     pickupAddress: requiredText(),
   });
+
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.touched && control.invalid;
+  }
 
   async submit(): Promise<void> {
     this.form.markAllAsTouched();

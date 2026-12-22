@@ -43,7 +43,7 @@ const REFUND_POLL_MS = 1500;
                   >
                     <label class="text-xs font-medium">
                       ผลการคืนเงินจำลอง
-                      <select #outcome class="field-input mt-1">
+                      <select #outcome class="field-select mt-1">
                         <option value="SUCCESS">คืนเงินสำเร็จ</option>
                         <option value="FAILURE">ถูกปฏิเสธ</option>
                         <option value="TIMEOUT">ไม่ตอบกลับ</option>

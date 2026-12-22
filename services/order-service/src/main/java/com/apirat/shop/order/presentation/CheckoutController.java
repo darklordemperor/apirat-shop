@@ -1,6 +1,7 @@
 package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
+import com.apirat.shop.contracts.validation.ThaiPhoneNumber;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase.PlaceCommand;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase.Preview;
@@ -85,7 +86,7 @@ public class CheckoutController {
             @Size(max = MAX_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
             @NotNull @PositiveOrZero BigDecimal expectedTotal,
             @NotBlank @Size(max = 100) String recipientName,
-            @NotNull @Pattern(regexp = "^\\+?[0-9][0-9 -]{7,18}$", message = "must be a valid phone number")
+            @NotNull @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE)
             String phone,
             @NotBlank @Size(max = 500) String address
     ) {

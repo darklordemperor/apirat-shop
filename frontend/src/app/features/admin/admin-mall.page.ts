@@ -19,7 +19,7 @@ const PAGE_SIZE = 20;
     <div class="space-y-3">
       <select
         aria-label="สถานะใบสมัคร Mall"
-        class="field-input sm:w-56"
+        class="field-select sm:w-56"
         (change)="filter($any($event.target).value)"
       >
         @for (option of statuses; track option.value) {

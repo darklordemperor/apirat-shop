@@ -1,5 +1,6 @@
 package com.apirat.shop.user.presentation;
 
+import com.apirat.shop.contracts.validation.ThaiPhoneNumber;
 import com.apirat.shop.user.application.port.SellerApplicationRepository.ApplicationWithApplicant;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.domain.model.SellerApplication;
@@ -97,7 +98,7 @@ public class SellerApplicationController {
     public record SubmitSellerApplicationRequest(
             @NotBlank @Size(max = 100) String shopName,
             @NotBlank @Size(max = 1000) String description,
-            @NotBlank @Pattern(regexp = "^\\+?[0-9][0-9 -]{7,18}$", message = "must be a valid phone number") String phone,
+            @NotBlank @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE) String phone,
             @NotBlank @Size(max = 500) String pickupAddress
     ) {
     }

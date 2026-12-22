@@ -167,6 +167,13 @@ class CheckoutIntegrationTest {
         mockMvc.perform(post("/api/v1/checkout").with(asCustomer(customer))
                         .contentType(MediaType.APPLICATION_JSON).content(body("15.00", shirt)))
                 .andExpect(status().isBadRequest());
+        for (String phone : List.of("08123ABCDE", "081-234-5678", "081234567", "1812345678")) {
+            mockMvc.perform(post("/api/v1/checkout").with(asCustomer(customer))
+                            .header(HttpHeaderNames.IDEMPOTENCY_KEY, "key-00001")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body("15.00", shirt).replace("0812345678", phone)))
+                    .andExpect(status().isBadRequest());
+        }
 
         downstream.variants.put(shirt.variantId(), new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug",
                 "Shirt", "", "SKU", shirt.price(), shirt.shopId(), "Shop", shirt.shippingFee(), "seller", false,

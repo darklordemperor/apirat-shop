@@ -5,12 +5,13 @@ import { ManagedProduct, Page, Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPriceRange } from '../../shared/format-price';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { MallApplicationComponent } from './mall-application.component';
 
 @Component({
   selector: 'app-seller-dashboard-page',
-  imports: [MallApplicationComponent, RouterLink, ShopButtonComponent],
+  imports: [MallApplicationComponent, OnlyCharactersDirective, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-5">
@@ -48,9 +49,11 @@ import { MallApplicationComponent } from './mall-application.component';
               ค่าจัดส่งต่อคำสั่งซื้อ (บาท)
               <input
                 #fee
+                appOnly="decimal"
                 class="field-input mt-1"
                 type="number"
                 min="0"
+                max="999999.99"
                 step="0.01"
                 required
                 [value]="shop.value().shippingFee"

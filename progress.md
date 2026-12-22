@@ -314,6 +314,13 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Order cards**: number (first eight characters of the order id, same for customer and seller), date, and a colour per state. The number cannot be searched for yet.
 - **Tests**: backend `124/124`, Vitest `50/50`, SSR build passes. Clicked through on the running system at 375 and 1280 px.
 
+### Selects and form fields (`2026-12-23`)
+- **Selects**: `field-select` in `styles.css` replaces `field-input` on every `<select>`. They stay native; browsers with `appearance: base-select` also get the styled list, others show their own. The category row wraps, and scrolls without a scrollbar on phones (`scroll-row`).
+- **Phone numbers**: `app-phone-input` shows a fixed +66, takes digits only and gives the national form (`0812345678`). `user-service` and `order-service` accept only that form (`ThaiPhoneNumber` in `shared-contracts`): mobile 10 digits, landline 9. Foreign numbers, spaces and dashes are refused.
+- **Other fields**: `appOnly="digits | decimal | code | sku"` keeps other characters out while typing. It is a help, not a check: validators and the services still decide.
+- Checkout, seller application and coupon forms say under each field what is wrong.
+- **Tests**: backend `124/124`, Vitest `63/63`, SSR build passes. Typed into the running forms with Chromium at 375, 846 and 1280 px.
+
 ---
 
 ## Next Steps

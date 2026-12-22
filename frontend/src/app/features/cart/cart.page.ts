@@ -13,7 +13,10 @@ import { Cart, CartItem, Coupon, MemberQuota } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
+import { THAI_PHONE } from '../../shared/phone-number';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
+import { PhoneInputComponent } from '../../shared/ui/phone-input.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
@@ -27,6 +30,8 @@ const MAX_REQUESTED_COUPONS = 5;
   selector: 'app-cart-page',
   imports: [
     MallBadgeComponent,
+    OnlyCharactersDirective,
+    PhoneInputComponent,
     ProductImageComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -106,6 +111,7 @@ const MAX_REQUESTED_COUPONS = 5;
                       }
                       <div class="mt-2 flex items-center gap-3">
                         <input
+                          appOnly="digits"
                           type="number"
                           class="field-input w-20"
                           min="1"
@@ -155,6 +161,7 @@ const MAX_REQUESTED_COUPONS = 5;
             >
               <input
                 #code
+                appOnly="code"
                 class="field-input uppercase"
                 aria-label="รหัสคูปอง"
                 placeholder="รหัสคูปอง"
@@ -254,17 +261,19 @@ const MAX_REQUESTED_COUPONS = 5;
                 class="field-input mt-1"
                 autocomplete="name"
                 maxlength="100"
+                placeholder="เช่น สมชาย ใจดี"
                 formControlName="recipientName"
               />
+              @if (invalid('recipientName')) {
+                <span class="field-error">กรอกชื่อผู้รับ</span>
+              }
             </label>
             <label class="block font-medium">
               เบอร์โทรศัพท์
-              <input
-                class="field-input mt-1"
-                type="tel"
-                autocomplete="tel"
-                formControlName="phone"
-              />
+              <app-phone-input class="mt-1" formControlName="phone" />
+              @if (invalid('phone')) {
+                <span class="field-error">เบอร์มือถือ 9 หลัก หรือเบอร์บ้าน 8 หลัก ต่อจาก +66</span>
+              }
             </label>
             <label class="block font-medium">
               ที่อยู่
@@ -273,8 +282,12 @@ const MAX_REQUESTED_COUPONS = 5;
                 rows="3"
                 autocomplete="street-address"
                 maxlength="500"
+                placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"
                 formControlName="address"
               ></textarea>
+              @if (invalid('address')) {
+                <span class="field-error">กรอกที่อยู่จัดส่ง</span>
+              }
             </label>
             <dl class="grid grid-cols-2 gap-1 border-t border-border-subtle pt-3">
               <dt class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
@@ -367,16 +380,24 @@ export class CartPageComponent {
   readonly tiers = TIER_NAMES;
 
   readonly address = new FormGroup({
-    recipientName: requiredText(),
+    recipientName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\p{L}/u)],
+    }),
     phone: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^\+?[0-9][0-9 -]{7,18}$/)],
+      validators: [Validators.required, Validators.pattern(THAI_PHONE)],
     }),
     address: requiredText(),
   });
 
   /** Kept while the same request is retried, so a lost response can never place two checkouts. */
   private attempt = { request: '', key: '' };
+
+  invalid(name: keyof typeof this.address.controls): boolean {
+    const control = this.address.controls[name];
+    return control.touched && control.invalid;
+  }
 
   toggle(variantId: string): void {
     this.deselected.update((current) => {
@@ -418,6 +439,7 @@ export class CartPageComponent {
   }
 
   async checkout(): Promise<void> {
+    this.address.markAllAsTouched();
     if (this.address.invalid) {
       this.error.set('กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง');
       return;
