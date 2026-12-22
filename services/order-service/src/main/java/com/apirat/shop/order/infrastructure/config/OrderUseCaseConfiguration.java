@@ -70,11 +70,12 @@ public class OrderUseCaseConfiguration {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            @Value("${app.checkout.payment-window}") Duration paymentWindow
+            @Value("${app.checkout.payment-window}") Duration paymentWindow,
+            @Value("${app.checkout.stock-window}") Duration stockWindow
     ) {
         return new CheckoutUseCase(
                 checkouts, carts, catalog, coupons, memberships, processedEvents, outbox, transactions, clock,
-                paymentWindow);
+                paymentWindow, stockWindow);
     }
 
     @Bean

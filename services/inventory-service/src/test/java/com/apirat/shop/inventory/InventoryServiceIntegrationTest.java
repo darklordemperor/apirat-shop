@@ -121,6 +121,17 @@ class InventoryServiceIntegrationTest {
     }
 
     @Test
+    void aRequestThatArrivesAfterTheCancellationReservesNothing() {
+        Variant variant = stockedVariant(5);
+        UUID checkout = UUID.randomUUID();
+        List<Item> items = List.of(new Item(variant.id(), 2));
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.CANCELLED, items));
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PENDING_STOCK, items));
+        assertStock(variant, 5, 0);
+        assertThat(decision(checkout)).isEmpty();
+    }
+
+    @Test
     void redeliveredEventsAreAppliedOnce() {
         Variant variant = stockedVariant(5);
         UUID checkout = UUID.randomUUID();

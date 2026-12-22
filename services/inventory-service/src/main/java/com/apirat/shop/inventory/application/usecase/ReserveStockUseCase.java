@@ -103,7 +103,12 @@ public class ReserveStockUseCase {
 
     private void close(UUID checkoutId, ReservationStatus finalStatus, Instant now) {
         if (!reservations.close(checkoutId, finalStatus, now)) {
-            return; // Rejected reservations hold nothing
+            // Rejected reservations hold nothing. Without any, remember the cancellation: a request that was
+            // delayed or replayed from the dead-letter topic would otherwise hold stock forever
+            if (finalStatus == ReservationStatus.RELEASED) {
+                reservations.insert(checkoutId, ReservationStatus.RELEASED, Map.of(), now);
+            }
+            return;
         }
         Map<UUID, Integer> held = reservations.findQuantities(checkoutId);
         stock.lockAll(held.keySet());

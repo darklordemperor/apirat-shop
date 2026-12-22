@@ -35,6 +35,8 @@ app:
     poll-interval-ms: 1000
   checkout:
     payment-window: 15m
+    # Longer than the Kafka retries of inventory-service, which give up after about a minute
+    stock-window: 5m
     expiry-poll-interval-ms: 15000
   order:
     ship-within: 7d

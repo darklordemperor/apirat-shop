@@ -217,6 +217,29 @@ class CheckoutIntegrationTest {
     }
 
     @Test
+    void checkoutWithoutAStockAnswerIsCancelledAndALateAnswerDoesNotReviveIt() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        addToCart(shirt, 1);
+        UUID unanswered = placed(checkout("key-00001", "10.00", shirt));
+        checkoutUseCase.cancelExpired();
+        assertThat(checkoutStatus(unanswered)).isEqualTo("PENDING_STOCK");
+
+        jdbcClient.sql("UPDATE checkouts SET created_at = now() - interval '5 minutes 1 second' WHERE id = :id")
+                .param("id", unanswered).update();
+        checkoutUseCase.cancelExpired();
+        checkoutUseCase.cancelExpired();
+        mockMvc.perform(get("/api/v1/checkout/{id}", unanswered).with(asCustomer(customer)))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("STOCK_TIMEOUT"));
+        assertThat(cartVariantIds()).containsExactly(shirt.variantId());
+
+        UUID lateAnswer = stockDecided(unanswered, true);
+        await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
+                .param("id", lateAnswer).query(Long.class).single() == 1);
+        assertThat(publishedStatuses(unanswered)).containsExactly("PENDING_STOCK", "CANCELLED");
+    }
+
+    @Test
     void answers503AndPlacesNothingWhileCatalogIsDown() throws Exception {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
         addToCart(shirt, 1);
@@ -463,8 +486,8 @@ class CheckoutIntegrationTest {
                 .path("id").asString());
     }
 
-    private void stockDecided(UUID checkout, boolean reserved) {
-        send(StockReservationDecidedEvent.TOPIC, checkout,
+    private UUID stockDecided(UUID checkout, boolean reserved) {
+        return send(StockReservationDecidedEvent.TOPIC, checkout,
                 new StockReservationDecidedEvent(checkout, reserved, Instant.now()));
     }
 

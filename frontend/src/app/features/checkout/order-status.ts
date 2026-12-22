@@ -11,6 +11,7 @@ export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
 
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   OUT_OF_STOCK: 'สินค้าไม่พอ',
+  STOCK_TIMEOUT: 'จองสินค้าไม่สำเร็จ',
   PAYMENT_FAILED: 'ชำระเงินไม่ผ่าน',
   PAYMENT_EXPIRED: 'เลยเวลาชำระเงิน',
   CUSTOMER_CANCELLED: 'ลูกค้ายกเลิก',

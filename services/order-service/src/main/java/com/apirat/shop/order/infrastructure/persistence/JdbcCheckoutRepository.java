@@ -166,6 +166,20 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
     }
 
     @Override
+    public List<UUID> findStockUndecided(Instant placedUntil, int limit) {
+        return jdbcClient.sql("""
+                        SELECT id FROM checkouts
+                        WHERE status = 'PENDING_STOCK' AND created_at <= :until
+                        ORDER BY created_at
+                        LIMIT :limit
+                        """)
+                .param("until", JdbcTimestamps.toUtc(placedUntil))
+                .param("limit", limit)
+                .query(UUID.class)
+                .list();
+    }
+
+    @Override
     public List<UUID> findPaymentExpired(Instant now, int limit) {
         return jdbcClient.sql("""
                         SELECT id FROM checkouts

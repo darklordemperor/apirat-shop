@@ -21,7 +21,7 @@ public class PaymentExpiryJob {
     public void cancelExpired() {
         int cancelled = checkouts.cancelExpired();
         if (cancelled > 0) {
-            log.info("Processed {} checkouts past their payment deadline", cancelled);
+            log.info("Processed {} checkouts past their stock or payment deadline", cancelled);
         }
     }
 }

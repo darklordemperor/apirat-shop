@@ -300,7 +300,12 @@ export type OrderStatus =
   'PENDING_STOCK' | 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
 
 export type CancelReason =
-  'OUT_OF_STOCK' | 'PAYMENT_FAILED' | 'PAYMENT_EXPIRED' | 'CUSTOMER_CANCELLED' | 'NOT_SHIPPED';
+  | 'OUT_OF_STOCK'
+  | 'STOCK_TIMEOUT'
+  | 'PAYMENT_FAILED'
+  | 'PAYMENT_EXPIRED'
+  | 'CUSTOMER_CANCELLED'
+  | 'NOT_SHIPPED';
 
 export interface OrderItem {
   readonly variantId: string;

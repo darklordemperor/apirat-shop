@@ -68,6 +68,7 @@ public class CheckoutUseCase {
     private final TransactionRunner transactions;
     private final Clock clock;
     private final Duration paymentWindow;
+    private final Duration stockWindow;
 
     public CheckoutUseCase(
             CheckoutRepository checkouts,
@@ -79,7 +80,8 @@ public class CheckoutUseCase {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            Duration paymentWindow
+            Duration paymentWindow,
+            Duration stockWindow
     ) {
         this.checkouts = checkouts;
         this.carts = carts;
@@ -91,6 +93,7 @@ public class CheckoutUseCase {
         this.transactions = transactions;
         this.clock = clock;
         this.paymentWindow = paymentWindow;
+        this.stockWindow = stockWindow;
     }
 
     /** {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. */
@@ -208,15 +211,22 @@ public class CheckoutUseCase {
         });
     }
 
-    /** Releases the stock of checkouts nobody paid for. Returns how many were cancelled. */
+    /**
+     * Releases the stock of checkouts nobody paid for, and closes those that never got an answer about their
+     * stock, for example because the event ended in a dead-letter topic. Returns how many were cancelled.
+     */
     public int cancelExpired() {
         Instant now = Instant.now(clock);
+        List<UUID> unanswered = checkouts.findStockUndecided(now.minus(stockWindow), EXPIRY_BATCH_SIZE);
+        // The goods leave the cart only once they are reserved, so there is nothing to restore
+        unanswered.forEach(id -> transactions.inTransaction(() ->
+                cancel(id, OrderStatus.PENDING_STOCK, CancelReason.STOCK_TIMEOUT, now)));
         List<UUID> expired = checkouts.findPaymentExpired(now, EXPIRY_BATCH_SIZE);
         expired.forEach(id -> transactions.inTransaction(() -> {
             cancelAndRestoreCart(id, OrderStatus.PENDING_PAYMENT, CancelReason.PAYMENT_EXPIRED, now);
             return null;
         }));
-        return expired.size();
+        return unanswered.size() + expired.size();
     }
 
     private void cancelAndRestoreCart(UUID checkoutId, OrderStatus from, CancelReason reason, Instant now) {

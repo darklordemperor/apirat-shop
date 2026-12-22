@@ -23,6 +23,9 @@ public interface CheckoutRepository {
      */
     boolean transition(UUID id, OrderStatus from, Transition to, Instant now);
 
+    /** Checkouts placed until then that still wait for inventory-service. */
+    List<UUID> findStockUndecided(Instant placedUntil, int limit);
+
     /** Checkouts whose payment deadline has passed. */
     List<UUID> findPaymentExpired(Instant now, int limit);
 
