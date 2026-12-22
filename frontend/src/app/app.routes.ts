@@ -13,6 +13,23 @@ export const routes: Routes = [
       import('./features/storefront/product-detail.page').then((m) => m.ProductDetailPageComponent),
   },
   {
+    path: 'cart',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPageComponent),
+  },
+  {
+    path: 'checkout/:id',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/checkout/checkout.page').then((m) => m.CheckoutPageComponent),
+  },
+  {
+    path: 'orders',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
+  },
+  {
     path: 'sell',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
@@ -38,6 +55,11 @@ export const routes: Routes = [
         path: 'products/:id',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
+      },
+      {
+        path: 'products/:id/stock',
+        loadComponent: () =>
+          import('./features/seller/product-stock.page').then((m) => m.ProductStockPageComponent),
       },
     ],
   },

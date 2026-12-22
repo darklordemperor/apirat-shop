@@ -1,0 +1,112 @@
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { SellerProduct, StockItem } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+
+@Component({
+  selector: 'app-product-stock-page',
+  imports: [RouterLink, ShopButtonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <a routerLink="/seller" class="text-sm font-medium text-brand-violet hover:underline">
+      ← กลับ Seller Center
+    </a>
+    @if (loadError(); as failure) {
+      <p class="panel mt-4 text-sm text-brand-pink" role="alert">{{ message(failure) }}</p>
+    } @else if (product.hasValue() && stock.hasValue()) {
+      <h1 class="mt-2 text-xl font-bold text-ink-primary">สต็อก: {{ product.value().name }}</h1>
+      @if (notice()) {
+        <p class="mt-2 text-sm font-medium text-brand-violet" role="status">{{ notice() }}</p>
+      }
+      @if (error()) {
+        <p class="mt-2 text-sm text-brand-pink" role="alert">{{ error() }}</p>
+      }
+      <ul class="mt-4 space-y-2">
+        @for (row of rows(); track row.variant.id) {
+          <li class="panel flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div>
+              <p class="font-semibold">{{ row.label }}</p>
+              <p class="text-xs text-ink-muted">
+                SKU {{ row.variant.sku }}
+                @if (row.stock; as item) {
+                  · จองอยู่ {{ item.reserved }} · พร้อมขาย {{ item.available }}
+                }
+              </p>
+            </div>
+            @if (row.stock; as item) {
+              <form
+                class="flex items-center gap-2"
+                (submit)="$event.preventDefault(); save(item, onHand.valueAsNumber)"
+              >
+                <input
+                  #onHand
+                  type="number"
+                  class="field-input w-28"
+                  required
+                  step="1"
+                  max="1000000"
+                  [min]="item.reserved"
+                  [attr.aria-label]="'จำนวนคงคลัง ' + row.label"
+                  [value]="item.onHand"
+                />
+                <app-shop-button type="submit" variant="secondary" [disabled]="busy()">
+                  บันทึก
+                </app-shop-button>
+              </form>
+            } @else {
+              <app-shop-button variant="secondary" (pressed)="stock.reload()">
+                กำลังเปิดสต็อก กดเพื่อโหลดใหม่
+              </app-shop-button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+    }
+  `,
+})
+export class ProductStockPageComponent {
+  private readonly api = inject(ShopApi);
+  private readonly productId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+
+  readonly product = httpResource<SellerProduct>(() => `/api/v1/seller/products/${this.productId}`);
+  readonly stock = httpResource<readonly StockItem[]>(() => ({
+    url: '/api/v1/seller/inventory',
+    params: { productId: this.productId },
+  }));
+  readonly loadError = computed(() => this.product.error() ?? this.stock.error());
+  readonly rows = computed(() => {
+    if (!this.product.hasValue() || !this.stock.hasValue()) {
+      return [];
+    }
+    const byVariant = new Map(this.stock.value().map((item) => [item.variantId, item]));
+    return this.product.value().variants.map((variant) => ({
+      variant,
+      label: variant.optionValues.join(' / ') || 'แบบมาตรฐาน',
+      stock: byVariant.get(variant.id),
+    }));
+  });
+  readonly busy = signal(false);
+  readonly notice = signal('');
+  readonly error = signal('');
+  readonly message = problemMessage;
+
+  async save(item: StockItem, onHand: number): Promise<void> {
+    this.busy.set(true);
+    this.notice.set('');
+    this.error.set('');
+    try {
+      await this.api.setStock(item.variantId, onHand, item.onHand);
+      this.notice.set('บันทึกสต็อกแล้ว');
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+      this.stock.reload();
+    }
+  }
+}

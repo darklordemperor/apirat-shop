@@ -1,0 +1,54 @@
+package com.apirat.shop.order.infrastructure.messaging;
+
+import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.PaymentDecidedEvent;
+import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
+import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import org.slf4j.MDC;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+@Component
+public class CheckoutSagaListener {
+
+    private static final TypeReference<EventEnvelope<StockReservationDecidedEvent>> STOCK_DECIDED =
+            new TypeReference<>() {
+            };
+    private static final TypeReference<EventEnvelope<PaymentDecidedEvent>> PAYMENT_DECIDED = new TypeReference<>() {
+    };
+
+    private final CheckoutUseCase checkouts;
+    private final JsonMapper jsonMapper;
+
+    public CheckoutSagaListener(CheckoutUseCase checkouts, JsonMapper jsonMapper) {
+        this.checkouts = checkouts;
+        this.jsonMapper = jsonMapper;
+    }
+
+    @KafkaListener(topics = StockReservationDecidedEvent.TOPIC)
+    public void onStockDecided(String message) {
+        handle(message, STOCK_DECIDED, checkouts::onStockDecided);
+    }
+
+    @KafkaListener(topics = PaymentDecidedEvent.TOPIC)
+    public void onPaymentDecided(String message) {
+        handle(message, PAYMENT_DECIDED, checkouts::onPaymentDecided);
+    }
+
+    private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {
+        EventEnvelope<T> envelope = jsonMapper.readValue(message, type);
+        if (envelope.eventId() == null || envelope.payload() == null) {
+            throw new IllegalArgumentException("Event envelope is missing eventId or payload");
+        }
+        MDC.put("requestId", envelope.requestId());
+        try {
+            handler.accept(envelope.eventId(), envelope.payload());
+        } finally {
+            MDC.remove("requestId");
+        }
+    }
+}

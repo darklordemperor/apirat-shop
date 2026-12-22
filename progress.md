@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 2 completed by **Claude Code**)
+Last updated: `2026-12-22` (Phase 3 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -17,8 +17,8 @@ Last updated: `2026-12-22` (Phase 2 completed by **Claude Code**)
 |---:|---|---|---|
 | **1** | Skeleton, Docker Compose, API Gateway (BFF), Keycloak, Roles, CI | **DONE** | Completed & verified `2026-12-22` |
 | **2** | Seller application, admin seller approval, catalog with option groups & variants | **DONE** | Completed & verified `2026-12-22` |
-| **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **NEXT (TODO)** | `outbox_events` & `processed_events` baseline tables already migrated |
-| **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **TODO** | Use conditional status SQL updates + `Idempotency-Key` |
+| **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **DONE** | Completed & verified `2026-12-22` |
+| **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **NEXT (TODO)** | 15m payment expiry already done in Phase 3 |
 | **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **TODO** | Include `scope` column from start; concurrent usage limit safety |
 | **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **TODO** | Configurable prices & quotas |
 | **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **TODO** | Schema `scope` already planned in Phase 5 |
@@ -111,9 +111,42 @@ Last updated: `2026-12-22` (Phase 2 completed by **Claude Code**)
 
 ---
 
-## Next Steps for Phase 3 Agent (Inventory, Cart, Checkout, Mock Payment)
+## Phase 3 Deliverables Completed
 
-1. **`inventory-service`**: consume `catalog.variant-created.v1` (create a zero-stock row per variant; carries `variantId`, `productId`, `shopId`, `sellerKeycloakSub`), seller stock endpoints under `/api/v1/seller/inventory/**`, all-or-nothing reservations with release, safe under concurrency.
-2. **`order-service`**: multi-shop cart, checkout saga with compensation, one payment split into one order per shop, flat shipping fee per shop, server-side prices, `Idempotency-Key`. It needs current price, SKU, option values, sellable state and shop fee by variant id: catalog has no by-variant endpoint yet, so add one under `/internal/**` (already blocked at the gateway).
-3. **`mock-payment-service`**: charge with forced `SUCCESS` / `FAILURE` / `TIMEOUT`, idempotent.
-4. **`frontend`**: enable the disabled "เพิ่มลงตะกร้า" button in `product-detail.page.ts`, cart and checkout pages, stock column in the seller editor.
+- **Saga** (choreographed over Kafka, all events through the outbox, order-service owns the state):
+  1. `POST /api/v1/checkout` stores one checkout and one order per shop in `PENDING_STOCK`.
+  2. `inventory-service` reserves every line or none and answers with `inventory.reservation-decided.v1`.
+  3. Reserved: `PENDING_PAYMENT` with a 15 minute deadline, bought lines leave the cart. Not reserved: `CANCELLED` / `OUT_OF_STOCK`.
+  4. `mock-payment-service` opens a payment for the server-side amount and answers a charge with `payment.decided.v1`.
+  5. Succeeded: `PAID`, stock is committed. Failed: `CANCELLED` / `PAYMENT_FAILED`, stock is released and the cart is restored.
+  - Every state change is published as `order.checkout-status-changed.v1`, keyed by checkout id so consumers see the steps in order.
+- **`order-service`**: `V2__cart_and_checkout.sql`; cart (`/api/v1/cart`, `/api/v1/cart/items/**`), checkout (`POST /api/v1/checkout`, `GET /api/v1/checkout/{id}`), customer order list (`GET /api/v1/orders`), `PaymentExpiryJob`. Reads catalog and stock over REST with 1 s connect / 2 s read timeouts, relaying the user's token and `X-Request-Id`; answers `503` when they are down.
+- **`inventory-service`**: `V2__inventory_schema.sql`; zero-stock row per variant from `catalog.variant-created.v1`; public `GET /api/v1/inventory/availability?variantIds=`; seller `GET /api/v1/seller/inventory?productId=` and `PUT /api/v1/seller/inventory/{variantId}` (`onHand`, `expectedOnHand`; a stale expected value returns `409`).
+- **`mock-payment-service`**: `V2__payment_schema.sql`; `GET /api/v1/payments/{checkoutId}`, `POST /api/v1/payments/{checkoutId}/charge` with `SUCCESS` / `FAILURE` / `TIMEOUT` and `Idempotency-Key`.
+- **`catalog-service`**: `GET /internal/v1/variants?ids=` (needs a token; `/internal/**` stays blocked at the gateway).
+- **`frontend`**: add to cart with live stock on the product page, `/cart`, `/checkout/:id` (polls the saga, simulated payment buttons), `/orders`, `/seller/products/:id/stock`.
+
+### Behaviour the next phases rely on
+- `checkouts` holds the payment; `orders` is the per-shop part and already stores `seller_keycloak_sub` for the seller order list. Checkout transitions move all orders of a checkout together; per-order transitions (`SHIPPED`, `COMPLETED`, single-order cancel) do not exist yet.
+- `expectedTotal` in the checkout request is what the customer saw. A different server total returns `409`; it is never used as the price. Phase 5 discounts must be included in it.
+- `TIMEOUT` emits nothing, leaves the payment `PROCESSING` and can be retried with a new key. `FAILURE` is final for that checkout.
+- The 15 minute payment expiry was planned for Phase 4 but is **already implemented**, because a timed-out payment would otherwise hold stock forever (`app.checkout.payment-window`).
+- When a checkout is cancelled after its charge succeeded, `mock-payment-service` marks the payment `REFUNDED` in full. Refunding one order needs new work in Phase 4.
+- Stock for `PAID` orders has left `on_hand`. Cancelling a paid order must add it back; releasing the reservation is not enough.
+- The checkout asks for recipient name, phone and address. The specification does not mention them; they are stored on `checkouts`.
+- Limits: 50 different items per cart, quantity 1–99.
+
+### Phase 3 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `67/67` tests, including 20 concurrent checkouts for 5 units (no oversell, no deadlock) and duplicate events.
+- **Frontend**: Vitest `16/16` tests; SSR production build succeeds.
+- **Live flow**: `28/28` browser checks through the production SSR server with all six services, PostgreSQL, Kafka and Keycloak: product creation, stock page, two-shop cart, success, timeout then retry, failure, expiry, stock taken before checkout, price change. One shop was created through the UI, the second was inserted with SQL; expiry was triggered by moving the deadline in the database.
+- **Not run**: `docker compose --profile app` (container images; `docker compose config` passes) and `npm run e2e`.
+
+---
+
+## Next Steps for Phase 4 Agent (Order Lifecycle, Auto-cancel, Refund)
+
+1. **Seller orders**: list by `seller_keycloak_sub`, `PAID` -> `SHIPPED`; customer confirms `COMPLETED`; customer cancel before `SHIPPED`. Use conditional updates per order.
+2. **Timeouts** with the injected `Clock`: `PAID` for 7 days auto-cancels and refunds, `SHIPPED` for 7 days becomes `COMPLETED`. Follow `PaymentExpiryJob`.
+3. **Per-order refund** in `mock-payment-service` with `Idempotency-Key`, and restocking of committed units in `inventory-service`.
+4. **`frontend`**: seller order page, order actions on `/orders`.

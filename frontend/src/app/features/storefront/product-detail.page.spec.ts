@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -54,8 +55,14 @@ describe('ProductDetailPageComponent', () => {
 
   it('shows the price of the selected variant and says when a combination is not sold', async () => {
     http.expectOne('/api/v1/products/tee').flush(PRODUCT);
+    await vi.waitFor(() =>
+      http
+        .expectOne((request) => request.url === '/api/v1/inventory/availability')
+        .flush([{ variantId: 'v3', available: 2 }]),
+    );
     await fixture.whenStable();
     expect(price()).toBe('฿100.00');
+    expect(text()).toContain('สินค้าหมด');
 
     await pick('M');
     expect(price()).toBe('ไม่มีตัวเลือกนี้');
@@ -63,6 +70,7 @@ describe('ProductDetailPageComponent', () => {
     await pick('White');
     expect(price()).toBe('฿1,500.00');
     expect(text()).toContain('W-M');
+    expect(text()).toContain('เหลือ 2 ชิ้น');
   });
 
   it('shows a not-found message for a missing product', async () => {

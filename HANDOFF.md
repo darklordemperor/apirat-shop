@@ -67,7 +67,7 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 ## Build order
 1. Skeleton, Docker Compose, gateway, Keycloak, roles, CI *(Phase 1 — Completed)*
 2. Seller application, catalog with variants *(Phase 2 — Completed)*
-3. Inventory, multi-shop cart, checkout, mock payment
+3. Inventory, multi-shop cart, checkout, mock payment *(Phase 3 — Completed)*
 4. Order lifecycle, auto-cancel, refund
 5. Coupons
 6. Subscription

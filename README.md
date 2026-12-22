@@ -30,6 +30,9 @@ Seeded Keycloak test accounts:
 $env:JAVA_TOOL_OPTIONS="-Xmx512m"
 .\mvnw.cmd spring-boot:run -pl services/user-service
 .\mvnw.cmd spring-boot:run -pl services/catalog-service
+.\mvnw.cmd spring-boot:run -pl services/inventory-service
+.\mvnw.cmd spring-boot:run -pl services/order-service
+.\mvnw.cmd spring-boot:run -pl services/mock-payment-service
 .\mvnw.cmd spring-boot:run -pl services/api-gateway -Dspring-boot.run.profiles=local
 ```
 

@@ -1,0 +1,75 @@
+package com.apirat.shop.order.infrastructure.config;
+
+import com.apirat.shop.order.application.port.CartRepository;
+import com.apirat.shop.order.application.port.CatalogClient;
+import com.apirat.shop.order.application.port.CheckoutRepository;
+import com.apirat.shop.order.application.port.EventOutbox;
+import com.apirat.shop.order.application.port.InventoryClient;
+import com.apirat.shop.order.application.port.ProcessedEvents;
+import com.apirat.shop.order.application.port.TransactionRunner;
+import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.ManageCartUseCase;
+import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
+import com.apirat.shop.order.infrastructure.client.RequestContextInterceptor;
+import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
+import com.apirat.shop.order.infrastructure.client.RestInventoryClient;
+import java.net.http.HttpClient;
+import java.time.Clock;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+
+@Configuration
+@EnableConfigurationProperties(DownstreamProperties.class)
+public class OrderUseCaseConfiguration {
+
+    @Bean
+    public CatalogClient catalogClient(DownstreamProperties properties) {
+        return new RestCatalogClient(restClient(properties.catalogBaseUrl()));
+    }
+
+    @Bean
+    public InventoryClient inventoryClient(DownstreamProperties properties) {
+        return new RestInventoryClient(restClient(properties.inventoryBaseUrl()));
+    }
+
+    @Bean
+    public ManageCartUseCase manageCartUseCase(
+            CartRepository carts,
+            CatalogClient catalog,
+            InventoryClient inventory,
+            Clock clock
+    ) {
+        return new ManageCartUseCase(carts, catalog, inventory, clock);
+    }
+
+    @Bean
+    public CheckoutUseCase checkoutUseCase(
+            CheckoutRepository checkouts,
+            CartRepository carts,
+            CatalogClient catalog,
+            ProcessedEvents processedEvents,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock,
+            @Value("${app.checkout.payment-window}") Duration paymentWindow
+    ) {
+        return new CheckoutUseCase(
+                checkouts, carts, catalog, processedEvents, outbox, transactions, clock, paymentWindow);
+    }
+
+    private static RestClient restClient(String baseUrl) {
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build());
+        requestFactory.setReadTimeout(Duration.ofSeconds(2));
+        return RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(requestFactory)
+                .requestInterceptor(new RequestContextInterceptor())
+                .build();
+    }
+}

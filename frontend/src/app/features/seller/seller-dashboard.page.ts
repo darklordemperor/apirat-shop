@@ -88,6 +88,12 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               </div>
               <div class="flex gap-4 text-sm font-medium">
                 <a
+                  [routerLink]="['/seller/products', item.id, 'stock']"
+                  class="text-brand-violet hover:underline"
+                >
+                  สต็อก
+                </a>
+                <a
                   [routerLink]="['/seller/products', item.id]"
                   class="text-brand-violet hover:underline"
                 >

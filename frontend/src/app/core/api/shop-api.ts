@@ -2,11 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable, switchMap } from 'rxjs';
 import {
+  Checkout,
+  CheckoutRequest,
+  Payment,
+  PaymentOutcome,
   ProductRequest,
   SellerApplication,
   SellerApplicationRequest,
   SellerProduct,
   Shop,
+  StockItem,
 } from './api.models';
 
 /**
@@ -60,6 +65,43 @@ export class ShopApi {
 
   deleteProduct(id: string): Promise<unknown> {
     return this.send(() => this.http.delete(`/api/v1/seller/products/${id}`));
+  }
+
+  setStock(variantId: string, onHand: number, expectedOnHand: number): Promise<StockItem> {
+    return this.send(() =>
+      this.http.put<StockItem>(`/api/v1/seller/inventory/${variantId}`, { onHand, expectedOnHand }),
+    );
+  }
+
+  addToCart(variantId: string, quantity: number): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/cart/items', { variantId, quantity }));
+  }
+
+  setCartQuantity(variantId: string, quantity: number): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/cart/items/${variantId}`, { quantity }));
+  }
+
+  removeFromCart(variantId: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/cart/items/${variantId}`));
+  }
+
+  /** Repeating a call with the same key returns the first checkout instead of placing another one. */
+  placeCheckout(request: CheckoutRequest, idempotencyKey: string): Promise<Checkout> {
+    return this.send(() =>
+      this.http.post<Checkout>('/api/v1/checkout', request, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+    );
+  }
+
+  pay(checkoutId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<Payment> {
+    return this.send(() =>
+      this.http.post<Payment>(
+        `/api/v1/payments/${checkoutId}/charge`,
+        { outcome },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      ),
+    );
   }
 
   /** The gateway only issues the XSRF-TOKEN cookie on request, so ask for it before every write. */

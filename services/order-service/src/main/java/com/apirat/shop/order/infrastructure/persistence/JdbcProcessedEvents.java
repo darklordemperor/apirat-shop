@@ -1,0 +1,30 @@
+package com.apirat.shop.order.infrastructure.persistence;
+
+import com.apirat.shop.order.application.port.ProcessedEvents;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcProcessedEvents implements ProcessedEvents {
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcProcessedEvents(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public boolean markProcessed(UUID eventId, String eventType, Instant processedAt) {
+        return jdbcClient.sql("""
+                        INSERT INTO processed_events (event_id, event_type, processed_at)
+                        VALUES (:eventId, :eventType, :processedAt)
+                        ON CONFLICT (event_id) DO NOTHING
+                        """)
+                .param("eventId", eventId)
+                .param("eventType", eventType)
+                .param("processedAt", JdbcTimestamps.toUtc(processedAt))
+                .update() == 1;
+    }
+}

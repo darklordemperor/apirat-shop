@@ -117,3 +117,90 @@ export interface UserProfile {
   readonly displayName: string;
   readonly blocked: boolean;
 }
+
+export interface VariantAvailability {
+  readonly variantId: string;
+  readonly available: number;
+}
+
+export interface StockItem extends VariantAvailability {
+  readonly onHand: number;
+  readonly reserved: number;
+}
+
+export interface CartItem {
+  readonly variantId: string;
+  readonly productSlug: string;
+  readonly productName: string;
+  readonly optionLabel: string;
+  readonly unitPrice: number;
+  readonly quantity: number;
+  readonly lineTotal: number;
+  readonly sellable: boolean;
+  readonly available: number;
+}
+
+export interface CartShop {
+  readonly shopId: string;
+  readonly shopName: string;
+  readonly shippingFee: number;
+  readonly items: readonly CartItem[];
+}
+
+export interface Cart {
+  readonly shops: readonly CartShop[];
+}
+
+export interface CheckoutRequest {
+  readonly variantIds: readonly string[];
+  readonly expectedTotal: number;
+  readonly recipientName: string;
+  readonly phone: string;
+  readonly address: string;
+}
+
+export type OrderStatus =
+  'PENDING_STOCK' | 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+
+export interface OrderItem {
+  readonly variantId: string;
+  readonly productSlug: string;
+  readonly productName: string;
+  readonly optionLabel: string;
+  readonly unitPrice: number;
+  readonly quantity: number;
+}
+
+export interface Order {
+  readonly id: string;
+  readonly checkoutId: string;
+  readonly shopName: string;
+  readonly status: OrderStatus;
+  readonly subtotal: number;
+  readonly shippingFee: number;
+  readonly total: number;
+  readonly createdAt: string;
+  readonly items: readonly OrderItem[];
+}
+
+export interface Checkout {
+  readonly id: string;
+  readonly status: OrderStatus;
+  readonly cancelReason: 'OUT_OF_STOCK' | 'PAYMENT_FAILED' | 'PAYMENT_EXPIRED' | null;
+  readonly merchandiseTotal: number;
+  readonly shippingTotal: number;
+  readonly grandTotal: number;
+  readonly recipientName: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly paymentExpiresAt: string | null;
+  readonly orders: readonly Order[];
+}
+
+export type PaymentOutcome = 'SUCCESS' | 'FAILURE' | 'TIMEOUT';
+
+export interface Payment {
+  readonly checkoutId: string;
+  readonly amount: number;
+  readonly status: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+}

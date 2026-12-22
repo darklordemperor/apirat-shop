@@ -180,6 +180,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
+      CATALOG_SERVICE_URI: http://catalog-service:8082
+      INVENTORY_SERVICE_URI: http://inventory-service:8083
 
   mock-payment-service:
     profiles: ["app"]

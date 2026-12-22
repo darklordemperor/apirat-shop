@@ -128,6 +128,26 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void internalLookupDescribesVariantsAndMarksUnsellableOnes() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Lookup", 0));
+        String variantId = created.path("variants").get(0).path("id").asString();
+
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId, UUID.randomUUID().toString()).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].optionLabel").value("Color: Black"))
+                .andExpect(jsonPath("$[0].price").value(1990.0))
+                .andExpect(jsonPath("$[0].sellerKeycloakSub").value(seller.sub()))
+                .andExpect(jsonPath("$[0].sellable").value(true));
+
+        blockProduct(created.path("id").asString(), true);
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].sellable").value(false));
+    }
+
+    @Test
     void validationAndOwnershipAreEnforced() throws Exception {
         Seller owner = approvedSeller();
         Seller other = approvedSeller();

@@ -1,3 +1,4 @@
+import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -6,13 +7,18 @@ import {
   effect,
   inject,
   linkedSignal,
+  PLATFORM_ID,
   RESPONSE_INIT,
+  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { ProductDetail } from '../../core/api/api.models';
+import { ProductDetail, VariantAvailability } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { AuthStore } from '../../core/auth/auth.store';
 import { formatPrice } from '../../shared/format-price';
 import { productInitial } from '../../shared/product-initial';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -73,7 +79,41 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             }
           </div>
 
-          <app-shop-button [disabled]="true">เพิ่มลงตะกร้า (เร็ว ๆ นี้)</app-shop-button>
+          @if (selectedVariant()) {
+            <div class="space-y-3">
+              @if (available() === 0) {
+                <p class="text-sm font-semibold text-brand-pink">สินค้าหมด</p>
+              } @else if (available() !== undefined) {
+                <p class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
+              }
+              <div class="flex items-center gap-2">
+                <input
+                  #quantity
+                  type="number"
+                  class="field-input w-20"
+                  min="1"
+                  max="99"
+                  value="1"
+                  aria-label="จำนวน"
+                />
+                <app-shop-button
+                  [disabled]="adding() || !available()"
+                  (pressed)="addToCart(quantity.valueAsNumber)"
+                >
+                  เพิ่มลงตะกร้า
+                </app-shop-button>
+              </div>
+              @if (added()) {
+                <p class="text-sm font-medium text-brand-violet" role="status">
+                  เพิ่มลงตะกร้าแล้ว
+                  <a routerLink="/cart" class="ml-1 underline">ดูตะกร้า</a>
+                </p>
+              }
+              @if (cartError()) {
+                <p class="text-sm text-brand-pink" role="alert">{{ cartError() }}</p>
+              }
+            </div>
+          }
         </div>
 
         <div class="md:col-span-2">
@@ -102,6 +142,9 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 })
 export class ProductDetailPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly api = inject(ShopApi);
+  private readonly auth = inject(AuthStore);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly slug = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('slug') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('slug') ?? '' },
@@ -121,6 +164,27 @@ export class ProductDetailPageComponent {
   );
   readonly selectedVariant = computed(() => this.findVariant(this.selection()));
 
+  /** Stock changes all the time, so it is read in the browser and never becomes part of the SSR page. */
+  private readonly stock = httpResource<readonly VariantAvailability[]>(() =>
+    this.isBrowser && this.product.hasValue()
+      ? {
+          url: '/api/v1/inventory/availability',
+          params: { variantIds: this.product.value().variants.map((variant) => variant.id) },
+        }
+      : undefined,
+  );
+  /** Undefined until stock is known. */
+  readonly available = computed(() => {
+    if (!this.stock.hasValue()) {
+      return undefined;
+    }
+    const id = this.selectedVariant()?.id;
+    return this.stock.value().find((item) => item.variantId === id)?.available ?? 0;
+  });
+  readonly adding = signal(false);
+  readonly added = signal(false);
+  readonly cartError = signal('');
+
   readonly price = formatPrice;
   readonly initial = productInitial;
 
@@ -137,7 +201,31 @@ export class ProductDetailPageComponent {
     });
   }
 
+  async addToCart(quantity: number): Promise<void> {
+    const variant = this.selectedVariant();
+    if (!this.auth.isAuthenticated()) {
+      this.auth.loginWithKeycloak();
+      return;
+    }
+    this.added.set(false);
+    this.cartError.set('');
+    if (!variant || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      this.cartError.set('จำนวนต้องอยู่ระหว่าง 1–99 ชิ้น');
+      return;
+    }
+    this.adding.set(true);
+    try {
+      await this.api.addToCart(variant.id, quantity);
+      this.added.set(true);
+    } catch (error) {
+      this.cartError.set(problemMessage(error));
+    } finally {
+      this.adding.set(false);
+    }
+  }
+
   select(groupIndex: number, value: string): void {
+    this.added.set(false);
     this.selection.update((current) => replaceAt(current, groupIndex, value));
   }
 
