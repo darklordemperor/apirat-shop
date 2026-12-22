@@ -62,6 +62,27 @@ describe('OrdersPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด');
   });
 
+  it('finds an order by number in every state, and lists one state at a time', async () => {
+    await show(order('done', { status: 'COMPLETED' }));
+    const http = TestBed.inject(HttpTestingController);
+    const page = fixture.componentInstance;
+    const params = () => {
+      fixture.detectChanges();
+      const request = http.expectOne((candidate) => candidate.url === '/api/v1/orders');
+      request.flush({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
+      const sent = request.request.params;
+      return [sent.get('number'), sent.getAll('status') ?? [], sent.get('page')];
+    };
+
+    page.page.set(3);
+    page.show(page.tabs[1]);
+    expect(params()).toEqual(['', ['PENDING_STOCK', 'PENDING_PAYMENT'], '0']);
+    page.search(' #A1B2C3D4 ');
+    expect(params()).toEqual(['A1B2C3D4', [], '0']);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('ไม่พบคำสั่งซื้อที่ค้นหา');
+  });
+
   it('identifies each order and tells its states apart by colour', async () => {
     await show(
       order('a1b2c3d4-0000-4000-8000-000000000000', {}),

@@ -51,9 +51,10 @@ public class CouponController {
     @GetMapping("/api/v1/coupons")
     @PreAuthorize("hasRole('CUSTOMER')")
     public List<CouponResponse> listUsable(
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "") @Size(max = CartLine.MAX_LINES) List<UUID> shopIds
     ) {
-        return coupons.listUsable(shopIds).stream().map(CouponResponse::from).toList();
+        return coupons.listUsable(jwt.getSubject(), shopIds).stream().map(CouponResponse::from).toList();
     }
 
     /** Member coupons used this month, or 204 without a membership. */
@@ -122,8 +123,10 @@ public class CouponController {
             @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal discountValue,
             @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal minSpend,
             @Positive @Digits(integer = 10, fraction = 2) BigDecimal maxDiscount,
+            Instant startsAt,
             @NotNull @Future Instant expiresAt,
-            @NotNull @Positive @Max(1_000_000) Integer usageLimit
+            @NotNull @Positive @Max(1_000_000) Integer usageLimit,
+            @Positive @Max(1_000_000) Integer perCustomerLimit
     ) {
         @AssertTrue(message = "percent must not be over 100")
         boolean isDiscountInRange() {
@@ -131,8 +134,14 @@ public class CouponController {
                     || discountValue.compareTo(BigDecimal.valueOf(100)) <= 0;
         }
 
+        @AssertTrue(message = "must start before it expires")
+        boolean isPeriodInOrder() {
+            return startsAt == null || expiresAt == null || startsAt.isBefore(expiresAt);
+        }
+
         Terms toTerms() {
-            return new Terms(code, type, discountKind, discountValue, minSpend, maxDiscount, expiresAt, usageLimit);
+            return new Terms(code, type, discountKind, discountValue, minSpend, maxDiscount, startsAt, expiresAt,
+                    usageLimit, perCustomerLimit);
         }
     }
 
@@ -170,12 +179,15 @@ public class CouponController {
             BigDecimal minSpend,
             BigDecimal maxDiscount,
             MemberTier minTier,
-            Instant expiresAt
+            Instant startsAt,
+            Instant expiresAt,
+            Integer perCustomerLimit
     ) {
         static CouponResponse from(Coupon coupon) {
             return new CouponResponse(coupon.id(), coupon.code(), coupon.issuer(), coupon.scope(), coupon.shopId(),
                     coupon.type(), coupon.discountKind(), coupon.discountValue(), coupon.minSpend(),
-                    coupon.maxDiscount(), coupon.minTier(), coupon.expiresAt());
+                    coupon.maxDiscount(), coupon.minTier(), coupon.startsAt(), coupon.expiresAt(),
+                    coupon.perCustomerLimit());
         }
     }
 

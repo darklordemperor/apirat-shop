@@ -14,7 +14,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
     ports:
-      - "${POSTGRES_HOST_PORT:-5440}:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5440}:5432"
     volumes:
       - apirat_postgres_data:/var/lib/postgresql
       - ./docker/postgres/init-multi-db.sh:/docker-entrypoint-initdb.d/01-init-multi-db.sh:ro
@@ -28,7 +28,7 @@ services:
     image: apache/kafka:3.9.2
     container_name: apirat-shop-kafka
     ports:
-      - "${KAFKA_HOST_PORT:-9094}:9094"
+      - "127.0.0.1:${KAFKA_HOST_PORT:-9094}:9094"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -57,7 +57,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${KEYCLOAK_HOST_PORT:-8180}:8080"
+      - "127.0.0.1:${KEYCLOAK_HOST_PORT:-8180}:8080"
     environment:
       JAVA_OPTS_APPEND: "-Xmx512m"
       KC_DB: postgres
@@ -94,7 +94,7 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health > /dev/null"]
@@ -126,7 +126,7 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health > /dev/null"]
@@ -156,7 +156,7 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health > /dev/null"]
@@ -186,7 +186,7 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health > /dev/null"]
@@ -219,7 +219,7 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/actuator/health > /dev/null"]
@@ -255,7 +255,7 @@ services:
       mock-payment-service:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health > /dev/null"]
@@ -282,13 +282,15 @@ services:
       api-gateway:
         condition: service_healthy
     ports:
-      - "4200:4200"
+      - "127.0.0.1:4200:4200"
     healthcheck:
       <<: *service-health
       # A static file: a page would also depend on the gateway
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4200/favicon.ico > /dev/null"]
     environment:
       API_GATEWAY_INTERNAL_URL: http://api-gateway:8080
+      KEYCLOAK_PUBLIC_BASE_URL: http://localhost:${KEYCLOAK_HOST_PORT:-8180}
+      PUBLIC_BASE_URL: http://localhost:4200
       # Angular SSR rejects requests for any host not listed here
       NG_ALLOWED_HOSTS: localhost
 
@@ -297,7 +299,7 @@ services:
     image: prom/prometheus:v3.2.1
     container_name: apirat-shop-prometheus
     ports:
-      - "${PROMETHEUS_HOST_PORT:-9090}:9090"
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
     volumes:
       - ./docker/prometheus:/etc/prometheus:ro
 

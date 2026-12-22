@@ -48,6 +48,7 @@ export class App implements OnInit {
     { path: '/seller', label: 'ภาพรวมร้านค้า', exact: true },
     { path: '/seller/orders', label: 'คำสั่งซื้อของร้าน', exact: false },
     { path: '/seller/coupons', label: 'คูปองของร้าน', exact: false },
+    { path: '/seller/shop', label: 'ข้อมูลร้าน', exact: false },
   ] as const;
 
   /** Only pages this user may open. Visitors see the customer pages, which ask them to sign in. */

@@ -1,5 +1,7 @@
 server:
   port: 8084
+  # Other machines have no business here: metrics need no login. Containers set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
 
 spring:
@@ -42,6 +44,7 @@ app:
     ship-within: 7d
     complete-after: 7d
     timeout-poll-interval-ms: 60000
+    blocked-seller-poll-interval-ms: 5000
   downstream:
     catalog-base-url: ${CATALOG_SERVICE_URI:http://localhost:8082}
     inventory-base-url: ${INVENTORY_SERVICE_URI:http://localhost:8083}

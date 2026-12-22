@@ -1,13 +1,36 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Order, Page, PaymentOutcome } from '../../core/api/api.models';
+import { Order, OrderStatus, Page, PaymentOutcome } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from './order-card.component';
+import { orderNumber } from './order-number';
 
 const REFUND_POLL_MS = 1500;
+
+interface OrderTab {
+  readonly label: string;
+  /** Empty for every state. */
+  readonly statuses: readonly OrderStatus[];
+}
+
+const TABS: readonly OrderTab[] = [
+  { label: 'ทั้งหมด', statuses: [] },
+  { label: 'รอชำระเงิน', statuses: ['PENDING_STOCK', 'PENDING_PAYMENT'] },
+  { label: 'รอจัดส่ง', statuses: ['PAID'] },
+  { label: 'กำลังจัดส่ง', statuses: ['SHIPPED'] },
+  { label: 'สำเร็จ', statuses: ['COMPLETED'] },
+  { label: 'ยกเลิก', statuses: ['CANCELLED'] },
+];
 
 @Component({
   selector: 'app-orders-page',
@@ -16,6 +39,37 @@ const REFUND_POLL_MS = 1500;
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
       <h1 class="text-xl font-bold text-ink-primary">คำสั่งซื้อของฉัน</h1>
+      <form
+        class="flex gap-2"
+        role="search"
+        (submit)="$event.preventDefault(); search(numberInput.value)"
+      >
+        <input
+          #numberInput
+          type="search"
+          class="field-input min-w-0 flex-1"
+          maxlength="40"
+          aria-label="เลขที่คำสั่งซื้อ"
+          placeholder="เลขที่คำสั่งซื้อ เช่น A1B2C3D4"
+        />
+        <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+      </form>
+      <nav
+        aria-label="สถานะคำสั่งซื้อ"
+        class="-mx-4 flex gap-2 scroll-row px-4 text-sm sm:mx-0 sm:flex-wrap sm:px-0"
+      >
+        @for (tab of tabs; track tab.label) {
+          <button
+            type="button"
+            class="shrink-0 rounded-full border px-3 py-1.5 font-medium"
+            [class]="tab === selected() ? activeTab : idleTab"
+            [attr.aria-pressed]="tab === selected()"
+            (click)="show(tab)"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </nav>
       @if (error()) {
         <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
@@ -87,9 +141,11 @@ const REFUND_POLL_MS = 1500;
             }
           </app-order-card>
         } @empty {
-          <p class="panel text-center text-sm text-ink-muted">ยังไม่มีคำสั่งซื้อ</p>
+          <p class="panel text-center text-sm text-ink-muted">
+            {{ filtered() ? 'ไม่พบคำสั่งซื้อที่ค้นหา' : 'ยังไม่มีคำสั่งซื้อ' }}
+          </p>
         }
-        @if (orders.value().totalPages > 1) {
+        @if (orders.value().totalPages > 1 || page() > 0) {
           <div class="flex items-center justify-center gap-3 text-sm">
             <app-shop-button
               variant="secondary"
@@ -117,11 +173,17 @@ const REFUND_POLL_MS = 1500;
 export class OrdersPageComponent {
   private readonly api = inject(ShopApi);
 
+  readonly tabs = TABS;
+  readonly selected = signal<OrderTab>(TABS[0]);
+  readonly number = signal('');
+  readonly filtered = computed(() => this.number() !== '' || this.selected() !== TABS[0]);
   readonly page = signal(0);
   readonly orders = httpResource<Page<Order>>(() => ({
     url: '/api/v1/orders',
-    params: { page: this.page() },
+    params: { page: this.page(), number: this.number(), status: this.selected().statuses },
   }));
+  readonly activeTab = 'border-brand-primary text-brand-primary';
+  readonly idleTab = 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
   readonly cancellingId = signal('');
   readonly busy = signal(false);
   readonly error = signal('');
@@ -147,6 +209,17 @@ export class OrdersPageComponent {
         onCleanup(() => clearTimeout(timer));
       }
     });
+  }
+
+  show(tab: OrderTab): void {
+    this.selected.set(tab);
+    this.page.set(0);
+  }
+
+  /** Looks in every state: who types a number rarely knows the state. */
+  search(text: string): void {
+    this.number.set(orderNumber(text));
+    this.show(TABS[0]);
   }
 
   async cancel(order: Order, simulatedRefund: PaymentOutcome): Promise<void> {

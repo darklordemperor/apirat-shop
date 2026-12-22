@@ -15,6 +15,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -90,6 +92,44 @@ class UserServiceIntegrationTest {
         mockMvc.perform(get("/api/v1/admin/users")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray());
+                .andExpect(jsonPath("$.items").isArray());
+    }
+
+    @Test
+    void adminFindsUsersByNameOrEmailAndByBlockState() throws Exception {
+        for (String name : new String[] {"finder_one", "finderXtwo", "finder_three"}) {
+            mockMvc.perform(get("/api/v1/users/me")
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                                    .jwt(builder -> builder
+                                            .subject("kc-" + name)
+                                            .claim("preferred_username", name)
+                                            .claim("email", name + "@mail.test"))))
+                    .andExpect(status().isOk());
+        }
+        jdbcClient.sql("UPDATE users SET blocked = TRUE WHERE username = 'finder_three'").update();
+
+        search("q", "FINDER", "size", "2")
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        // An underscore is a letter here, not a wildcard
+        search("q", "finder_").andExpect(jsonPath("$.totalItems").value(2));
+        search("q", "two@mail").andExpect(jsonPath("$.items[0].username").value("finderXtwo"));
+        search("q", "finder", "blocked", "true")
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].username").value("finder_three"));
+        search("q", "nobody-has-this-name")
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    private ResultActions search(String... params) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/v1/admin/users")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mockMvc.perform(request).andExpect(status().isOk());
     }
 }

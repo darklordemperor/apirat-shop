@@ -92,6 +92,10 @@ public class JdbcProductSearch implements ProductSearch {
             sql.append(" AND c.slug = :categorySlug");
             params.put("categorySlug", criteria.categorySlug());
         }
+        if (criteria.mallOnly()) {
+            sql.append(" AND s.is_mall");
+        }
+        addPriceFilter(criteria.price(), sql, params);
         if (criteria.text() != null) {
             String pattern = "%" + escapeLike(criteria.text()) + "%";
             sql.append(" AND (p.name ILIKE :text OR p.shop_id = ANY (CAST(:namedShops AS UUID[])))");
@@ -99,6 +103,22 @@ public class JdbcProductSearch implements ProductSearch {
             params.put("namedShops", findShopsNamed(pattern));
         }
         return sql.toString();
+    }
+
+    private static void addPriceFilter(PriceRange price, StringBuilder sql, Map<String, Object> params) {
+        if (price.max() != null) {
+            // Enough on its own without a lower end, and it can use the index
+            sql.append(" AND p.min_price <= :maxPrice");
+            params.put("maxPrice", price.max());
+        }
+        if (price.min() != null) {
+            sql.append("""
+                     AND EXISTS (SELECT 1 FROM product_variants v
+                                 WHERE v.product_id = p.id AND v.active AND v.price >= :minPrice
+                    """);
+            sql.append(price.max() == null ? ")" : " AND v.price <= :maxPrice)");
+            params.put("minPrice", price.min());
+        }
     }
 
     /**

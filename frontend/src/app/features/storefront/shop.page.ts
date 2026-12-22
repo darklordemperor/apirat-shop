@@ -12,6 +12,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Page, ProductCard, Shop } from '../../core/api/api.models';
+import { PageMeta } from '../../core/page-meta';
 import { formatPrice } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -134,10 +135,13 @@ export class ShopPageComponent {
 
   constructor() {
     const title = inject(Title);
+    const meta = inject(PageMeta);
     const responseInit = inject(RESPONSE_INIT, { optional: true });
     effect(() => {
       if (this.shop.hasValue()) {
-        title.setTitle(`${this.shop.value().name} — Apirat Shop`);
+        const { id, name, description } = this.shop.value();
+        title.setTitle(`${name} — Apirat Shop`);
+        meta.describe({ title: name, description, path: `/shops/${id}` });
       } else if (this.shop.error() && responseInit) {
         responseInit.status = this.notFound() ? 404 : 503;
       }

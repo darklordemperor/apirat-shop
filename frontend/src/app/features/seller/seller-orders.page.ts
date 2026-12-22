@@ -6,6 +6,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
+import { orderNumber } from '../checkout/order-number';
 
 @Component({
   selector: 'app-seller-orders-page',
@@ -14,15 +15,32 @@ import { OrderCardComponent } from '../checkout/order-card.component';
   template: `
     <section class="space-y-4">
       <h1 class="text-xl font-bold text-ink-primary">คำสั่งซื้อของร้าน</h1>
-      <select
-        aria-label="สถานะคำสั่งซื้อ"
-        class="field-select sm:w-56"
-        (change)="filter($any($event.target).value)"
+      <form
+        class="flex flex-wrap gap-2"
+        role="search"
+        (submit)="$event.preventDefault(); search(numberInput.value)"
       >
-        @for (option of statuses; track option.value) {
-          <option [value]="option.value">{{ option.label }}</option>
-        }
-      </select>
+        <input
+          #numberInput
+          type="search"
+          class="field-input min-w-0 flex-1"
+          maxlength="40"
+          aria-label="เลขที่คำสั่งซื้อ"
+          placeholder="เลขที่คำสั่งซื้อ เช่น A1B2C3D4"
+        />
+        <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+        <select
+          aria-label="สถานะคำสั่งซื้อ"
+          class="field-select sm:w-56"
+          (change)="filter($any($event.target).value)"
+        >
+          @for (option of statuses; track option.value) {
+            <option [value]="option.value" [selected]="option.value === status()">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </form>
       @if (error()) {
         <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
@@ -53,9 +71,11 @@ import { OrderCardComponent } from '../checkout/order-card.component';
             }
           </app-order-card>
         } @empty {
-          <p class="panel text-center text-sm text-ink-muted">ไม่มีคำสั่งซื้อในสถานะนี้</p>
+          <p class="panel text-center text-sm text-ink-muted">
+            {{ number() ? 'ไม่พบคำสั่งซื้อที่ค้นหา' : 'ไม่มีคำสั่งซื้อในสถานะนี้' }}
+          </p>
         }
-        @if (orders.value().totalPages > 1) {
+        @if (orders.value().totalPages > 1 || page() > 0) {
           <div class="flex items-center justify-center gap-3 text-sm">
             <app-shop-button
               variant="secondary"
@@ -91,12 +111,13 @@ export class SellerOrdersPageComponent {
     { value: '', label: 'ทั้งหมด' },
   ];
   readonly status = signal<OrderStatus | ''>('PAID');
+  readonly number = signal('');
   readonly page = signal(0);
   readonly orders = httpResource<Page<SellerOrder>>(() => {
     const status = this.status();
     return {
       url: '/api/v1/seller/orders',
-      params: { page: this.page(), ...(status && { status }) },
+      params: { page: this.page(), number: this.number(), ...(status && { status }) },
     };
   });
   readonly busy = signal(false);
@@ -106,6 +127,12 @@ export class SellerOrdersPageComponent {
   filter(status: OrderStatus | ''): void {
     this.page.set(0);
     this.status.set(status);
+  }
+
+  /** Looks in every state: who types a number rarely knows the state. */
+  search(text: string): void {
+    this.number.set(orderNumber(text));
+    this.filter(this.number() ? '' : 'PAID');
   }
 
   date(value: string | null): string {

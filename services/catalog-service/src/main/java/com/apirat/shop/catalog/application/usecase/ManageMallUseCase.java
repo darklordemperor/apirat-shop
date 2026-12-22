@@ -9,6 +9,9 @@ import com.apirat.shop.catalog.domain.exception.SellerBlockedException;
 import com.apirat.shop.catalog.domain.model.MallApplication;
 import com.apirat.shop.catalog.domain.model.MallApplicationStatus;
 import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.support.port.AdminActionLog;
+import com.apirat.shop.support.port.AdminActionLog.Admin;
+import com.apirat.shop.support.port.AdminActionLog.Target;
 import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,17 +27,20 @@ public class ManageMallUseCase {
 
     private final MallApplicationRepository applications;
     private final ShopRepository shops;
+    private final AdminActionLog actions;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public ManageMallUseCase(
             MallApplicationRepository applications,
             ShopRepository shops,
+            AdminActionLog actions,
             TransactionRunner transactions,
             Clock clock
     ) {
         this.applications = applications;
         this.shops = shops;
+        this.actions = actions;
         this.transactions = transactions;
         this.clock = clock;
     }
@@ -57,11 +63,11 @@ public class ManageMallUseCase {
         return applications.findAll(status, Math.clamp(limit, 1, 100), Math.max(0, offset));
     }
 
-    public MallApplication approve(UUID applicationId, String adminSub) {
+    public MallApplication approve(UUID applicationId, Admin admin) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             MallApplication approved = decide(applicationId, MallApplicationStatus.PENDING,
-                    MallApplicationStatus.APPROVED, null, adminSub, now);
+                    MallApplicationStatus.APPROVED, null, admin, now);
             if (shops.setMall(approved.shopId(), true, now).sellerBlocked()) {
                 throw new BusinessConflictException("The seller of this shop is blocked");
             }
@@ -69,17 +75,17 @@ public class ManageMallUseCase {
         });
     }
 
-    public MallApplication reject(UUID applicationId, String adminSub, String reason) {
-        return decide(applicationId, MallApplicationStatus.PENDING, MallApplicationStatus.REJECTED, reason, adminSub,
-                Instant.now(clock));
+    public MallApplication reject(UUID applicationId, Admin admin, String reason) {
+        return transactions.inTransaction(() -> decide(applicationId, MallApplicationStatus.PENDING,
+                MallApplicationStatus.REJECTED, reason, admin, Instant.now(clock)));
     }
 
     /** Takes an approved shop out of Apirat Mall. */
-    public MallApplication revoke(UUID applicationId, String adminSub, String reason) {
+    public MallApplication revoke(UUID applicationId, Admin admin, String reason) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             MallApplication revoked = decide(applicationId, MallApplicationStatus.APPROVED,
-                    MallApplicationStatus.REVOKED, reason, adminSub, now);
+                    MallApplicationStatus.REVOKED, reason, admin, now);
             shops.setMall(revoked.shopId(), false, now);
             return revoked;
         });
@@ -90,14 +96,17 @@ public class ManageMallUseCase {
             MallApplicationStatus from,
             MallApplicationStatus to,
             String reason,
-            String adminSub,
+            Admin admin,
             Instant now
     ) {
-        return applications.decide(applicationId, from, to, reason, adminSub, now)
+        MallApplication decided = applications.decide(applicationId, from, to, reason, admin.keycloakSub(), now)
                 .orElseThrow(() -> applications.findById(applicationId)
                         .<RuntimeException>map(existing -> new BusinessConflictException(
                                 "Application is " + existing.status() + ", not " + from))
                         .orElseGet(() -> new ResourceNotFoundException("Mall application not found")));
+        String shopName = shops.findById(decided.shopId()).map(Shop::name).orElseThrow();
+        actions.append(admin, "MALL_" + to, new Target(decided.shopId(), shopName), reason, now);
+        return decided;
     }
 
     private Shop getShop(String sellerSub) {

@@ -306,7 +306,11 @@ export class ProductEditorPageComponent {
 
   updateRow(row: VariantRow, change: Partial<VariantEdit>): void {
     const { sku, price, enabled } = row;
-    this.edits.update((edits) => ({ ...edits, [row.key]: { sku, price, enabled, ...change } }));
+    // The row may be older than the latest edit, when two fields change before the page is drawn again
+    this.edits.update((edits) => ({
+      ...edits,
+      [row.key]: { ...(edits[row.key] ?? { sku, price, enabled }), ...change },
+    }));
   }
 
   fillBlankRows(): void {

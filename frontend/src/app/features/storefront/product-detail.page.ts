@@ -19,6 +19,7 @@ import { ProductDetail, VariantAvailability } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
+import { PageMeta } from '../../core/page-meta';
 import { formatPrice } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
@@ -201,10 +202,19 @@ export class ProductDetailPageComponent {
 
   constructor() {
     const title = inject(Title);
+    const meta = inject(PageMeta);
     const responseInit = inject(RESPONSE_INIT, { optional: true });
     effect(() => {
       if (this.product.hasValue()) {
-        title.setTitle(`${this.product.value().name} — Apirat Shop`);
+        const { name, description, slug, imageUrl } = this.product.value();
+        title.setTitle(`${name} — Apirat Shop`);
+        meta.describe({
+          title: name,
+          description,
+          path: `/products/${slug}`,
+          imageUrl,
+          type: 'product',
+        });
       } else if (this.product.error() && responseInit) {
         // Tell crawlers the truth instead of a 200 page that says "not found"
         responseInit.status = this.notFound() ? 404 : 503;

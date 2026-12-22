@@ -20,6 +20,7 @@ public interface ProductSearch {
 
     /**
      * Null filters are ignored. {@code publicOnly} hides blocked products and products of blocked sellers.
+     * The price filter finds products with at least one variant in that range.
      */
     record Criteria(
             boolean publicOnly,
@@ -27,6 +28,8 @@ public interface ProductSearch {
             String categorySlug,
             UUID shopId,
             Boolean blocked,
+            PriceRange price,
+            boolean mallOnly,
             Sort sort,
             int page,
             int size
@@ -40,6 +43,17 @@ public interface ProductSearch {
             page = Math.max(0, page);
             size = Math.clamp(size, 1, MAX_SIZE);
         }
+
+        /** For sellers and admins, who also see what customers cannot. */
+        public static Criteria managed(String text, UUID shopId, Boolean blocked, int page, int size) {
+            return new Criteria(false, text, null, shopId, blocked, PriceRange.ANY, false, null, page, size);
+        }
+    }
+
+    /** Both ends are included; null leaves an end open. */
+    record PriceRange(BigDecimal min, BigDecimal max) {
+
+        public static final PriceRange ANY = new PriceRange(null, null);
     }
 
     record Summary(

@@ -1,0 +1,144 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Shop } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+
+@Component({
+  selector: 'app-shop-settings-page',
+  imports: [ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="max-w-xl space-y-4">
+      <h1 class="text-xl font-bold text-ink-primary">ข้อมูลร้าน</h1>
+      @if (hasNoShop()) {
+        <p class="panel text-sm">
+          บัญชีนี้ยังไม่มีร้านค้า
+          <a routerLink="/sell" class="font-semibold text-brand-primary hover:underline">
+            สมัครเปิดร้าน →
+          </a>
+        </p>
+      } @else if (shop.error()) {
+        <p class="panel text-sm text-danger" role="alert">{{ message(shop.error()) }}</p>
+      } @else if (shop.hasValue()) {
+        <form class="panel space-y-4" [formGroup]="form" (ngSubmit)="save()">
+          <label class="block text-sm font-medium">
+            ชื่อร้าน
+            <input
+              class="field-input mt-1 read-only:text-ink-muted"
+              formControlName="name"
+              maxlength="100"
+              [readOnly]="shop.value().mall"
+            />
+            @if (invalid('name')) {
+              <span class="field-error">กรอกชื่อร้าน</span>
+            }
+            @if (shop.value().mall) {
+              <span class="mt-1 block text-xs font-normal text-ink-muted">
+                ร้านใน Apirat Mall เปลี่ยนชื่อไม่ได้ เพราะตราสัญลักษณ์รับรองชื่อนี้ไว้
+              </span>
+            }
+          </label>
+          <label class="block text-sm font-medium">
+            รายละเอียดร้าน
+            <textarea
+              class="field-input mt-1"
+              rows="5"
+              formControlName="description"
+              maxlength="1000"
+            ></textarea>
+            @if (invalid('description')) {
+              <span class="field-error">กรอกรายละเอียดร้าน</span>
+            }
+          </label>
+          <p class="text-xs text-ink-muted">ลูกค้าเห็นข้อมูลใหม่ทันที ส่วนคำสั่งซื้อเดิมยังแสดงชื่อร้านตอนที่สั่ง</p>
+          @if (notice()) {
+            <p class="text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
+          }
+          @if (error()) {
+            <p class="text-sm text-danger" role="alert">{{ error() }}</p>
+          }
+          <div class="flex flex-wrap items-center gap-4">
+            <app-shop-button type="submit" [disabled]="saving()">บันทึก</app-shop-button>
+            <a
+              [routerLink]="['/shops', shop.value().id]"
+              class="text-sm font-semibold text-brand-primary hover:underline"
+            >
+              ดูหน้าร้านที่ลูกค้าเห็น →
+            </a>
+          </div>
+        </form>
+      } @else {
+        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      }
+    </section>
+  `,
+})
+export class ShopSettingsPageComponent {
+  private readonly api = inject(ShopApi);
+
+  readonly shop = httpResource<Shop>(() => '/api/v1/seller/shop');
+  readonly hasNoShop = computed(() => {
+    const error = this.shop.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  readonly saving = signal(false);
+  readonly notice = signal('');
+  readonly error = signal('');
+  readonly message = problemMessage;
+
+  readonly form = new FormGroup({
+    name: requiredText(),
+    description: requiredText(),
+  });
+
+  constructor() {
+    effect(() => {
+      if (this.shop.hasValue()) {
+        const { name, description } = this.shop.value();
+        this.form.reset({ name, description });
+      }
+    });
+  }
+
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.touched && control.invalid;
+  }
+
+  async save(): Promise<void> {
+    this.notice.set('');
+    this.error.set('');
+    this.form.markAllAsTouched();
+    if (this.form.invalid) {
+      return;
+    }
+    const { name, description } = this.form.getRawValue();
+    this.saving.set(true);
+    try {
+      this.shop.set(await this.api.updateShopProfile(name, description));
+      this.notice.set('บันทึกข้อมูลร้านแล้ว');
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}
+
+function requiredText(): FormControl<string> {
+  return new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.pattern(/\S/)],
+  });
+}

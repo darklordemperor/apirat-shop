@@ -7,6 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Which of the requested coupons a checkout can use: at most one per type, all from the same issuer.
@@ -24,6 +26,7 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
     /**
      * @param known  the requested coupons that exist, by code
      * @param usable coupons that may replace a removed shop coupon
+     * @param usedUp coupons that this customer may not use once more
      */
     public static CouponSelection select(
             List<String> codes,
@@ -31,6 +34,7 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             List<Coupon> usable,
             List<ShopLines> shops,
             MemberBenefits benefits,
+            Set<UUID> usedUp,
             Instant now
     ) {
         List<Applied> applied = new ArrayList<>();
@@ -41,6 +45,9 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             Optional<CouponRejection> rejection = coupon == null
                     ? Optional.of(CouponRejection.NOT_FOUND)
                     : coupon.rejectionFor(shops, benefits.tier(), now)
+                            .or(() -> usedUp.contains(coupon.id())
+                                    ? Optional.of(CouponRejection.CUSTOMER_LIMIT)
+                                    : Optional.empty())
                             .or(() -> conflict(coupon, applied, benefits));
             if (rejection.isEmpty()) {
                 applied.add(new Applied(coupon, coupon.discountFor(shops), false));
@@ -51,8 +58,9 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
                 lostShopCoupons.add(coupon.type());
             }
         }
+        List<Coupon> replacements = usable.stream().filter(coupon -> !usedUp.contains(coupon.id())).toList();
         for (CouponType type : lostShopCoupons) {
-            bestPlatformCoupon(type, usable, applied, shops, benefits, now)
+            bestPlatformCoupon(type, replacements, applied, shops, benefits, now)
                     .ifPresent(best -> applied.add(new Applied(best, best.discountFor(shops), true)));
         }
         return new CouponSelection(List.copyOf(applied), List.copyOf(removed));

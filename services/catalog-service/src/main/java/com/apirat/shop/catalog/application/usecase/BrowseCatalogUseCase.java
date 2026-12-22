@@ -5,6 +5,7 @@ import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.application.port.SitemapReader;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.Category;
 import com.apirat.shop.catalog.domain.model.PictureFile;
@@ -23,24 +24,31 @@ public class BrowseCatalogUseCase {
     private static final Pattern UUID_FORMAT =
             Pattern.compile("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$");
 
+    /** One sitemap may list 50,000 addresses. */
+    private static final int MAX_SITEMAP_PRODUCTS = 40_000;
+    private static final int MAX_SITEMAP_SHOPS = 9_000;
+
     private final ProductSearch productSearch;
     private final ProductRepository products;
     private final ProductPictures pictures;
     private final ShopRepository shops;
     private final CategoryRepository categories;
+    private final SitemapReader sitemap;
 
     public BrowseCatalogUseCase(
             ProductSearch productSearch,
             ProductRepository products,
             ProductPictures pictures,
             ShopRepository shops,
-            CategoryRepository categories
+            CategoryRepository categories,
+            SitemapReader sitemap
     ) {
         this.productSearch = productSearch;
         this.products = products;
         this.pictures = pictures;
         this.shops = shops;
         this.categories = categories;
+        this.sitemap = sitemap;
     }
 
     public record ProductDetail(Product product, Shop shop, Category category) {
@@ -52,6 +60,10 @@ public class BrowseCatalogUseCase {
 
     public ProductSearch.Page search(ProductSearch.Criteria criteria) {
         return productSearch.search(criteria);
+    }
+
+    public SitemapReader.Sitemap getSitemap() {
+        return sitemap.read(MAX_SITEMAP_PRODUCTS, MAX_SITEMAP_SHOPS);
     }
 
     public ProductDetail getProduct(String idOrSlug) {

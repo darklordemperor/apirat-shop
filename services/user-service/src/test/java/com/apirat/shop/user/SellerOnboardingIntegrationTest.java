@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterEach;
@@ -171,6 +172,25 @@ class SellerOnboardingIntegrationTest {
 
         setBlocked(userId, false).andExpect(status().isOk()).andExpect(jsonPath("$.blocked").value(false));
         assertThat(identityProvider.loginEnabled).containsEntry(sub, true);
+
+        // Repeating the block was no new action
+        assertThat(actionsOn(userId)).containsExactly("USER_BLOCKED:Sold fakes", "USER_UNBLOCKED:null");
+        mockMvc.perform(get("/api/v1/admin/actions/user-service").param("size", "1").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].adminName").isNotEmpty())
+                .andExpect(jsonPath("$.items[0].targetName").isNotEmpty());
+        mockMvc.perform(get("/api/v1/admin/actions/user-service").with(jwt()
+                        .authorities(new SimpleGrantedAuthority("ROLE_SELLER"))))
+                .andExpect(status().isForbidden());
+    }
+
+    private List<String> actionsOn(String targetId) {
+        return jdbcClient.sql("""
+                        SELECT action || ':' || COALESCE(reason, 'null') FROM admin_actions
+                        WHERE target_id = CAST(:id AS UUID) ORDER BY created_at
+                        """)
+                .param("id", targetId).query(String.class).list();
     }
 
     @Test
@@ -181,6 +201,11 @@ class SellerOnboardingIntegrationTest {
 
         setBlocked(userIdOf(sub), true).andExpect(status().isConflict());
         assertThat(identityProvider.loginEnabled).doesNotContainKey(sub);
+        assertThat(actionsOn(userIdOf(sub))).isEmpty();
+        mockMvc.perform(patch("/api/v1/admin/users/{id}/block", userIdOf(sub))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"blocked\":true,\"reason\":\" \"}")
+                        .with(admin()))
+                .andExpect(status().isBadRequest());
         mockMvc.perform(patch("/api/v1/admin/users/{id}/block", userIdOf(sub))
                         .contentType(MediaType.APPLICATION_JSON).content("{}").with(admin()))
                 .andExpect(status().isBadRequest());
@@ -190,7 +215,7 @@ class SellerOnboardingIntegrationTest {
             throws Exception {
         return mockMvc.perform(patch("/api/v1/admin/users/{id}/block", userId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"blocked\":%s}".formatted(blocked))
+                .content(blocked ? "{\"blocked\":true,\"reason\":\"Sold fakes\"}" : "{\"blocked\":false}")
                 .with(admin()));
     }
 
@@ -226,6 +251,10 @@ class SellerOnboardingIntegrationTest {
     }
 
     private JsonNode awaitEvent(String topic, String sub) {
+        return jsonMapper.readTree(awaitRecord(topic, sub).value());
+    }
+
+    private ConsumerRecord<String, String> awaitRecord(String topic, String sub) {
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
@@ -239,7 +268,7 @@ class SellerOnboardingIntegrationTest {
                     seen.add(consumed.value());
                     JsonNode event = jsonMapper.readTree(consumed.value());
                     if (sub.equals(event.path("payload").path("keycloakSub").asString())) {
-                        return event;
+                        return consumed;
                     }
                 }
             }

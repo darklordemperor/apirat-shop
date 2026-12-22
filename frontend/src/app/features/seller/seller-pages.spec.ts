@@ -85,6 +85,13 @@ describe('seller pages', () => {
     page.filter('SHIPPED');
     expect([page.status(), page.page()]).toEqual(['SHIPPED', 0]);
 
+    // A number is looked up in every state; without one the open orders are back
+    page.page.set(1);
+    page.search('#a1b2 ');
+    expect([page.number(), page.status(), page.page()]).toEqual(['a1b2', '', 0]);
+    page.search('');
+    expect([page.number(), page.status()]).toEqual(['', 'PAID']);
+
     const shipping = page.ship({ order: { id: 'o1' } } as SellerOrder);
     http.expectOne('/api/v1/auth/csrf').flush({});
     http

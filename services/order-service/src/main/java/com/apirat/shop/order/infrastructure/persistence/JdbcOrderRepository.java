@@ -35,7 +35,6 @@ public class JdbcOrderRepository implements OrderRepository {
     private static final String FOR_SELLER = """
             WHERE o.seller_keycloak_sub = :sub
               AND (o.status IN ('PAID', 'SHIPPED', 'COMPLETED') OR o.refund_status IS NOT NULL)
-              AND (CAST(:status AS VARCHAR) IS NULL OR o.status = :status)
             """;
 
     private final JdbcClient jdbcClient;
@@ -58,19 +57,27 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
-    public OrderPage findForCustomer(String customerKeycloakSub, int page, int size) {
-        return findPage(FOR_CUSTOMER, Map.of("sub", customerKeycloakSub), page, size);
+    public OrderPage findForCustomer(String customerKeycloakSub, OrderFilter filter, int page, int size) {
+        return findPage(FOR_CUSTOMER, customerKeycloakSub, filter, page, size);
     }
 
     @Override
-    public OrderPage findForSeller(String sellerKeycloakSub, OrderStatus status, int page, int size) {
-        Map<String, Object> params = new HashMap<>();
-        params.put("sub", sellerKeycloakSub);
-        params.put("status", status == null ? null : status.name());
-        return findPage(FOR_SELLER, params, page, size);
+    public OrderPage findForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size) {
+        return findPage(FOR_SELLER, sellerKeycloakSub, filter, page, size);
     }
 
-    private OrderPage findPage(String where, Map<String, ?> params, int page, int size) {
+    private OrderPage findPage(String owned, String keycloakSub, OrderFilter filter, int page, int size) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("sub", keycloakSub);
+        String where = owned;
+        if (!filter.statuses().isEmpty()) {
+            where += "AND o.status IN (:statuses) ";
+            params.put("statuses", filter.statuses().stream().map(OrderStatus::name).toList());
+        }
+        if (filter.number() != null) {
+            where += "AND starts_with(CAST(o.id AS TEXT), :number) ";
+            params.put("number", filter.number());
+        }
         long total = jdbcClient.sql("SELECT count(*) FROM orders o " + where)
                 .params(params)
                 .query(Long.class)

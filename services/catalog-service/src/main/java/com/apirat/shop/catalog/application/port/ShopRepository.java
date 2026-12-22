@@ -14,6 +14,8 @@ public interface ShopRepository {
 
     Shop updateShippingFee(UUID id, BigDecimal shippingFee, Instant updatedAt);
 
+    Shop updateProfile(UUID id, String name, String description, Instant updatedAt);
+
     /** Adds the shop to Apirat Mall or takes it out. */
     Shop setMall(UUID id, boolean mall, Instant updatedAt);
 

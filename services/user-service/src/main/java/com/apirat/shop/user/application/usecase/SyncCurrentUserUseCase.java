@@ -1,11 +1,12 @@
 package com.apirat.shop.user.application.usecase;
 
 import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.application.port.UserAccountRepository.UserFilter;
+import com.apirat.shop.user.application.port.UserAccountRepository.UserPage;
 import com.apirat.shop.user.domain.exception.UserBlockedException;
 import com.apirat.shop.user.domain.model.UserAccount;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Synchronizes authenticated OIDC user identity into user_db and enforces block status.
@@ -35,9 +36,7 @@ public class SyncCurrentUserUseCase {
         return persisted;
     }
 
-    public List<UserAccount> listUsers(int limit, int offset) {
-        int boundedLimit = Math.clamp(limit, 1, 100);
-        int safeOffset = Math.max(0, offset);
-        return repository.findAll(boundedLimit, safeOffset);
+    public UserPage searchUsers(UserFilter filter, int page, int size) {
+        return repository.search(filter, Math.max(0, page), Math.clamp(size, 1, 100));
     }
 }

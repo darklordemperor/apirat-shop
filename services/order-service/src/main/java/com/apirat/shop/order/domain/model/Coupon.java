@@ -10,8 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * {@code shopId} and {@code sellerKeycloakSub} are set only for shop coupons; {@code maxDiscount} and
- * {@code minTier} are optional.
+ * {@code shopId} and {@code sellerKeycloakSub} are set only for shop coupons; {@code maxDiscount},
+ * {@code minTier}, {@code startsAt} and {@code perCustomerLimit} are optional.
  */
 public record Coupon(
         UUID id,
@@ -26,8 +26,10 @@ public record Coupon(
         BigDecimal minSpend,
         BigDecimal maxDiscount,
         MemberTier minTier,
+        Instant startsAt,
         Instant expiresAt,
         int usageLimit,
+        Integer perCustomerLimit,
         int usedCount,
         boolean active,
         Instant createdAt
@@ -49,6 +51,9 @@ public record Coupon(
     private CouponRejection findRejection(List<ShopLines> shops, MemberTier customerTier, Instant now) {
         if (!active) {
             return CouponRejection.INACTIVE;
+        }
+        if (startsAt != null && now.isBefore(startsAt)) {
+            return CouponRejection.NOT_STARTED;
         }
         if (!now.isBefore(expiresAt)) {
             return CouponRejection.EXPIRED;

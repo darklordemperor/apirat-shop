@@ -4,8 +4,10 @@ import { formatPrice } from '../../shared/format-price';
 export const COUPON_REJECTION_LABELS: Readonly<Record<CouponRejection, string>> = {
   NOT_FOUND: 'ไม่พบคูปองนี้',
   INACTIVE: 'คูปองนี้ปิดใช้งานแล้ว',
+  NOT_STARTED: 'คูปองนี้ยังไม่เริ่มใช้งาน',
   EXPIRED: 'คูปองหมดอายุแล้ว',
   USED_UP: 'คูปองถูกใช้ครบจำนวนแล้ว',
+  CUSTOMER_LIMIT: 'คุณใช้คูปองนี้ครบจำนวนครั้งต่อคนแล้ว',
   OTHER_SHOP: 'ใช้ได้เมื่อสั่งสินค้าจากร้านที่ออกคูปองเพียงร้านเดียว',
   MALL_ONLY: 'ใช้ได้กับสินค้าจากร้าน Apirat Mall เท่านั้น',
   TIER_REQUIRED: 'ระดับสมาชิกของคุณยังใช้คูปองนี้ไม่ได้',
@@ -34,6 +36,9 @@ export function describeCoupon(coupon: Coupon): string {
   }
   if (coupon.minTier !== null) {
     parts.push(`สมาชิก ${coupon.minTier} ขึ้นไป`);
+  }
+  if (coupon.perCustomerLimit !== null) {
+    parts.push(`ใช้ได้คนละ ${coupon.perCustomerLimit} ครั้ง`);
   }
   return parts.join(' · ');
 }

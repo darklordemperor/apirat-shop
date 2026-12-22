@@ -5,13 +5,29 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
+import { contentSecurityPolicy, NONCE_PLACEHOLDER, SECURITY_HEADERS } from './security-headers';
+import { robotsTxt, SitemapContent, sitemapXml } from './seo';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();
+
+/** False under `ng serve`, which adds inline scripts of its own that the policy would block. */
+const isProductionServer = isMainModule(import.meta.url) || !!process.env['pm_id'];
+const keycloakOrigin = new URL(process.env['KEYCLOAK_PUBLIC_BASE_URL'] ?? 'http://localhost:8180')
+  .origin;
+/** The address customers use; search engines and link previews need full addresses. */
+const publicOrigin = new URL(process.env['PUBLIC_BASE_URL'] ?? 'http://localhost:4200').origin;
+
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.set(SECURITY_HEADERS);
+  next();
+});
 
 /**
  * Production counterpart of proxy.conf.json: forwards BFF paths to api-gateway for the browser and
@@ -53,6 +69,37 @@ app.use((req, res, next) => {
   req.pipe(upstream);
 });
 
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain').send(robotsTxt(publicOrigin));
+});
+
+const SITEMAP_MAX_AGE_MS = 10 * 60 * 1000;
+let sitemap: { readonly xml: Promise<string>; readonly loadedAt: number } | undefined;
+
+/** Kept for a while: it can be long, and anyone may ask for it. */
+app.get('/sitemap.xml', (_req, res) => {
+  if (!sitemap || Date.now() - sitemap.loadedAt > SITEMAP_MAX_AGE_MS) {
+    sitemap = { xml: loadSitemap(), loadedAt: Date.now() };
+  }
+  sitemap.xml.then(
+    (xml) => res.type('application/xml').send(xml),
+    () => {
+      sitemap = undefined;
+      res.status(503).end();
+    },
+  );
+});
+
+async function loadSitemap(): Promise<string> {
+  const response = await fetch(new URL('/api/v1/products/sitemap', gatewayUrl), {
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    throw new Error(`The catalog answered ${response.status}`);
+  }
+  return sitemapXml(publicOrigin, (await response.json()) as SitemapContent);
+}
+
 /**
  * Serve static files from /browser
  */
@@ -69,18 +116,31 @@ app.use(
  */
 app.use((req, res, next) => {
   angularApp
-    .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next(),
+    .handle(req, { publicOrigin })
+    .then(async (response) =>
+      response ? writeResponseToNodeResponse(await withPolicy(response), res) : next(),
     )
     .catch(next);
 });
+
+/** Gives every page its own nonce, and the policy that allows only scripts with it. */
+async function withPolicy(response: Response): Promise<Response> {
+  if (!isProductionServer || !response.headers.get('Content-Type')?.startsWith('text/html')) {
+    return response;
+  }
+  const nonce = randomBytes(16).toString('base64');
+  const headers = new Headers(response.headers);
+  headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, keycloakOrigin));
+  headers.delete('Content-Length');
+  const html = (await response.text()).replaceAll(NONCE_PLACEHOLDER, nonce);
+  return new Response(html, { status: response.status, headers });
+}
 
 /**
  * Start the server if this module is the main entry point, or it is ran via PM2.
  * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
  */
-if (isMainModule(import.meta.url) || process.env['pm_id']) {
+if (isProductionServer) {
   const port = process.env['PORT'] || 4000;
   app.listen(port, (error) => {
     if (error) {

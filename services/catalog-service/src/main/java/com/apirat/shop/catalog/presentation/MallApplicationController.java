@@ -1,5 +1,7 @@
 package com.apirat.shop.catalog.presentation;
 
+import static com.apirat.shop.support.web.AdminActionController.adminOf;
+
 import com.apirat.shop.catalog.application.port.MallApplicationRepository.ApplicationWithShop;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.domain.model.MallApplication;
@@ -62,7 +64,7 @@ public class MallApplicationController {
     @PostMapping("/api/v1/admin/mall-applications/{id}/approve")
     @PreAuthorize("hasRole('ADMIN')")
     public MallApplicationResponse approve(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return MallApplicationResponse.from(mall.approve(id, jwt.getSubject()));
+        return MallApplicationResponse.from(mall.approve(id, adminOf(jwt)));
     }
 
     @PostMapping("/api/v1/admin/mall-applications/{id}/reject")
@@ -72,7 +74,7 @@ public class MallApplicationController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody ReasonRequest request
     ) {
-        return MallApplicationResponse.from(mall.reject(id, jwt.getSubject(), request.reason().strip()));
+        return MallApplicationResponse.from(mall.reject(id, adminOf(jwt), request.reason().strip()));
     }
 
     /** Takes an approved shop out of Apirat Mall. */
@@ -83,7 +85,7 @@ public class MallApplicationController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody ReasonRequest request
     ) {
-        return MallApplicationResponse.from(mall.revoke(id, jwt.getSubject(), request.reason().strip()));
+        return MallApplicationResponse.from(mall.revoke(id, adminOf(jwt), request.reason().strip()));
     }
 
     public record ApplyRequest(@NotBlank @Size(max = 1000) String statement) {

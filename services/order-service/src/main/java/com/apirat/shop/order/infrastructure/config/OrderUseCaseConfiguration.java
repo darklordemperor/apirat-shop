@@ -1,5 +1,6 @@
 package com.apirat.shop.order.infrastructure.config;
 
+import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
@@ -20,6 +21,7 @@ import com.apirat.shop.order.infrastructure.client.RestMembershipClient;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,18 +37,18 @@ import org.springframework.web.client.RestClient;
 public class OrderUseCaseConfiguration {
 
     @Bean
-    public CatalogClient catalogClient(DownstreamProperties properties) {
-        return new RestCatalogClient(restClient(properties.catalogBaseUrl()));
+    public CatalogClient catalogClient(DownstreamProperties properties, ObservationRegistry observations) {
+        return new RestCatalogClient(restClient(properties.catalogBaseUrl(), observations));
     }
 
     @Bean
-    public InventoryClient inventoryClient(DownstreamProperties properties) {
-        return new RestInventoryClient(restClient(properties.inventoryBaseUrl()));
+    public InventoryClient inventoryClient(DownstreamProperties properties, ObservationRegistry observations) {
+        return new RestInventoryClient(restClient(properties.inventoryBaseUrl(), observations));
     }
 
     @Bean
-    public MembershipClient membershipClient(DownstreamProperties properties) {
-        return new RestMembershipClient(restClient(properties.userBaseUrl()));
+    public MembershipClient membershipClient(DownstreamProperties properties, ObservationRegistry observations) {
+        return new RestMembershipClient(restClient(properties.userBaseUrl(), observations));
     }
 
     @Bean
@@ -62,6 +64,7 @@ public class OrderUseCaseConfiguration {
     @Bean
     public CheckoutUseCase checkoutUseCase(
             CheckoutRepository checkouts,
+            BlockedSellers blockedSellers,
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
@@ -74,8 +77,8 @@ public class OrderUseCaseConfiguration {
             @Value("${app.checkout.stock-window}") Duration stockWindow
     ) {
         return new CheckoutUseCase(
-                checkouts, carts, catalog, coupons, memberships, processedEvents, outbox, transactions, clock,
-                paymentWindow, stockWindow);
+                checkouts, blockedSellers, carts, catalog, coupons, memberships, processedEvents, outbox,
+                transactions, clock, paymentWindow, stockWindow);
     }
 
     @Bean
@@ -99,6 +102,7 @@ public class OrderUseCaseConfiguration {
     @Bean
     public OrderLifecycleUseCase orderLifecycleUseCase(
             OrderRepository orders,
+            BlockedSellers blockedSellers,
             CouponRepository coupons,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -106,14 +110,16 @@ public class OrderUseCaseConfiguration {
             Clock clock,
             OrderDeadlines deadlines
     ) {
-        return new OrderLifecycleUseCase(orders, coupons, processedEvents, outbox, transactions, clock, deadlines);
+        return new OrderLifecycleUseCase(
+                orders, blockedSellers, coupons, processedEvents, outbox, transactions, clock, deadlines);
     }
 
-    private static RestClient restClient(String baseUrl) {
+    private static RestClient restClient(String baseUrl, ObservationRegistry observations) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build());
         requestFactory.setReadTimeout(Duration.ofSeconds(2));
         return RestClient.builder()
+                .observationRegistry(observations)
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
                 .requestInterceptor(new RequestContextInterceptor())

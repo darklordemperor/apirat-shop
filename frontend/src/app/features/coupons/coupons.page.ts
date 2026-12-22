@@ -28,6 +28,13 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
   return discountKind === 'PERCENT' && discountValue > 100 ? { percent: true } : null;
 }
 
+function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
+  const { startsAt, expiresAt } = form.value;
+  return startsAt && expiresAt && new Date(startsAt) >= new Date(expiresAt)
+    ? { period: true }
+    : null;
+}
+
 /** Coupons of the platform or of the seller's shop, depending on the `issuer` in the route data. */
 @Component({
   selector: 'app-coupons-page',
@@ -146,6 +153,30 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
             }
           </label>
           <label class="block font-medium">
+            ใช้ได้คนละกี่ครั้ง (ไม่บังคับ)
+            <input
+              class="field-input mt-1"
+              type="number"
+              appOnly="digits"
+              min="1"
+              max="1000000"
+              placeholder="ไม่จำกัด"
+              formControlName="perCustomerLimit"
+            />
+            @if (invalid('perCustomerLimit')) {
+              <span class="field-error">จำนวนเต็ม 1–1,000,000 หรือเว้นว่าง</span>
+            }
+          </label>
+          <label class="block font-medium">
+            เริ่มใช้ (ไม่บังคับ)
+            <input class="field-input mt-1" type="datetime-local" formControlName="startsAt" />
+            @if (form.hasError('period')) {
+              <span class="field-error">ต้องเริ่มก่อนเวลาหมดอายุ</span>
+            } @else {
+              <span class="mt-1 block text-xs font-normal text-ink-muted">เว้นว่าง = ใช้ได้ทันที</span>
+            }
+          </label>
+          <label class="block font-medium">
             หมดอายุ
             <input class="field-input mt-1" type="datetime-local" formControlName="expiresAt" />
             @if (invalid('expiresAt')) {
@@ -175,6 +206,9 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
                 <p class="text-xs text-ink-muted">
                   ใช้แล้ว {{ row.usedCount }} / {{ row.usageLimit }} · หมดอายุ
                   {{ date(row.coupon.expiresAt) }}
+                  @if (notStarted(row)) {
+                    · <span class="font-semibold">เริ่มใช้ {{ date(row.coupon.startsAt!) }}</span>
+                  }
                   @if (!row.active) {
                     · <span class="font-semibold text-danger">ปิดใช้งาน</span>
                   }
@@ -233,14 +267,24 @@ export class CouponsPageComponent {
         Validators.max(1_000_000),
         Validators.pattern(/^\d+$/),
       ]),
+      perCustomerLimit: new FormControl<number | null>(null, [
+        Validators.min(1),
+        Validators.max(1_000_000),
+        Validators.pattern(/^\d+$/),
+      ]),
+      startsAt: new FormControl('', { nonNullable: true }),
       expiresAt: new FormControl('', { nonNullable: true, validators: inFuture }),
     },
-    { validators: percentUpTo100 },
+    { validators: [percentUpTo100, startsBeforeItExpires] },
   );
 
   invalid(name: keyof typeof this.form.controls): boolean {
     const control = this.form.controls[name];
     return control.touched && control.invalid;
+  }
+
+  notStarted({ coupon }: ManagedCoupon): boolean {
+    return coupon.startsAt !== null && new Date(coupon.startsAt) > new Date();
   }
 
   date(value: string): string {
@@ -253,13 +297,14 @@ export class CouponsPageComponent {
       this.error.set('กรุณากรอกข้อมูลคูปองให้ครบและถูกต้อง');
       return;
     }
-    const { scope, minTier, discountValue, minSpend, usageLimit, expiresAt, ...rest } =
+    const { scope, minTier, discountValue, minSpend, usageLimit, startsAt, expiresAt, ...rest } =
       this.form.getRawValue();
     const terms = {
       ...rest,
       discountValue: discountValue!,
       minSpend: minSpend!,
       usageLimit: usageLimit!,
+      startsAt: startsAt ? new Date(startsAt).toISOString() : null,
       expiresAt: new Date(expiresAt).toISOString(),
     };
     await this.run(async () => {

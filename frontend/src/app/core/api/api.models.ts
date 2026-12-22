@@ -138,6 +138,28 @@ export interface UserProfile {
   readonly blocked: boolean;
 }
 
+export type AdminActionKind =
+  | 'USER_BLOCKED'
+  | 'USER_UNBLOCKED'
+  | 'SELLER_APPROVED'
+  | 'SELLER_REJECTED'
+  | 'PRODUCT_BLOCKED'
+  | 'PRODUCT_UNBLOCKED'
+  | 'PRODUCT_DELETED'
+  | 'MALL_APPROVED'
+  | 'MALL_REJECTED'
+  | 'MALL_REVOKED';
+
+/** Something an admin did, with the names as they were at that time. */
+export interface AdminAction {
+  readonly id: string;
+  readonly adminName: string;
+  readonly action: AdminActionKind;
+  readonly targetName: string;
+  readonly reason: string | null;
+  readonly at: string;
+}
+
 /** An event that a service could not process. */
 export interface DeadLetter {
   readonly id: string;
@@ -240,8 +262,10 @@ export type CouponIssuer = 'PLATFORM' | 'SHOP';
 export type CouponRejection =
   | 'NOT_FOUND'
   | 'INACTIVE'
+  | 'NOT_STARTED'
   | 'EXPIRED'
   | 'USED_UP'
+  | 'CUSTOMER_LIMIT'
   | 'OTHER_SHOP'
   | 'MALL_ONLY'
   | 'TIER_REQUIRED'
@@ -258,7 +282,11 @@ export interface CouponTerms {
   readonly discountValue: number;
   readonly minSpend: number;
   readonly maxDiscount: number | null;
+  /** Null when it can be used from the moment it was created. */
+  readonly startsAt: string | null;
   readonly expiresAt: string;
+  /** Null when only the total number of uses counts. */
+  readonly perCustomerLimit: number | null;
 }
 
 export interface Coupon extends CouponTerms {
@@ -316,7 +344,8 @@ export type CancelReason =
   | 'PAYMENT_FAILED'
   | 'PAYMENT_EXPIRED'
   | 'CUSTOMER_CANCELLED'
-  | 'NOT_SHIPPED';
+  | 'NOT_SHIPPED'
+  | 'SELLER_BLOCKED';
 
 export interface OrderItem {
   readonly variantId: string;

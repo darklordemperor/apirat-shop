@@ -60,6 +60,12 @@ public class SellerCatalogController {
         return ShopResponse.from(sellerCatalog.updateShippingFee(jwt.getSubject(), request.shippingFee()));
     }
 
+    @PutMapping("/shop/profile")
+    public ShopResponse updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ShopProfileRequest request) {
+        return ShopResponse.from(sellerCatalog.updateProfile(
+                jwt.getSubject(), request.name().strip(), request.description().strip()));
+    }
+
     @GetMapping("/products")
     public PageResponse<ManagedProductResponse> listProducts(
             @AuthenticationPrincipal Jwt jwt,
@@ -124,6 +130,12 @@ public class SellerCatalogController {
 
     public record UpdateShopRequest(
             @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal shippingFee
+    ) {
+    }
+
+    public record ShopProfileRequest(
+            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Size(max = 1000) String description
     ) {
     }
 

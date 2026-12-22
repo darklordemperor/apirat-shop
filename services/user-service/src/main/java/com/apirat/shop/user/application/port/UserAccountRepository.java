@@ -17,5 +17,17 @@ public interface UserAccountRepository {
 
     UserAccount updateBlocked(UUID id, boolean blocked, Instant updatedAt);
 
-    List<UserAccount> findAll(int limit, int offset);
+    /** Newest first. */
+    UserPage search(UserFilter filter, int page, int size);
+
+    /** Null fields match everyone. {@code text} is part of the username, the display name or the email. */
+    record UserFilter(String text, Boolean blocked) {
+
+        public UserFilter {
+            text = text == null || text.isBlank() ? null : text.strip();
+        }
+    }
+
+    record UserPage(List<UserAccount> items, int page, int size, long totalItems) {
+    }
 }

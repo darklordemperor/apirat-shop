@@ -3,8 +3,11 @@ package com.apirat.shop.order.application.usecase;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
+import com.apirat.shop.contracts.events.UserBlockedEvent;
+import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.OrderRepository;
+import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
@@ -22,6 +25,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * An order after payment: PAID -> SHIPPED -> COMPLETED, or CANCELLED with a refund before it ships.
@@ -29,9 +34,12 @@ import java.util.function.Function;
  */
 public class OrderLifecycleUseCase {
 
-    private static final int TIMEOUT_BATCH_SIZE = 100;
+    private static final Logger log = LoggerFactory.getLogger(OrderLifecycleUseCase.class);
+
+    private static final int BATCH_SIZE = 100;
 
     private final OrderRepository orders;
+    private final BlockedSellers blockedSellers;
     private final CouponRepository coupons;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
@@ -41,6 +49,7 @@ public class OrderLifecycleUseCase {
 
     public OrderLifecycleUseCase(
             OrderRepository orders,
+            BlockedSellers blockedSellers,
             CouponRepository coupons,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -49,6 +58,7 @@ public class OrderLifecycleUseCase {
             OrderDeadlines deadlines
     ) {
         this.orders = orders;
+        this.blockedSellers = blockedSellers;
         this.coupons = coupons;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
@@ -57,24 +67,24 @@ public class OrderLifecycleUseCase {
         this.deadlines = deadlines;
     }
 
-    public OrderPage listForCustomer(String customerKeycloakSub, int page, int size) {
-        return orders.findForCustomer(customerKeycloakSub, Math.max(0, page), Math.clamp(size, 1, 50));
+    public OrderPage listForCustomer(String customerKeycloakSub, OrderFilter filter, int page, int size) {
+        return orders.findForCustomer(customerKeycloakSub, filter, Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
-    public OrderPage listForSeller(String sellerKeycloakSub, OrderStatus status, int page, int size) {
-        return orders.findForSeller(sellerKeycloakSub, status, Math.max(0, page), Math.clamp(size, 1, 50));
+    public OrderPage listForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size) {
+        return orders.findForSeller(sellerKeycloakSub, filter, Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
     public Order ship(String sellerKeycloakSub, UUID orderId) {
         requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
         return change(orderId, OrderStatus.SHIPPED,
-                () -> orders.transition(orderId, OrderStatus.PAID, OrderStatus.SHIPPED, Instant.now(clock)));
+                () -> move(orderId, OrderStatus.PAID, OrderStatus.SHIPPED));
     }
 
     public Order confirmReceived(String customerKeycloakSub, UUID orderId) {
         requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
         return change(orderId, OrderStatus.COMPLETED,
-                () -> orders.transition(orderId, OrderStatus.SHIPPED, OrderStatus.COMPLETED, Instant.now(clock)));
+                () -> move(orderId, OrderStatus.SHIPPED, OrderStatus.COMPLETED));
     }
 
     public Order cancel(String customerKeycloakSub, UUID orderId, RefundOutcome simulatedRefundOutcome) {
@@ -88,9 +98,26 @@ public class OrderLifecycleUseCase {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, RefundStatusChangedEvent.TOPIC, now)) {
                 orders.updateRefundStatus(event.orderId(), RefundStatus.valueOf(event.status().name()), now);
+                log.info("Refund of order {} is {}", event.orderId(), event.status());
             }
             return null;
         });
+    }
+
+    /** {@link #cancelOfBlockedSellers} acts on it, so an order paid a moment later is found too. */
+    public void onUserBlocked(UUID eventId, UserBlockedEvent event) {
+        transactions.inTransaction(() -> {
+            if (processedEvents.markProcessed(eventId, UserBlockedEvent.TOPIC, Instant.now(clock))) {
+                blockedSellers.save(event.keycloakSub(), event.blocked(), event.updatedAt());
+            }
+            return null;
+        });
+    }
+
+    /** Cancels and refunds what a blocked seller has not shipped. Returns how many were changed. */
+    public int cancelOfBlockedSellers() {
+        return changeEach(blockedSellers.findPaidOrders(BATCH_SIZE),
+                id -> cancelPaid(id, CancelReason.SELLER_BLOCKED, RefundOutcome.SUCCESS));
     }
 
     /** Cancels and refunds paid orders the seller never shipped. Returns how many were changed. */
@@ -102,13 +129,24 @@ public class OrderLifecycleUseCase {
     /** Completes shipped orders the customer never confirmed. Returns how many were changed. */
     public int completeUnconfirmed() {
         return changeOverdue(OrderStatus.SHIPPED, Instant.now(clock).minus(deadlines.completeAfter()),
-                id -> orders.transition(id, OrderStatus.SHIPPED, OrderStatus.COMPLETED, Instant.now(clock)));
+                id -> move(id, OrderStatus.SHIPPED, OrderStatus.COMPLETED));
     }
 
     private int changeOverdue(OrderStatus status, Instant changedUntil, Function<UUID, Boolean> change) {
-        List<UUID> overdue = orders.findUnchangedSince(status, changedUntil, TIMEOUT_BATCH_SIZE);
-        // One transaction per order; false means someone acted on it in the meantime
-        return (int) overdue.stream().filter(id -> transactions.inTransaction(() -> change.apply(id))).count();
+        return changeEach(orders.findUnchangedSince(status, changedUntil, BATCH_SIZE), change);
+    }
+
+    /** One transaction per order; false means someone acted on it in the meantime. */
+    private int changeEach(List<UUID> orderIds, Function<UUID, Boolean> change) {
+        return (int) orderIds.stream().filter(id -> transactions.inTransaction(() -> change.apply(id))).count();
+    }
+
+    private boolean move(UUID orderId, OrderStatus from, OrderStatus to) {
+        boolean moved = orders.transition(orderId, from, to, Instant.now(clock));
+        if (moved) {
+            log.info("Order {} is {}", orderId, to);
+        }
+        return moved;
     }
 
     private boolean cancelPaid(UUID orderId, CancelReason reason, RefundOutcome simulatedRefundOutcome) {
@@ -116,6 +154,7 @@ public class OrderLifecycleUseCase {
         if (!orders.cancelPaid(orderId, reason, now)) {
             return false;
         }
+        log.info("Order {} is CANCELLED: {}", orderId, reason);
         Order order = orders.findById(orderId).orElseThrow();
         coupons.returnUses(order.checkoutId(), now);
         outbox.append(OrderCancelledEvent.TOPIC, "order", orderId.toString(), now, new OrderCancelledEvent(

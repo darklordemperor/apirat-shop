@@ -5,10 +5,11 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPriceRange } from '../../shared/format-price';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ReasonFormComponent } from './reason-form.component';
 
 @Component({
   selector: 'app-admin-products-page',
-  imports: [ShopButtonComponent],
+  imports: [ReasonFormComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="mb-3 flex gap-2" (submit)="$event.preventDefault(); search(text.value)">
@@ -44,7 +45,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               <app-shop-button
                 variant="secondary"
                 [disabled]="busy()"
-                (pressed)="toggleBlock(item)"
+                (pressed)="item.blocked ? unblock(item) : ask(item, 'block')"
               >
                 {{ item.blocked ? 'ยกเลิกระงับ' : 'ระงับ' }}
               </app-shop-button>
@@ -52,11 +53,24 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 type="button"
                 class="font-medium text-danger hover:underline disabled:opacity-50"
                 [disabled]="busy()"
-                (click)="remove(item)"
+                (click)="ask(item, 'delete')"
               >
                 ลบ
               </button>
             </div>
+            @if (asking()?.id === item.id) {
+              <app-reason-form
+                [warning]="
+                  asking()?.action === 'delete'
+                    ? 'ลบสินค้าแล้วกู้คืนไม่ได้'
+                    : 'ลูกค้าจะไม่เห็นสินค้านี้จนกว่าจะยกเลิกระงับ'
+                "
+                [confirmLabel]="asking()?.action === 'delete' ? 'ยืนยันลบ' : 'ยืนยันระงับ'"
+                [busy]="busy()"
+                (confirmed)="confirmed(item, $event)"
+                (cancelled)="asking.set(null)"
+              />
+            }
           </li>
         } @empty {
           <li class="panel text-center text-sm text-ink-muted">ไม่พบสินค้า</li>
@@ -95,6 +109,10 @@ export class AdminProductsPageComponent {
     url: '/api/v1/admin/products',
     params: { q: this.query(), page: this.page() },
   }));
+  /** The product whose block or removal waits for a reason. */
+  readonly asking = signal<{ readonly id: string; readonly action: 'block' | 'delete' } | null>(
+    null,
+  );
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
@@ -108,14 +126,22 @@ export class AdminProductsPageComponent {
     this.page.set(0);
   }
 
-  toggleBlock(item: ManagedProduct): Promise<void> {
-    return this.run(() => this.api.setProductBlocked(item.id, !item.blocked));
+  ask({ id }: ManagedProduct, action: 'block' | 'delete'): void {
+    this.asking.set({ id, action });
   }
 
-  async remove(item: ManagedProduct): Promise<void> {
-    if (confirm(`ลบสินค้า "${item.name}" ของร้าน ${item.shopName}?`)) {
-      await this.run(() => this.api.deleteProductAsAdmin(item.id));
-    }
+  confirmed(item: ManagedProduct, reason: string): Promise<void> {
+    const deleting = this.asking()?.action === 'delete';
+    return this.run(async () => {
+      await (deleting
+        ? this.api.deleteProductAsAdmin(item.id, reason)
+        : this.api.setProductBlocked(item.id, true, reason));
+      this.asking.set(null);
+    });
+  }
+
+  unblock(item: ManagedProduct): Promise<void> {
+    return this.run(() => this.api.setProductBlocked(item.id, false));
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {

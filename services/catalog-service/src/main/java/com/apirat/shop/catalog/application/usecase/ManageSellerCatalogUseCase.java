@@ -70,6 +70,18 @@ public class ManageSellerCatalogUseCase {
         return shops.updateShippingFee(requireActiveShop(sellerSub).id(), shippingFee, Instant.now(clock));
     }
 
+    /**
+     * A shop in Apirat Mall keeps the name it was approved with: the badge vouches for that name. Orders keep the
+     * name of the day they were placed.
+     */
+    public Shop updateProfile(String sellerSub, String name, String description) {
+        Shop shop = requireActiveShop(sellerSub);
+        if (shop.mall() && !shop.name().equals(name)) {
+            throw new BusinessConflictException("A shop in Apirat Mall cannot change its name");
+        }
+        return shops.updateProfile(shop.id(), name, description, Instant.now(clock));
+    }
+
     public ProductSearch.Page listProducts(String sellerSub, String text, int page, int size) {
         return shops.findByOwner(sellerSub)
                 .map(shop -> productSearch.search(criteria(shop.id(), text, page, size)))
@@ -162,6 +174,6 @@ public class ManageSellerCatalogUseCase {
     }
 
     private static ProductSearch.Criteria criteria(UUID shopId, String text, int page, int size) {
-        return new ProductSearch.Criteria(false, text, null, shopId, null, null, page, size);
+        return ProductSearch.Criteria.managed(text, shopId, null, page, size);
     }
 }

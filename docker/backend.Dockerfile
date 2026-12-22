@@ -14,6 +14,8 @@ FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 ARG SERVICE_MODULE
 ENV JAVA_TOOL_OPTIONS="-Xmx512m"
+# compose.yaml decides which ports of the container the host can reach
+ENV SERVER_ADDRESS=0.0.0.0
 COPY --from=build /workspace/${SERVICE_MODULE}/target/*.jar /app/app.jar
 RUN addgroup -S app && adduser -S app -G app
 USER app

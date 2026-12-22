@@ -72,20 +72,31 @@ export class ShopApi {
     );
   }
 
-  setUserBlocked(id: string, blocked: boolean): Promise<unknown> {
-    return this.send(() => this.http.patch(`/api/v1/admin/users/${id}/block`, { blocked }));
+  /** Blocking needs a reason, which other admins can read later. */
+  setUserBlocked(id: string, blocked: boolean, reason?: string): Promise<unknown> {
+    return this.send(() => this.http.patch(`/api/v1/admin/users/${id}/block`, { blocked, reason }));
   }
 
-  setProductBlocked(id: string, blocked: boolean): Promise<unknown> {
-    return this.send(() => this.http.patch(`/api/v1/admin/products/${id}/block`, { blocked }));
+  /** Blocking needs a reason, which other admins can read later. */
+  setProductBlocked(id: string, blocked: boolean, reason?: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.patch(`/api/v1/admin/products/${id}/block`, { blocked, reason }),
+    );
   }
 
-  deleteProductAsAdmin(id: string): Promise<unknown> {
-    return this.send(() => this.http.delete(`/api/v1/admin/products/${id}`));
+  deleteProductAsAdmin(id: string, reason: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/admin/products/${id}`, { body: { reason } }));
   }
 
   updateShippingFee(shippingFee: number): Promise<Shop> {
     return this.send(() => this.http.patch<Shop>('/api/v1/seller/shop', { shippingFee }));
+  }
+
+  /** Orders that exist already keep the old name. */
+  updateShopProfile(name: string, description: string): Promise<Shop> {
+    return this.send(() =>
+      this.http.put<Shop>('/api/v1/seller/shop/profile', { name, description }),
+    );
   }
 
   createProduct(product: ProductRequest): Promise<SellerProduct> {

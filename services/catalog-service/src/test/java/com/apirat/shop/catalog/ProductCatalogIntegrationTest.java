@@ -318,8 +318,18 @@ class ProductCatalogIntegrationTest {
         blockProduct(id, false);
         mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/v1/admin/products/{id}", id).with(asAdmin())).andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/v1/admin/products/{id}", id).with(asAdmin())).andExpect(status().isNotFound());
+        deleteAsAdmin(id, " ").andExpect(status().isBadRequest());
+        deleteAsAdmin(id, "Fake brand").andExpect(status().isNoContent());
+        deleteAsAdmin(id, "Fake brand").andExpect(status().isNotFound());
+        assertThat(jdbcClient.sql("""
+                        SELECT action || ':' || target_name || ':' || COALESCE(reason, 'null') FROM admin_actions
+                        WHERE target_id = CAST(:id AS UUID) ORDER BY created_at
+                        """)
+                .param("id", id).query(String.class).list())
+                .containsExactly("PRODUCT_BLOCKED:Moderated:Under review", "PRODUCT_UNBLOCKED:Moderated:null",
+                        "PRODUCT_DELETED:Moderated:Fake brand");
+        mockMvc.perform(get("/api/v1/admin/actions/catalog-service").param("size", "100").with(asAdmin()))
+                .andExpect(jsonPath("$.items[?(@.targetId=='%s')].action".formatted(id)).value(hasItem("PRODUCT_DELETED")));
         mockMvc.perform(get("/api/v1/seller/products/{id}", id).with(asSeller(seller)))
                 .andExpect(status().isNotFound());
         // Soft delete keeps the row and frees the SKUs
@@ -403,6 +413,80 @@ class ProductCatalogIntegrationTest {
                 .param("id", seller.userId()).query(Long.class).single()).isEqualTo(1);
     }
 
+    @Test
+    void customersFilterByPriceAndMall() throws Exception {
+        Seller seller = approvedSeller();
+        create(seller, keyboard("Priced 1990 and 2490", 1));
+
+        assertMatches(seller, 1, "minPrice", "1990", "maxPrice", "1990");
+        assertMatches(seller, 1, "minPrice", "2000");
+        assertMatches(seller, 1, "maxPrice", "2000.50");
+        assertMatches(seller, 0, "maxPrice", "1989.99");
+        assertMatches(seller, 0, "minPrice", "2490.01");
+        // No variant costs that much, although the range of the product contains it
+        assertMatches(seller, 0, "minPrice", "2000", "maxPrice", "2400");
+        for (String wrong : new String[] {"-1", "1.234", "1E+999999", "abc"}) {
+            mockMvc.perform(get("/api/v1/products").param("minPrice", wrong)).andExpect(status().isBadRequest());
+        }
+
+        assertMatches(seller, 0, "mall", "true");
+        jdbcClient.sql("UPDATE shops SET is_mall = TRUE WHERE id = :id").param("id", seller.shopId()).update();
+        assertMatches(seller, 1, "mall", "true");
+    }
+
+    private void assertMatches(Seller seller, int expected, String... filters) throws Exception {
+        var request = get("/api/v1/products").param("shopId", seller.shopId().toString());
+        for (int i = 0; i < filters.length; i += 2) {
+            request.param(filters[i], filters[i + 1]);
+        }
+        mockMvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(expected));
+    }
+
+    @Test
+    void sitemapListsOnlyWhatCustomersCanOpen() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode visible = create(seller, keyboard("Visible", 1));
+        JsonNode blocked = create(seller, keyboard("Blocked", 2));
+        blockProduct(blocked.path("id").asString(), true);
+
+        mockMvc.perform(get("/api/v1/products/sitemap"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[*].slug").value(hasItem(visible.path("slug").asString())))
+                .andExpect(jsonPath("$.products[*].slug").value(not(hasItem(blocked.path("slug").asString()))))
+                .andExpect(jsonPath("$.shops[*].id").value(hasItem(seller.shopId().toString())));
+
+        jdbcClient.sql("UPDATE shops SET seller_blocked = TRUE WHERE id = :id").param("id", seller.shopId()).update();
+        mockMvc.perform(get("/api/v1/products/sitemap"))
+                .andExpect(jsonPath("$.products[*].slug").value(not(hasItem(visible.path("slug").asString()))))
+                .andExpect(jsonPath("$.shops[*].id").value(not(hasItem(seller.shopId().toString()))));
+    }
+
+    @Test
+    void sellerRenamesTheShopUnlessItIsInTheMall() throws Exception {
+        Seller seller = approvedSeller();
+        renameShop(seller, " New name ", "New text")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New name"));
+        mockMvc.perform(get("/api/v1/shops/{id}", seller.shopId()))
+                .andExpect(jsonPath("$.name").value("New name"))
+                .andExpect(jsonPath("$.description").value("New text"));
+        renameShop(seller, " ", "Text").andExpect(status().isBadRequest());
+        renameShop(newSeller(), "Name", "Text").andExpect(status().isNotFound());
+
+        jdbcClient.sql("UPDATE shops SET is_mall = TRUE WHERE id = :id").param("id", seller.shopId()).update();
+        renameShop(seller, "Other brand", "Text").andExpect(status().isConflict());
+        renameShop(seller, "New name", "Text of the Mall shop").andExpect(status().isOk());
+
+        jdbcClient.sql("UPDATE shops SET seller_blocked = TRUE WHERE id = :id").param("id", seller.shopId()).update();
+        renameShop(seller, "New name", "Text").andExpect(status().isForbidden());
+    }
+
+    private ResultActions renameShop(Seller seller, String name, String description) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/shop/profile").with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"%s\",\"description\":\"%s\"}".formatted(name, description)));
+    }
+
     private ResultActions decide(String decision, String id) throws Exception {
         return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .post("/api/v1/admin/dead-letters/catalog-service/{id}/{decision}", id, decision).with(asAdmin()));
@@ -463,9 +547,15 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$.totalItems").value(expected));
     }
 
+    private ResultActions deleteAsAdmin(String id, String reason) throws Exception {
+        return mockMvc.perform(delete("/api/v1/admin/products/{id}", id).with(asAdmin())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"%s\"}".formatted(reason)));
+    }
+
     private void blockProduct(String id, boolean blocked) throws Exception {
         mockMvc.perform(patch("/api/v1/admin/products/{id}/block", id).with(asAdmin())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"blocked\":%s}".formatted(blocked)))
+                        .contentType(MediaType.APPLICATION_JSON).content(
+                                blocked ? "{\"blocked\":true,\"reason\":\"Under review\"}" : "{\"blocked\":false}"))
                 .andExpect(status().isNoContent());
     }
 

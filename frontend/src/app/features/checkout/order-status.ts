@@ -31,6 +31,7 @@ export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   PAYMENT_EXPIRED: 'เลยเวลาชำระเงิน',
   CUSTOMER_CANCELLED: 'ลูกค้ายกเลิก',
   NOT_SHIPPED: 'ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด',
+  SELLER_BLOCKED: 'ร้านถูกผู้ดูแลระบบระงับก่อนจัดส่ง',
 };
 
 export const REFUND_STATUS_LABELS: Readonly<Record<NonNullable<Order['refundStatus']>, string>> = {

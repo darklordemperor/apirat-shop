@@ -1,11 +1,17 @@
 package com.apirat.shop.user.presentation;
 
+import static com.apirat.shop.support.web.AdminActionController.adminOf;
+
 import com.apirat.shop.contracts.user.UserProfileDto;
+import com.apirat.shop.user.application.port.UserAccountRepository.UserFilter;
+import com.apirat.shop.user.application.port.UserAccountRepository.UserPage;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.SyncCurrentUserUseCase;
 import com.apirat.shop.user.domain.model.UserAccount;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -57,22 +63,42 @@ public class UserController {
 
     @GetMapping("/api/v1/admin/users")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<UserProfileDto> listUsers(
-            @RequestParam(defaultValue = "20") int limit,
-            @RequestParam(defaultValue = "0") int offset
+    public UserPageResponse listUsers(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Boolean blocked,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
     ) {
-        return syncCurrentUserUseCase.listUsers(limit, offset).stream()
-                .map(account -> toDto(account, Set.of()))
-                .toList();
+        UserPage found = syncCurrentUserUseCase.searchUsers(new UserFilter(q, blocked), page, size);
+        return new UserPageResponse(
+                found.items().stream().map(account -> toDto(account, Set.of())).toList(),
+                found.page(),
+                found.size(),
+                found.totalItems(),
+                Math.ceilDiv(found.totalItems(), found.size()));
     }
 
     @PatchMapping("/api/v1/admin/users/{id}/block")
     @PreAuthorize("hasRole('ADMIN')")
-    public UserProfileDto setUserBlocked(@PathVariable UUID id, @Valid @RequestBody BlockRequest request) {
-        return toDto(moderateUserUseCase.setBlocked(id, request.blocked()), Set.of());
+    public UserProfileDto setUserBlocked(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody BlockRequest request
+    ) {
+        return toDto(moderateUserUseCase.setBlocked(id, request.blocked(), adminOf(jwt), request.reason()), Set.of());
     }
 
-    public record BlockRequest(@NotNull Boolean blocked) {
+    public record UserPageResponse(
+            List<UserProfileDto> items, int page, int size, long totalItems, long totalPages) {
+    }
+
+    /** Unblocking needs no reason. */
+    public record BlockRequest(@NotNull Boolean blocked, @Size(max = 500) String reason) {
+
+        @AssertTrue(message = "is required to block a user")
+        boolean isReasonGiven() {
+            return !Boolean.TRUE.equals(blocked) || reason != null && !reason.isBlank();
+        }
     }
 
     private UserProfileDto toDto(UserAccount account, Set<String> roles) {

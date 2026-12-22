@@ -6,7 +6,9 @@ import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -18,10 +20,10 @@ public interface OrderRepository {
     Optional<Order> findById(UUID id);
 
     /** Newest first. */
-    OrderPage findForCustomer(String customerKeycloakSub, int page, int size);
+    OrderPage findForCustomer(String customerKeycloakSub, OrderFilter filter, int page, int size);
 
-    /** Only orders that were paid at some point. {@code status} may be null for all of them. */
-    OrderPage findForSeller(String sellerKeycloakSub, OrderStatus status, int page, int size);
+    /** Only orders that were paid at some point. */
+    OrderPage findForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size);
 
     /** Returns false when the order already left the expected state. */
     boolean transition(UUID id, OrderStatus from, OrderStatus to, Instant now);
@@ -34,6 +36,18 @@ public interface OrderRepository {
 
     /** Orders that have been in the given state since {@code changedUntil} or longer. */
     List<UUID> findUnchangedSince(OrderStatus status, Instant changedUntil, int limit);
+
+    /**
+     * No statuses means all of them. {@code number} is the beginning of the order id, as shown to customers and
+     * sellers; null when it does not matter.
+     */
+    record OrderFilter(Set<OrderStatus> statuses, String number) {
+
+        public OrderFilter {
+            statuses = Set.copyOf(statuses);
+            number = number == null || number.isBlank() ? null : number.strip().toLowerCase(Locale.ROOT);
+        }
+    }
 
     record OrderPage(List<Order> items, int page, int size, long totalItems) {
     }

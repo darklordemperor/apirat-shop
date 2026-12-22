@@ -6,7 +6,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -14,6 +16,12 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class JdbcUserAccountRepository implements UserAccountRepository {
+
+    private static final String MATCHES = """
+            WHERE (CAST(:text AS VARCHAR) IS NULL
+                   OR username ILIKE :text OR display_name ILIKE :text OR email ILIKE :text)
+              AND (CAST(:blocked AS BOOLEAN) IS NULL OR blocked = :blocked)
+            """;
 
     private final JdbcClient jdbcClient;
 
@@ -86,17 +94,25 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
     }
 
     @Override
-    public List<UserAccount> findAll(int limit, int offset) {
-        return jdbcClient.sql("""
+    public UserPage search(UserFilter filter, int page, int size) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("text", filter.text() == null ? null : "%" + escapeLike(filter.text()) + "%");
+        params.put("blocked", filter.blocked());
+        long total = jdbcClient.sql("SELECT count(*) FROM users " + MATCHES).params(params).query(Long.class).single();
+        List<UserAccount> users = jdbcClient.sql("""
                         SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
                         FROM users
-                        ORDER BY created_at DESC
-                        LIMIT :limit OFFSET :offset
-                        """)
-                .param("limit", limit)
-                .param("offset", offset)
+                        """ + MATCHES + "ORDER BY created_at DESC, id LIMIT :limit OFFSET :offset")
+                .params(params)
+                .param("limit", size)
+                .param("offset", (long) page * size)
                 .query(this::mapRow)
                 .list();
+        return new UserPage(users, page, size, total);
+    }
+
+    private static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private UserAccount mapRow(ResultSet rs, int rowNum) throws SQLException {

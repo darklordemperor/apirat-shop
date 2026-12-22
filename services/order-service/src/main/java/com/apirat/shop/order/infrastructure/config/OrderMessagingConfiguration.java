@@ -5,6 +5,7 @@ import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
+import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.support.messaging.DeadLetters;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.context.annotation.Bean;
@@ -28,7 +29,9 @@ public class OrderMessagingConfiguration {
                 topic(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderCancelledEvent.TOPIC),
                 topic(RefundStatusChangedEvent.TOPIC),
-                topic(RefundStatusChangedEvent.TOPIC + DeadLetters.SUFFIX));
+                topic(RefundStatusChangedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(UserBlockedEvent.TOPIC),
+                topic(UserBlockedEvent.TOPIC + DeadLetters.SUFFIX));
     }
 
     private static NewTopic topic(String name) {

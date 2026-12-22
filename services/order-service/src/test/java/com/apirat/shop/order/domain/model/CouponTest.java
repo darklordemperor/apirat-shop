@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,6 +39,9 @@ class CouponTest {
         List<ShopLines> twoShops = List.of(oneShop.getFirst(), shop(SHOP_B, "50", "10", true));
 
         assertThat(reason(new Terms().inactive().platform("C"), oneShop, null)).isEqualTo(CouponRejection.INACTIVE);
+        assertThat(reason(new Terms().starts(NOW.plusMillis(1)).platform("C"), oneShop, null))
+                .isEqualTo(CouponRejection.NOT_STARTED);
+        assertThat(reason(new Terms().starts(NOW).platform("C"), oneShop, null)).isNull();
         assertThat(reason(new Terms().expires(NOW).platform("C"), oneShop, null)).isEqualTo(CouponRejection.EXPIRED);
         assertThat(reason(new Terms().usedUp().platform("C"), oneShop, null)).isEqualTo(CouponRejection.USED_UP);
         assertThat(reason(new Terms().shop("C", SHOP_B), oneShop, null)).isEqualTo(CouponRejection.OTHER_SHOP);
@@ -140,6 +144,23 @@ class CouponTest {
     }
 
     @Test
+    void aCouponTheCustomerUsedUpIsNeitherAppliedNorAReplacement() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
+        Coupon used = platform("USED", CouponType.PRODUCT, DiscountKind.FIXED, "50");
+        Coupon fresh = platform("FRESH", CouponType.PRODUCT, DiscountKind.FIXED, "5");
+        Coupon shopCoupon = new Terms().minSpend("999").shop("SHOP", SHOP_A);
+        Map<String, Coupon> known = Map.of("USED", used, "SHOP", shopCoupon);
+
+        CouponSelection asked = CouponSelection.select(
+                List.of("USED"), known, List.of(), cart, MemberBenefits.NONE, Set.of(used.id()), NOW);
+        assertThat(asked.removed())
+                .containsExactly(new CouponSelection.Removed("USED", CouponRejection.CUSTOMER_LIMIT));
+        CouponSelection replaced = CouponSelection.select(
+                List.of("SHOP"), known, List.of(used, fresh), cart, MemberBenefits.NONE, Set.of(used.id()), NOW);
+        assertThat(codes(replaced)).containsExactly("FRESH");
+    }
+
+    @Test
     void memberCouponsStopAtTheMonthlyQuota() {
         List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
         Coupon product = new Terms().tier(MemberTier.BRONZE).platform("PROD");
@@ -148,22 +169,22 @@ class CouponTest {
         List<String> both = List.of("PROD", "SHIP");
 
         CouponSelection oneLeft = CouponSelection.select(
-                both, known, List.of(), cart, new MemberBenefits(MemberTier.GOLD, 1), NOW);
+                both, known, List.of(), cart, new MemberBenefits(MemberTier.GOLD, 1), Set.of(), NOW);
         assertThat(codes(oneLeft)).containsExactly("PROD");
         assertThat(oneLeft.removed())
                 .containsExactly(new CouponSelection.Removed("SHIP", CouponRejection.QUOTA_USED_UP));
         CouponSelection twoLeft = CouponSelection.select(
-                both, known, List.of(), cart, new MemberBenefits(MemberTier.GOLD, 2), NOW);
+                both, known, List.of(), cart, new MemberBenefits(MemberTier.GOLD, 2), Set.of(), NOW);
         assertThat(twoLeft.memberCoupons()).isEqualTo(2);
         CouponSelection bronze = CouponSelection.select(
-                both, known, List.of(), cart, new MemberBenefits(MemberTier.BRONZE, 2), NOW);
+                both, known, List.of(), cart, new MemberBenefits(MemberTier.BRONZE, 2), Set.of(), NOW);
         assertThat(bronze.removed())
                 .containsExactly(new CouponSelection.Removed("SHIP", CouponRejection.TIER_REQUIRED));
 
         // A replacement uses the quota too
         Coupon shopCoupon = new Terms().minSpend("999").shop("SHOP", SHOP_A);
         CouponSelection replaced = CouponSelection.select(List.of("SHOP"), Map.of("SHOP", shopCoupon),
-                List.of(product), cart, new MemberBenefits(MemberTier.GOLD, 0), NOW);
+                List.of(product), cart, new MemberBenefits(MemberTier.GOLD, 0), Set.of(), NOW);
         assertThat(replaced.applied()).isEmpty();
     }
 
@@ -171,7 +192,7 @@ class CouponTest {
             List<ShopLines> cart, List<Coupon> known, List<Coupon> usable, String... codes) {
         return CouponSelection.select(List.of(codes),
                 known.stream().collect(Collectors.toMap(Coupon::code, Function.identity())), usable, cart,
-                MemberBenefits.NONE, NOW);
+                MemberBenefits.NONE, Set.of(), NOW);
     }
 
     private static List<String> codes(CouponSelection selection) {
@@ -208,6 +229,7 @@ class CouponTest {
         private String minSpend = "0";
         private String max;
         private MemberTier tier;
+        private Instant starts;
         private Instant expires = NOW.plusSeconds(1);
         private int used;
         private boolean active = true;
@@ -235,6 +257,11 @@ class CouponTest {
 
         Terms tier(MemberTier minTier) {
             tier = minTier;
+            return this;
+        }
+
+        Terms starts(Instant instant) {
+            starts = instant;
             return this;
         }
 
@@ -268,7 +295,7 @@ class CouponTest {
         private Coupon build(String code, CouponIssuer issuer, CouponScope scope, UUID shopId) {
             return new Coupon(UUID.randomUUID(), code, issuer, scope, shopId, shopId == null ? null : "seller", type,
                     kind, new BigDecimal(value), new BigDecimal(minSpend), max == null ? null : new BigDecimal(max),
-                    tier, expires, 10, used, active, NOW);
+                    tier, starts, expires, 10, null, used, active, NOW);
         }
     }
 }

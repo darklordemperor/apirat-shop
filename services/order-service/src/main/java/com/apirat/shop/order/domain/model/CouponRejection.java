@@ -6,8 +6,11 @@ package com.apirat.shop.order.domain.model;
 public enum CouponRejection {
     NOT_FOUND,
     INACTIVE,
+    NOT_STARTED,
     EXPIRED,
     USED_UP,
+    /** This customer used the coupon as often as one customer may. */
+    CUSTOMER_LIMIT,
     /** A shop coupon needs a checkout with items of that shop only. */
     OTHER_SHOP,
     /** Nothing in the cart is sold by an Apirat Mall shop. */

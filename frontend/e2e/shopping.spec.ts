@@ -87,16 +87,26 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     });
   });
 
+  let number = '';
   const orderOf = (page: Page) => page.getByTestId('order').filter({ hasText: name });
   await test.step('seller ships it', async () => {
     await seller.goto('/seller/orders');
     await expect(orderOf(seller)).toContainText(`Address of ${name}`);
+    number = (await orderOf(seller).innerText()).match(/เลขที่\s+([0-9A-F]{8})/)![1];
     await orderOf(seller).getByRole('button', { name: 'ยืนยันว่าจัดส่งแล้ว' }).click();
     await expect(orderOf(seller)).toHaveCount(0);
   });
 
-  await test.step('customer receives it', async () => {
+  await test.step('customer finds it by its number and receives it', async () => {
     await customer.goto('/orders');
+    await customer
+      .getByRole('navigation', { name: 'สถานะคำสั่งซื้อ' })
+      .getByRole('button', { name: 'ยกเลิก' })
+      .click();
+    await expect(orderOf(customer)).toHaveCount(0);
+    await customer.getByRole('searchbox', { name: 'เลขที่คำสั่งซื้อ' }).fill(`#${number}`);
+    await customer.getByRole('button', { name: 'ค้นหา' }).click();
+    await expect(customer.getByTestId('order')).toHaveCount(1);
     await expect(orderOf(customer).getByRole('img', { name })).toBeVisible();
     await orderOf(customer).getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
     await expect(orderOf(customer)).toContainText('สำเร็จ');
@@ -114,10 +124,23 @@ test('admin sees the failed events of every service', async ({ browser }) => {
   await expect(admin.getByRole('alert')).toHaveCount(0);
 });
 
+test('admin finds a user and reads what admins did', async ({ browser }) => {
+  const admin = await signIn(browser, 'admin1');
+  await admin.goto('/admin/users');
+  await admin.getByRole('searchbox').fill('CUSTOMER1@');
+  await admin.getByRole('button', { name: 'ค้นหา' }).click();
+  await expect(admin.getByText('พบ 1 บัญชี')).toBeVisible();
+  await admin.goto('/admin/actions');
+  await expect(admin.getByLabel('ประเภทของประวัติ')).toBeVisible();
+  await expect(admin.getByText('กำลังโหลด')).toHaveCount(0);
+  await expect(admin.getByRole('alert')).toHaveCount(0);
+});
+
 test('visitors cannot open the pages of members', async ({ page, request }) => {
   for (const path of [
     '/api/v1/orders',
     '/api/v1/admin/users',
+    '/api/v1/admin/actions/user-service',
     '/api/v1/admin/dead-letters/order-service',
   ]) {
     expect((await request.get(path)).status()).toBe(401);

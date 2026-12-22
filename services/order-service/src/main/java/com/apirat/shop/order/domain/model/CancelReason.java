@@ -8,5 +8,7 @@ public enum CancelReason {
     PAYMENT_EXPIRED,
     CUSTOMER_CANCELLED,
     /** The seller did not ship a paid order in time. */
-    NOT_SHIPPED
+    NOT_SHIPPED,
+    /** An admin blocked the seller before the order was shipped. */
+    SELLER_BLOCKED
 }

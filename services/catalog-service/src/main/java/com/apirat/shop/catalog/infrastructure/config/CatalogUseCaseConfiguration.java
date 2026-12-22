@@ -6,11 +6,13 @@ import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.application.port.SitemapReader;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
+import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -27,9 +29,10 @@ public class CatalogUseCaseConfiguration {
             ProductRepository products,
             ProductPictures pictures,
             ShopRepository shops,
-            CategoryRepository categories
+            CategoryRepository categories,
+            SitemapReader sitemap
     ) {
-        return new BrowseCatalogUseCase(productSearch, products, pictures, shops, categories);
+        return new BrowseCatalogUseCase(productSearch, products, pictures, shops, categories, sitemap);
     }
 
     @Bean
@@ -51,19 +54,22 @@ public class CatalogUseCaseConfiguration {
     public ModerateProductUseCase moderateProductUseCase(
             ProductRepository products,
             ProductSearch productSearch,
+            AdminActionLog actions,
+            TransactionRunner transactions,
             Clock clock
     ) {
-        return new ModerateProductUseCase(products, productSearch, clock);
+        return new ModerateProductUseCase(products, productSearch, actions, transactions, clock);
     }
 
     @Bean
     public ManageMallUseCase manageMallUseCase(
             MallApplicationRepository applications,
             ShopRepository shops,
+            AdminActionLog actions,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ManageMallUseCase(applications, shops, transactions, clock);
+        return new ManageMallUseCase(applications, shops, actions, transactions, clock);
     }
 
     @Bean

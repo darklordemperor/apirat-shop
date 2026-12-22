@@ -15,7 +15,9 @@ describe('ProductEditorPageComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
     page.name.set('Mug');
-    page.updateRow(page.rows()[0], { sku: 'MUG', price: '100' });
+    const row = page.rows()[0];
+    page.updateRow(row, { sku: 'MUG' });
+    page.updateRow(row, { price: '100' });
     const picture = new Blob(['jpeg'], { type: 'image/jpeg' });
     page.newPicture.set({ file: picture, url: 'blob:preview' });
 
@@ -28,7 +30,8 @@ describe('ProductEditorPageComponent', () => {
     };
 
     const first = page.save();
-    await answer('/api/v1/seller/products', 'POST', { id: 'p1', version: 0 });
+    const creation = await answer('/api/v1/seller/products', 'POST', { id: 'p1', version: 0 });
+    expect(creation.body.variants).toEqual([{ sku: 'MUG', price: 100, optionValues: [] }]);
     const upload = await answer('/api/v1/seller/products/p1/picture', 'PUT', {}, 503);
     expect(upload.body).toBe(picture);
     expect(upload.headers.get('Content-Type')).toBe('image/jpeg');

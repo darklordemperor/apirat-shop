@@ -1,6 +1,9 @@
 package com.apirat.shop.user.application.usecase;
 
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
+import com.apirat.shop.support.port.AdminActionLog;
+import com.apirat.shop.support.port.AdminActionLog.Admin;
+import com.apirat.shop.support.port.AdminActionLog.Target;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.user.application.port.IdentityProvider;
@@ -26,6 +29,7 @@ public class SellerApplicationUseCase {
     private final SellerApplicationRepository applications;
     private final UserAccountRepository users;
     private final IdentityProvider identityProvider;
+    private final AdminActionLog actions;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -34,6 +38,7 @@ public class SellerApplicationUseCase {
             SellerApplicationRepository applications,
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
@@ -41,6 +46,7 @@ public class SellerApplicationUseCase {
         this.applications = applications;
         this.users = users;
         this.identityProvider = identityProvider;
+        this.actions = actions;
         this.outbox = outbox;
         this.transactions = transactions;
         this.clock = clock;
@@ -67,11 +73,11 @@ public class SellerApplicationUseCase {
         return applications.findAll(statusOrNull, Math.clamp(limit, 1, 100), Math.max(0, offset));
     }
 
-    public SellerApplication approve(UUID applicationId, String reviewerSub) {
+    public SellerApplication approve(UUID applicationId, Admin reviewer) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             SellerApplication approved =
-                    review(applicationId, SellerApplicationStatus.APPROVED, null, reviewerSub, now);
+                    review(applicationId, SellerApplicationStatus.APPROVED, null, reviewer, now);
             UserAccount applicant = users.findByIdForUpdate(approved.userId())
                     .orElseThrow(() -> new ResourceNotFoundException("Applicant account not found"));
             if (applicant.blocked()) {
@@ -99,22 +105,24 @@ public class SellerApplicationUseCase {
         });
     }
 
-    public SellerApplication reject(UUID applicationId, String reviewerSub, String reason) {
+    public SellerApplication reject(UUID applicationId, Admin reviewer, String reason) {
         return transactions.inTransaction(() -> review(
-                applicationId, SellerApplicationStatus.REJECTED, reason, reviewerSub, Instant.now(clock)));
+                applicationId, SellerApplicationStatus.REJECTED, reason, reviewer, Instant.now(clock)));
     }
 
     private SellerApplication review(
             UUID applicationId,
             SellerApplicationStatus decision,
             String reason,
-            String reviewerSub,
+            Admin reviewer,
             Instant now
     ) {
-        return applications.review(applicationId, decision, reason, reviewerSub, now)
+        SellerApplication reviewed = applications.review(applicationId, decision, reason, reviewer.keycloakSub(), now)
                 .orElseThrow(() -> applications.findById(applicationId)
                         .<RuntimeException>map(existing -> new BusinessConflictException(
                                 "Application was already reviewed: " + existing.status()))
                         .orElseGet(() -> new ResourceNotFoundException("Seller application not found")));
+        actions.append(reviewer, "SELLER_" + decision, new Target(applicationId, reviewed.shopName()), reason, now);
+        return reviewed;
     }
 }

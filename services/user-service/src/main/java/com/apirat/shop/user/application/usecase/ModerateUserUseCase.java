@@ -1,6 +1,9 @@
 package com.apirat.shop.user.application.usecase;
 
 import com.apirat.shop.contracts.events.UserBlockedEvent;
+import com.apirat.shop.support.port.AdminActionLog;
+import com.apirat.shop.support.port.AdminActionLog.Admin;
+import com.apirat.shop.support.port.AdminActionLog.Target;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.user.application.port.IdentityProvider;
@@ -19,6 +22,7 @@ public class ModerateUserUseCase {
 
     private final UserAccountRepository users;
     private final IdentityProvider identityProvider;
+    private final AdminActionLog actions;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -26,18 +30,20 @@ public class ModerateUserUseCase {
     public ModerateUserUseCase(
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
         this.users = users;
         this.identityProvider = identityProvider;
+        this.actions = actions;
         this.outbox = outbox;
         this.transactions = transactions;
         this.clock = clock;
     }
 
-    public UserAccount setBlocked(UUID userId, boolean blocked) {
+    public UserAccount setBlocked(UUID userId, boolean blocked, Admin admin, String reason) {
         return transactions.inTransaction(() -> {
             UserAccount user = users.findByIdForUpdate(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -49,6 +55,8 @@ public class ModerateUserUseCase {
             if (user.blocked() != blocked) {
                 Instant now = Instant.now(clock);
                 result = users.updateBlocked(userId, blocked, now);
+                actions.append(admin, blocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
+                        new Target(userId, user.username()), reason, now);
                 outbox.append(
                         UserBlockedEvent.TOPIC,
                         "user",

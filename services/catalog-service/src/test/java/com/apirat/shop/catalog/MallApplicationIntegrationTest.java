@@ -75,6 +75,8 @@ class MallApplicationIntegrationTest {
         mine().andExpect(jsonPath("$.status").value("REVOKED"))
                 .andExpect(jsonPath("$.decisionReason").value("Not an official brand"));
         apply();
+        assertThat(jdbcClient.sql("SELECT action FROM admin_actions WHERE target_id = :id ORDER BY created_at")
+                .param("id", shopId).query(String.class).list()).containsExactly("MALL_APPROVED", "MALL_REVOKED");
     }
 
     @Test

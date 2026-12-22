@@ -2,6 +2,7 @@ package com.apirat.shop.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
@@ -14,9 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
+import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
@@ -27,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -382,6 +386,78 @@ class CheckoutIntegrationTest {
                 .param("id", unshipped.toString()).query(Long.class).single()).isEqualTo(1);
         mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.items[?(@.id == '" + unshipped + "')].cancelReason").value("NOT_SHIPPED"));
+    }
+
+    @Test
+    void blockingASellerCancelsWhatIsNotShippedYet() throws Exception {
+        UUID blockedShop = UUID.randomUUID();
+        VariantSnapshot blocked = variant(blockedShop, "100.00", "0.00");
+        VariantSnapshot other = variant(UUID.randomUUID(), "50.00", "0.00");
+        String seller = "seller-" + blockedShop;
+        UUID shipped = paidOrder(blocked, "key-00004");
+        sellerShips(shipped, seller).andExpect(status().isOk());
+        UUID paid = paidOrder(blocked, "key-00002");
+        UUID paidElsewhere = paidOrder(other, "key-00003");
+        UUID unpaid = awaitingPayment(blocked);
+
+        Instant now = Instant.now();
+        send(UserBlockedEvent.TOPIC, UUID.randomUUID(), new UserBlockedEvent(UUID.randomUUID(), seller, true, now));
+        await().atMost(TIMEOUT).until(() -> orderStatus(paid).equals("CANCELLED"));
+        awaitStatus(unpaid, "CANCELLED");
+        assertThat(jdbcClient.sql("SELECT DISTINCT cancel_reason FROM orders WHERE id = :paid OR checkout_id = :unpaid")
+                .param("paid", paid).param("unpaid", unpaid).query(String.class).list())
+                .containsExactly("SELLER_BLOCKED");
+        assertThat(cartVariantIds()).contains(blocked.variantId());
+        assertThat(orderStatus(shipped)).isEqualTo("SHIPPED");
+        assertThat(orderStatus(paidElsewhere)).isEqualTo("PAID");
+        expectRefundRequested(paid);
+
+        // Unblocking stops it; an older block that arrives late changes nothing
+        send(UserBlockedEvent.TOPIC, UUID.randomUUID(),
+                new UserBlockedEvent(UUID.randomUUID(), seller, false, now.plusSeconds(1)));
+        await().atMost(TIMEOUT).until(() -> !isBlocked(seller));
+        orderLifecycle.onUserBlocked(UUID.randomUUID(), new UserBlockedEvent(UUID.randomUUID(), seller, true, now));
+        assertThat(isBlocked(seller)).isFalse();
+    }
+
+    private boolean isBlocked(String seller) {
+        return jdbcClient.sql("SELECT blocked FROM user_block_states WHERE keycloak_sub = :sub")
+                .param("sub", seller).query(Boolean.class).single();
+    }
+
+    private void expectRefundRequested(UUID order) {
+        assertThat(jdbcClient.sql("""
+                        SELECT count(*) FROM outbox_events
+                        WHERE event_type = :type AND aggregate_id = :id
+                        """).param("type", OrderCancelledEvent.TOPIC).param("id", order.toString()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void ordersAreFoundByNumberAndState() throws Exception {
+        UUID shopId = UUID.randomUUID();
+        VariantSnapshot shirt = variant(shopId, "100.00", "0.00");
+        UUID paid = paidOrder(shirt, "key-00001");
+        UUID shipped = paidOrder(shirt, "key-00002");
+        sellerShips(shipped, "seller-" + shopId).andExpect(status().isOk());
+        String number = paid.toString().substring(0, 8).toUpperCase();
+
+        for (var list : List.of(
+                Map.entry("/api/v1/orders", "$.items[*].id"),
+                Map.entry("/api/v1/seller/orders", "$.items[*].order.id"))) {
+            RequestPostProcessor user = list.getKey().contains("seller")
+                    ? asSeller("seller-" + shopId) : asCustomer(customer);
+            mockMvc.perform(get(list.getKey()).param("number", " " + number + " ").with(user))
+                    .andExpect(jsonPath(list.getValue()).value(contains(paid.toString())));
+            mockMvc.perform(get(list.getKey()).param("status", "SHIPPED", "COMPLETED").with(user))
+                    .andExpect(jsonPath(list.getValue()).value(contains(shipped.toString())));
+            mockMvc.perform(get(list.getKey()).param("status", "SHIPPED").param("number", number).with(user))
+                    .andExpect(jsonPath("$.totalItems").value(0));
+            mockMvc.perform(get(list.getKey()).param("number", "%").with(user))
+                    .andExpect(jsonPath("$.totalItems").value(0));
+            mockMvc.perform(get(list.getKey()).with(user)).andExpect(jsonPath("$.totalItems").value(2));
+        }
+        mockMvc.perform(get("/api/v1/orders").param("number", number).with(asCustomer("someone-else")))
+                .andExpect(jsonPath("$.totalItems").value(0));
     }
 
     @Test

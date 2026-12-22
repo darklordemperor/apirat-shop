@@ -25,6 +25,7 @@ const CANCEL_REASONS = {
   PAYMENT_EXPIRED: 'เลยเวลาชำระเงิน ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว',
   CUSTOMER_CANCELLED: 'คุณยกเลิกคำสั่งซื้อนี้ สินค้ากลับไปอยู่ในตะกร้าแล้ว',
   NOT_SHIPPED: '',
+  SELLER_BLOCKED: 'ร้านค้าร้านหนึ่งถูกระงับ จึงยังไม่มีการเก็บเงิน สินค้ากลับไปอยู่ในตะกร้าแล้ว',
 } satisfies Record<CancelReason, string>;
 
 @Component({

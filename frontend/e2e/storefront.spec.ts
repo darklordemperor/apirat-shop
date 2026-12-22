@@ -10,6 +10,28 @@ test('renders the catalog listing on the server', async ({ page, request }) => {
   await expect(page.getByTestId('product-grid')).toBeVisible();
 });
 
+test('sends pages that search engines understand and other sites cannot misuse', async ({
+  request,
+}) => {
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /cart');
+
+  const path = new URL(sitemap.match(/<loc>([^<]*\/products\/[^<]*)<\/loc>/)![1]).pathname;
+  const product = await request.get(path);
+  expect(await product.text()).toContain('property="og:title"');
+  expect(product.headers()['x-frame-options']).toBe('DENY');
+});
+
+test('keeps the price filter in the address', async ({ page }) => {
+  await page.goto('/?minPrice=100&maxPrice=300&mall=true');
+  const grid = page.getByTestId('product-grid');
+  await expect(grid.getByRole('link').first()).toBeVisible();
+  const mall = await grid.getByRole('link').count();
+  await page.goto('/?minPrice=100&maxPrice=300');
+  await expect(grid.getByRole('link').first()).toBeVisible();
+  expect(await grid.getByRole('link').count()).toBeGreaterThanOrEqual(mall);
+});
+
 test('answers 404 for an unknown product', async ({ page }) => {
   const response = await page.goto('/products/no-such-product');
   expect(response?.status()).toBe(404);

@@ -1,5 +1,7 @@
 package com.apirat.shop.user.presentation;
 
+import static com.apirat.shop.support.web.AdminActionController.adminOf;
+
 import com.apirat.shop.contracts.validation.ThaiPhoneNumber;
 import com.apirat.shop.user.application.port.SellerApplicationRepository.ApplicationWithApplicant;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
@@ -81,7 +83,7 @@ public class SellerApplicationController {
     @PostMapping("/api/v1/admin/seller-applications/{id}/approve")
     @PreAuthorize("hasRole('ADMIN')")
     public SellerApplicationResponse approve(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return SellerApplicationResponse.from(sellerApplications.approve(id, jwt.getSubject()));
+        return SellerApplicationResponse.from(sellerApplications.approve(id, adminOf(jwt)));
     }
 
     @PostMapping("/api/v1/admin/seller-applications/{id}/reject")
@@ -92,7 +94,7 @@ public class SellerApplicationController {
             @Valid @RequestBody RejectSellerApplicationRequest request
     ) {
         return SellerApplicationResponse.from(
-                sellerApplications.reject(id, jwt.getSubject(), request.reason().strip()));
+                sellerApplications.reject(id, adminOf(jwt), request.reason().strip()));
     }
 
     public record SubmitSellerApplicationRequest(

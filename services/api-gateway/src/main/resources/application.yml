@@ -1,5 +1,6 @@
 server:
   port: 8080
+  address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
 
 app:
@@ -40,11 +41,11 @@ spring:
             - id: user-service
               uri: ${USER_SERVICE_URI:http://localhost:8081}
               predicates:
-                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**
+                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URI:http://localhost:8083}
               predicates:

@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.presentation;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.SitemapReader.Sitemap;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.domain.model.PictureFile;
@@ -9,6 +10,9 @@ import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ProductCardResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ProductDetailResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ShopResponse;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.PositiveOrZero;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -48,13 +52,23 @@ public class PublicCatalogController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) UUID shopId,
+            @RequestParam(required = false) @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal minPrice,
+            @RequestParam(required = false) @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal maxPrice,
+            @RequestParam(defaultValue = "false") boolean mall,
             @RequestParam(defaultValue = "NEWEST") ProductSearch.Sort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         ProductSearch.Page result = catalog.search(
-                new ProductSearch.Criteria(true, q, category, shopId, null, sort, page, size));
+                new ProductSearch.Criteria(true, q, category, shopId, null,
+                new ProductSearch.PriceRange(minPrice, maxPrice), mall, sort, page, size));
         return ok(PageResponse.from(result, ProductCardResponse::from));
+    }
+
+    /** The web server turns this into sitemap.xml. A product slug ends in an id, so none is called "sitemap". */
+    @GetMapping("/api/v1/products/sitemap")
+    public ResponseEntity<Sitemap> getSitemap() {
+        return ok(catalog.getSitemap());
     }
 
     @GetMapping("/api/v1/products/{idOrSlug}")

@@ -3,6 +3,7 @@ package com.apirat.shop.order.application.usecase;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
+import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
@@ -20,6 +21,7 @@ import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponSelection;
 import com.apirat.shop.order.domain.model.MemberBenefits;
 import com.apirat.shop.order.domain.model.Membership;
+import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.Quote;
@@ -47,6 +49,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Orchestrates the checkout saga:
@@ -56,9 +60,12 @@ import java.util.stream.Collectors;
  */
 public class CheckoutUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(CheckoutUseCase.class);
+
     private static final int EXPIRY_BATCH_SIZE = 100;
 
     private final CheckoutRepository checkouts;
+    private final BlockedSellers blockedSellers;
     private final CartRepository carts;
     private final CatalogClient catalog;
     private final CouponRepository coupons;
@@ -72,6 +79,7 @@ public class CheckoutUseCase {
 
     public CheckoutUseCase(
             CheckoutRepository checkouts,
+            BlockedSellers blockedSellers,
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
@@ -84,6 +92,7 @@ public class CheckoutUseCase {
             Duration stockWindow
     ) {
         this.checkouts = checkouts;
+        this.blockedSellers = blockedSellers;
         this.carts = carts;
         this.catalog = catalog;
         this.coupons = coupons;
@@ -229,6 +238,19 @@ public class CheckoutUseCase {
         return unanswered.size() + expired.size();
     }
 
+    /**
+     * Stops customers from paying for goods that a blocked seller will not send. The checkout is paid as a whole,
+     * so the goods of the other shops go back to the cart. Returns how many were changed.
+     */
+    public int cancelOfBlockedSellers() {
+        List<UUID> unpaid = blockedSellers.findUnpaidCheckouts(EXPIRY_BATCH_SIZE);
+        unpaid.forEach(id -> transactions.inTransaction(() -> {
+            cancelAndRestoreCart(id, OrderStatus.PENDING_PAYMENT, CancelReason.SELLER_BLOCKED, Instant.now(clock));
+            return null;
+        }));
+        return unpaid.size();
+    }
+
     private void cancelAndRestoreCart(UUID checkoutId, OrderStatus from, CancelReason reason, Instant now) {
         cancel(checkoutId, from, reason, now)
                 .ifPresent(checkout -> carts.restore(checkout.customerKeycloakSub(), checkout.lines(), now));
@@ -252,6 +274,9 @@ public class CheckoutUseCase {
     }
 
     private void publish(Checkout checkout, Instant now) {
+        // Later steps know only the order numbers, so this is where both can be found together
+        log.info("Checkout {} is {} with orders {}", checkout.id(), checkout.status(),
+                checkout.orders().stream().map(Order::id).toList());
         outbox.append(CheckoutStatusChangedEvent.TOPIC, "checkout", checkout.id().toString(), now,
                 new CheckoutStatusChangedEvent(
                         checkout.id(),
@@ -295,7 +320,8 @@ public class CheckoutUseCase {
         MemberBenefits benefits = membership == null ? MemberBenefits.NONE : MemberBenefits.of(
                 membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
         return new Choice(
-                CouponSelection.select(codes, known, replacements, shops, benefits, now), membership);
+                CouponSelection.select(codes, known, replacements, shops, benefits,
+                        coupons.findUsedUpBy(customerKeycloakSub), now), membership);
     }
 
     /** Asks user-service only when the answer matters, so other checkouts work without it. */

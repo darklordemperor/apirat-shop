@@ -1,25 +1,47 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { UserProfile } from '../../core/api/api.models';
+import { Page, UserProfile } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-
-const PAGE_SIZE = 20;
+import { ReasonFormComponent } from './reason-form.component';
 
 @Component({
   selector: 'app-admin-users-page',
-  imports: [ShopButtonComponent],
+  imports: [ReasonFormComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <form class="mb-3 flex flex-wrap gap-2" (submit)="$event.preventDefault(); search(text.value)">
+      <input
+        #text
+        type="search"
+        class="field-input min-w-0 flex-1"
+        maxlength="100"
+        aria-label="ค้นหาชื่อหรืออีเมล"
+        placeholder="ค้นหาชื่อหรืออีเมล"
+      />
+      <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+      <select
+        aria-label="สถานะผู้ใช้"
+        class="field-select sm:w-44"
+        (change)="filter($any($event.target).value)"
+      >
+        <option value="">ทุกสถานะ</option>
+        <option value="false">ใช้งานได้</option>
+        <option value="true">ถูกระงับ</option>
+      </select>
+    </form>
     @if (error()) {
       <p class="mb-3 text-sm text-danger" role="alert">{{ error() }}</p>
     }
     @if (users.error()) {
       <p class="panel text-sm text-danger" role="alert">{{ message(users.error()) }}</p>
     } @else if (users.hasValue()) {
+      <p class="mb-2 text-xs text-ink-muted" role="status">
+        พบ {{ users.value().totalItems.toLocaleString('th-TH') }} บัญชี
+      </p>
       <ul class="space-y-2">
-        @for (user of users.value(); track user.id) {
+        @for (user of users.value().items; track user.id) {
           <li class="panel flex flex-wrap items-center justify-between gap-3 text-sm">
             <div class="min-w-0">
               <p class="truncate font-semibold">{{ user.displayName }}</p>
@@ -31,27 +53,44 @@ const PAGE_SIZE = 20;
             <app-shop-button
               variant="secondary"
               [disabled]="busyId() !== ''"
-              (pressed)="toggleBlock(user)"
+              (pressed)="user.blocked ? setBlocked(user, false) : blockingId.set(user.id)"
             >
               {{ user.blocked ? 'ยกเลิกระงับ' : 'ระงับผู้ใช้' }}
             </app-shop-button>
+            @if (blockingId() === user.id) {
+              <app-reason-form
+                warning="ผู้ใช้จะเข้าสู่ระบบไม่ได้ ถ้าเป็นผู้ขาย สินค้าจะถูกซ่อน และคำสั่งซื้อที่ยังไม่จัดส่งจะถูกยกเลิกพร้อมคืนเงิน"
+                confirmLabel="ยืนยันระงับ"
+                [busy]="busyId() !== ''"
+                (confirmed)="setBlocked(user, true, $event)"
+                (cancelled)="blockingId.set('')"
+              />
+            }
           </li>
         } @empty {
-          <li class="panel text-center text-sm text-ink-muted">ไม่มีผู้ใช้</li>
+          <li class="panel text-center text-sm text-ink-muted">ไม่พบผู้ใช้</li>
         }
       </ul>
-      <div class="mt-3 flex justify-center gap-3">
-        @if (offset() > 0) {
-          <app-shop-button variant="secondary" (pressed)="offset.set(offset() - pageSize)">
+      <!-- Unblocking the last user of a page can leave this page empty -->
+      @if (users.value().totalPages > 1 || page() > 0) {
+        <div class="mt-3 flex items-center justify-center gap-3 text-sm">
+          <app-shop-button
+            variant="secondary"
+            [disabled]="page() === 0"
+            (pressed)="page.set(page() - 1)"
+          >
             ก่อนหน้า
           </app-shop-button>
-        }
-        @if (users.value().length === pageSize) {
-          <app-shop-button variant="secondary" (pressed)="offset.set(offset() + pageSize)">
+          <span>{{ page() + 1 }} / {{ users.value().totalPages }}</span>
+          <app-shop-button
+            variant="secondary"
+            [disabled]="page() + 1 >= users.value().totalPages"
+            (pressed)="page.set(page() + 1)"
+          >
             ถัดไป
           </app-shop-button>
-        }
-      </div>
+        </div>
+      }
     } @else {
       <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     }
@@ -60,25 +99,38 @@ const PAGE_SIZE = 20;
 export class AdminUsersPageComponent {
   private readonly api = inject(ShopApi);
 
-  readonly pageSize = PAGE_SIZE;
-  readonly offset = signal(0);
-  readonly users = httpResource<readonly UserProfile[]>(() => ({
-    url: '/api/v1/admin/users',
-    params: { limit: PAGE_SIZE, offset: this.offset() },
-  }));
+  readonly page = signal(0);
+  readonly query = signal('');
+  readonly blocked = signal<'' | 'true' | 'false'>('');
+  readonly users = httpResource<Page<UserProfile>>(() => {
+    const blocked = this.blocked();
+    return {
+      url: '/api/v1/admin/users',
+      params: { q: this.query(), page: this.page(), ...(blocked && { blocked }) },
+    };
+  });
+  /** The user whose block waits for a reason. */
+  readonly blockingId = signal('');
   readonly busyId = signal('');
   readonly error = signal('');
   readonly message = problemMessage;
 
-  async toggleBlock(user: UserProfile): Promise<void> {
-    const warning = `ระงับ ${user.username}? ผู้ใช้จะเข้าสู่ระบบไม่ได้ และสินค้าของร้านจะถูกซ่อน`;
-    if (!user.blocked && !confirm(warning)) {
-      return;
-    }
+  search(text: string): void {
+    this.query.set(text.trim());
+    this.page.set(0);
+  }
+
+  filter(blocked: '' | 'true' | 'false'): void {
+    this.blocked.set(blocked);
+    this.page.set(0);
+  }
+
+  async setBlocked(user: UserProfile, blocked: boolean, reason?: string): Promise<void> {
     this.busyId.set(user.id);
     this.error.set('');
     try {
-      await this.api.setUserBlocked(user.id, !user.blocked);
+      await this.api.setUserBlocked(user.id, blocked, reason);
+      this.blockingId.set('');
       this.users.reload();
     } catch (error) {
       this.error.set(problemMessage(error));

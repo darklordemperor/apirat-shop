@@ -1,5 +1,7 @@
 server:
   port: 8085
+  # Other machines have no business here: metrics need no login. Containers set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
 
 spring:

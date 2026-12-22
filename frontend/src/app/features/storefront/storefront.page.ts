@@ -1,15 +1,20 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Category, Page, ProductCard } from '../../core/api/api.models';
+import { PageMeta } from '../../core/page-meta';
+import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { knownPrice, priceRange } from './price-filter';
 import { ProductGridComponent } from './product-grid.component';
 import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
 
+const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as const;
+
 @Component({
   selector: 'app-storefront-page',
-  imports: [ProductGridComponent, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, ProductGridComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
@@ -24,7 +29,11 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
       <form
         role="search"
         class="flex flex-wrap gap-2"
-        (submit)="$event.preventDefault(); navigate({ q: search.value || null })"
+        (submit)="
+          $event.preventDefault();
+          navigate({ q: search.value || null, ...priceRange(minPrice.value, maxPrice.value) })
+        "
+        #filters
       >
         <input
           #search
@@ -48,6 +57,52 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
             </option>
           }
         </select>
+        <div class="flex w-full flex-wrap items-center gap-2 text-sm">
+          <span class="text-ink-muted">ราคา</span>
+          <input
+            #minPrice
+            type="number"
+            appOnly="decimal"
+            min="0"
+            step="0.01"
+            aria-label="ราคาต่ำสุด"
+            placeholder="ต่ำสุด"
+            class="field-input w-24"
+            [value]="query().get('minPrice') ?? ''"
+          />
+          <span class="text-ink-muted">–</span>
+          <input
+            #maxPrice
+            type="number"
+            appOnly="decimal"
+            min="0"
+            step="0.01"
+            aria-label="ราคาสูงสุด"
+            placeholder="สูงสุด"
+            class="field-input w-24"
+            [value]="query().get('maxPrice') ?? ''"
+          />
+          <app-shop-button type="submit" variant="secondary">ใช้ช่วงราคา</app-shop-button>
+          <label class="flex items-center gap-2 px-1 py-2 font-medium">
+            <input
+              #mall
+              type="checkbox"
+              class="size-4 accent-brand-primary"
+              [checked]="mallOnly()"
+              (change)="navigate({ mall: mall.checked ? 'true' : null })"
+            />
+            เฉพาะ Apirat Mall
+          </label>
+          @if (filtered()) {
+            <button
+              type="button"
+              class="px-1 py-2 font-medium text-brand-primary hover:underline"
+              (click)="filters.reset(); clearFilters()"
+            >
+              ล้างตัวกรอง
+            </button>
+          }
+        </div>
       </form>
 
       <nav
@@ -102,6 +157,9 @@ export class StorefrontPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   readonly page = computed(() => pageNumber(this.query().get('page')));
+  readonly mallOnly = computed(() => this.query().get('mall') === 'true');
+  readonly filtered = computed(() => FILTERS.some((key) => this.query().has(key)));
+  readonly priceRange = priceRange;
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
   readonly products = httpResource<Page<ProductCard>>(() => {
@@ -112,12 +170,33 @@ export class StorefrontPageComponent {
         params[key] = value;
       }
     }
+    for (const key of ['minPrice', 'maxPrice'] as const) {
+      const price = knownPrice(this.query().get(key));
+      if (price) {
+        params[key] = price;
+      }
+    }
+    if (this.mallOnly()) {
+      params['mall'] = 'true';
+    }
     const sort = knownSort(this.query().get('sort'));
     if (sort) {
       params['sort'] = sort;
     }
     return { url: '/api/v1/products', params };
   });
+
+  constructor() {
+    const meta = inject(PageMeta);
+    effect(() => {
+      const category = this.query().get('category');
+      meta.describe({
+        title: 'Apirat Shop',
+        description: 'ช้อปสินค้าจากร้านค้าที่ผ่านการอนุมัติหลายร้านในที่เดียว',
+        path: category ? `/?category=${encodeURIComponent(category)}` : '/',
+      });
+    });
+  }
 
   chipClass(slug: string | null): string {
     const base = 'shrink-0 rounded-full border px-3 py-1.5 font-medium ';
@@ -133,6 +212,10 @@ export class StorefrontPageComponent {
       queryParams: { page: null, ...queryParams },
       queryParamsHandling: 'merge',
     });
+  }
+
+  clearFilters(): void {
+    this.navigate(Object.fromEntries(FILTERS.map((key) => [key, null])));
   }
 
   goToPage(page: number): void {

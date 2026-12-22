@@ -1,5 +1,6 @@
 package com.apirat.shop.user.infrastructure.config;
 
+import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -12,6 +13,7 @@ import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
 import com.apirat.shop.user.infrastructure.identity.KeycloakAdminProperties;
 import com.apirat.shop.user.infrastructure.identity.KeycloakIdentityProvider;
+import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,12 +28,17 @@ import org.springframework.web.client.RestClient;
 public class UserUseCaseConfiguration {
 
     @Bean
-    public IdentityProvider identityProvider(KeycloakAdminProperties properties, Clock clock) {
+    public IdentityProvider identityProvider(
+            KeycloakAdminProperties properties,
+            ObservationRegistry observations,
+            Clock clock
+    ) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         requestFactory.setReadTimeout(Duration.ofSeconds(3));
         return new KeycloakIdentityProvider(
-                RestClient.builder().requestFactory(requestFactory), properties, clock);
+                RestClient.builder().observationRegistry(observations).requestFactory(requestFactory),
+                properties, clock);
     }
 
     @Bean
@@ -39,22 +46,25 @@ public class UserUseCaseConfiguration {
             SellerApplicationRepository applications,
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new SellerApplicationUseCase(applications, users, identityProvider, outbox, transactions, clock);
+        return new SellerApplicationUseCase(
+                applications, users, identityProvider, actions, outbox, transactions, clock);
     }
 
     @Bean
     public ModerateUserUseCase moderateUserUseCase(
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ModerateUserUseCase(users, identityProvider, outbox, transactions, clock);
+        return new ModerateUserUseCase(users, identityProvider, actions, outbox, transactions, clock);
     }
 
     @Bean

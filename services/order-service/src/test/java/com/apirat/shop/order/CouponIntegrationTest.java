@@ -3,6 +3,7 @@ package com.apirat.shop.order;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -169,7 +170,9 @@ class CouponIntegrationTest {
                         """).param("id", shirtOrder.toString()).query(BigDecimal.class).single())
                 .isEqualByComparingTo("93.34");
 
-        jdbcClient.sql("UPDATE coupons SET expires_at = now() WHERE code = :code").param("code", shipping).update();
+        // Well in the past, because the clocks of the database and of this computer may differ a little
+        jdbcClient.sql("UPDATE coupons SET expires_at = now() - interval '1 minute' WHERE code = :code")
+                .param("code", shipping).update();
         for (int request = 0; request < 2; request++) {
             cancelOrder(orderOf(checkout, mug)).andExpect(status().isOk());
         }
@@ -234,6 +237,63 @@ class CouponIntegrationTest {
         assertThat(usedCount(shipping)).isEqualTo(5);
         assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Long.class).single()).isEqualTo(5);
+    }
+
+    @Test
+    void oneCustomerUsesACouponOnlyAsOftenAsAllowed() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
+        String code = code();
+        create("admin", platformBody(withTerm(terms(code, "PRODUCT", "FIXED", "10", "0", 100),
+                "\"perCustomerLimit\":2")), user("ADMIN", "admin")).andExpect(status().isCreated());
+        addToCart(shirt);
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            List<Callable<Integer>> requests = IntStream.range(0, 12).<Callable<Integer>>mapToObj(i -> () ->
+                    checkout("key-%05d".formatted(i), "90.00", List.of(code), shirt)
+                            .andReturn().getResponse().getStatus()).toList();
+            List<Integer> statuses = executor.invokeAll(requests).stream().map(result -> result.resultNow()).toList();
+            assertThat(statuses).containsOnly(202, 409);
+            assertThat(statuses.stream().filter(status -> status == 202)).hasSize(2);
+        }
+        assertThat(usedCount(code)).isEqualTo(2);
+        preview(List.of(code), shirt).andExpect(jsonPath("$.removedCoupons[0].reason").value("CUSTOMER_LIMIT"));
+        expectListed(customer, code, false);
+        expectListed("someone-else", code, true);
+
+        // A cancelled checkout gives the use back
+        UUID placed = jdbcClient.sql("SELECT id FROM checkouts WHERE customer_keycloak_sub = :sub LIMIT 1")
+                .param("sub", customer).query(UUID.class).single();
+        mockMvc.perform(post("/api/v1/checkout/{id}/cancel", placed).with(user("CUSTOMER", customer)))
+                .andExpect(status().isOk());
+        checkout("key-again", "90.00", List.of(code), shirt).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void couponCannotBeUsedBeforeItStarts() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
+        String code = code();
+        String terms = terms(code, "PRODUCT", "FIXED", "10", "0", 5);
+        create("admin", platformBody(withTerm(terms, "\"startsAt\":\"%s\"".formatted(
+                Instant.now().plus(Duration.ofDays(2))))), user("ADMIN", "admin")).andExpect(status().isBadRequest());
+        create("admin", platformBody(withTerm(terms, "\"startsAt\":\"%s\"".formatted(
+                Instant.now().plus(Duration.ofHours(1))))), user("ADMIN", "admin")).andExpect(status().isCreated());
+        addToCart(shirt);
+        expectListed(customer, code, false);
+        preview(List.of(code), shirt).andExpect(jsonPath("$.removedCoupons[0].reason").value("NOT_STARTED"));
+        checkout("key-00001", "90.00", List.of(code), shirt).andExpect(status().isConflict());
+
+        jdbcClient.sql("UPDATE coupons SET starts_at = now() - interval '1 minute' WHERE code = :code")
+                .param("code", code).update();
+        expectListed(customer, code, true);
+        checkout("key-00001", "90.00", List.of(code), shirt).andExpect(status().isAccepted());
+    }
+
+    private static String withTerm(String terms, String term) {
+        return terms.strip().replaceFirst("\\{", "{" + term + ",");
+    }
+
+    private void expectListed(String sub, String code, boolean listed) throws Exception {
+        mockMvc.perform(get("/api/v1/coupons").with(user("CUSTOMER", sub)))
+                .andExpect(jsonPath("$[?(@.code=='%s')]".formatted(code)).value(hasSize(listed ? 1 : 0)));
     }
 
     @Test

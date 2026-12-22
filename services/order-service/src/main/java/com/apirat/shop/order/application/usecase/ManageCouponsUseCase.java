@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -45,7 +46,7 @@ public class ManageCouponsUseCase {
         this.clock = clock;
     }
 
-    /** {@code maxDiscount} is optional. */
+    /** {@code maxDiscount}, {@code startsAt} and {@code perCustomerLimit} are optional. */
     public record Terms(
             String code,
             CouponType type,
@@ -53,8 +54,10 @@ public class ManageCouponsUseCase {
             BigDecimal discountValue,
             BigDecimal minSpend,
             BigDecimal maxDiscount,
+            Instant startsAt,
             Instant expiresAt,
-            int usageLimit
+            int usageLimit,
+            Integer perCustomerLimit
     ) {
     }
 
@@ -67,8 +70,12 @@ public class ManageCouponsUseCase {
         return code.strip().toUpperCase(Locale.ROOT);
     }
 
-    public List<Coupon> listUsable(Collection<UUID> shopIds) {
-        return coupons.findUsable(shopIds, Instant.now(clock));
+    /** Without the coupons that this customer already used as often as allowed. */
+    public List<Coupon> listUsable(String customerKeycloakSub, Collection<UUID> shopIds) {
+        Set<UUID> usedUp = coupons.findUsedUpBy(customerKeycloakSub);
+        return coupons.findUsable(shopIds, Instant.now(clock)).stream()
+                .filter(coupon -> !usedUp.contains(coupon.id()))
+                .toList();
     }
 
     /** Empty without a membership. */
@@ -113,7 +120,8 @@ public class ManageCouponsUseCase {
     ) {
         Coupon coupon = new Coupon(UUID.randomUUID(), normalizeCode(terms.code()), issuer, scope, shopId,
                 sellerKeycloakSub, terms.type(), terms.discountKind(), terms.discountValue(), terms.minSpend(),
-                terms.maxDiscount(), minTier, terms.expiresAt(), terms.usageLimit(), 0, true, Instant.now(clock));
+                terms.maxDiscount(), minTier, terms.startsAt(), terms.expiresAt(), terms.usageLimit(),
+                terms.perCustomerLimit(), 0, true, Instant.now(clock));
         if (!coupons.insert(coupon)) {
             throw new BusinessConflictException("Coupon code is already taken");
         }

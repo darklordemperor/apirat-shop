@@ -57,6 +57,22 @@ public class JdbcShopRepository implements ShopRepository {
     }
 
     @Override
+    public Shop updateProfile(UUID id, String name, String description, Instant updatedAt) {
+        return jdbcClient.sql("""
+                        UPDATE shops
+                           SET name = :name, description = :description, updated_at = :updatedAt
+                         WHERE id = :id
+                        RETURNING
+                        """ + COLUMNS)
+                .param("name", name)
+                .param("description", description)
+                .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
+                .param("id", id)
+                .query(this::mapRow)
+                .single();
+    }
+
+    @Override
     public Shop setMall(UUID id, boolean mall, Instant updatedAt) {
         return jdbcClient.sql("""
                         UPDATE shops

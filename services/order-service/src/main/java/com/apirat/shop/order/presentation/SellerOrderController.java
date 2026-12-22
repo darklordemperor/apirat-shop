@@ -1,11 +1,13 @@
 package com.apirat.shop.order.presentation;
 
+import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,11 +35,13 @@ public class SellerOrderController {
     @GetMapping
     public OrderPageResponse<SellerOrderResponse> listOrders(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(defaultValue = "") Set<OrderStatus> status,
+            @RequestParam(required = false) String number,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return OrderPageResponse.from(orders.listForSeller(jwt.getSubject(), status, page, size), this::toResponse);
+        return OrderPageResponse.from(
+                orders.listForSeller(jwt.getSubject(), new OrderFilter(status, number), page, size), this::toResponse);
     }
 
     @PostMapping("/{id}/ship")

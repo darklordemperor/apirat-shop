@@ -68,6 +68,11 @@ export const routes: Routes = [
           import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
       },
       {
+        path: 'shop',
+        loadComponent: () =>
+          import('./features/seller/shop-settings.page').then((m) => m.ShopSettingsPageComponent),
+      },
+      {
         path: 'products/new',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
@@ -112,6 +117,11 @@ export const routes: Routes = [
         path: 'mall',
         loadComponent: () =>
           import('./features/admin/admin-mall.page').then((m) => m.AdminMallPageComponent),
+      },
+      {
+        path: 'actions',
+        loadComponent: () =>
+          import('./features/admin/admin-actions.page').then((m) => m.AdminActionsPageComponent),
       },
       {
         path: 'dead-letters',

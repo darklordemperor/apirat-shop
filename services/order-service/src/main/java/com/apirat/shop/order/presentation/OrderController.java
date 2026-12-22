@@ -1,7 +1,10 @@
 package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.domain.model.OrderStatus;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,10 +31,14 @@ public class OrderController {
     @GetMapping
     public OrderPageResponse<OrderResponse> listOrders(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "") Set<OrderStatus> status,
+            @RequestParam(required = false) String number,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return OrderPageResponse.from(orders.listForCustomer(jwt.getSubject(), page, size), OrderResponse::from);
+        return OrderPageResponse.from(
+                orders.listForCustomer(jwt.getSubject(), new OrderFilter(status, number), page, size),
+                OrderResponse::from);
     }
 
     @PostMapping("/{id}/complete")
