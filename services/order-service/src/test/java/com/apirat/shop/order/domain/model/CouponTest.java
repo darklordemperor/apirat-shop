@@ -189,7 +189,7 @@ class CouponTest {
     private static ShopLines shop(UUID id, String subtotal, String shippingFee, boolean mall) {
         return new ShopLines(id, List.of(new PricedLine(new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(),
                 "slug", "Product", "", "SKU", new BigDecimal(subtotal), id, "Shop", new BigDecimal(shippingFee),
-                "seller", true, mall), 1)));
+                "seller", true, mall, null), 1)));
     }
 
     private static Coupon platform(String code, CouponType type, DiscountKind kind, String value) {

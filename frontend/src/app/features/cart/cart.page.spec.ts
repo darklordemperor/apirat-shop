@@ -36,6 +36,7 @@ describe('CartPageComponent coupons', () => {
               lineTotal: 100,
               sellable: true,
               available: 5,
+              imageUrl: null,
             },
           ],
         },

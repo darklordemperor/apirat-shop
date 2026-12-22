@@ -91,6 +91,7 @@ export interface SellerProduct {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly imageUrl: string | null;
   readonly categoryId: string;
   readonly blocked: boolean;
   readonly version: number;
@@ -166,6 +167,7 @@ export interface CartItem {
   readonly lineTotal: number;
   readonly sellable: boolean;
   readonly available: number;
+  readonly imageUrl: string | null;
 }
 
 export interface CartShop {
@@ -323,6 +325,8 @@ export interface OrderItem {
   readonly optionLabel: string;
   readonly unitPrice: number;
   readonly quantity: number;
+  /** As it was at checkout. */
+  readonly imageUrl: string | null;
 }
 
 export interface Order {

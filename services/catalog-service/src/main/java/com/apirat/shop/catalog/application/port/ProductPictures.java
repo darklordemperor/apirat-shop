@@ -1,0 +1,19 @@
+package com.apirat.shop.catalog.application.port;
+
+import com.apirat.shop.catalog.domain.model.PictureFile;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Uploaded product pictures. A picture never changes; a new one gets a new id. */
+public interface ProductPictures {
+
+    /** Makes it the picture of the product. The oldest pictures of the product are deleted beyond a small number. */
+    void replace(UUID productId, UUID pictureId, String url, PictureFile file, Instant now);
+
+    /** The product has no picture afterwards. */
+    void remove(UUID productId, Instant now);
+
+    /** Empty for unknown pictures and when an admin blocked the product or the seller. */
+    Optional<PictureFile> findVisible(UUID pictureId);
+}

@@ -2,6 +2,7 @@ package com.apirat.shop.catalog.presentation;
 
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductDraft.VariantDraft;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ManagedProductResponse;
@@ -16,10 +17,13 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -91,10 +95,31 @@ public class SellerCatalogController {
                 jwt.getSubject(), id, request.version(), request.product().toDraft()));
     }
 
+    /** The body is the file itself. Reads one byte more than allowed at most, so a huge body never fills the memory. */
+    @PutMapping(path = "/products/{id}/picture",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
+    public PictureResponse replacePicture(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            InputStream body
+    ) throws IOException {
+        byte[] content = body.readNBytes(PictureFile.MAX_BYTES + 1);
+        return new PictureResponse(sellerCatalog.replacePicture(jwt.getSubject(), id, content));
+    }
+
+    @DeleteMapping("/products/{id}/picture")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePicture(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        sellerCatalog.removePicture(jwt.getSubject(), id);
+    }
+
     @DeleteMapping("/products/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         sellerCatalog.deleteProduct(jwt.getSubject(), id);
+    }
+
+    public record PictureResponse(String imageUrl) {
     }
 
     public record UpdateShopRequest(

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Current catalog data of one variant, as returned by catalog-service.
+ * Current catalog data of one variant, as returned by catalog-service. {@code imageUrl} is null without a picture.
  */
 public record VariantSnapshot(
         UUID variantId,
@@ -19,6 +19,7 @@ public record VariantSnapshot(
         BigDecimal shippingFee,
         String sellerKeycloakSub,
         boolean sellable,
-        boolean mall
+        boolean mall,
+        String imageUrl
 ) {
 }

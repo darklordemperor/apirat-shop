@@ -23,7 +23,7 @@ public class JdbcVariantLookup implements VariantLookup {
         }
         // A retired variant can have more values than the product now has groups; those lose their name only
         return jdbcClient.sql("""
-                        SELECT v.id, v.product_id, p.slug, p.name, v.sku, v.price, v.shop_id, s.name AS shop_name,
+                        SELECT v.id, v.product_id, p.slug, p.name, p.image_url, v.sku, v.price, v.shop_id, s.name AS shop_name,
                                s.shipping_fee, s.owner_keycloak_sub, s.is_mall,
                                (v.active AND p.deleted_at IS NULL AND NOT p.blocked AND NOT s.seller_blocked)
                                    AS sellable,
@@ -55,7 +55,8 @@ public class JdbcVariantLookup implements VariantLookup {
                         rs.getBigDecimal("shipping_fee"),
                         rs.getString("owner_keycloak_sub"),
                         rs.getBoolean("sellable"),
-                        rs.getBoolean("is_mall")))
+                        rs.getBoolean("is_mall"),
+                        rs.getString("image_url")))
                 .list();
     }
 }

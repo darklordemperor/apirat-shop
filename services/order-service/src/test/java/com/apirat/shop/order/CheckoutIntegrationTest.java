@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -85,7 +86,8 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.shops[0].mall").value(false))
                 .andExpect(jsonPath("$.shops[0].items[0].quantity").value(99))
                 .andExpect(jsonPath("$.shops[0].items[0].lineTotal").value(9900.0))
-                .andExpect(jsonPath("$.shops[0].items[0].available").value(7));
+                .andExpect(jsonPath("$.shops[0].items[0].available").value(7))
+                .andExpect(jsonPath("$.shops[0].items[0].imageUrl").value("/pictures/" + shirt.variantId()));
 
         mockMvc.perform(put("/api/v1/cart/items/{id}", shirt.variantId()).with(asCustomer(customer))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":0}"))
@@ -130,7 +132,8 @@ class CheckoutIntegrationTest {
 
         mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.totalItems").value(2))
-                .andExpect(jsonPath("$.items[*].status").value(everyItem(is("PAID"))));
+                .andExpect(jsonPath("$.items[*].status").value(everyItem(is("PAID"))))
+                .andExpect(jsonPath("$.items[*].items[*].imageUrl").value(everyItem(startsWith("/pictures/"))));
         mockMvc.perform(get("/api/v1/checkout/{id}", checkout).with(asCustomer("someone-else")))
                 .andExpect(status().isNotFound());
         assertThat(publishedStatuses(checkout)).containsExactly("PENDING_STOCK", "PENDING_PAYMENT", "PAID");
@@ -167,7 +170,7 @@ class CheckoutIntegrationTest {
 
         downstream.variants.put(shirt.variantId(), new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug",
                 "Shirt", "", "SKU", shirt.price(), shirt.shopId(), "Shop", shirt.shippingFee(), "seller", false,
-                false));
+                false, null));
         checkout("key-00001", "15.00", shirt).andExpect(status().isConflict());
         assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Long.class).single()).isZero();
@@ -455,7 +458,7 @@ class CheckoutIntegrationTest {
         UUID id = UUID.randomUUID();
         VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "Size: M", "SKU",
                 new BigDecimal(price), shopId, "Shop " + shopId, new BigDecimal(shippingFee), "seller-" + shopId, true,
-                false);
+                false, "/pictures/" + id);
         downstream.variants.put(id, variant);
         return variant;
     }

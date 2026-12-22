@@ -2,6 +2,7 @@ package com.apirat.shop.catalog.infrastructure.config;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
 import com.apirat.shop.catalog.application.port.MallApplicationRepository;
+import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ShopRepository;
@@ -24,23 +25,26 @@ public class CatalogUseCaseConfiguration {
     public BrowseCatalogUseCase browseCatalogUseCase(
             ProductSearch productSearch,
             ProductRepository products,
+            ProductPictures pictures,
             ShopRepository shops,
             CategoryRepository categories
     ) {
-        return new BrowseCatalogUseCase(productSearch, products, shops, categories);
+        return new BrowseCatalogUseCase(productSearch, products, pictures, shops, categories);
     }
 
     @Bean
     public ManageSellerCatalogUseCase manageSellerCatalogUseCase(
             ShopRepository shops,
             ProductRepository products,
+            ProductPictures pictures,
             ProductSearch productSearch,
             CategoryRepository categories,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ManageSellerCatalogUseCase(shops, products, productSearch, categories, outbox, transactions, clock);
+        return new ManageSellerCatalogUseCase(
+                shops, products, pictures, productSearch, categories, outbox, transactions, clock);
     }
 
     @Bean

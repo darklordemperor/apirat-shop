@@ -14,6 +14,7 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
 import { TIER_NAMES } from '../membership/membership-text';
@@ -24,7 +25,13 @@ const MAX_REQUESTED_COUPONS = 5;
 
 @Component({
   selector: 'app-cart-page',
-  imports: [MallBadgeComponent, ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [
+    MallBadgeComponent,
+    ProductImageComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="text-xl font-bold text-ink-primary">ตะกร้าสินค้า</h1>
@@ -70,6 +77,12 @@ const MAX_REQUESTED_COUPONS = 5;
                       [checked]="selected().has(item.variantId)"
                       [disabled]="!buyable(item)"
                       (change)="toggle(item.variantId)"
+                    />
+                    <app-product-image
+                      class="w-16 shrink-0 text-2xl"
+                      [name]="item.productName"
+                      [url]="item.imageUrl"
+                      [lazy]="true"
                     />
                     <div class="min-w-0 flex-1">
                       <a

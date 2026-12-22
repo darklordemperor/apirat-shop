@@ -11,6 +11,7 @@ function item(variantId: string, lineTotal: number, extra: Partial<CartItem> = {
     quantity: 1,
     lineTotal,
     sellable: true,
+    imageUrl: null,
     available: 5,
     ...extra,
   };

@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.application.usecase;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ShopRepository;
@@ -8,6 +9,7 @@ import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.InvalidProductException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.exception.SellerBlockedException;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
@@ -27,8 +29,12 @@ import java.util.UUID;
  */
 public class ManageSellerCatalogUseCase {
 
+    /** Public address of an uploaded picture, followed by its id. */
+    public static final String PICTURE_PATH = "/api/v1/products/pictures/";
+
     private final ShopRepository shops;
     private final ProductRepository products;
+    private final ProductPictures pictures;
     private final ProductSearch productSearch;
     private final CategoryRepository categories;
     private final EventOutbox outbox;
@@ -38,6 +44,7 @@ public class ManageSellerCatalogUseCase {
     public ManageSellerCatalogUseCase(
             ShopRepository shops,
             ProductRepository products,
+            ProductPictures pictures,
             ProductSearch productSearch,
             CategoryRepository categories,
             EventOutbox outbox,
@@ -46,6 +53,7 @@ public class ManageSellerCatalogUseCase {
     ) {
         this.shops = shops;
         this.products = products;
+        this.pictures = pictures;
         this.productSearch = productSearch;
         this.categories = categories;
         this.outbox = outbox;
@@ -97,6 +105,23 @@ public class ManageSellerCatalogUseCase {
             publishNewVariants(shop, revised, revised.variantsAddedSince(current), now);
             return revised;
         });
+    }
+
+    /** Returns the address of the new picture. */
+    public String replacePicture(String sellerSub, UUID productId, byte[] content) {
+        PictureFile file = PictureFile.check(content);
+        return transactions.inTransaction(() -> {
+            requireOwnedProduct(requireActiveShop(sellerSub), productId);
+            UUID pictureId = UUID.randomUUID();
+            String url = PICTURE_PATH + pictureId;
+            pictures.replace(productId, pictureId, url, file, Instant.now(clock));
+            return url;
+        });
+    }
+
+    public void removePicture(String sellerSub, UUID productId) {
+        requireOwnedProduct(requireActiveShop(sellerSub), productId);
+        pictures.remove(productId, Instant.now(clock));
     }
 
     public void deleteProduct(String sellerSub, UUID productId) {

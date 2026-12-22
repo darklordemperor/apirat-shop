@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, linkedSignal } from '@angular/core';
 import { productInitial } from '../product-initial';
 
-/** Square product picture, or the first letter of the name when there is none. */
+/** Square product picture, or the first letter of the name when there is none or it cannot be loaded. */
 @Component({
   selector: 'app-product-image',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    @if (url(); as src) {
+    @if (shown(); as src) {
       <img
         class="aspect-square w-full rounded-xl bg-surface-canvas object-cover"
         width="800"
@@ -15,6 +15,7 @@ import { productInitial } from '../product-initial';
         [alt]="name()"
         [attr.loading]="lazy() ? 'lazy' : null"
         [src]="src"
+        (error)="shown.set(null)"
       />
     } @else {
       <div
@@ -31,5 +32,7 @@ export class ProductImageComponent {
   readonly url = input.required<string | null>();
   /** For lists: load the picture when it comes near the screen. */
   readonly lazy = input(false);
+  /** Orders can point to a picture that no longer exists. */
+  protected readonly shown = linkedSignal(() => this.url());
   readonly initial = productInitial;
 }

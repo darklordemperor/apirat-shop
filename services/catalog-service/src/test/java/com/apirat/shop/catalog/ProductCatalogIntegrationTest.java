@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +21,7 @@ import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -202,6 +204,57 @@ class ProductCatalogIntegrationTest {
         blockProduct(created.path("id").asString(), true);
         mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
                 .andExpect(jsonPath("$[0].sellable").value(false));
+    }
+
+    @Test
+    void sellerReplacesThePictureOfAProduct() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Pictured", 0));
+        String id = created.path("id").asString();
+        String variantId = created.path("variants").get(0).path("id").asString();
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
+
+        uploadPicture(approvedSeller(), id, jpeg).andExpect(status().isNotFound());
+        uploadPicture(seller, id, "<svg onload='alert(1)'/>".getBytes()).andExpect(status().isBadRequest());
+        byte[] tooLarge = Arrays.copyOf(jpeg, 1024 * 1024 + 1);
+        uploadPicture(seller, id, tooLarge).andExpect(status().isBadRequest());
+
+        // The declared type is image/png, but the content decides
+        String first = pictureUrl(uploadPicture(seller, id, jpeg));
+        mockMvc.perform(get(first)).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", containsString("immutable")))
+                .andExpect(content().bytes(jpeg));
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].imageUrl").value(first));
+
+        String latest = first;
+        for (int i = 0; i < 5; i++) {
+            latest = pictureUrl(uploadPicture(seller, id, jpeg));
+        }
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(jsonPath("$.imageUrl").value(latest));
+        mockMvc.perform(get(first)).andExpect(status().isNotFound());
+        // The version did not change, so a form that was open meanwhile can still be saved
+        update(seller, id, "{\"version\":0,\"product\":" + keyboard("Pictured", 0) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.imageUrl").value(latest));
+
+        mockMvc.perform(delete("/api/v1/seller/products/{id}/picture", id).with(asSeller(seller)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(jsonPath("$.imageUrl").isEmpty());
+        mockMvc.perform(get(latest)).andExpect(status().isOk());
+        blockProduct(id, true);
+        mockMvc.perform(get(latest)).andExpect(status().isNotFound());
+    }
+
+    private ResultActions uploadPicture(Seller seller, String id, byte[] content) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/products/{id}/picture", id).with(asSeller(seller))
+                .contentType(MediaType.IMAGE_PNG).content(content));
+    }
+
+    private String pictureUrl(ResultActions upload) throws Exception {
+        return jsonMapper.readTree(upload.andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).path("imageUrl").asString();
     }
 
     @Test

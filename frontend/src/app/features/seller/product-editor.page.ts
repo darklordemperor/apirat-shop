@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -12,7 +13,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Category, ProductRequest, SellerProduct } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { squarePicture } from './square-picture';
 import {
   buildRows,
   countCombinations,
@@ -27,10 +30,11 @@ import {
 } from './variant-matrix';
 
 const MAX_OPTION_GROUPS = 3;
+const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
 
 @Component({
   selector: 'app-product-editor-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [ProductImageComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/seller" class="text-sm font-medium text-brand-violet hover:underline">
@@ -88,6 +92,34 @@ const MAX_OPTION_GROUPS = 3;
               (input)="description.set($any($event.target).value)"
             ></textarea>
           </label>
+        </div>
+
+        <div class="panel flex flex-wrap items-center gap-4">
+          <app-product-image class="w-32 text-5xl" [name]="name()" [url]="pictureUrl()" />
+          <div class="space-y-2 text-sm">
+            <label class="block font-medium">
+              รูปสินค้า
+              <input
+                class="field-input mt-1"
+                type="file"
+                name="picture"
+                [accept]="pictureTypes"
+                (change)="
+                  choosePicture($any($event.target).files[0]); $any($event.target).value = ''
+                "
+              />
+            </label>
+            <p class="text-xs text-ink-muted">JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ</p>
+            @if (pictureUrl()) {
+              <button
+                type="button"
+                class="font-medium text-brand-pink hover:underline"
+                (click)="clearPicture()"
+              >
+                ลบรูป
+              </button>
+            }
+          </div>
         </div>
 
         <div class="panel space-y-3">
@@ -225,6 +257,14 @@ export class ProductEditorPageComponent {
   readonly categoryId = signal('');
   readonly groupDrafts = signal<readonly OptionGroupDraft[]>([]);
   private readonly edits = signal<VariantEdits>({});
+  readonly pictureTypes = PICTURE_TYPES;
+  /** Chosen but not uploaded yet. */
+  readonly newPicture = signal<{ readonly file: Blob; readonly url: string } | null>(null);
+  private readonly savedPictureUrl = signal<string | null>(null);
+  readonly pictureUrl = computed(() => this.newPicture()?.url ?? this.savedPictureUrl());
+  private pictureRemoved = false;
+  /** Also set after creating a product, so a failed picture upload does not create it again. */
+  private saved: { readonly id: string; readonly version: number } | null = null;
   readonly saving = signal(false);
   readonly error = signal('');
 
@@ -235,6 +275,7 @@ export class ProductEditorPageComponent {
   );
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.releasePreview());
     effect(() => {
       if (this.existing.hasValue()) {
         const product = this.existing.value();
@@ -267,6 +308,28 @@ export class ProductEditorPageComponent {
     this.edits.update((edits) => ({ ...edits, ...fillBlanks(this.rows(), prefix) }));
   }
 
+  async choosePicture(file: File | undefined): Promise<void> {
+    if (!file) {
+      return;
+    }
+    this.error.set('');
+    try {
+      // Decoding decides, not file.type: browsers leave it empty for types that the system does not know
+      const picture = await squarePicture(file);
+      this.releasePreview();
+      this.newPicture.set({ file: picture, url: URL.createObjectURL(picture) });
+    } catch {
+      this.error.set('เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP');
+    }
+  }
+
+  clearPicture(): void {
+    this.releasePreview();
+    this.newPicture.set(null);
+    this.pictureRemoved = this.savedPictureUrl() !== null;
+    this.savedPictureUrl.set(null);
+  }
+
   async save(): Promise<void> {
     const variants = this.rows().filter((row) => row.enabled);
     if (variants.length === 0) {
@@ -288,10 +351,14 @@ export class ProductEditorPageComponent {
     this.saving.set(true);
     this.error.set('');
     try {
-      if (this.productId && this.existing.hasValue()) {
-        await this.api.updateProduct(this.productId, this.existing.value().version, request);
-      } else {
-        await this.api.createProduct(request);
+      this.saved = this.saved
+        ? await this.api.updateProduct(this.saved.id, this.saved.version, request)
+        : await this.api.createProduct(request);
+      const picture = this.newPicture();
+      if (picture) {
+        await this.api.setProductPicture(this.saved.id, picture.file);
+      } else if (this.pictureRemoved) {
+        await this.api.removeProductPicture(this.saved.id);
       }
       await this.router.navigateByUrl('/seller');
     } catch (error) {
@@ -301,7 +368,16 @@ export class ProductEditorPageComponent {
     }
   }
 
+  private releasePreview(): void {
+    const picture = this.newPicture();
+    if (picture) {
+      URL.revokeObjectURL(picture.url);
+    }
+  }
+
   private load(product: SellerProduct): void {
+    this.saved = product;
+    this.savedPictureUrl.set(product.imageUrl);
     this.name.set(product.name);
     this.description.set(product.description);
     this.categoryId.set(product.categoryId);

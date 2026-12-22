@@ -399,12 +399,21 @@ function seedPictures(shops) {
     const hash = createHash('md5').update(readFileSync(new URL(file, PICTURES))).digest('hex').slice(0, 8);
     return { slug, url: `/product-images/${file}?v=${hash}` };
   });
+  const values = pictures.map(({ slug, url }) => `(${literal(slug)}, ${literal(url)})`).join(',');
   sql(
     'catalog_db',
     `UPDATE products p SET image_url = v.url
-       FROM (VALUES ${pictures.map(({ slug, url }) => `(${literal(slug)}, ${literal(url)})`).join(',')}) v (slug, url)
+       FROM (VALUES ${values}) v (slug, url)
       WHERE p.slug ~ ('^' || v.slug || '(-[0-9]{1,5})?$') AND p.image_url IS DISTINCT FROM v.url
         AND p.shop_id IN (${shops.map((shop) => literal(shop.id)).join(',')});`,
+  );
+  // Orders keep the picture of the day they were placed; the ones of this script have none yet
+  sql(
+    'order_db',
+    `UPDATE order_items i SET image_url = v.url
+       FROM (VALUES ${values}) v (slug, url)
+      WHERE i.product_slug ~ ('^' || v.slug || '(-[0-9]{1,5})?$') AND i.image_url IS NULL AND v.url IS NOT NULL
+        AND i.order_id IN (SELECT id FROM orders WHERE shop_id IN (${shops.map((shop) => literal(shop.id)).join(',')}));`,
   );
   const missing = pictures.filter((picture) => !picture.url).map((picture) => picture.slug);
   console.log(`Product pictures: ${slugs.length - missing.length} of ${slugs.length}${missing.length ? `, missing: ${missing.join(', ')}` : ''}`);

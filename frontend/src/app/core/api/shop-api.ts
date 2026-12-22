@@ -98,6 +98,18 @@ export class ShopApi {
     );
   }
 
+  setProductPicture(id: string, picture: Blob): Promise<unknown> {
+    return this.send(() =>
+      this.http.put(`/api/v1/seller/products/${id}/picture`, picture, {
+        headers: { 'Content-Type': picture.type },
+      }),
+    );
+  }
+
+  removeProductPicture(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/seller/products/${id}/picture`));
+  }
+
   deleteProduct(id: string): Promise<unknown> {
     return this.send(() => this.http.delete(`/api/v1/seller/products/${id}`));
   }

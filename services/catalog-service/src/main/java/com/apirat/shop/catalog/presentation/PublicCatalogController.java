@@ -2,6 +2,8 @@ package com.apirat.shop.catalog.presentation;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
+import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.presentation.CatalogResponses.CategoryResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ProductCardResponse;
@@ -11,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +28,9 @@ public class PublicCatalogController {
      * response to the browser. Browsers still revalidate, so blocked products disappear at once.
      */
     private static final CacheControl REVALIDATE = CacheControl.maxAge(Duration.ZERO).mustRevalidate();
+
+    /** A picture never changes. The limit is for blocked products, whose pictures should not stay forever. */
+    private static final CacheControl PICTURE_CACHE = CacheControl.maxAge(Duration.ofDays(7)).cachePublic().immutable();
 
     private final BrowseCatalogUseCase catalog;
 
@@ -54,6 +60,15 @@ public class PublicCatalogController {
     @GetMapping("/api/v1/products/{idOrSlug}")
     public ResponseEntity<ProductDetailResponse> getProduct(@PathVariable String idOrSlug) {
         return ok(ProductDetailResponse.from(catalog.getProduct(idOrSlug)));
+    }
+
+    @GetMapping(ManageSellerCatalogUseCase.PICTURE_PATH + "{id}")
+    public ResponseEntity<byte[]> getPicture(@PathVariable UUID id) {
+        PictureFile picture = catalog.getPicture(id);
+        return ResponseEntity.ok()
+                .cacheControl(PICTURE_CACHE)
+                .contentType(MediaType.parseMediaType(picture.contentType()))
+                .body(picture.content());
     }
 
     @GetMapping("/api/v1/shops/{id}")

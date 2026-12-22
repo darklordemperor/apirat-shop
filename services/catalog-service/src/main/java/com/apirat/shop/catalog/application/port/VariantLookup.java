@@ -13,7 +13,7 @@ public interface VariantLookup {
     /** Unknown ids are left out. Retired, blocked and deleted variants are returned as not sellable. */
     List<VariantSnapshot> findByIds(Collection<UUID> variantIds);
 
-    /** {@code optionLabel} reads like "Color: Black, Size: M" and is empty for the default variant. */
+    /** {@code optionLabel} reads like "Color: Black, Size: M" and is empty for the default variant. {@code imageUrl} can be null. */
     record VariantSnapshot(
             UUID variantId,
             UUID productId,
@@ -27,7 +27,8 @@ public interface VariantLookup {
             BigDecimal shippingFee,
             String sellerKeycloakSub,
             boolean sellable,
-            boolean mall
+            boolean mall,
+            String imageUrl
     ) {
     }
 }

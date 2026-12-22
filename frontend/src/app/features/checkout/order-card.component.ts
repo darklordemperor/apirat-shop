@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { Order } from '../../core/api/api.models';
 import { formatPrice } from '../../shared/format-price';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { CANCEL_REASON_LABELS, ORDER_STATUS_LABELS, REFUND_STATUS_LABELS } from './order-status';
 
 @Component({
   selector: 'app-order-card',
   host: { class: 'block' },
-  imports: [RouterLink],
+  imports: [ProductImageComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="panel text-sm" data-testid="order">
@@ -17,7 +18,13 @@ import { CANCEL_REASON_LABELS, ORDER_STATUS_LABELS, REFUND_STATUS_LABELS } from 
       </div>
       <ul class="mt-2 divide-y divide-border-subtle">
         @for (item of order().items; track item.variantId) {
-          <li class="flex justify-between gap-3 py-2">
+          <li class="flex gap-3 py-2">
+            <app-product-image
+              class="w-12 shrink-0 text-lg"
+              [name]="item.productName"
+              [url]="item.imageUrl"
+              [lazy]="true"
+            />
             <div class="min-w-0">
               <a [routerLink]="['/products', item.productSlug]" class="font-medium hover:underline">
                 {{ item.productName }}
