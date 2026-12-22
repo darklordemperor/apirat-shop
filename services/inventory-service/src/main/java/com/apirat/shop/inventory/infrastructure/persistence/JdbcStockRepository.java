@@ -2,6 +2,7 @@ package com.apirat.shop.inventory.infrastructure.persistence;
 
 import com.apirat.shop.inventory.application.port.StockRepository;
 import com.apirat.shop.inventory.domain.model.StockItem;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;

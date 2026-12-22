@@ -4,6 +4,7 @@ import com.apirat.shop.payment.application.port.PaymentRepository;
 import com.apirat.shop.payment.domain.model.Payment;
 import com.apirat.shop.payment.domain.model.PaymentStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;

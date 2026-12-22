@@ -9,6 +9,7 @@ import com.apirat.shop.order.domain.model.CouponType;
 import com.apirat.shop.order.domain.model.DiscountKind;
 import com.apirat.shop.order.domain.model.MemberTier;
 import com.apirat.shop.order.domain.model.Membership;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;

@@ -1,10 +1,10 @@
 package com.apirat.shop.catalog.application.usecase;
 
-import com.apirat.shop.catalog.application.port.ProcessedEvents;
 import com.apirat.shop.catalog.application.port.ShopRepository;
-import com.apirat.shop.catalog.application.port.TransactionRunner;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
+import com.apirat.shop.support.port.ProcessedEvents;
+import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;

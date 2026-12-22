@@ -41,7 +41,7 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 
 ## Microservice rules
 - One database per service (one PostgreSQL container, isolated DBs & DB roles). No cross-service `JOIN` or shared tables.
-- Each service is built, tested and started on its own. `shared-contracts` holds contracts only, no business logic.
+- Each service is built, tested and started on its own. `shared-contracts` holds contracts only, and `service-support` only technical plumbing (outbox, consumed events, dead letters, request ids, problem responses); neither has business logic.
 - Synchronous REST for queries needed to answer a request, with timeouts.
 - Kafka events for state changes: transactional outbox (`outbox_events`), idempotent consumers (`processed_events`), dead-letter topic.
 - Checkout is a saga with compensation (release stock, refund).

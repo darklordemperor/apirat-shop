@@ -1,11 +1,9 @@
 package com.apirat.shop.catalog.application.usecase;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
-import com.apirat.shop.catalog.application.port.EventOutbox;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ShopRepository;
-import com.apirat.shop.catalog.application.port.TransactionRunner;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.InvalidProductException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
@@ -15,6 +13,8 @@ import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
 import com.apirat.shop.catalog.domain.model.Shop;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import com.apirat.shop.support.port.EventOutbox;
+import com.apirat.shop.support.port.TransactionRunner;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;

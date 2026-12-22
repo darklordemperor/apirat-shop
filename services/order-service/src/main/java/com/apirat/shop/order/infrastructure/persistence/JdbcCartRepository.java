@@ -2,6 +2,7 @@ package com.apirat.shop.order.infrastructure.persistence;
 
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.domain.model.CartLine;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;

@@ -2,6 +2,7 @@ package com.apirat.shop.catalog.infrastructure.persistence;
 
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;

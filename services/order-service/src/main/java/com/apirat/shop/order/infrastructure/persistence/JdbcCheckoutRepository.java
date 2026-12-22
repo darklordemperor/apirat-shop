@@ -7,6 +7,7 @@ import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.ShippingAddress;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;

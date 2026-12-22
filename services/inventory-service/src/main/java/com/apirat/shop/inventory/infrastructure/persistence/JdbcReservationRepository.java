@@ -2,6 +2,7 @@ package com.apirat.shop.inventory.infrastructure.persistence;
 
 import com.apirat.shop.inventory.application.port.ReservationRepository;
 import com.apirat.shop.inventory.domain.model.ReservationStatus;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;

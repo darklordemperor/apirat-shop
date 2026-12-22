@@ -20,6 +20,7 @@
 
     <modules>
         <module>shared-contracts</module>
+        <module>service-support</module>
         <module>services/api-gateway</module>
         <module>services/user-service</module>
         <module>services/catalog-service</module>
@@ -48,6 +49,11 @@
             <dependency>
                 <groupId>com.apirat.shop</groupId>
                 <artifactId>shared-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.apirat.shop</groupId>
+                <artifactId>service-support</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

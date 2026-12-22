@@ -1,12 +1,12 @@
 package com.apirat.shop.inventory.application.usecase;
 
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
-import com.apirat.shop.inventory.application.port.ProcessedEvents;
 import com.apirat.shop.inventory.application.port.StockRepository;
-import com.apirat.shop.inventory.application.port.TransactionRunner;
 import com.apirat.shop.inventory.domain.exception.BusinessConflictException;
 import com.apirat.shop.inventory.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.inventory.domain.model.StockItem;
+import com.apirat.shop.support.port.ProcessedEvents;
+import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;

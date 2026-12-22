@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.infrastructure.persistence;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

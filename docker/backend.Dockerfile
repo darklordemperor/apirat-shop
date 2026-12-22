@@ -4,6 +4,7 @@ WORKDIR /workspace
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
 COPY shared-contracts shared-contracts
+COPY service-support service-support
 COPY services services
 
 # Builds every module without knowing the service, so all images share this one layer
