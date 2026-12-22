@@ -45,7 +45,7 @@ const CANCEL_REASONS = {
               <h1 class="text-lg font-bold">รอชำระเงิน {{ price(current.grandTotal) }}</h1>
               <p class="text-sm text-ink-muted">สินค้าถูกจองไว้ให้แล้ว กรุณาชำระภายใน {{ deadline() }}</p>
               @if (awaitingResult()) {
-                <p class="mt-3 text-sm font-medium text-brand-violet">กำลังยืนยันการชำระเงิน…</p>
+                <p class="mt-3 text-sm font-medium text-brand-primary">กำลังยืนยันการชำระเงิน…</p>
               } @else {
                 <app-payment-simulator
                   [disabled]="paying()"
@@ -55,11 +55,11 @@ const CANCEL_REASONS = {
               }
             }
             @case ('CANCELLED') {
-              <h1 class="text-lg font-bold text-brand-pink">คำสั่งซื้อถูกยกเลิก</h1>
+              <h1 class="text-lg font-bold text-danger">คำสั่งซื้อถูกยกเลิก</h1>
               <p class="text-sm text-ink-muted">{{ cancelMessage() }}</p>
               <a
                 routerLink="/cart"
-                class="mt-2 inline-block text-sm font-semibold text-brand-violet hover:underline"
+                class="mt-2 inline-block text-sm font-semibold text-brand-primary hover:underline"
               >
                 กลับไปที่ตะกร้า →
               </a>
@@ -68,7 +68,7 @@ const CANCEL_REASONS = {
               <h1 class="text-lg font-bold">ชำระเงินเรียบร้อย ขอบคุณที่สั่งซื้อ</h1>
               <a
                 routerLink="/orders"
-                class="mt-2 inline-block text-sm font-semibold text-brand-violet hover:underline"
+                class="mt-2 inline-block text-sm font-semibold text-brand-primary hover:underline"
               >
                 ดูคำสั่งซื้อทั้งหมด →
               </a>
@@ -77,7 +77,7 @@ const CANCEL_REASONS = {
           @if (canCancel()) {
             <button
               type="button"
-              class="mt-4 text-sm font-medium text-brand-pink hover:underline disabled:opacity-50"
+              class="mt-4 text-sm font-medium text-danger hover:underline disabled:opacity-50"
               [disabled]="paying()"
               (click)="cancel()"
             >
@@ -85,7 +85,7 @@ const CANCEL_REASONS = {
             </button>
           }
           @if (error()) {
-            <p class="mt-3 text-sm text-brand-pink" role="alert">{{ error() }}</p>
+            <p class="mt-3 text-sm text-danger" role="alert">{{ error() }}</p>
           }
         </div>
 
@@ -98,7 +98,7 @@ const CANCEL_REASONS = {
           <p class="whitespace-pre-line text-ink-muted">{{ current.address }}</p>
         </div>
       } @else if (checkout.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(checkout.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(checkout.error()) }}</p>
       } @else {
         <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }

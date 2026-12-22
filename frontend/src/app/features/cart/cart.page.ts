@@ -43,7 +43,7 @@ const MAX_REQUESTED_COUPONS = 5;
 
     @if (cart.error()) {
       <div class="panel mt-4 text-sm" role="alert">
-        <p class="mb-3 text-brand-pink">{{ message(cart.error()) }}</p>
+        <p class="mb-3 text-danger">{{ message(cart.error()) }}</p>
         <app-shop-button variant="secondary" (pressed)="cart.reload()">ลองใหม่</app-shop-button>
       </div>
     } @else if (!cart.hasValue()) {
@@ -51,7 +51,10 @@ const MAX_REQUESTED_COUPONS = 5;
     } @else if (cart.value().shops.length === 0) {
       <div class="panel mt-4 text-center text-sm text-ink-muted">
         <p>ยังไม่มีสินค้าในตะกร้า</p>
-        <a routerLink="/" class="mt-2 inline-block font-semibold text-brand-violet hover:underline">
+        <a
+          routerLink="/"
+          class="mt-2 inline-block font-semibold text-brand-primary hover:underline"
+        >
           เลือกซื้อสินค้า →
         </a>
       </div>
@@ -77,7 +80,7 @@ const MAX_REQUESTED_COUPONS = 5;
                   >
                     <input
                       type="checkbox"
-                      class="mt-1 accent-brand-violet"
+                      class="mt-1 accent-brand-primary"
                       [attr.aria-label]="'เลือก ' + item.productName"
                       [checked]="selected().has(item.variantId)"
                       [disabled]="!buyable(item)"
@@ -101,11 +104,11 @@ const MAX_REQUESTED_COUPONS = 5;
                       }
                       <p class="text-xs text-ink-muted">{{ price(item.unitPrice) }} / ชิ้น</p>
                       @if (!item.sellable) {
-                        <p class="text-xs font-semibold text-brand-pink">สินค้านี้หยุดขายแล้ว</p>
+                        <p class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
                       } @else if (item.available === 0) {
-                        <p class="text-xs font-semibold text-brand-pink">สินค้าหมด</p>
+                        <p class="text-xs font-semibold text-danger">สินค้าหมด</p>
                       } @else if (item.available < item.quantity) {
-                        <p class="text-xs font-semibold text-brand-pink">
+                        <p class="text-xs font-semibold text-danger">
                           เหลือ {{ item.available }} ชิ้น กรุณาลดจำนวน
                         </p>
                       }
@@ -123,7 +126,7 @@ const MAX_REQUESTED_COUPONS = 5;
                         />
                         <button
                           type="button"
-                          class="font-medium text-brand-pink hover:underline"
+                          class="font-medium text-danger hover:underline"
                           [disabled]="busy()"
                           (click)="remove(item)"
                         >
@@ -131,7 +134,7 @@ const MAX_REQUESTED_COUPONS = 5;
                         </button>
                       </div>
                     </div>
-                    <p class="font-semibold text-brand-violet">{{ price(item.lineTotal) }}</p>
+                    <p class="font-semibold text-brand-primary">{{ price(item.lineTotal) }}</p>
                   </li>
                 }
               </ul>
@@ -149,7 +152,10 @@ const MAX_REQUESTED_COUPONS = 5;
                   {{ member.monthlyQuota }} ครั้งในเดือนนี้
                 } @else {
                   คูปองสมาชิกใช้ได้เมื่อ
-                  <a routerLink="/membership" class="font-medium text-brand-violet hover:underline">
+                  <a
+                    routerLink="/membership"
+                    class="font-medium text-brand-primary hover:underline"
+                  >
                     สมัครสมาชิก
                   </a>
                 }
@@ -173,10 +179,10 @@ const MAX_REQUESTED_COUPONS = 5;
               <p class="text-xs text-ink-muted" role="status">กำลังคำนวณส่วนลด…</p>
             } @else if (preview.error()) {
               <div role="alert">
-                <p class="text-brand-pink">{{ message(preview.error()) }}</p>
+                <p class="text-danger">{{ message(preview.error()) }}</p>
                 <button
                   type="button"
-                  class="mt-1 font-medium text-brand-violet hover:underline"
+                  class="mt-1 font-medium text-brand-primary hover:underline"
                   (click)="couponCodes.set([])"
                 >
                   ไม่ใช้คูปอง
@@ -199,7 +205,7 @@ const MAX_REQUESTED_COUPONS = 5;
                     @if (!coupon.replacement) {
                       <button
                         type="button"
-                        class="font-medium text-brand-pink hover:underline"
+                        class="font-medium text-danger hover:underline"
                         [attr.aria-label]="'เอาคูปอง ' + coupon.code + ' ออก'"
                         (click)="removeCoupon(coupon.code)"
                       >
@@ -212,13 +218,11 @@ const MAX_REQUESTED_COUPONS = 5;
                   <li class="flex items-start justify-between gap-2" data-testid="removed-coupon">
                     <span>
                       <span class="font-semibold line-through">{{ coupon.code }}</span>
-                      <span class="block text-xs text-brand-pink">{{
-                        reasons[coupon.reason]
-                      }}</span>
+                      <span class="block text-xs text-danger">{{ reasons[coupon.reason] }}</span>
                     </span>
                     <button
                       type="button"
-                      class="font-medium text-brand-pink hover:underline"
+                      class="font-medium text-danger hover:underline"
                       [attr.aria-label]="'เอาคูปอง ' + coupon.code + ' ออก'"
                       (click)="removeCoupon(coupon.code)"
                     >
@@ -241,7 +245,7 @@ const MAX_REQUESTED_COUPONS = 5;
                     </span>
                     <button
                       type="button"
-                      class="shrink-0 font-medium text-brand-violet hover:underline"
+                      class="shrink-0 font-medium text-brand-primary hover:underline"
                       [attr.aria-label]="'ใช้คูปอง ' + coupon.code"
                       (click)="applyCoupon(coupon.code)"
                     >
@@ -297,20 +301,24 @@ const MAX_REQUESTED_COUPONS = 5;
               @if (quote(); as quote) {
                 @if (quote.productDiscount > 0) {
                   <dt class="text-ink-muted">ส่วนลดสินค้า</dt>
-                  <dd class="text-right text-brand-pink">−{{ price(quote.productDiscount) }}</dd>
+                  <dd class="text-right">
+                    <span class="discount">−{{ price(quote.productDiscount) }}</span>
+                  </dd>
                 }
                 @if (quote.shippingDiscount > 0) {
                   <dt class="text-ink-muted">ส่วนลดค่าส่ง</dt>
-                  <dd class="text-right text-brand-pink">−{{ price(quote.shippingDiscount) }}</dd>
+                  <dd class="text-right">
+                    <span class="discount">−{{ price(quote.shippingDiscount) }}</span>
+                  </dd>
                 }
               }
               <dt class="font-bold">รวมทั้งหมด</dt>
-              <dd data-testid="cart-total" class="text-right text-lg font-bold text-brand-violet">
+              <dd data-testid="cart-total" class="text-right text-lg font-bold text-brand-primary">
                 {{ price(quote()?.grandTotal ?? totals().grand) }}
               </dd>
             </dl>
             @if (error()) {
-              <p class="text-brand-pink" role="alert">{{ error() }}</p>
+              <p class="text-danger" role="alert">{{ error() }}</p>
             }
             <app-shop-button
               type="submit"

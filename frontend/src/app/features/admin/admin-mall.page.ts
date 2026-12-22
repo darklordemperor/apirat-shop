@@ -28,11 +28,11 @@ const PAGE_SIZE = 20;
       </select>
 
       @if (error()) {
-        <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
 
       @if (applications.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">
+        <p class="panel text-sm text-danger" role="alert">
           {{ message(applications.error()) }}
         </p>
       } @else if (applications.hasValue()) {
@@ -42,7 +42,7 @@ const PAGE_SIZE = 20;
             <p class="whitespace-pre-line text-ink-muted">{{ row.shopDescription }}</p>
             <p class="whitespace-pre-line">เหตุผลที่สมัคร: {{ row.application.statement }}</p>
             @if (row.application.decisionReason) {
-              <p class="text-brand-pink">เหตุผลของผู้ดูแลระบบ: {{ row.application.decisionReason }}</p>
+              <p class="text-danger">เหตุผลของผู้ดูแลระบบ: {{ row.application.decisionReason }}</p>
             }
             @if (refusingId() === row.application.id) {
               <form

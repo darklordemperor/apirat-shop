@@ -155,13 +155,13 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
         </div>
         <p class="text-xs text-ink-muted">เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดใช้งานคูปองได้ตลอด</p>
         @if (error()) {
-          <p class="text-brand-pink" role="alert">{{ error() }}</p>
+          <p class="text-danger" role="alert">{{ error() }}</p>
         }
         <app-shop-button type="submit" [disabled]="busy()">สร้างคูปอง</app-shop-button>
       </form>
 
       @if (coupons.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(coupons.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(coupons.error()) }}</p>
       } @else if (coupons.hasValue()) {
         <ul class="space-y-3">
           @for (row of coupons.value(); track row.coupon.id) {
@@ -176,7 +176,7 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
                   ใช้แล้ว {{ row.usedCount }} / {{ row.usageLimit }} · หมดอายุ
                   {{ date(row.coupon.expiresAt) }}
                   @if (!row.active) {
-                    · <span class="font-semibold text-brand-pink">ปิดใช้งาน</span>
+                    · <span class="font-semibold text-danger">ปิดใช้งาน</span>
                   }
                 </p>
               </div>

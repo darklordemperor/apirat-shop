@@ -1,11 +1,11 @@
 <div class="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
-  <!-- Permitted gradient element #1: Top Header (always shown for customers; compact on mobile for workspaces) -->
+  <!-- Brand fill #1: Top Header (always shown for customers; compact on mobile for workspaces) -->
   <header
     data-testid="top-header"
     [class]="
       isWorkspaceSidebarMode()
-        ? 'sticky top-0 z-30 bg-linear-to-r from-brand-violet to-brand-pink text-white shadow-xs md:hidden'
-        : 'sticky top-0 z-30 bg-linear-to-r from-brand-violet to-brand-pink text-white shadow-xs'
+        ? 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs md:hidden'
+        : 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs'
     "
   >
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
@@ -51,7 +51,7 @@
   </header>
 
   <div class="flex flex-1">
-    <!-- Desktop Sidebar exclusively for Seller and Admin workspaces (no gradient per Handoff spec) -->
+    <!-- Desktop Sidebar exclusively for Seller and Admin workspaces (no brand fill per Handoff spec) -->
     @if (isWorkspaceSidebarMode()) {
       <aside
         data-testid="workspace-sidebar"
@@ -59,7 +59,7 @@
       >
         <div class="space-y-6">
           <div>
-            <a routerLink="/" class="text-base font-bold text-brand-violet">Apirat Shop</a>
+            <a routerLink="/" class="text-base font-bold text-brand-primary">Apirat Shop</a>
             <p class="mt-0.5 text-xs font-medium text-ink-muted">{{ workspaceTitle() }}</p>
           </div>
 
@@ -68,7 +68,7 @@
               @for (link of sellerLinks; track link.path) {
                 <a
                   [routerLink]="link.path"
-                  routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                  routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
                   [routerLinkActiveOptions]="{ exact: link.exact }"
                   class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
                 >
@@ -79,7 +79,7 @@
             @if (auth.isAdmin()) {
               <a
                 routerLink="/admin"
-                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
                 class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
               >
                 จัดการแพลตฟอร์ม
@@ -99,7 +99,7 @@
           <button
             type="button"
             (click)="auth.logout()"
-            class="mt-2 font-medium text-brand-pink hover:underline"
+            class="mt-2 font-medium text-brand-primary hover:underline"
           >
             ออกจากระบบ
           </button>
@@ -122,7 +122,7 @@
               routerLinkActive="font-semibold"
               [routerLinkActiveOptions]="{ exact: link.exact }"
               ariaCurrentWhenActive="page"
-              class="border-b-2 border-transparent pb-2 text-ink-muted aria-[current=page]:border-brand-violet aria-[current=page]:text-brand-violet"
+              class="border-b-2 border-transparent pb-2 text-ink-muted aria-[current=page]:border-brand-primary aria-[current=page]:text-brand-primary"
             >
               {{ link.label }}
             </a>
@@ -143,7 +143,7 @@
       @for (link of mobileLinks(); track link.path) {
         <a
           [routerLink]="link.path"
-          routerLinkActive="text-brand-violet font-semibold"
+          routerLinkActive="text-brand-primary font-semibold"
           [routerLinkActiveOptions]="{ exact: link.path === '/' }"
           ariaCurrentWhenActive="page"
           class="flex flex-col items-center gap-0.5 py-2"

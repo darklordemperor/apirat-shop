@@ -20,7 +20,7 @@ import { productInitial } from '../product-initial';
     } @else {
       <div
         aria-hidden="true"
-        class="flex aspect-square items-center justify-center rounded-xl bg-surface-canvas font-bold text-brand-violet/40"
+        class="flex aspect-square items-center justify-center rounded-xl bg-surface-canvas font-bold text-brand-primary/40"
       >
         {{ initial(name()) }}
       </div>

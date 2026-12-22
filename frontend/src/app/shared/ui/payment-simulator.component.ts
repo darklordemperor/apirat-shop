@@ -9,9 +9,7 @@ import { ShopButtonComponent } from './shop-button.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (timedOut()) {
-      <p class="mt-3 text-sm text-brand-pink" role="alert">
-        ผู้ให้บริการไม่ตอบกลับ ยังไม่มีการเก็บเงิน ลองใหม่ได้
-      </p>
+      <p class="mt-3 text-sm text-danger" role="alert">ผู้ให้บริการไม่ตอบกลับ ยังไม่มีการเก็บเงิน ลองใหม่ได้</p>
     }
     <p class="mt-4 text-xs text-ink-muted">ระบบชำระเงินจำลอง ไม่มีการใช้เงินจริง เลือกผลลัพธ์ที่ต้องการทดสอบ</p>
     <div class="mt-2 flex flex-wrap gap-2">

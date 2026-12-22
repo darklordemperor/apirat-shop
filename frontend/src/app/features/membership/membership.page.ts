@@ -41,7 +41,7 @@ const TIER_COUPONS = {
         @let member = overview.value();
         <div class="panel text-sm" data-testid="membership-status">
           @if (member.current; as term) {
-            <p class="text-lg font-bold text-brand-violet">
+            <p class="text-lg font-bold text-brand-primary">
               {{ tiers[term.tier] }} · {{ periods[term.period] }}
             </p>
             <p class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }} ไม่ต่ออายุอัตโนมัติ</p>
@@ -69,7 +69,7 @@ const TIER_COUPONS = {
               {{ periods[purchase.period] }}
             </h2>
             @if (decidedPurchase() === purchase.id) {
-              <p class="mt-3 text-sm font-medium text-brand-violet" role="status">
+              <p class="mt-3 text-sm font-medium text-brand-primary" role="status">
                 กำลังยืนยันการชำระเงิน…
               </p>
             } @else {
@@ -85,7 +85,7 @@ const TIER_COUPONS = {
           <p class="panel text-sm font-medium" role="status">{{ notice() }}</p>
         }
         @if (error()) {
-          <p class="panel text-sm text-brand-pink" role="alert">{{ error() }}</p>
+          <p class="panel text-sm text-danger" role="alert">{{ error() }}</p>
         }
 
         <ul class="grid gap-4 md:grid-cols-3">
@@ -117,7 +117,7 @@ const TIER_COUPONS = {
           ส่วนการต่ออายุหรือลดระดับเริ่มในรอบถัดไป จ่ายล่วงหน้าได้ 1 รอบ
         </p>
       } @else if (overview.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(overview.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(overview.error()) }}</p>
       } @else {
         <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }

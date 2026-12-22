@@ -24,11 +24,11 @@ const PAGE_SIZE = 20;
       </select>
 
       @if (error()) {
-        <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
 
       @if (applications.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">
+        <p class="panel text-sm text-danger" role="alert">
           {{ message(applications.error()) }}
         </p>
       } @else if (applications.hasValue()) {
@@ -40,7 +40,7 @@ const PAGE_SIZE = 20;
             <p>โทร: {{ row.application.phone }}</p>
             <p>ที่อยู่รับสินค้า: {{ row.application.pickupAddress }}</p>
             @if (row.application.rejectionReason) {
-              <p class="text-brand-pink">เหตุผลที่ปฏิเสธ: {{ row.application.rejectionReason }}</p>
+              <p class="text-danger">เหตุผลที่ปฏิเสธ: {{ row.application.rejectionReason }}</p>
             }
             @if (row.application.status === 'PENDING') {
               @if (rejectingId() === row.application.id) {

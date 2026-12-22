@@ -22,10 +22,10 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
       <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
     </form>
     @if (error()) {
-      <p class="mb-3 text-sm text-brand-pink" role="alert">{{ error() }}</p>
+      <p class="mb-3 text-sm text-danger" role="alert">{{ error() }}</p>
     }
     @if (products.error()) {
-      <p class="panel text-sm text-brand-pink" role="alert">{{ message(products.error()) }}</p>
+      <p class="panel text-sm text-danger" role="alert">{{ message(products.error()) }}</p>
     } @else if (products.hasValue()) {
       <ul class="space-y-2">
         @for (item of products.value().items; track item.id) {
@@ -34,10 +34,10 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               <p class="truncate font-semibold">{{ item.name }}</p>
               <p class="text-xs text-ink-muted">{{ item.shopName }} · {{ priceRange(item) }}</p>
               @if (item.blocked) {
-                <p class="text-xs font-semibold text-brand-pink">สินค้าถูกระงับ</p>
+                <p class="text-xs font-semibold text-danger">สินค้าถูกระงับ</p>
               }
               @if (item.sellerBlocked) {
-                <p class="text-xs font-semibold text-brand-pink">ผู้ขายถูกระงับ</p>
+                <p class="text-xs font-semibold text-danger">ผู้ขายถูกระงับ</p>
               }
             </div>
             <div class="flex items-center gap-4">
@@ -50,7 +50,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               </app-shop-button>
               <button
                 type="button"
-                class="font-medium text-brand-pink hover:underline disabled:opacity-50"
+                class="font-medium text-danger hover:underline disabled:opacity-50"
                 [disabled]="busy()"
                 (click)="remove(item)"
               >

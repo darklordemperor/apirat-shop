@@ -12,18 +12,18 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   imports: [OnlyCharactersDirective, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/seller" class="text-sm font-medium text-brand-violet hover:underline">
+    <a routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับ Seller Center
     </a>
     @if (loadError(); as failure) {
-      <p class="panel mt-4 text-sm text-brand-pink" role="alert">{{ message(failure) }}</p>
+      <p class="panel mt-4 text-sm text-danger" role="alert">{{ message(failure) }}</p>
     } @else if (product.hasValue() && stock.hasValue()) {
       <h1 class="mt-2 text-xl font-bold text-ink-primary">สต็อก: {{ product.value().name }}</h1>
       @if (notice()) {
-        <p class="mt-2 text-sm font-medium text-brand-violet" role="status">{{ notice() }}</p>
+        <p class="mt-2 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
       }
       @if (error()) {
-        <p class="mt-2 text-sm text-brand-pink" role="alert">{{ error() }}</p>
+        <p class="mt-2 text-sm text-danger" role="alert">{{ error() }}</p>
       }
       <ul class="mt-4 space-y-2">
         @for (row of rows(); track row.variant.id) {

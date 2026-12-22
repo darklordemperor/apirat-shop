@@ -15,7 +15,7 @@ import { groupDigits, subscriberDigits } from '../phone-number';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'field-input flex items-center gap-2 focus-within:outline-2 focus-within:outline-brand-violet',
+      'field-input flex items-center gap-2 focus-within:outline-2 focus-within:outline-brand-primary',
   },
   providers: [
     {

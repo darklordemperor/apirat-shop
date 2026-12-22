@@ -13,10 +13,8 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
-      <!-- Permitted gradient element #2: Promotional Hero Banner -->
-      <div
-        class="rounded-2xl bg-linear-to-r from-brand-violet to-brand-pink p-6 text-white shadow-sm md:p-8"
-      >
+      <!-- Brand fill #2: Promotional Hero Banner -->
+      <div class="rounded-2xl bg-brand-primary p-6 text-white shadow-sm md:p-8">
         <h1 class="text-2xl font-bold tracking-tight md:text-3xl">
           ช้อปหลายร้านในที่เดียวกับ Apirat Shop
         </h1>
@@ -124,7 +122,7 @@ export class StorefrontPageComponent {
   chipClass(slug: string | null): string {
     const base = 'shrink-0 rounded-full border px-3 py-1.5 font-medium ';
     return this.query().get('category') === slug
-      ? base + 'border-brand-violet text-brand-violet'
+      ? base + 'border-brand-primary text-brand-primary'
       : base + 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
   }
 

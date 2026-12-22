@@ -23,7 +23,7 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
   imports: [MallBadgeComponent, ProductGridComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
+    <a routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับหน้าร้าน
     </a>
 

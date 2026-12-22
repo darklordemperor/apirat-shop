@@ -48,8 +48,9 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 - Propagate `X-Request-Id` across services for tracing.
 
 ## Theme and responsive UI
-- Tailwind CSS v4, violet `#6d28d9` to pink `#be185d` gradient, surface `#faf8ff`.
-- Gradient **only** on header, primary buttons and banners.
+- Tailwind CSS v4 tokens in `frontend/src/styles.css`, named by role: `brand-primary` (wine `#881337`), `brand-accent` (peach `#fed7aa`), `danger` (red `#d11f1f`), surface `#fdf8f6`.
+- `brand-primary` as a fill **only** on header, primary buttons and banners. No gradients.
+- `brand-accent` is a background only, with `brand-primary` text (Mall badge, discounts). `danger` is for errors and removing things, never for branding.
 - Mobile-first. Product grid: 2 / 3 / 5 columns.
 - Mobile: bottom navigation with `viewport-fit=cover` and `env(safe-area-inset-bottom)` for iOS.
 - Desktop: top header for customers, sidebar for seller and admin.

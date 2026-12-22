@@ -21,7 +21,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             เข้าสู่ระบบด้วย Keycloak
           </app-shop-button>
         }
-        <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
+        <a routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
           กลับหน้าแรก
         </a>
       </div>

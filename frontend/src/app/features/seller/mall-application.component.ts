@@ -16,7 +16,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     <section class="panel space-y-2 text-sm" data-testid="mall-application">
       <h2 class="text-base font-bold">Apirat Mall</h2>
       @if (application.error()) {
-        <p class="text-brand-pink" role="alert">{{ message(application.error()) }}</p>
+        <p class="text-danger" role="alert">{{ message(application.error()) }}</p>
       } @else if (application.hasValue()) {
         @switch (application.value()?.status) {
           @case ('PENDING') {
@@ -28,10 +28,10 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             </p>
           }
           @case ('REJECTED') {
-            <p class="text-brand-pink">ใบสมัครถูกปฏิเสธ: {{ application.value()?.decisionReason }}</p>
+            <p class="text-danger">ใบสมัครถูกปฏิเสธ: {{ application.value()?.decisionReason }}</p>
           }
           @case ('REVOKED') {
-            <p class="text-brand-pink">
+            <p class="text-danger">
               ร้านถูกถอนออกจาก Apirat Mall: {{ application.value()?.decisionReason }}
             </p>
           }
@@ -57,7 +57,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           </form>
         }
         @if (error()) {
-          <p class="text-brand-pink" role="alert">{{ error() }}</p>
+          <p class="text-danger" role="alert">{{ error() }}</p>
         }
       } @else {
         <p class="text-ink-muted" role="status">กำลังโหลด…</p>

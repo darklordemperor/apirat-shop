@@ -13,10 +13,10 @@ const PAGE_SIZE = 20;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error()) {
-      <p class="mb-3 text-sm text-brand-pink" role="alert">{{ error() }}</p>
+      <p class="mb-3 text-sm text-danger" role="alert">{{ error() }}</p>
     }
     @if (users.error()) {
-      <p class="panel text-sm text-brand-pink" role="alert">{{ message(users.error()) }}</p>
+      <p class="panel text-sm text-danger" role="alert">{{ message(users.error()) }}</p>
     } @else if (users.hasValue()) {
       <ul class="space-y-2">
         @for (user of users.value(); track user.id) {
@@ -25,7 +25,7 @@ const PAGE_SIZE = 20;
               <p class="truncate font-semibold">{{ user.displayName }}</p>
               <p class="truncate text-xs text-ink-muted">{{ user.username }} · {{ user.email }}</p>
               @if (user.blocked) {
-                <p class="text-xs font-semibold text-brand-pink">ถูกระงับ</p>
+                <p class="text-xs font-semibold text-danger">ถูกระงับ</p>
               }
             </div>
             <app-shop-button

@@ -21,7 +21,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
       @if (application.isLoading()) {
         <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       } @else if (application.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(application.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(application.error()) }}</p>
       } @else {
         @switch (status()) {
           @case ('PENDING') {
@@ -38,7 +38,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               @if (auth.isSeller()) {
                 <a
                   routerLink="/seller"
-                  class="mt-2 inline-block text-sm font-semibold text-brand-violet hover:underline"
+                  class="mt-2 inline-block text-sm font-semibold text-brand-primary hover:underline"
                 >
                   ไปที่ Seller Center →
                 </a>
@@ -53,7 +53,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           @default {
             @if (status() === 'REJECTED') {
               <div class="panel text-sm" role="status" data-testid="application-rejected">
-                <h2 class="font-bold text-brand-pink">ใบสมัครก่อนหน้าไม่ผ่านการอนุมัติ</h2>
+                <h2 class="font-bold text-danger">ใบสมัครก่อนหน้าไม่ผ่านการอนุมัติ</h2>
                 <p class="mt-1 text-ink-muted">
                   เหตุผล: {{ application.value()?.rejectionReason }} — แก้ไขแล้วสมัครใหม่ได้
                 </p>
@@ -106,7 +106,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 }
               </label>
               @if (error()) {
-                <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+                <p class="text-sm text-danger" role="alert">{{ error() }}</p>
               }
               <app-shop-button type="submit" [disabled]="saving()">ส่งใบสมัคร</app-shop-button>
             </form>

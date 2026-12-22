@@ -57,9 +57,9 @@ import {
       <p class="border-t border-border-subtle pt-2 text-right">
         <span class="text-xs text-ink-muted">รวมค่าจัดส่ง {{ price(order().shippingFee) }}</span>
         @if (discount() > 0) {
-          <span class="ml-2 text-xs text-brand-pink">ส่วนลดคูปอง −{{ price(discount()) }}</span>
+          <span class="discount ml-2 text-xs">ส่วนลดคูปอง −{{ price(discount()) }}</span>
         }
-        <span class="ml-2 font-bold text-brand-violet">{{ price(order().total) }}</span>
+        <span class="ml-2 font-bold text-brand-primary">{{ price(order().total) }}</span>
       </p>
       @if (order().cancelReason; as reason) {
         <p class="mt-2 text-xs text-ink-muted">เหตุผล: {{ cancelReasons[reason] }}</p>

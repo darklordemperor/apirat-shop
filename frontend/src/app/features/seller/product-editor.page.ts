@@ -38,7 +38,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
   imports: [OnlyCharactersDirective, ProductImageComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/seller" class="text-sm font-medium text-brand-violet hover:underline">
+    <a routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับ Seller Center
     </a>
     <h1 class="mt-2 text-xl font-bold text-ink-primary">
@@ -46,7 +46,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
     </h1>
 
     @if (existing.error()) {
-      <p class="panel mt-4 text-sm text-brand-pink" role="alert">{{ message(existing.error()) }}</p>
+      <p class="panel mt-4 text-sm text-danger" role="alert">{{ message(existing.error()) }}</p>
     } @else if (productId && !existing.hasValue()) {
       <p class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     } @else {
@@ -116,7 +116,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
             @if (pictureUrl()) {
               <button
                 type="button"
-                class="font-medium text-brand-pink hover:underline"
+                class="font-medium text-danger hover:underline"
                 (click)="clearPicture()"
               >
                 ลบรูป
@@ -164,7 +164,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
               </label>
               <button
                 type="button"
-                class="py-2 text-sm font-medium text-brand-pink hover:underline"
+                class="py-2 text-sm font-medium text-danger hover:underline"
                 (click)="removeGroup($index)"
               >
                 ลบ
@@ -183,7 +183,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
             }
           </div>
           @if (tooManyVariants()) {
-            <p class="text-sm text-brand-pink" role="alert">
+            <p class="text-sm text-danger" role="alert">
               มีได้ไม่เกิน {{ maxVariants }} แบบต่อสินค้า กรุณาลดจำนวนค่า
             </p>
           }
@@ -196,7 +196,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
                 @if (row.optionValues.length > 0) {
                   <input
                     type="checkbox"
-                    class="accent-brand-violet"
+                    class="accent-brand-primary"
                     [checked]="row.enabled"
                     (change)="updateRow(row, { enabled: $any($event.target).checked })"
                   />
@@ -235,7 +235,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
         </div>
 
         @if (error()) {
-          <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+          <p class="text-sm text-danger" role="alert">{{ error() }}</p>
         }
         <app-shop-button type="submit" [disabled]="saving() || tooManyVariants()">
           {{ saving() ? 'กำลังบันทึก…' : 'บันทึกสินค้า' }}

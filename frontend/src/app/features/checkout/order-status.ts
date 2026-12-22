@@ -10,10 +10,10 @@ export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
 };
 
 const WAITING = 'bg-amber-100 text-amber-900';
-const ACTIVE = 'bg-violet-100 text-brand-violet';
+const ACTIVE = 'bg-sky-100 text-sky-900';
 const DONE = 'bg-emerald-100 text-emerald-900';
 const CLOSED = 'bg-slate-100 text-slate-700';
-const FAILED = 'bg-pink-100 text-brand-pink';
+const FAILED = 'bg-red-100 text-red-800';
 
 export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
   PENDING_STOCK: WAITING,

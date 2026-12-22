@@ -19,7 +19,7 @@ import { MallApplicationComponent } from './mall-application.component';
         <h1 class="text-xl font-bold text-ink-primary">Seller Center</h1>
         <a
           routerLink="/seller/orders"
-          class="text-sm font-semibold text-brand-violet hover:underline"
+          class="text-sm font-semibold text-brand-primary hover:underline"
         >
           คำสั่งซื้อของร้าน →
         </a>
@@ -30,7 +30,7 @@ import { MallApplicationComponent } from './mall-application.component';
           <p>บัญชีนี้ยังไม่มีร้านค้า หรือร้านที่เพิ่งอนุมัติกำลังถูกสร้าง</p>
           <a
             routerLink="/sell"
-            class="mt-2 inline-block font-semibold text-brand-violet hover:underline"
+            class="mt-2 inline-block font-semibold text-brand-primary hover:underline"
           >
             ดูสถานะ / สมัครเปิดร้าน →
           </a>
@@ -66,10 +66,10 @@ import { MallApplicationComponent } from './mall-application.component';
       }
 
       @if (notice()) {
-        <p class="text-sm font-medium text-brand-violet" role="status">{{ notice() }}</p>
+        <p class="text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
       }
       @if (error()) {
-        <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
 
       <div class="flex items-center justify-between">
@@ -77,7 +77,7 @@ import { MallApplicationComponent } from './mall-application.component';
         @if (shop.hasValue()) {
           <a
             routerLink="/seller/products/new"
-            class="rounded-xl bg-linear-to-r from-brand-violet to-brand-pink px-4 py-2 text-sm font-semibold text-white"
+            class="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
           >
             + เพิ่มสินค้า
           </a>
@@ -85,7 +85,7 @@ import { MallApplicationComponent } from './mall-application.component';
       </div>
 
       @if (products.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(products.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(products.error()) }}</p>
       } @else if (products.hasValue()) {
         <ul class="space-y-2">
           @for (item of products.value().items; track item.id) {
@@ -95,28 +95,24 @@ import { MallApplicationComponent } from './mall-application.component';
                 <p class="text-xs text-ink-muted">
                   {{ priceRange(item) }} · {{ item.variantCount }} ตัวเลือก
                   @if (item.blocked) {
-                    <span class="font-semibold text-brand-pink">· ถูกผู้ดูแลระบบระงับ</span>
+                    <span class="font-semibold text-danger">· ถูกผู้ดูแลระบบระงับ</span>
                   }
                 </p>
               </div>
               <div class="flex gap-4 text-sm font-medium">
                 <a
                   [routerLink]="['/seller/products', item.id, 'stock']"
-                  class="text-brand-violet hover:underline"
+                  class="text-brand-primary hover:underline"
                 >
                   สต็อก
                 </a>
                 <a
                   [routerLink]="['/seller/products', item.id]"
-                  class="text-brand-violet hover:underline"
+                  class="text-brand-primary hover:underline"
                 >
                   แก้ไข
                 </a>
-                <button
-                  type="button"
-                  class="text-brand-pink hover:underline"
-                  (click)="remove(item)"
-                >
+                <button type="button" class="text-danger hover:underline" (click)="remove(item)">
                   ลบ
                 </button>
               </div>

@@ -24,10 +24,10 @@ import { OrderCardComponent } from '../checkout/order-card.component';
         }
       </select>
       @if (error()) {
-        <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
       @if (orders.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(orders.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(orders.error()) }}</p>
       } @else if (orders.hasValue()) {
         @for (row of orders.value().items; track row.order.id) {
           <app-order-card [order]="row.order">
@@ -42,7 +42,7 @@ import { OrderCardComponent } from '../checkout/order-card.component';
                 <app-shop-button [disabled]="busy()" (pressed)="ship(row)">
                   ยืนยันว่าจัดส่งแล้ว
                 </app-shop-button>
-                <p class="text-xs text-brand-pink">
+                <p class="text-xs text-danger">
                   ถ้าไม่จัดส่งภายใน {{ date(row.deadline) }} ระบบจะยกเลิกและคืนเงินลูกค้า
                 </p>
               </div>

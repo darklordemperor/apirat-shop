@@ -14,7 +14,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
             [routerLink]="tab.path"
             routerLinkActive="font-semibold"
             ariaCurrentWhenActive="page"
-            class="border-b-2 border-transparent pb-2 text-ink-muted aria-[current=page]:border-brand-violet aria-[current=page]:text-brand-violet"
+            class="border-b-2 border-transparent pb-2 text-ink-muted aria-[current=page]:border-brand-primary aria-[current=page]:text-brand-primary"
           >
             {{ tab.label }}
           </a>

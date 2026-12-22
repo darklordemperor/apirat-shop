@@ -36,7 +36,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/" class="text-sm font-medium text-brand-violet hover:underline">
+    <a routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับหน้าร้าน
     </a>
 
@@ -49,7 +49,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           <div>
             <p class="text-xs font-medium text-ink-muted">{{ item.category.name }}</p>
             <h1 class="mt-1 text-xl font-bold text-ink-primary">{{ item.name }}</h1>
-            <p data-testid="product-price" class="mt-2 text-2xl font-bold text-brand-violet">
+            <p data-testid="product-price" class="mt-2 text-2xl font-bold text-brand-primary">
               {{ selectedVariant() ? price(selectedVariant()!.price) : 'ไม่มีตัวเลือกนี้' }}
             </p>
           </div>
@@ -93,7 +93,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           @if (selectedVariant()) {
             <div class="space-y-3">
               @if (available() === 0) {
-                <p class="text-sm font-semibold text-brand-pink">สินค้าหมด</p>
+                <p class="text-sm font-semibold text-danger">สินค้าหมด</p>
               } @else if (available() !== undefined) {
                 <p class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
               }
@@ -116,13 +116,13 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 </app-shop-button>
               </div>
               @if (added()) {
-                <p class="text-sm font-medium text-brand-violet" role="status">
+                <p class="text-sm font-medium text-brand-primary" role="status">
                   เพิ่มลงตะกร้าแล้ว
                   <a routerLink="/cart" class="ml-1 underline">ดูตะกร้า</a>
                 </p>
               }
               @if (cartError()) {
-                <p class="text-sm text-brand-pink" role="alert">{{ cartError() }}</p>
+                <p class="text-sm text-danger" role="alert">{{ cartError() }}</p>
               }
             </div>
           }
@@ -243,10 +243,10 @@ export class ProductDetailPageComponent {
   optionClass(groupIndex: number, value: string): string {
     const base = 'rounded-xl border px-3 py-1.5 text-sm ';
     if (this.selection()[groupIndex] === value) {
-      return base + 'border-brand-violet font-semibold text-brand-violet';
+      return base + 'border-brand-primary font-semibold text-brand-primary';
     }
     return this.findVariant(replaceAt(this.selection(), groupIndex, value))
-      ? base + 'border-border-subtle text-ink-primary hover:border-brand-violet'
+      ? base + 'border-border-subtle text-ink-primary hover:border-brand-primary'
       : base + 'border-dashed border-border-subtle text-ink-muted line-through';
   }
 

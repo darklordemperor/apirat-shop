@@ -72,7 +72,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               {{ item.variantCount }} ตัวเลือก
             }
           </p>
-          <p class="mt-auto pt-2 text-sm font-bold text-brand-violet">{{ priceRange(item) }}</p>
+          <p class="mt-auto pt-2 text-sm font-bold text-brand-primary">{{ priceRange(item) }}</p>
         </article>
       } @empty {
         <p class="panel col-span-full text-center text-sm text-ink-muted">{{ emptyText() }}</p>

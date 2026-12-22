@@ -17,10 +17,10 @@ const REFUND_POLL_MS = 1500;
     <section class="mx-auto max-w-2xl space-y-4">
       <h1 class="text-xl font-bold text-ink-primary">คำสั่งซื้อของฉัน</h1>
       @if (error()) {
-        <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
       @if (orders.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(orders.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(orders.error()) }}</p>
       } @else if (orders.hasValue()) {
         @for (order of orders.value().items; track order.id) {
           <app-order-card [order]="order">
@@ -57,7 +57,7 @@ const REFUND_POLL_MS = 1500;
                 } @else {
                   <button
                     type="button"
-                    class="mt-2 font-medium text-brand-pink hover:underline"
+                    class="mt-2 font-medium text-danger hover:underline"
                     (click)="cancellingId.set(order.id)"
                   >
                     ยกเลิกและขอคืนเงิน
@@ -126,7 +126,7 @@ export class OrdersPageComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
-  readonly linkClass = 'mt-2 inline-block text-sm font-semibold text-brand-violet hover:underline';
+  readonly linkClass = 'mt-2 inline-block text-sm font-semibold text-brand-primary hover:underline';
   /** Refunds asked for again here: order-service hears about the result a moment later. */
   private readonly retried = signal<ReadonlySet<string>>(new Set());
 

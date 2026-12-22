@@ -22,14 +22,14 @@ const SERVICES = [
       เหตุการณ์ที่ระบบประมวลผลไม่สำเร็จ แก้สาเหตุก่อนแล้วจึงส่งใหม่ โดยเริ่มจากรายการเก่าสุด
     </p>
     @if (error()) {
-      <p class="mb-3 text-sm text-brand-pink" role="alert">{{ error() }}</p>
+      <p class="mb-3 text-sm text-danger" role="alert">{{ error() }}</p>
     }
     <div class="space-y-5">
       @for (service of services; track service.name) {
         <section [attr.aria-label]="service.label">
           <h2 class="mb-2 text-sm font-semibold">{{ service.label }}</h2>
           @if (service.letters.error()) {
-            <p class="panel text-sm text-brand-pink" role="alert">
+            <p class="panel text-sm text-danger" role="alert">
               {{ message(service.letters.error()) }}
             </p>
           } @else if (service.letters.hasValue()) {

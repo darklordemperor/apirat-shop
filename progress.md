@@ -70,8 +70,8 @@ Last updated: `2026-12-22` (Phase 9 hardening by **Claude Code**)
 - Angular `22.3.x` with `@angular/ssr`:
   - `RenderMode.Server` for `/` and `/products/:slug` (SSR for public product pages).
   - `RenderMode.Client` for `/seller`, `/admin`, `/unauthorized`.
-- Tailwind CSS `v4` (`@tailwindcss/postcss`, `src/styles.css` `@theme` tokens: `--color-brand-violet: #6d28d9`, `--color-brand-pink: #be185d`, `--color-surface-canvas: #faf8ff`).
-  - Gradient applied **only** on top header, primary `ShopButtonComponent`, and storefront hero banner.
+- Tailwind CSS `v4` (`@tailwindcss/postcss`, `src/styles.css` `@theme` tokens: `--color-brand-primary: #881337`, `--color-brand-accent: #fed7aa`, `--color-danger: #d11f1f`, `--color-surface-canvas: #fdf8f6`).
+  - Brand fill applied **only** on top header, primary `ShopButtonComponent`, and storefront hero banner.
   - Mobile-first `2 / 3 / 5` product grid (`grid-cols-2 md:grid-cols-3 xl:grid-cols-5`).
   - Mobile bottom navigation with `viewport-fit=cover` and `pb-[env(safe-area-inset-bottom)]`.
   - Desktop top header for customers; desktop sidebar (`workspace-sidebar`) for `/seller` and `/admin`.
@@ -320,6 +320,11 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Other fields**: `appOnly="digits | decimal | code | sku"` keeps other characters out while typing. It is a help, not a check: validators and the services still decide.
 - Checkout, seller application and coupon forms say under each field what is wrong.
 - **Tests**: backend `124/124`, Vitest `63/63`, SSR build passes. Typed into the running forms with Chromium at 375, 846 and 1280 px.
+
+### Wine and peach theme (`2026-12-23`)
+- The violet–pink gradient is gone: wine for the brand, peach behind the Mall badge and discounts. Pink used to mean both "brand" and "error"; errors and removing now have their own red.
+- Tokens are named by role, so the next color change is only in `styles.css`. Paid and shipped orders are blue, to keep them apart from the brand color.
+- **Tests**: Vitest `63/63`, SSR build passes. On 13 screens with four roles every visible text has a contrast of at least 4.5 (disabled buttons and placeholders were not measured).
 
 ---
 
