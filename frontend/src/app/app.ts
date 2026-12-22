@@ -27,7 +27,7 @@ export class App implements OnInit {
   // Desktop uses top header for customers, sidebar for seller and admin per Handoff spec
   readonly isWorkspaceSidebarMode = computed(() => {
     const url = this.currentUrl();
-    return url.startsWith('/seller') || url.startsWith('/admin');
+    return /^\/(seller|admin)([/?#]|$)/.test(url);
   });
 
   readonly workspaceTitle = computed(() =>

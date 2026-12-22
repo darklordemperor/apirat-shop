@@ -13,11 +13,11 @@ docker compose up -d
 
 - **PostgreSQL 18**: `localhost:5440` (5 isolated service DBs + `keycloak_db` via `docker/postgres/init-multi-db.sh`)
 - **Kafka 3.9.2 (KRaft)**: `localhost:9094` (internal Docker network: `kafka:29092`)
-- **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`)
+- **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`). The realm is imported only into an empty database, so later changes to that file do not reach an existing volume.
 
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
-- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`)
+- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves
 - `admin1` / `Admin123!` (`CUSTOMER`, `ADMIN`)
 
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
@@ -29,6 +29,7 @@ Seeded Keycloak test accounts:
 ```powershell
 $env:JAVA_TOOL_OPTIONS="-Xmx512m"
 .\mvnw.cmd spring-boot:run -pl services/user-service
+.\mvnw.cmd spring-boot:run -pl services/catalog-service
 .\mvnw.cmd spring-boot:run -pl services/api-gateway -Dspring-boot.run.profiles=local
 ```
 

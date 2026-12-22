@@ -1,0 +1,133 @@
+package com.apirat.shop.catalog.infrastructure.persistence;
+
+import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.domain.model.Shop;
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcShopRepository implements ShopRepository {
+
+    private static final String COLUMNS = """
+            id, owner_user_id, owner_keycloak_sub, name, description, shipping_fee, is_mall, seller_blocked, created_at
+            """;
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcShopRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public Optional<Shop> findById(UUID id) {
+        return jdbcClient.sql("SELECT " + COLUMNS + " FROM shops WHERE id = :id")
+                .param("id", id)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    @Override
+    public Optional<Shop> findByOwner(String ownerKeycloakSub) {
+        return jdbcClient.sql("SELECT " + COLUMNS + " FROM shops WHERE owner_keycloak_sub = :sub")
+                .param("sub", ownerKeycloakSub)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    @Override
+    public Shop updateShippingFee(UUID id, BigDecimal shippingFee, Instant updatedAt) {
+        return jdbcClient.sql("""
+                        UPDATE shops
+                           SET shipping_fee = :shippingFee, updated_at = :updatedAt
+                         WHERE id = :id
+                        RETURNING
+                        """ + COLUMNS)
+                .param("shippingFee", shippingFee)
+                .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
+                .param("id", id)
+                .query(this::mapRow)
+                .single();
+    }
+
+    @Override
+    public void lockOwner(UUID ownerUserId) {
+        // The row may not exist yet, so lock on the user id itself instead of a table row
+        jdbcClient.sql("SELECT CAST(pg_advisory_xact_lock(hashtextextended(:userId, 0)) AS TEXT)")
+                .param("userId", ownerUserId.toString())
+                .query(String.class)
+                .list();
+    }
+
+    @Override
+    public void insertApproved(
+            UUID id,
+            UUID ownerUserId,
+            String ownerKeycloakSub,
+            String name,
+            String description,
+            Instant approvedAt
+    ) {
+        jdbcClient.sql("""
+                        INSERT INTO shops
+                            (id, owner_user_id, owner_keycloak_sub, name, description, seller_blocked, created_at, updated_at)
+                        VALUES
+                            (:id, :ownerUserId, :ownerSub, :name, :description,
+                             COALESCE((SELECT blocked FROM user_block_states WHERE user_id = :ownerUserId), FALSE),
+                             :approvedAt, :approvedAt)
+                        ON CONFLICT (id) DO NOTHING
+                        """)
+                .param("id", id)
+                .param("ownerUserId", ownerUserId)
+                .param("ownerSub", ownerKeycloakSub)
+                .param("name", name)
+                .param("description", description)
+                .param("approvedAt", JdbcTimestamps.toUtc(approvedAt))
+                .update();
+    }
+
+    @Override
+    public void applyOwnerBlockState(UUID ownerUserId, boolean blocked, Instant changedAt) {
+        int applied = jdbcClient.sql("""
+                        INSERT INTO user_block_states AS state (user_id, blocked, updated_at)
+                        VALUES (:userId, :blocked, :changedAt)
+                        ON CONFLICT (user_id) DO UPDATE
+                            SET blocked = EXCLUDED.blocked, updated_at = EXCLUDED.updated_at
+                            WHERE state.updated_at < EXCLUDED.updated_at
+                        """)
+                .param("userId", ownerUserId)
+                .param("blocked", blocked)
+                .param("changedAt", JdbcTimestamps.toUtc(changedAt))
+                .update();
+        if (applied == 1) {
+            jdbcClient.sql("""
+                            UPDATE shops
+                               SET seller_blocked = :blocked, updated_at = :changedAt
+                             WHERE owner_user_id = :userId
+                            """)
+                    .param("blocked", blocked)
+                    .param("changedAt", JdbcTimestamps.toUtc(changedAt))
+                    .param("userId", ownerUserId)
+                    .update();
+        }
+    }
+
+    private Shop mapRow(ResultSet rs, int rowNum) throws SQLException {
+        return new Shop(
+                rs.getObject("id", UUID.class),
+                rs.getObject("owner_user_id", UUID.class),
+                rs.getString("owner_keycloak_sub"),
+                rs.getString("name"),
+                rs.getString("description"),
+                rs.getBigDecimal("shipping_fee"),
+                rs.getBoolean("is_mall"),
+                rs.getBoolean("seller_blocked"),
+                JdbcTimestamps.instant(rs, "created_at")
+        );
+    }
+}

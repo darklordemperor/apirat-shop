@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 1 completed by **Antigravity**)
+Last updated: `2026-12-22` (Phase 2 completed by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -16,8 +16,8 @@ Last updated: `2026-12-22` (Phase 1 completed by **Antigravity**)
 | Phase | Scope | Status | Owner / Notes |
 |---:|---|---|---|
 | **1** | Skeleton, Docker Compose, API Gateway (BFF), Keycloak, Roles, CI | **DONE** | Completed & verified `2026-12-22` |
-| **2** | Seller application, admin seller approval, catalog with option groups & variants | **NEXT (TODO)** | Ready to start on top of `user-service`, `catalog-service`, `frontend` |
-| **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **TODO** | `outbox_events` & `processed_events` baseline tables already migrated |
+| **2** | Seller application, admin seller approval, catalog with option groups & variants | **DONE** | Completed & verified `2026-12-22` |
+| **3** | Inventory per variant & reservations, multi-shop cart, checkout saga, mock payment | **NEXT (TODO)** | `outbox_events` & `processed_events` baseline tables already migrated |
 | **4** | Order lifecycle (`PENDING_STOCK`..`COMPLETED`/`CANCELLED`), auto-cancel/expiry/complete (`Clock`), per-order refund | **TODO** | Use conditional status SQL updates + `Idempotency-Key` |
 | **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **TODO** | Include `scope` column from start; concurrent usage limit safety |
 | **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **TODO** | Configurable prices & quotas |
@@ -86,17 +86,34 @@ Last updated: `2026-12-22` (Phase 1 completed by **Antigravity**)
 
 ---
 
-## Next Steps for Phase 2 Agent (Seller Application & Catalog with Variants)
+## Phase 2 Deliverables Completed
 
-1. **`user-service`**:
-   - Add `V2__seller_applications.sql` (`seller_applications` table: `id`, `user_id`, `shop_name`, `description`, `phone`, `pickup_address`, `status` [`PENDING`, `APPROVED`, `REJECTED`], `reviewed_by`, `reviewed_at`, `created_at`).
-   - Endpoints: `POST /api/v1/seller-applications` (`CUSTOMER`), `GET /api/v1/seller-applications/me`, `GET /api/v1/admin/seller-applications` (`ADMIN`), `POST /api/v1/admin/seller-applications/{id}/approve` & `/reject` (`ADMIN`), and `PATCH /api/v1/admin/users/{id}/block` (`ADMIN`, non-admin targets only).
-   - On approval: assign `SELLER` role in Keycloak Admin API (keep `CUSTOMER` role!) and write `SellerApprovedEvent` (`user.seller-approved.v1`) into `outbox_events` + outbox publisher.
-   - On user block: disable user in Keycloak + write `UserBlockedEvent` (`user.blocked.v1`) into `outbox_events`.
-2. **`catalog-service`**:
-   - Add `V2__catalog_schema.sql`: `shops` (replicated from `SellerApprovedEvent` with flat `shipping_fee NUMERIC(19,2)`, `is_mall BOOLEAN DEFAULT FALSE`, `seller_blocked BOOLEAN DEFAULT FALSE`), `categories`, `products` (soft-delete/block flags), `product_option_groups`, `product_option_values`, `product_variants` (`price NUMERIC(19,2)`, SKU, default-variant rule when product has no options).
-   - Consume `user.seller-approved.v1` and `user.blocked.v1` idempotently using `processed_events` + dead-letter topic.
-   - Emit `catalog.variant-created.v1` to `outbox_events` (for `inventory-service` in Phase 3).
-   - Public SSR-friendly read endpoints (`GET /api/v1/categories`, `GET /api/v1/products`, `GET /api/v1/products/{idOrSlug}`, `GET /api/v1/shops/{id}` — hiding blocked products and products of blocked sellers), Seller CRUD (`/api/v1/seller/products/**` enforcing shop ownership), and Admin product block/soft-delete (`/api/v1/admin/products/**`).
-3. **`frontend`**:
-   - Customer "Apply to Become a Seller" form, Admin seller approval & user/product moderation screens, Seller product + option group + variant editor, and real SSR catalog listing & product detail integration.
+- **`user-service`**: `V2__seller_applications.sql`; apply / view own application / admin list, approve, reject (`/api/v1/seller-applications`, `/api/v1/admin/seller-applications`), `PATCH /api/v1/admin/users/{id}/block`. Approval grants the Keycloak `SELLER` role (keeps `CUSTOMER`) through the `apirat-user-admin` service account; if Keycloak fails the request returns `503` and nothing is stored. Outbox publisher for `user.seller-approved.v1` and `user.blocked.v1`.
+- **`catalog-service`**: `V2__catalog_schema.sql` (6 seeded categories); idempotent consumers with `-dlt` topics; public listing (search, category, sort, paging), product and shop reads; seller shop (`GET|PATCH /api/v1/seller/shop`) and product CRUD with `version` optimistic locking; admin block / soft delete; emits `catalog.variant-created.v1` (`VariantCreatedEvent` in `shared-contracts`). The Phase 1 stub `CatalogBoundaryController` was removed.
+- **`frontend`**: `/sell` (apply, status, rejection reason, reapply), `/seller` (shop fee, products), `/seller/products/new|:id` (option groups + variant matrix), `/admin/seller-applications|users|products`, SSR listing and product detail with real `404`. `server.ts` proxies `/api`, `/oauth2`, `/login` to the gateway (`API_GATEWAY_INTERNAL_URL`), as `proxy.conf.json` does in development.
+- **Infra**: gateway routes `/api/v1/seller/shop/**` to catalog; Keycloak has a fixed public issuer (`KC_HOSTNAME`) and accepts the `http://localhost:4200` login redirect; `NG_ALLOWED_HOSTS=localhost` for the frontend container (Angular SSR rejects unlisted hosts).
+
+### Behaviour the next phases rely on
+- `shops.id` equals the approved seller application id. A product without options has exactly one variant with empty `optionValues`.
+- Variants are retired (`active = false`), never deleted, so stock and order rows can keep referring to them.
+- Limits: 3 option groups, 20 values per group, 100 variants per product. A new shop's shipping fee is `0` until the seller changes it.
+- The `SELLER` role arrives with the next login, so an approved seller must log out and in once.
+- `seller1` is seeded with the `SELLER` role but has no shop until they apply and are approved.
+- There are no product images; the spec does not define them. Pages show the product's initial.
+- Public catalog `GET`s are sent without credentials on purpose: Angular does not reuse credentialed SSR responses in the browser.
+- Keycloak imports the realm only into an empty database. A volume created before Phase 2 needs a realm re-import (or the same changes made by hand) before seller approval works.
+
+### Phase 2 Verification Results (`2026-12-22`)
+- **Backend (`mvnw -B -T 3 verify`)**: `BUILD SUCCESS`, 8 modules, `49/49` tests.
+- **Frontend**: Vitest `14/14` tests; SSR production build succeeds.
+- **Live flow**: `28/28` browser checks through the production SSR server on `:4200` with the real gateway, user and catalog services, PostgreSQL, Kafka and a cleanly imported Keycloak: login, apply, reject, reapply, approve, seller login, create/edit product, SSR pages, block/unblock product and user. SSR and the login redirect were also checked under `ng serve`.
+- **Not run**: `docker compose --profile app` (container images) and `npm run e2e` (the pinned Playwright browser is not installed on this machine; the spec needs the gateway and catalog running and is not part of CI).
+
+---
+
+## Next Steps for Phase 3 Agent (Inventory, Cart, Checkout, Mock Payment)
+
+1. **`inventory-service`**: consume `catalog.variant-created.v1` (create a zero-stock row per variant; carries `variantId`, `productId`, `shopId`, `sellerKeycloakSub`), seller stock endpoints under `/api/v1/seller/inventory/**`, all-or-nothing reservations with release, safe under concurrency.
+2. **`order-service`**: multi-shop cart, checkout saga with compensation, one payment split into one order per shop, flat shipping fee per shop, server-side prices, `Idempotency-Key`. It needs current price, SKU, option values, sellable state and shop fee by variant id: catalog has no by-variant endpoint yet, so add one under `/internal/**` (already blocked at the gateway).
+3. **`mock-payment-service`**: charge with forced `SUCCESS` / `FAILURE` / `TIMEOUT`, idempotent.
+4. **`frontend`**: enable the disabled "เพิ่มลงตะกร้า" button in `product-detail.page.ts`, cart and checkout pages, stock column in the seller editor.

@@ -13,12 +13,28 @@ spring:
     enabled: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    producer:
+      acks: all
+      properties:
+        # Fail fast when the broker is down; the outbox row stays unpublished and is retried
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/apirat-shop}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/apirat-shop/protocol/openid-connect/certs}
+
+app:
+  outbox:
+    poll-interval-ms: 1000
+  keycloak-admin:
+    base-url: ${KEYCLOAK_INTERNAL_BASE_URL:http://localhost:8180}
+    realm: apirat-shop
+    client-id: apirat-user-admin
+    client-secret: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:apirat-user-admin-dev-secret}
 
 management:
   endpoints:

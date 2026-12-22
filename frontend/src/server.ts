@@ -5,6 +5,7 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -13,16 +14,44 @@ const app = express();
 const angularApp = new AngularNodeAppEngine();
 
 /**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
+ * Production counterpart of proxy.conf.json: forwards BFF paths to api-gateway for the browser and
+ * for SSR requests, which resolve relative URLs against this server. The Host header is kept so the
+ * OAuth2 redirect and the session cookie stay on the frontend origin.
  */
+const gatewayUrl = new URL(process.env['API_GATEWAY_INTERNAL_URL'] ?? 'http://localhost:8080');
+
+app.use((req, res, next) => {
+  if (!/^\/(api|oauth2|login)\//.test(req.url)) {
+    next();
+    return;
+  }
+  // The gateway trusts forwarding headers, so never pass on ones a client made up
+  const headers = Object.fromEntries(
+    Object.entries(req.headers).filter(([name]) => !/^(x-)?forwarded/.test(name)),
+  );
+  const upstream = httpRequest(
+    {
+      hostname: gatewayUrl.hostname,
+      port: gatewayUrl.port || 80,
+      method: req.method,
+      path: req.url,
+      headers,
+    },
+    (response) => {
+      res.writeHead(response.statusCode ?? 502, response.headers);
+      response.pipe(res);
+    },
+  );
+  upstream.on('error', () => {
+    if (res.headersSent) {
+      res.destroy();
+    } else {
+      res.status(502).json({ status: 502, title: 'Bad Gateway' });
+    }
+  });
+  res.on('close', () => upstream.destroy());
+  req.pipe(upstream);
+});
 
 /**
  * Serve static files from /browser

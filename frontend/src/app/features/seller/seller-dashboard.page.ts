@@ -1,26 +1,181 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { AuthStore } from '../../core/auth/auth.store';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ManagedProduct, Page, Shop } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { formatPriceRange } from '../../shared/format-price';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
   selector: 'app-seller-dashboard-page',
+  imports: [RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4">
-      <div class="rounded-2xl border border-border-subtle bg-surface-card p-6">
-        <span
-          class="inline-block rounded-full bg-surface-canvas px-3 py-1 text-xs font-semibold text-brand-violet"
-        >
-          SELLER WORKSPACE
-        </span>
-        <h1 class="mt-2 text-xl font-bold text-ink-primary">Seller Center</h1>
-        <p class="mt-1 text-sm text-ink-muted">
-          ยินดีต้อนรับ {{ auth.currentUser()?.displayName ?? 'Seller' }} — พื้นที่จัดการสินค้า, ตัวเลือกสินค้า (Variants),
-          สต็อก และคูปองร้านค้า (Phase 2–5)
-        </p>
+    <section class="space-y-5">
+      <h1 class="text-xl font-bold text-ink-primary">Seller Center</h1>
+
+      @if (hasNoShop()) {
+        <div class="panel text-sm">
+          <p>บัญชีนี้ยังไม่มีร้านค้า หรือร้านที่เพิ่งอนุมัติกำลังถูกสร้าง</p>
+          <a
+            routerLink="/sell"
+            class="mt-2 inline-block font-semibold text-brand-violet hover:underline"
+          >
+            ดูสถานะ / สมัครเปิดร้าน →
+          </a>
+        </div>
+      } @else if (shop.hasValue()) {
+        <div class="panel flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 class="font-bold">{{ shop.value().name }}</h2>
+            <p class="text-sm text-ink-muted">{{ shop.value().description }}</p>
+          </div>
+          <form
+            class="flex items-end gap-2"
+            (submit)="$event.preventDefault(); saveFee(fee.valueAsNumber)"
+          >
+            <label class="text-sm font-medium">
+              ค่าจัดส่งต่อคำสั่งซื้อ (บาท)
+              <input
+                #fee
+                class="field-input mt-1"
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                [value]="shop.value().shippingFee"
+              />
+            </label>
+            <app-shop-button type="submit" variant="secondary">บันทึก</app-shop-button>
+          </form>
+        </div>
+      }
+
+      @if (notice()) {
+        <p class="text-sm font-medium text-brand-violet" role="status">{{ notice() }}</p>
+      }
+      @if (error()) {
+        <p class="text-sm text-brand-pink" role="alert">{{ error() }}</p>
+      }
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold">สินค้าของฉัน</h2>
+        @if (shop.hasValue()) {
+          <a
+            routerLink="/seller/products/new"
+            class="rounded-xl bg-linear-to-r from-brand-violet to-brand-pink px-4 py-2 text-sm font-semibold text-white"
+          >
+            + เพิ่มสินค้า
+          </a>
+        }
       </div>
+
+      @if (products.error()) {
+        <p class="panel text-sm text-brand-pink" role="alert">{{ message(products.error()) }}</p>
+      } @else if (products.hasValue()) {
+        <ul class="space-y-2">
+          @for (item of products.value().items; track item.id) {
+            <li class="panel flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate font-semibold">{{ item.name }}</p>
+                <p class="text-xs text-ink-muted">
+                  {{ priceRange(item) }} · {{ item.variantCount }} ตัวเลือก
+                  @if (item.blocked) {
+                    <span class="font-semibold text-brand-pink">· ถูกผู้ดูแลระบบระงับ</span>
+                  }
+                </p>
+              </div>
+              <div class="flex gap-4 text-sm font-medium">
+                <a
+                  [routerLink]="['/seller/products', item.id]"
+                  class="text-brand-violet hover:underline"
+                >
+                  แก้ไข
+                </a>
+                <button
+                  type="button"
+                  class="text-brand-pink hover:underline"
+                  (click)="remove(item)"
+                >
+                  ลบ
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li class="panel text-center text-sm text-ink-muted">ยังไม่มีสินค้า</li>
+          }
+        </ul>
+        @if (products.value().totalPages > 1) {
+          <div class="flex items-center justify-center gap-3 text-sm">
+            <app-shop-button
+              variant="secondary"
+              [disabled]="page() === 0"
+              (pressed)="page.set(page() - 1)"
+            >
+              ก่อนหน้า
+            </app-shop-button>
+            <span>{{ page() + 1 }} / {{ products.value().totalPages }}</span>
+            <app-shop-button
+              variant="secondary"
+              [disabled]="page() + 1 >= products.value().totalPages"
+              (pressed)="page.set(page() + 1)"
+            >
+              ถัดไป
+            </app-shop-button>
+          </div>
+        }
+      } @else {
+        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      }
     </section>
   `,
 })
 export class SellerDashboardPageComponent {
-  readonly auth = inject(AuthStore);
+  private readonly api = inject(ShopApi);
+
+  readonly page = signal(0);
+  readonly shop = httpResource<Shop>(() => '/api/v1/seller/shop');
+  readonly products = httpResource<Page<ManagedProduct>>(() => ({
+    url: '/api/v1/seller/products',
+    params: { page: this.page() },
+  }));
+  readonly hasNoShop = computed(() => {
+    const error = this.shop.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  readonly notice = signal('');
+  readonly error = signal('');
+  readonly message = problemMessage;
+
+  priceRange(item: ManagedProduct): string {
+    return formatPriceRange(item.minPrice, item.maxPrice);
+  }
+
+  async saveFee(fee: number): Promise<void> {
+    await this.run('บันทึกค่าจัดส่งแล้ว', async () => {
+      this.shop.set(await this.api.updateShippingFee(fee));
+    });
+  }
+
+  async remove(item: ManagedProduct): Promise<void> {
+    if (!confirm(`ลบสินค้า "${item.name}" ใช่หรือไม่?`)) {
+      return;
+    }
+    await this.run('ลบสินค้าแล้ว', async () => {
+      await this.api.deleteProduct(item.id);
+      this.products.reload();
+    });
+  }
+
+  private async run(successNotice: string, action: () => Promise<void>): Promise<void> {
+    this.notice.set('');
+    this.error.set('');
+    try {
+      await action();
+      this.notice.set(successNotice);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
 }

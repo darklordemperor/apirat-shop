@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.context.ApplicationContext;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -50,6 +52,19 @@ class GatewaySecurityAndRoutingTest {
                 "order-service",
                 "mock-payment-service"
         );
+    }
+
+    @Test
+    void routesSellerShopSettingsToCatalogService() {
+        var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/seller/shop"));
+
+        var matchingRouteIds = routeLocator.getRoutes()
+                .filterWhen(route -> route.getPredicate().apply(exchange))
+                .map(route -> route.getId())
+                .collectList()
+                .block();
+
+        assertThat(matchingRouteIds).containsExactly("catalog-service");
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.domain.model.UserAccount;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +31,34 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
                 .param("keycloakSub", keycloakSub)
                 .query(this::mapRow)
                 .optional();
+    }
+
+    @Override
+    public Optional<UserAccount> findByIdForUpdate(UUID id) {
+        return jdbcClient.sql("""
+                        SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
+                        FROM users
+                        WHERE id = :id
+                        FOR UPDATE
+                        """)
+                .param("id", id)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    @Override
+    public UserAccount updateBlocked(UUID id, boolean blocked, Instant updatedAt) {
+        return jdbcClient.sql("""
+                        UPDATE users
+                           SET blocked = :blocked, updated_at = :updatedAt
+                         WHERE id = :id
+                        RETURNING id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
+                        """)
+                .param("blocked", blocked)
+                .param("updatedAt", OffsetDateTime.ofInstant(updatedAt, java.time.ZoneOffset.UTC))
+                .param("id", id)
+                .query(this::mapRow)
+                .single();
     }
 
     @Override

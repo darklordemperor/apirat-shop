@@ -17,6 +17,8 @@
         <a routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
         @if (auth.isSeller()) {
           <a routerLink="/seller" class="text-white/90 hover:text-white">Seller Center</a>
+        } @else {
+          <a routerLink="/sell" class="text-white/90 hover:text-white">เปิดร้านกับเรา</a>
         }
         @if (auth.isAdmin()) {
           <a routerLink="/admin" class="text-white/90 hover:text-white">Admin Console</a>
@@ -115,7 +117,7 @@
       >
         <span>หน้าแรก</span>
       </a>
-      <a routerLink="/seller" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
+      <a [routerLink]="auth.isSeller() ? '/seller' : '/sell'" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
         <span>ร้านค้า</span>
       </a>
       <a routerLink="/admin" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">

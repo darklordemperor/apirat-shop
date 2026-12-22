@@ -1,26 +1,33 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { AuthStore } from '../../core/auth/auth.store';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-admin-dashboard-page',
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4">
-      <div class="rounded-2xl border border-border-subtle bg-surface-card p-6">
-        <span
-          class="inline-block rounded-full bg-surface-canvas px-3 py-1 text-xs font-semibold text-brand-pink"
-        >
-          ADMIN CONSOLE
-        </span>
-        <h1 class="mt-2 text-xl font-bold text-ink-primary">Platform Administration</h1>
-        <p class="mt-1 text-sm text-ink-muted">
-          ยินดีต้อนรับ {{ auth.currentUser()?.displayName ?? 'Admin' }} — พื้นที่อนุมัติร้านค้า, ระงับผู้ใช้/สินค้า,
-          จัดการคูปองแพลตฟอร์ม และอนุมัติ Apirat Mall (Phase 2–7)
-        </p>
-      </div>
+    <section class="space-y-5">
+      <h1 class="text-xl font-bold text-ink-primary">จัดการแพลตฟอร์ม</h1>
+      <nav aria-label="เมนูผู้ดูแลระบบ" class="flex gap-5 border-b border-border-subtle text-sm">
+        @for (tab of tabs; track tab.path) {
+          <a
+            [routerLink]="tab.path"
+            routerLinkActive="font-semibold"
+            ariaCurrentWhenActive="page"
+            class="border-b-2 border-transparent pb-2 text-ink-muted aria-[current=page]:border-brand-violet aria-[current=page]:text-brand-violet"
+          >
+            {{ tab.label }}
+          </a>
+        }
+      </nav>
+      <router-outlet />
     </section>
   `,
 })
 export class AdminDashboardPageComponent {
-  readonly auth = inject(AuthStore);
+  readonly tabs = [
+    { path: '/admin/seller-applications', label: 'ใบสมัครร้านค้า' },
+    { path: '/admin/users', label: 'ผู้ใช้' },
+    { path: '/admin/products', label: 'สินค้า' },
+  ];
 }
