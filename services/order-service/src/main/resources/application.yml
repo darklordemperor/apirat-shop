@@ -45,6 +45,8 @@ app:
   order:
     ship-within: 7d
     complete-after: 7d
+    # Share of the product price that the platform keeps
+    commission-rate: 0.05
     timeout-poll-interval-ms: 60000
     blocked-seller-poll-interval-ms: 5000
   downstream:

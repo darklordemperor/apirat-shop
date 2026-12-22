@@ -62,6 +62,47 @@ describe('OrdersPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด');
   });
 
+  it('asks where the refund goes, unless the wallet paid', async () => {
+    await show(order('paid', {}));
+    const http = TestBed.inject(HttpTestingController);
+    const card: HTMLElement = fixture.nativeElement.querySelector('[data-testid=order]');
+    const start = async (fromWallet: boolean): Promise<void> => {
+      card.querySelector('button')!.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      http.expectOne('/api/v1/payments/c1').flush({ fromWallet });
+      await fixture.whenStable();
+    };
+    await start(false);
+    const [destination] = card.querySelectorAll('select');
+    expect(card.querySelectorAll('select')).toHaveLength(2);
+    destination.value = 'WALLET';
+    destination.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(card.querySelectorAll('select')).toHaveLength(1);
+
+    card.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    await new Promise((resolve) => setTimeout(resolve));
+    const request = http.expectOne('/api/v1/orders/paid/cancel');
+    expect(request.request.body).toEqual({
+      simulatedRefundOutcome: 'SUCCESS',
+      refundToWallet: true,
+    });
+  });
+
+  it('needs no choice for an order that the wallet paid', async () => {
+    await show(order('paid', {}));
+    fixture.componentInstance.startCancelling(order('paid', {}));
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/payments/c1')
+      .flush({ fromWallet: true });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelectorAll('select')).toHaveLength(0);
+    expect(fixture.nativeElement.textContent).toContain('เงินจะคืนเข้ากระเป๋าเงิน');
+  });
+
   it('finds an order by number in every state, and lists one state at a time', async () => {
     await show(order('done', { status: 'COMPLETED' }));
     const http = TestBed.inject(HttpTestingController);

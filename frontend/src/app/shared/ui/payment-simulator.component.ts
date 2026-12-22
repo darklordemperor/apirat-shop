@@ -1,15 +1,38 @@
+import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { PaymentOutcome } from '../../core/api/api.models';
+import { RouterLink } from '@angular/router';
+import { PaymentChoice, Wallet } from '../../core/api/api.models';
+import { formatPrice } from '../format-price';
 import { ShopButtonComponent } from './shop-button.component';
 
-/** The three answers mock-payment-service can be asked for. */
+/** Pays from the wallet, or with one of the three answers mock-payment-service can be asked for. */
 @Component({
   selector: 'app-payment-simulator',
-  imports: [ShopButtonComponent],
+  imports: [RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (timedOut()) {
       <p class="mt-3 text-sm text-danger" role="alert">ผู้ให้บริการไม่ตอบกลับ ยังไม่มีการเก็บเงิน ลองใหม่ได้</p>
+    }
+    @if (wallet.hasValue()) {
+      @let balance = wallet.value().balance;
+      <div
+        class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle p-3 text-sm"
+        data-testid="pay-from-wallet"
+      >
+        <p>
+          กระเป๋าเงิน คงเหลือ <strong>{{ price(balance) }}</strong>
+        </p>
+        @if (balance >= amount()) {
+          <app-shop-button [disabled]="disabled()" (pressed)="pay.emit('WALLET')">
+            จ่ายด้วยกระเป๋าเงิน
+          </app-shop-button>
+        } @else {
+          <a routerLink="/wallet" class="font-semibold text-brand-primary hover:underline">
+            ขาดอีก {{ price(amount() - balance) }} เติมเงิน →
+          </a>
+        }
+      </div>
     }
     <p class="mt-4 text-xs text-ink-muted">ระบบชำระเงินจำลอง ไม่มีการใช้เงินจริง เลือกผลลัพธ์ที่ต้องการทดสอบ</p>
     <div class="mt-2 flex flex-wrap gap-2">
@@ -26,7 +49,12 @@ import { ShopButtonComponent } from './shop-button.component';
   `,
 })
 export class PaymentSimulatorComponent {
+  readonly amount = input.required<number>();
   readonly disabled = input(false);
   readonly timedOut = input(false);
-  readonly pay = output<PaymentOutcome>();
+  readonly pay = output<PaymentChoice>();
+
+  /** An error only hides this way to pay. */
+  readonly wallet = httpResource<Wallet>(() => '/api/v1/wallet');
+  readonly price = formatPrice;
 }

@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CancelReason, Checkout, PaymentOutcome } from '../../core/api/api.models';
+import { CancelReason, Checkout, PaymentChoice } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
@@ -49,6 +49,7 @@ const CANCEL_REASONS = {
                 <p class="mt-3 text-sm font-medium text-brand-primary">กำลังยืนยันการชำระเงิน…</p>
               } @else {
                 <app-payment-simulator
+                  [amount]="current.grandTotal"
                   [disabled]="paying()"
                   [timedOut]="timedOut()"
                   (pay)="pay($event)"
@@ -166,12 +167,12 @@ export class CheckoutPageComponent {
     }
   }
 
-  async pay(outcome: PaymentOutcome): Promise<void> {
+  async pay(choice: PaymentChoice): Promise<void> {
     this.paying.set(true);
     this.error.set('');
     this.timedOut.set(false);
     try {
-      const payment = await this.api.pay(this.checkoutId, outcome, crypto.randomUUID());
+      const payment = await this.api.pay(this.checkoutId, choice, crypto.randomUUID());
       this.timedOut.set(payment.status === 'PROCESSING');
       this.awaitingResult.set(payment.status !== 'PROCESSING');
     } catch (error) {

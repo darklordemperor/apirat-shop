@@ -19,7 +19,7 @@ public interface PaymentRepository {
     /** Locks the payment that the refund of this order belongs to. */
     Optional<Payment> lockByRefundedOrder(UUID orderId);
 
-    /** Stores the status and the refunded amount. */
+    /** Stores the status, the refunded amount and whether the wallet paid. */
     void updateStatus(Payment payment, Instant updatedAt);
 
     Optional<SimulatedOutcome> findAttempt(UUID paymentId, String idempotencyKey);

@@ -2,11 +2,13 @@ package com.apirat.shop.order.application.usecase;
 
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.OrderRepository;
+import com.apirat.shop.order.application.port.OrderRepository.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
@@ -19,6 +21,7 @@ import com.apirat.shop.order.domain.model.RefundStatus;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -46,6 +49,7 @@ public class OrderLifecycleUseCase {
     private final TransactionRunner transactions;
     private final Clock clock;
     private final OrderDeadlines deadlines;
+    private final BigDecimal commissionRate;
 
     public OrderLifecycleUseCase(
             OrderRepository orders,
@@ -55,7 +59,8 @@ public class OrderLifecycleUseCase {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            OrderDeadlines deadlines
+            OrderDeadlines deadlines,
+            BigDecimal commissionRate
     ) {
         this.orders = orders;
         this.blockedSellers = blockedSellers;
@@ -65,6 +70,7 @@ public class OrderLifecycleUseCase {
         this.transactions = transactions;
         this.clock = clock;
         this.deadlines = deadlines;
+        this.commissionRate = commissionRate;
     }
 
     public OrderPage listForCustomer(String customerKeycloakSub, OrderFilter filter, int page, int size) {
@@ -83,14 +89,19 @@ public class OrderLifecycleUseCase {
 
     public Order confirmReceived(String customerKeycloakSub, UUID orderId) {
         requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
-        return change(orderId, OrderStatus.COMPLETED,
-                () -> move(orderId, OrderStatus.SHIPPED, OrderStatus.COMPLETED));
+        return change(orderId, OrderStatus.COMPLETED, () -> complete(orderId));
     }
 
-    public Order cancel(String customerKeycloakSub, UUID orderId, RefundOutcome simulatedRefundOutcome) {
+    /** What the seller will get when the paid orders are completed. */
+    public Earnings getPendingEarnings(String sellerKeycloakSub) {
+        return orders.sumPendingEarnings(sellerKeycloakSub, commissionRate);
+    }
+
+    public Order cancel(
+            String customerKeycloakSub, UUID orderId, RefundOutcome simulatedRefundOutcome, boolean refundToWallet) {
         requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
         return change(orderId, OrderStatus.CANCELLED,
-                () -> cancelPaid(orderId, CancelReason.CUSTOMER_CANCELLED, simulatedRefundOutcome));
+                () -> cancelPaid(orderId, CancelReason.CUSTOMER_CANCELLED, simulatedRefundOutcome, refundToWallet));
     }
 
     public void onRefundStatusChanged(UUID eventId, RefundStatusChangedEvent event) {
@@ -117,19 +128,19 @@ public class OrderLifecycleUseCase {
     /** Cancels and refunds what a blocked seller has not shipped. Returns how many were changed. */
     public int cancelOfBlockedSellers() {
         return changeEach(blockedSellers.findPaidOrders(BATCH_SIZE),
-                id -> cancelPaid(id, CancelReason.SELLER_BLOCKED, RefundOutcome.SUCCESS));
+                id -> cancelPaid(id, CancelReason.SELLER_BLOCKED, RefundOutcome.SUCCESS, false));
     }
 
     /** Cancels and refunds paid orders the seller never shipped. Returns how many were changed. */
     public int cancelUnshipped() {
         return changeOverdue(OrderStatus.PAID, Instant.now(clock).minus(deadlines.shipWithin()),
-                id -> cancelPaid(id, CancelReason.NOT_SHIPPED, RefundOutcome.SUCCESS));
+                id -> cancelPaid(id, CancelReason.NOT_SHIPPED, RefundOutcome.SUCCESS, false));
     }
 
     /** Completes shipped orders the customer never confirmed. Returns how many were changed. */
     public int completeUnconfirmed() {
         return changeOverdue(OrderStatus.SHIPPED, Instant.now(clock).minus(deadlines.completeAfter()),
-                id -> move(id, OrderStatus.SHIPPED, OrderStatus.COMPLETED));
+                this::complete);
     }
 
     private int changeOverdue(OrderStatus status, Instant changedUntil, Function<UUID, Boolean> change) {
@@ -149,7 +160,20 @@ public class OrderLifecycleUseCase {
         return moved;
     }
 
-    private boolean cancelPaid(UUID orderId, CancelReason reason, RefundOutcome simulatedRefundOutcome) {
+    private boolean complete(UUID orderId) {
+        Instant now = Instant.now(clock);
+        if (!move(orderId, OrderStatus.SHIPPED, OrderStatus.COMPLETED)) {
+            return false;
+        }
+        String seller = orders.findById(orderId).orElseThrow().sellerKeycloakSub();
+        Earnings earnings = orders.findEarnings(orderId, commissionRate);
+        outbox.append(OrderCompletedEvent.TOPIC, "order", orderId.toString(), now, new OrderCompletedEvent(
+                orderId, seller, earnings.sellerAmount(), earnings.commission(), now));
+        return true;
+    }
+
+    private boolean cancelPaid(
+            UUID orderId, CancelReason reason, RefundOutcome simulatedRefundOutcome, boolean refundToWallet) {
         Instant now = Instant.now(clock);
         if (!orders.cancelPaid(orderId, reason, now)) {
             return false;
@@ -165,6 +189,7 @@ public class OrderLifecycleUseCase {
                         .map(item -> new OrderCancelledEvent.Item(item.variantId(), item.quantity()))
                         .toList(),
                 simulatedRefundOutcome,
+                refundToWallet,
                 now));
         return true;
     }

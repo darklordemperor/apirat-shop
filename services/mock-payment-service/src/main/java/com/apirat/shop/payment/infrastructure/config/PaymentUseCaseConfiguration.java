@@ -2,8 +2,11 @@ package com.apirat.shop.payment.infrastructure.config;
 
 import com.apirat.shop.payment.application.port.PaymentRepository;
 import com.apirat.shop.payment.application.port.RefundRepository;
+import com.apirat.shop.payment.application.port.WalletRepository;
+import com.apirat.shop.payment.application.usecase.ManageWalletUseCase;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
 import com.apirat.shop.payment.application.usecase.RefundOrderUseCase;
+import com.apirat.shop.payment.application.usecase.WalletLedger;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -15,25 +18,43 @@ import org.springframework.context.annotation.Configuration;
 public class PaymentUseCaseConfiguration {
 
     @Bean
+    public WalletLedger walletLedger(WalletRepository wallets) {
+        return new WalletLedger(wallets);
+    }
+
+    @Bean
+    public ManageWalletUseCase manageWalletUseCase(
+            WalletRepository wallets,
+            WalletLedger ledger,
+            ProcessedEvents processedEvents,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ManageWalletUseCase(wallets, ledger, processedEvents, transactions, clock);
+    }
+
+    @Bean
     public ProcessPaymentUseCase processPaymentUseCase(
             PaymentRepository payments,
+            WalletLedger ledger,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ProcessPaymentUseCase(payments, processedEvents, outbox, transactions, clock);
+        return new ProcessPaymentUseCase(payments, ledger, processedEvents, outbox, transactions, clock);
     }
 
     @Bean
     public RefundOrderUseCase refundOrderUseCase(
             PaymentRepository payments,
             RefundRepository refunds,
+            WalletLedger ledger,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new RefundOrderUseCase(payments, refunds, processedEvents, outbox, transactions, clock);
+        return new RefundOrderUseCase(payments, refunds, ledger, processedEvents, outbox, transactions, clock);
     }
 }

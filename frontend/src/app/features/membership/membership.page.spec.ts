@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SubscriptionOffer, SubscriptionOverview } from '../../core/api/api.models';
 import { MembershipPageComponent } from './membership.page';
 
@@ -50,6 +51,9 @@ describe('MembershipPageComponent', () => {
   async function answerOverview(overview: SubscriptionOverview): Promise<void> {
     fixture.detectChanges();
     http.expectOne('/api/v1/subscriptions/me').flush(overview);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    http.match('/api/v1/wallet').forEach((request) => request.flush({ balance: 0 }));
     await fixture.whenStable();
   }
 
@@ -65,7 +69,7 @@ describe('MembershipPageComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MembershipPageComponent);

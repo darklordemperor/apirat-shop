@@ -7,12 +7,11 @@ import com.apirat.shop.payment.application.port.PaymentRepository;
 import com.apirat.shop.payment.domain.exception.BusinessConflictException;
 import com.apirat.shop.payment.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.payment.domain.model.Payment;
-import com.apirat.shop.payment.domain.model.PaymentStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
+import com.apirat.shop.payment.domain.model.WalletEntryKind;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -24,6 +23,7 @@ import java.util.UUID;
 public class ProcessPaymentUseCase {
 
     private final PaymentRepository payments;
+    private final WalletLedger ledger;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -31,12 +31,14 @@ public class ProcessPaymentUseCase {
 
     public ProcessPaymentUseCase(
             PaymentRepository payments,
+            WalletLedger ledger,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
         this.payments = payments;
+        this.ledger = ledger;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -48,11 +50,9 @@ public class ProcessPaymentUseCase {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, CheckoutStatusChangedEvent.TOPIC, now)) {
                 switch (event.status()) {
-                    case PENDING_PAYMENT -> payments.insert(new Payment(
-                            UUID.randomUUID(), event.checkoutId(), event.customerKeycloakSub(), event.totalAmount(),
-                            BigDecimal.ZERO, PaymentStatus.PENDING, event.paymentExpiresAt()), now);
-                    case CANCELLED -> payments.lockByCheckout(event.checkoutId())
-                            .ifPresent(payment -> payments.updateStatus(payment.cancel(), now));
+                    case PENDING_PAYMENT -> payments.insert(Payment.open(event.checkoutId(), event.customerKeycloakSub(),
+                            event.totalAmount(), event.paymentExpiresAt()), now);
+                    case CANCELLED -> cancel(event.checkoutId(), now);
                     case PENDING_STOCK, PAID -> {
                         // Nothing to collect yet, or already collected
                     }
@@ -67,11 +67,9 @@ public class ProcessPaymentUseCase {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, SubscriptionPurchaseChangedEvent.TOPIC, now)) {
                 switch (event.status()) {
-                    case OPENED -> payments.insert(new Payment(
-                            UUID.randomUUID(), event.purchaseId(), event.customerKeycloakSub(), event.amount(),
-                            BigDecimal.ZERO, PaymentStatus.PENDING, event.paymentExpiresAt()), now);
-                    case CANCELLED -> payments.lockByCheckout(event.purchaseId())
-                            .ifPresent(payment -> payments.updateStatus(payment.cancel(), now));
+                    case OPENED -> payments.insert(Payment.open(event.purchaseId(), event.customerKeycloakSub(),
+                            event.amount(), event.paymentExpiresAt()), now);
+                    case CANCELLED -> cancel(event.purchaseId(), now);
                 }
             }
             return null;
@@ -92,7 +90,7 @@ public class ProcessPaymentUseCase {
             Payment payment = requireOwned(payments.lockByCheckout(checkoutId), customerKeycloakSub);
             Optional<SimulatedOutcome> previous = payments.findAttempt(payment.id(), idempotencyKey);
             if (previous.isPresent()) {
-                if (previous.get() != outcome) {
+                if (previous.get() != outcome || payment.fromWallet()) {
                     throw new BusinessConflictException(
                             "key-reused", "Idempotency-Key was already used for a different request");
                 }
@@ -104,12 +102,49 @@ public class ProcessPaymentUseCase {
             payments.insertAttempt(payment.id(), idempotencyKey, outcome, now);
             payments.updateStatus(charged, now);
             if (outcome != SimulatedOutcome.TIMEOUT) {
-                outbox.append(PaymentDecidedEvent.TOPIC, "checkout", checkoutId.toString(), now,
-                        new PaymentDecidedEvent(
-                                checkoutId, payment.id(), outcome == SimulatedOutcome.SUCCESS, now));
+                announceDecision(payment, outcome == SimulatedOutcome.SUCCESS, now);
             }
             return charged;
         });
+    }
+
+    /** Without enough money nothing changes: the customer can add some, or pay in another way. */
+    public Payment chargeFromWallet(String customerKeycloakSub, UUID checkoutId, String idempotencyKey) {
+        return transactions.inTransaction(() -> {
+            Payment payment = requireOwned(payments.lockByCheckout(checkoutId), customerKeycloakSub);
+            if (payments.findAttempt(payment.id(), idempotencyKey).isPresent()) {
+                if (!payment.fromWallet()) {
+                    throw new BusinessConflictException(
+                            "key-reused", "Idempotency-Key was already used for a different request");
+                }
+                return payment;
+            }
+
+            Instant now = Instant.now(clock);
+            Payment charged = payment.chargeFromWallet(now);
+            ledger.addToCustomer(
+                    customerKeycloakSub, WalletEntryKind.PAYMENT, checkoutId, payment.amount().negate(), now);
+            payments.insertAttempt(payment.id(), idempotencyKey, SimulatedOutcome.SUCCESS, now);
+            payments.updateStatus(charged, now);
+            announceDecision(payment, true, now);
+            return charged;
+        });
+    }
+
+    private void cancel(UUID checkoutId, Instant now) {
+        payments.lockByCheckout(checkoutId).ifPresent(payment -> {
+            Payment cancelled = payment.cancel();
+            payments.updateStatus(cancelled, now);
+            if (payment.fromWallet()) {
+                ledger.addToCustomer(payment.customerKeycloakSub(), WalletEntryKind.REFUND, checkoutId,
+                        cancelled.refundedAmount().subtract(payment.refundedAmount()), now);
+            }
+        });
+    }
+
+    private void announceDecision(Payment payment, boolean succeeded, Instant now) {
+        outbox.append(PaymentDecidedEvent.TOPIC, "checkout", payment.checkoutId().toString(), now,
+                new PaymentDecidedEvent(payment.checkoutId(), payment.id(), succeeded, now));
     }
 
     private static Payment requireOwned(Optional<Payment> payment, String customerKeycloakSub) {

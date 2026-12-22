@@ -19,6 +19,7 @@ const CHECKOUT = {
 
 describe('CheckoutPageComponent', () => {
   let http: HttpTestingController;
+  let balance = 0;
   let fixture: ComponentFixture<CheckoutPageComponent>;
   const text = (): string => fixture.nativeElement.textContent;
 
@@ -38,6 +39,9 @@ describe('CheckoutPageComponent', () => {
     fixture = TestBed.createComponent(CheckoutPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/v1/checkout/c1').flush({ ...CHECKOUT, ...change });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    http.match('/api/v1/wallet').forEach((request) => request.flush({ balance }));
     await fixture.whenStable();
     return fixture.componentInstance;
   }
@@ -69,6 +73,28 @@ describe('CheckoutPageComponent', () => {
     expect(text()).toContain('ผู้ให้บริการไม่ตอบกลับ');
     expect(text()).toContain('ชำระเงินสำเร็จ');
     expect(page.canCancel()).toBe(true);
+  });
+
+  it('pays from the wallet only when it holds enough', async () => {
+    balance = 139.5;
+    await show({});
+    const wallet = (): HTMLElement =>
+      fixture.nativeElement.querySelector('[data-testid=pay-from-wallet]');
+    expect(wallet().textContent).toContain('ขาดอีก ฿0.50');
+    expect(wallet().querySelector('button')).toBeNull();
+
+    TestBed.resetTestingModule();
+    balance = 140;
+    await show({});
+    wallet().querySelector('button')!.click();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    await new Promise((resolve) => setTimeout(resolve));
+    const request = http.expectOne('/api/v1/payments/c1/charge-wallet');
+    expect(request.request.headers.get('Idempotency-Key')).toBeTruthy();
+    request.flush({ status: 'SUCCEEDED' });
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(text()).toContain('กำลังยืนยันการชำระเงิน');
   });
 
   it('explains why a checkout was cancelled', async () => {

@@ -63,6 +63,16 @@ public class PaymentController {
                 jwt.getSubject(), checkoutId, idempotencyKey, request.outcome()));
     }
 
+    /** 409 with code wallet-insufficient leaves the payment open. */
+    @PostMapping("/{checkoutId}/charge-wallet")
+    public PaymentResponse chargeFromWallet(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID checkoutId,
+            @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey
+    ) {
+        return PaymentResponse.from(processPayment.chargeFromWallet(jwt.getSubject(), checkoutId, idempotencyKey));
+    }
+
     /** For a refund that failed or timed out; the first attempt runs by itself when the order is cancelled. */
     @PostMapping("/refunds/{orderId}/retry")
     public RefundResponse retryRefund(
@@ -84,12 +94,13 @@ public class PaymentController {
             BigDecimal amount,
             BigDecimal refundedAmount,
             PaymentStatus status,
-            Instant expiresAt
+            Instant expiresAt,
+            boolean fromWallet
     ) {
         static PaymentResponse from(Payment payment) {
             return new PaymentResponse(
                     payment.id(), payment.checkoutId(), payment.amount(), payment.refundedAmount(),
-                    payment.status(), payment.expiresAt());
+                    payment.status(), payment.expiresAt(), payment.fromWallet());
         }
     }
 

@@ -63,6 +63,8 @@ class GatewaySecurityAndRoutingTest {
         assertThat(matchingRouteIds("/api/v1/inventory/availability")).containsExactly("inventory-service");
         assertThat(matchingRouteIds("/api/v1/cart")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/checkout")).containsExactly("order-service");
+        assertThat(matchingRouteIds("/api/v1/wallet")).containsExactly("mock-payment-service");
+        assertThat(matchingRouteIds("/api/v1/seller/wallet/withdrawals")).containsExactly("mock-payment-service");
         assertThat(matchingRouteIds("/internal/v1/variants")).isEmpty();
     }
 

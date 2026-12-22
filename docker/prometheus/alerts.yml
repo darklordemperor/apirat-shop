@@ -19,6 +19,10 @@ groups:
         expr: apirat_refunds_given_up > 0
         annotations:
           summary: "{{ $value }} refunds are still owed after the last automatic retry; the customers can retry them"
+      - alert: WalletsMismatched
+        expr: apirat_wallets_mismatched > 0
+        annotations:
+          summary: "{{ $value }} wallets have a balance that is not the sum of their entries"
       - alert: ServerErrors
         expr: sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.1
         for: 2m

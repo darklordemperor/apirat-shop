@@ -10,6 +10,7 @@ import com.apirat.shop.payment.domain.model.Payment;
 import com.apirat.shop.payment.domain.model.Refund;
 import com.apirat.shop.payment.domain.model.RefundStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
+import com.apirat.shop.payment.domain.model.WalletEntryKind;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -28,6 +29,7 @@ public class RefundOrderUseCase {
 
     private final PaymentRepository payments;
     private final RefundRepository refunds;
+    private final WalletLedger ledger;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -36,6 +38,7 @@ public class RefundOrderUseCase {
     public RefundOrderUseCase(
             PaymentRepository payments,
             RefundRepository refunds,
+            WalletLedger ledger,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -43,6 +46,7 @@ public class RefundOrderUseCase {
     ) {
         this.payments = payments;
         this.refunds = refunds;
+        this.ledger = ledger;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -57,9 +61,13 @@ public class RefundOrderUseCase {
             }
             Payment payment = payments.lockByCheckout(event.checkoutId()).orElseThrow(
                     () -> new IllegalStateException("No payment for cancelled order " + event.orderId()));
-            Refund refund = Refund.owed(payment.id(), event.orderId(), event.refundAmount());
+            boolean toWallet = payment.fromWallet() || Boolean.TRUE.equals(event.refundToWallet());
+            Refund refund = Refund.owed(payment.id(), event.orderId(), event.refundAmount(), toWallet);
             if (refunds.insert(refund, now)) {
-                SimulatedOutcome outcome = SimulatedOutcome.valueOf(event.simulatedRefundOutcome().name());
+                // Only the bank can fail or stay silent
+                SimulatedOutcome outcome = toWallet
+                        ? SimulatedOutcome.SUCCESS
+                        : SimulatedOutcome.valueOf(event.simulatedRefundOutcome().name());
                 record(payment, refund.attempt(outcome, now), eventId.toString(), outcome, now);
             }
             return null;
@@ -120,6 +128,10 @@ public class RefundOrderUseCase {
         refunds.updateStatus(attempted, now);
         if (attempted.status() == RefundStatus.SUCCEEDED) {
             payments.updateStatus(payment.refund(attempted.amount()), now);
+            if (attempted.toWallet()) {
+                ledger.addToCustomer(payment.customerKeycloakSub(), WalletEntryKind.REFUND, attempted.orderId(),
+                        attempted.amount(), now);
+            }
         }
         outbox.append(RefundStatusChangedEvent.TOPIC, "order", attempted.orderId().toString(), now,
                 new RefundStatusChangedEvent(attempted.orderId(), attempted.id(),

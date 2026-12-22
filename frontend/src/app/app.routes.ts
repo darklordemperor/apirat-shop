@@ -49,6 +49,12 @@ export const routes: Routes = [
           import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
       },
       {
+        path: 'wallet',
+        title: 'กระเป๋าเงิน',
+        loadComponent: () =>
+          import('./features/wallet/wallet.page').then((m) => m.WalletPageComponent),
+      },
+      {
         path: 'addresses',
         title: 'ที่อยู่จัดส่ง',
         loadComponent: () =>
@@ -82,6 +88,14 @@ export const routes: Routes = [
           import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
       },
       {
+        path: 'earnings',
+        title: 'รายได้ของร้าน',
+        loadComponent: () =>
+          import('./features/seller/seller-earnings.page').then(
+            (m) => m.SellerEarningsPageComponent,
+          ),
+      },
+      {
         path: 'coupons',
         title: 'คูปองของร้าน',
         data: { issuer: 'seller' },
@@ -90,6 +104,7 @@ export const routes: Routes = [
       },
       {
         path: 'shop',
+        title: 'ข้อมูลร้าน',
         loadComponent: () =>
           import('./features/seller/shop-settings.page').then((m) => m.ShopSettingsPageComponent),
       },
@@ -149,6 +164,7 @@ export const routes: Routes = [
       },
       {
         path: 'actions',
+        title: 'ประวัติการทำงานของผู้ดูแล',
         loadComponent: () =>
           import('./features/admin/admin-actions.page').then((m) => m.AdminActionsPageComponent),
       },

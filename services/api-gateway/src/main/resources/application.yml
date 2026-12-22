@@ -72,7 +72,7 @@ spring:
             - id: mock-payment-service
               uri: ${PAYMENT_SERVICE_URI:http://localhost:8085}
               predicates:
-                - Path=/api/v1/payments/**,/api/v1/admin/dead-letters/mock-payment-service/**
+                - Path=/api/v1/payments/**,/api/v1/wallet/**,/api/v1/seller/wallet/**,/api/v1/admin/dead-letters/mock-payment-service/**
 
 management:
   endpoints:

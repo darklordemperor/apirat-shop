@@ -1,5 +1,6 @@
 package com.apirat.shop.order.presentation;
 
+import com.apirat.shop.order.application.port.OrderRepository.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.domain.model.Order;
@@ -42,6 +43,11 @@ public class SellerOrderController {
     ) {
         return OrderPageResponse.from(
                 orders.listForSeller(jwt.getSubject(), new OrderFilter(status, number), page, size), this::toResponse);
+    }
+
+    @GetMapping("/pending-earnings")
+    public Earnings getPendingEarnings(@AuthenticationPrincipal Jwt jwt) {
+        return orders.getPendingEarnings(jwt.getSubject());
     }
 
     @PostMapping("/{id}/ship")

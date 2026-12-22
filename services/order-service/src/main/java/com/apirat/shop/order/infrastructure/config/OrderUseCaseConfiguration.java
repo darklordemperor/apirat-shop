@@ -22,6 +22,7 @@ import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import io.micrometer.observation.ObservationRegistry;
+import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -108,10 +109,12 @@ public class OrderUseCaseConfiguration {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            OrderDeadlines deadlines
+            OrderDeadlines deadlines,
+            @Value("${app.order.commission-rate}") BigDecimal commissionRate
     ) {
         return new OrderLifecycleUseCase(
-                orders, blockedSellers, coupons, processedEvents, outbox, transactions, clock, deadlines);
+                orders, blockedSellers, coupons, processedEvents, outbox, transactions, clock, deadlines,
+                commissionRate);
     }
 
     private static RestClient restClient(String baseUrl, ObservationRegistry observations) {

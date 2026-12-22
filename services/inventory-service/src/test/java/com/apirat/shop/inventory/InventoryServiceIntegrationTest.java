@@ -198,7 +198,8 @@ class InventoryServiceIntegrationTest {
 
         UUID eventId = UUID.randomUUID();
         OrderCancelledEvent cancelled = new OrderCancelledEvent(UUID.randomUUID(), checkout, BigDecimal.TEN,
-                List.of(new OrderCancelledEvent.Item(variant.id(), 2)), RefundOutcome.SUCCESS, Instant.now());
+                List.of(new OrderCancelledEvent.Item(variant.id(), 2)), RefundOutcome.SUCCESS, false,
+                Instant.now());
         reserveStock.onOrderCancelled(eventId, cancelled);
         reserveStock.onOrderCancelled(eventId, cancelled);
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PAID, items));

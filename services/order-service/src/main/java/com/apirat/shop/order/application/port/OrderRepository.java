@@ -4,6 +4,7 @@ import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +37,16 @@ public interface OrderRepository {
 
     /** Orders that have been in the given state since {@code changedUntil} or longer. */
     List<UUID> findUnchangedSince(OrderStatus status, Instant changedUntil, int limit);
+
+    /** What the seller gets for one order. */
+    Earnings findEarnings(UUID orderId, BigDecimal commissionRate);
+
+    /** The same for all orders of a seller that are paid but not completed yet. */
+    Earnings sumPendingEarnings(String sellerKeycloakSub, BigDecimal commissionRate);
+
+    /** {@code commission} is already taken off {@code sellerAmount}. */
+    record Earnings(BigDecimal sellerAmount, BigDecimal commission) {
+    }
 
     /**
      * No statuses means all of them. {@code number} is the beginning of the order id, as shown to customers and

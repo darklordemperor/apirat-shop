@@ -190,7 +190,11 @@ class MockPaymentServiceIntegrationTest {
     }
 
     private void makeRetryDue(UUID order) {
-        jdbcClient.sql("UPDATE refunds SET next_retry_at = now() WHERE order_id = :id AND next_retry_at IS NOT NULL")
+        // Not now(): the clock of the database can be a little ahead
+        jdbcClient.sql("""
+                        UPDATE refunds SET next_retry_at = now() - INTERVAL '1 minute'
+                        WHERE order_id = :id AND next_retry_at IS NOT NULL
+                        """)
                 .param("id", order).update();
     }
 
@@ -221,7 +225,7 @@ class MockPaymentServiceIntegrationTest {
         kafkaTemplate.send(OrderCancelledEvent.TOPIC, order.toString(), jsonMapper.writeValueAsString(
                 new EventEnvelope<>(UUID.randomUUID(), OrderCancelledEvent.TOPIC, 1, Instant.now(), null,
                         new OrderCancelledEvent(order, checkout, new BigDecimal(amount), List.of(), outcome,
-                                Instant.now())))).join();
+                                false, Instant.now())))).join();
     }
 
     private ResultActions retryRefund(UUID order, String sub, String key, String outcome) throws Exception {

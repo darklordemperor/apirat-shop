@@ -56,10 +56,14 @@ public class OrderController {
         RefundOutcome outcome = request == null || request.simulatedRefundOutcome() == null
                 ? RefundOutcome.SUCCESS
                 : request.simulatedRefundOutcome();
-        return OrderResponse.from(orders.cancel(jwt.getSubject(), id, outcome));
+        boolean refundToWallet = request != null && Boolean.TRUE.equals(request.refundToWallet());
+        return OrderResponse.from(orders.cancel(jwt.getSubject(), id, outcome, refundToWallet));
     }
 
-    /** Optional: which provider result to simulate. SUCCESS when left out. */
-    public record CancelRequest(RefundOutcome simulatedRefundOutcome) {
+    /**
+     * Both are optional: which provider result to simulate (SUCCESS when left out), and whether the money goes to the
+     * wallet of the customer instead of back the way it was paid. An order paid by wallet always goes there.
+     */
+    public record CancelRequest(RefundOutcome simulatedRefundOutcome, Boolean refundToWallet) {
     }
 }

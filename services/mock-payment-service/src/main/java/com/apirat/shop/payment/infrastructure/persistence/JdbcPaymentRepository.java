@@ -55,7 +55,8 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     private Optional<Payment> find(String condition, UUID id) {
         return jdbcClient.sql("""
-                        SELECT id, checkout_id, customer_keycloak_sub, amount, refunded_amount, status, expires_at
+                        SELECT id, checkout_id, customer_keycloak_sub, amount, refunded_amount, status, expires_at,
+                               from_wallet
                         FROM payments WHERE\s
                         """ + condition)
                 .param("id", id)
@@ -66,18 +67,21 @@ public class JdbcPaymentRepository implements PaymentRepository {
                         rs.getBigDecimal("amount"),
                         rs.getBigDecimal("refunded_amount"),
                         PaymentStatus.valueOf(rs.getString("status")),
-                        JdbcTimestamps.instant(rs, "expires_at")))
+                        JdbcTimestamps.instant(rs, "expires_at"),
+                        rs.getBoolean("from_wallet")))
                 .optional();
     }
 
     @Override
     public void updateStatus(Payment payment, Instant updatedAt) {
         jdbcClient.sql("""
-                        UPDATE payments SET status = :status, refunded_amount = :refunded, updated_at = :now
+                        UPDATE payments SET status = :status, refunded_amount = :refunded, from_wallet = :fromWallet,
+                               updated_at = :now
                         WHERE id = :id
                         """)
                 .param("status", payment.status().name())
                 .param("refunded", payment.refundedAmount())
+                .param("fromWallet", payment.fromWallet())
                 .param("now", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", payment.id())
                 .update();

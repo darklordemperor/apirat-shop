@@ -6,7 +6,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * {@code checkoutId} names what is paid for: a checkout or a subscription purchase.
+ * {@code checkoutId} names what is paid for: a checkout or a subscription purchase. {@code fromWallet} is true when
+ * the money came from the wallet of the customer, which is then also where refunds go.
  */
 public record Payment(
         UUID id,
@@ -15,8 +16,14 @@ public record Payment(
         BigDecimal amount,
         BigDecimal refundedAmount,
         PaymentStatus status,
-        Instant expiresAt
+        Instant expiresAt,
+        boolean fromWallet
 ) {
+
+    public static Payment open(UUID checkoutId, String customerKeycloakSub, BigDecimal amount, Instant expiresAt) {
+        return new Payment(UUID.randomUUID(), checkoutId, customerKeycloakSub, amount, BigDecimal.ZERO,
+                PaymentStatus.PENDING, expiresAt, false);
+    }
 
     public Payment charge(SimulatedOutcome outcome, Instant now) {
         if (status != PaymentStatus.PENDING && status != PaymentStatus.PROCESSING) {
@@ -26,6 +33,12 @@ public record Payment(
             throw new BusinessConflictException("payment-expired", "Payment window has expired");
         }
         return withStatus(outcome.resultingStatus());
+    }
+
+    public Payment chargeFromWallet(Instant now) {
+        Payment charged = charge(SimulatedOutcome.SUCCESS, now);
+        return new Payment(charged.id, charged.checkoutId, charged.customerKeycloakSub, charged.amount,
+                charged.refundedAmount, charged.status, charged.expiresAt, true);
     }
 
     /** Compensation for a cancelled checkout: money already taken is refunded. */
@@ -49,10 +62,12 @@ public record Payment(
                     "Cannot refund %s of payment %s (%s)".formatted(refundAmount, id, status));
         }
         return new Payment(id, checkoutId, customerKeycloakSub, amount, total,
-                total.compareTo(amount) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED, expiresAt);
+                total.compareTo(amount) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED, expiresAt,
+                fromWallet);
     }
 
     private Payment withStatus(PaymentStatus newStatus) {
-        return new Payment(id, checkoutId, customerKeycloakSub, amount, refundedAmount, newStatus, expiresAt);
+        return new Payment(
+                id, checkoutId, customerKeycloakSub, amount, refundedAmount, newStatus, expiresAt, fromWallet);
     }
 }

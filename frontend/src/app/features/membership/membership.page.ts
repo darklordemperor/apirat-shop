@@ -10,7 +10,7 @@ import {
 import {
   MemberQuota,
   MemberTier,
-  PaymentOutcome,
+  PaymentChoice,
   SubscriptionOffer,
   SubscriptionOverview,
 } from '../../core/api/api.models';
@@ -74,6 +74,7 @@ const TIER_COUPONS = {
               </p>
             } @else {
               <app-payment-simulator
+                [amount]="purchase.amount"
                 [disabled]="busy()"
                 [timedOut]="timedOut()"
                 (pay)="pay(purchase.id, $event)"
@@ -181,9 +182,9 @@ export class MembershipPageComponent {
     this.overview.reload();
   }
 
-  async pay(purchaseId: string, outcome: PaymentOutcome): Promise<void> {
+  async pay(purchaseId: string, choice: PaymentChoice): Promise<void> {
     await this.run(async () => {
-      const payment = await this.api.pay(purchaseId, outcome, crypto.randomUUID());
+      const payment = await this.api.pay(purchaseId, choice, crypto.randomUUID());
       if (payment.status === 'PROCESSING') {
         this.timedOut.set(true);
         return;

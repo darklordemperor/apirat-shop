@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Order, OrderStatus, Page, PaymentOutcome } from '../../core/api/api.models';
+import { Order, OrderStatus, Page, Payment, PaymentOutcome } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -93,16 +93,35 @@ const TABS: readonly OrderTab[] = [
                 @if (cancellingId() === order.id) {
                   <form
                     class="mt-3 flex flex-wrap items-end gap-2 border-t border-border-subtle pt-3"
-                    (submit)="$event.preventDefault(); cancel(order, $any(outcome.value))"
+                    (submit)="$event.preventDefault(); cancel(order)"
                   >
-                    <label class="text-xs font-medium">
-                      ผลการคืนเงินจำลอง
-                      <select #outcome class="field-select mt-1">
-                        <option value="SUCCESS">คืนเงินสำเร็จ</option>
-                        <option value="FAILURE">ถูกปฏิเสธ</option>
-                        <option value="TIMEOUT">ไม่ตอบกลับ</option>
-                      </select>
-                    </label>
+                    @if (paidFromWallet()) {
+                      <p class="w-full text-sm">เงินจะคืนเข้ากระเป๋าเงิน เพราะจ่ายด้วยกระเป๋าเงิน</p>
+                    } @else {
+                      <label class="text-xs font-medium">
+                        คืนเงินไปที่
+                        <select
+                          class="field-select mt-1"
+                          (change)="refundToWallet.set($any($event.target).value === 'WALLET')"
+                        >
+                          <option value="ORIGINAL">ช่องทางที่จ่ายมา</option>
+                          <option value="WALLET">กระเป๋าเงิน</option>
+                        </select>
+                      </label>
+                    }
+                    @if (!paidFromWallet() && !refundToWallet()) {
+                      <label class="text-xs font-medium">
+                        ผลการคืนเงินจำลอง
+                        <select
+                          class="field-select mt-1"
+                          (change)="refundOutcome.set($any($event.target).value)"
+                        >
+                          <option value="SUCCESS">คืนเงินสำเร็จ</option>
+                          <option value="FAILURE">ถูกปฏิเสธ</option>
+                          <option value="TIMEOUT">ไม่ตอบกลับ</option>
+                        </select>
+                      </label>
+                    }
                     <app-shop-button type="submit" [disabled]="busy()"> ยืนยันยกเลิก </app-shop-button>
                     <app-shop-button variant="secondary" (pressed)="cancellingId.set('')">
                       ไม่ยกเลิก
@@ -112,7 +131,7 @@ const TABS: readonly OrderTab[] = [
                   <button
                     type="button"
                     class="mt-2 font-medium text-danger hover:underline"
-                    (click)="cancellingId.set(order.id)"
+                    (click)="startCancelling(order)"
                   >
                     ยกเลิกและขอคืนเงิน
                   </button>
@@ -135,6 +154,9 @@ const TABS: readonly OrderTab[] = [
                     >
                       ขอคืนเงินอีกครั้ง
                     </app-shop-button>
+                    <p class="mt-2 text-xs text-ink-muted">
+                      ระบบจะลองคืนเงินให้เองเป็นระยะ หรือกดลองตอนนี้ได้
+                    </p>
                   </div>
                 }
               }
@@ -185,6 +207,17 @@ export class OrdersPageComponent {
   readonly activeTab = 'border-brand-primary text-brand-primary';
   readonly idleTab = 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
   readonly cancellingId = signal('');
+  private readonly cancellingCheckout = signal<string | undefined>(undefined);
+  private readonly payment = httpResource<Payment>(() => {
+    const checkoutId = this.cancellingCheckout();
+    return checkoutId && `/api/v1/payments/${checkoutId}`;
+  });
+  /** The payment service decides; an error here only leaves a choice on screen that has no effect. */
+  readonly paidFromWallet = computed(
+    () => this.payment.hasValue() && this.payment.value().fromWallet,
+  );
+  readonly refundToWallet = signal(false);
+  readonly refundOutcome = signal<PaymentOutcome>('SUCCESS');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
@@ -222,8 +255,17 @@ export class OrdersPageComponent {
     this.show(TABS[0]);
   }
 
-  async cancel(order: Order, simulatedRefund: PaymentOutcome): Promise<void> {
-    await this.run(() => this.api.cancelOrder(order.id, simulatedRefund));
+  startCancelling(order: Order): void {
+    this.refundToWallet.set(false);
+    this.refundOutcome.set('SUCCESS');
+    this.cancellingCheckout.set(order.checkoutId);
+    this.cancellingId.set(order.id);
+  }
+
+  async cancel(order: Order): Promise<void> {
+    await this.run(() =>
+      this.api.cancelOrder(order.id, this.refundOutcome(), this.refundToWallet()),
+    );
     this.cancellingId.set('');
   }
 

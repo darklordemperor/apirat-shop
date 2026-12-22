@@ -2,6 +2,7 @@ package com.apirat.shop.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
@@ -328,7 +330,14 @@ class CheckoutIntegrationTest {
         }
         orderAction("cancel", order, asCustomer(customer)).andExpect(status().isConflict());
         orderAction("complete", order, asCustomer("someone-else")).andExpect(status().isNotFound());
-        orderAction("complete", order, asCustomer(customer)).andExpect(jsonPath("$.status").value("COMPLETED"));
+        expectPendingEarnings(seller, 14.5, 0.5);
+        expectPendingEarnings("another-seller", 0, 0);
+        for (int request = 0; request < 2; request++) {
+            orderAction("complete", order, asCustomer(customer))
+                    .andExpect(jsonPath("$.status").value("COMPLETED"));
+        }
+        assertThat(completedEvents(order)).containsExactly(seller + " 14.50 0.50");
+        expectPendingEarnings(seller, 0, 0);
         sellerShips(order, seller).andExpect(status().isConflict());
         mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
                 .andExpect(jsonPath("$.items[0].shipTo").isEmpty());
@@ -348,7 +357,7 @@ class CheckoutIntegrationTest {
         UUID shirtOrder = orderOf(checkout, shirt);
 
         mockMvc.perform(post("/api/v1/orders/{id}/cancel", shirtOrder).with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"simulatedRefundOutcome\":\"FAILURE\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"simulatedRefundOutcome\":\"FAILURE\",\"refundToWallet\":true}"))
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.cancelReason").value("CUSTOMER_CANCELLED"))
                 .andExpect(jsonPath("$.refundStatus").value("PENDING"));
@@ -356,10 +365,11 @@ class CheckoutIntegrationTest {
         assertThat(jdbcClient.sql("""
                         SELECT (payload -> 'payload' ->> 'refundAmount') || ' '
                             || (payload -> 'payload' -> 'items' -> 0 ->> 'quantity') || ' '
-                            || (payload -> 'payload' ->> 'simulatedRefundOutcome')
+                            || (payload -> 'payload' ->> 'simulatedRefundOutcome') || ' '
+                            || (payload -> 'payload' ->> 'refundToWallet')
                         FROM outbox_events WHERE aggregate_id = :id
                         """).param("id", shirtOrder.toString()).query(String.class).list())
-                .containsExactly("25.00 2 FAILURE");
+                .containsExactly("25.00 2 FAILURE true");
         assertThat(orderStatus(orderOf(checkout, mug))).isEqualTo("PAID");
 
         refundChanged(shirtOrder, RefundStatusChangedEvent.Status.FAILED);
@@ -502,6 +512,22 @@ class CheckoutIntegrationTest {
                         .containsExactlyInAnyOrder(200, 409);
             }
         }
+    }
+
+    private void expectPendingEarnings(String seller, double amount, double commission) throws Exception {
+        mockMvc.perform(get("/api/v1/seller/orders/pending-earnings").with(asSeller(seller)))
+                .andExpect(jsonPath("$.sellerAmount", closeTo(amount, 0.001), Double.class))
+                .andExpect(jsonPath("$.commission", closeTo(commission, 0.001), Double.class));
+    }
+
+    private List<String> completedEvents(UUID order) {
+        return jdbcClient.sql("""
+                        SELECT (payload -> 'payload' ->> 'sellerKeycloakSub') || ' '
+                            || (payload -> 'payload' ->> 'sellerAmount') || ' '
+                            || (payload -> 'payload' ->> 'commission')
+                        FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
+                        """)
+                .param("id", order.toString()).param("topic", OrderCompletedEvent.TOPIC).query(String.class).list();
     }
 
     private UUID paidOrder(VariantSnapshot variant, String key) throws Exception {

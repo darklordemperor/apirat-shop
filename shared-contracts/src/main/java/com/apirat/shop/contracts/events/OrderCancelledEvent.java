@@ -8,6 +8,7 @@ import java.util.UUID;
 /**
  * One already paid order was cancelled: its units go back on sale and its amount is refunded.
  * A checkout cancelled before payment is reported by {@link CheckoutStatusChangedEvent} instead.
+ * {@code refundToWallet} is null, which means no, in events from before there were wallets.
  */
 public record OrderCancelledEvent(
         UUID orderId,
@@ -15,6 +16,7 @@ public record OrderCancelledEvent(
         BigDecimal refundAmount,
         List<Item> items,
         RefundOutcome simulatedRefundOutcome,
+        Boolean refundToWallet,
         Instant cancelledAt
 ) {
 

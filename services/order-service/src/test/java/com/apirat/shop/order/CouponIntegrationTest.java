@@ -181,6 +181,31 @@ class CouponIntegrationTest {
     }
 
     @Test
+    void sellersBearTheDiscountOfTheirOwnCouponsButNotThatOfThePlatform() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        String own = code();
+        shopCoupon(shirt.shopId(), own, "PRODUCT", "10");
+        addToCart(shirt);
+        pay(placed(checkout("key-00001", "130.00", List.of(own), shirt)));
+        // 90 + 40 less 5% of 90
+        expectPendingEarnings(shirt, 125.5, 4.5);
+
+        String platform = code();
+        platformCoupon(platform, "PRODUCT", "FIXED", "10", 5);
+        addToCart(shirt);
+        pay(placed(checkout("key-00002", "130.00", List.of(platform), shirt)));
+        // Another 100 + 40 less 5% of 100
+        expectPendingEarnings(shirt, 125.5 + 135, 4.5 + 5);
+    }
+
+    private void expectPendingEarnings(VariantSnapshot variant, double amount, double commission) throws Exception {
+        mockMvc.perform(get("/api/v1/seller/orders/pending-earnings")
+                        .with(user("SELLER", variant.sellerKeycloakSub())))
+                .andExpect(jsonPath("$.sellerAmount").value(amount))
+                .andExpect(jsonPath("$.commission").value(commission));
+    }
+
+    @Test
     void lastTwoOrdersCancelledAtTheSameTimeStillReturnTheUse() throws Exception {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
         VariantSnapshot mug = variant(UUID.randomUUID(), "50.00", "0.00");

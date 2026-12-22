@@ -9,6 +9,7 @@ import java.util.UUID;
 
 /**
  * Money owed back for one cancelled order. Unlike a charge, a failed refund stays owed and is tried again.
+ * {@code toWallet} says whether it goes to the wallet of the customer or back the way it was paid.
  * {@code nextRetryAt} is null when it succeeded and when the automatic retries are used up.
  */
 public record Refund(
@@ -16,6 +17,7 @@ public record Refund(
         UUID paymentId,
         UUID orderId,
         BigDecimal amount,
+        boolean toWallet,
         RefundStatus status,
         int automaticRetries,
         Instant nextRetryAt
@@ -25,8 +27,8 @@ public record Refund(
             Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(2),
             Duration.ofHours(12));
 
-    public static Refund owed(UUID paymentId, UUID orderId, BigDecimal amount) {
-        return new Refund(UUID.randomUUID(), paymentId, orderId, amount, RefundStatus.PENDING, 0, null);
+    public static Refund owed(UUID paymentId, UUID orderId, BigDecimal amount, boolean toWallet) {
+        return new Refund(UUID.randomUUID(), paymentId, orderId, amount, toWallet, RefundStatus.PENDING, 0, null);
     }
 
     public Refund attempt(SimulatedOutcome outcome, Instant now) {
@@ -47,7 +49,7 @@ public record Refund(
             case TIMEOUT -> RefundStatus.PROCESSING;
         };
         boolean retry = result != RefundStatus.SUCCEEDED && retries < RETRY_DELAYS.size();
-        return new Refund(id, paymentId, orderId, amount, result, retries,
+        return new Refund(id, paymentId, orderId, amount, toWallet, result, retries,
                 retry ? now.plus(RETRY_DELAYS.get(retries)) : null);
     }
 }

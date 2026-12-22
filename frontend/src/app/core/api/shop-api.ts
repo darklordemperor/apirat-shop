@@ -12,6 +12,7 @@ import {
   MemberTier,
   Order,
   Payment,
+  PaymentChoice,
   PaymentOutcome,
   ProductRequest,
   SellerApplication,
@@ -208,12 +209,12 @@ export class ShopApi {
    * The payment is opened by an event just after the checkout asks for it, so a quick customer can be
    * faster (404). Waits for it, with the same key so nothing is ever charged twice.
    */
-  pay(checkoutId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<Payment> {
+  pay(checkoutId: string, choice: PaymentChoice, idempotencyKey: string): Promise<Payment> {
     return this.send(() =>
       this.http
         .post<Payment>(
-          `/api/v1/payments/${checkoutId}/charge`,
-          { outcome },
+          `/api/v1/payments/${checkoutId}/${choice === 'WALLET' ? 'charge-wallet' : 'charge'}`,
+          choice === 'WALLET' ? {} : { outcome: choice },
           { headers: { 'Idempotency-Key': idempotencyKey } },
         )
         .pipe(
@@ -233,9 +234,28 @@ export class ShopApi {
     return this.send(() => this.http.post<Checkout>(`/api/v1/checkout/${checkoutId}/cancel`, {}));
   }
 
-  cancelOrder(orderId: string, simulatedRefundOutcome: PaymentOutcome): Promise<Order> {
+  cancelOrder(
+    orderId: string,
+    simulatedRefundOutcome: PaymentOutcome,
+    refundToWallet: boolean,
+  ): Promise<Order> {
     return this.send(() =>
-      this.http.post<Order>(`/api/v1/orders/${orderId}/cancel`, { simulatedRefundOutcome }),
+      this.http.post<Order>(`/api/v1/orders/${orderId}/cancel`, {
+        simulatedRefundOutcome,
+        refundToWallet,
+      }),
+    );
+  }
+
+  /** Top-up or withdrawal of a wallet; `outcome` is what the simulated bank answers. */
+  transferMoney(
+    url: string,
+    amount: number,
+    outcome: PaymentOutcome,
+    idempotencyKey: string,
+  ): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(url, { amount, outcome }, { headers: { 'Idempotency-Key': idempotencyKey } }),
     );
   }
 

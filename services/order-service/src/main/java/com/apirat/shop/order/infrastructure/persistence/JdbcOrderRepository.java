@@ -8,6 +8,7 @@ import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -35,6 +36,30 @@ public class JdbcOrderRepository implements OrderRepository {
     private static final String FOR_SELLER = """
             WHERE o.seller_keycloak_sub = :sub
               AND (o.status IN ('PAID', 'SHIPPED', 'COMPLETED') OR o.refund_status IS NOT NULL)
+            """;
+
+    /**
+     * The commission is a share of the price of the products, not of shipping. The shop bears the discount of its own
+     * coupons; the platform bears that of the platform coupons. One checkout never has coupons of both.
+     */
+    private static final String EARNINGS = """
+            SELECT coalesce(sum(products + shipping - commission), 0) AS seller_amount,
+                   coalesce(sum(commission), 0) AS commission
+            FROM (
+                SELECT products, shipping, round(products * :rate, 2) AS commission
+                FROM (
+                    SELECT o.subtotal - CASE WHEN c.by_shop THEN o.product_discount ELSE 0 END AS products,
+                           o.shipping_fee - CASE WHEN c.by_shop THEN o.shipping_discount ELSE 0 END AS shipping
+                    FROM orders o
+                    CROSS JOIN LATERAL (
+                        SELECT EXISTS (
+                            SELECT 1 FROM checkout_coupons used JOIN coupons ON coupons.id = used.coupon_id
+                            WHERE used.checkout_id = o.checkout_id AND coupons.issuer = 'SHOP'
+                        ) AS by_shop
+                    ) c
+                    WHERE %s
+                ) amounts
+            ) with_commission
             """;
 
     private final JdbcClient jdbcClient;
@@ -129,6 +154,24 @@ public class JdbcOrderRepository implements OrderRepository {
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", id)
                 .update();
+    }
+
+    @Override
+    public Earnings findEarnings(UUID orderId, BigDecimal commissionRate) {
+        return jdbcClient.sql(EARNINGS.formatted("o.id = :id"))
+                .param("id", orderId)
+                .param("rate", commissionRate)
+                .query(Earnings.class)
+                .single();
+    }
+
+    @Override
+    public Earnings sumPendingEarnings(String sellerKeycloakSub, BigDecimal commissionRate) {
+        return jdbcClient.sql(EARNINGS.formatted("o.seller_keycloak_sub = :sub AND o.status IN ('PAID', 'SHIPPED')"))
+                .param("sub", sellerKeycloakSub)
+                .param("rate", commissionRate)
+                .query(Earnings.class)
+                .single();
     }
 
     @Override

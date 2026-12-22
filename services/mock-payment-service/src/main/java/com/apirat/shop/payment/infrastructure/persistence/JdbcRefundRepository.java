@@ -24,14 +24,15 @@ public class JdbcRefundRepository implements RefundRepository {
     @Override
     public boolean insert(Refund refund, Instant createdAt) {
         return jdbcClient.sql("""
-                        INSERT INTO refunds (id, payment_id, order_id, amount, status, created_at, updated_at)
-                        VALUES (:id, :paymentId, :orderId, :amount, :status, :now, :now)
+                        INSERT INTO refunds (id, payment_id, order_id, amount, to_wallet, status, created_at, updated_at)
+                        VALUES (:id, :paymentId, :orderId, :amount, :toWallet, :status, :now, :now)
                         ON CONFLICT (order_id) DO NOTHING
                         """)
                 .param("id", refund.id())
                 .param("paymentId", refund.paymentId())
                 .param("orderId", refund.orderId())
                 .param("amount", refund.amount())
+                .param("toWallet", refund.toWallet())
                 .param("status", refund.status().name())
                 .param("now", JdbcTimestamps.toUtc(createdAt))
                 .update() == 1;
@@ -40,7 +41,7 @@ public class JdbcRefundRepository implements RefundRepository {
     @Override
     public Optional<Refund> findByOrder(UUID orderId) {
         return jdbcClient.sql("""
-                        SELECT id, payment_id, order_id, amount, status, automatic_retries, next_retry_at
+                        SELECT id, payment_id, order_id, amount, to_wallet, status, automatic_retries, next_retry_at
                         FROM refunds WHERE order_id = :id
                         """)
                 .param("id", orderId)
@@ -49,6 +50,7 @@ public class JdbcRefundRepository implements RefundRepository {
                         rs.getObject("payment_id", UUID.class),
                         rs.getObject("order_id", UUID.class),
                         rs.getBigDecimal("amount"),
+                        rs.getBoolean("to_wallet"),
                         RefundStatus.valueOf(rs.getString("status")),
                         rs.getInt("automatic_retries"),
                         rs.getObject("next_retry_at") == null ? null : JdbcTimestamps.instant(rs, "next_retry_at")))

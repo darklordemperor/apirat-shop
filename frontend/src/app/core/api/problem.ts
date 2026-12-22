@@ -22,6 +22,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'checkout-paid': 'รายการนี้ชำระเงินแล้ว กรุณายกเลิกที่หน้าคำสั่งซื้อแทน',
   'payment-decided': 'รายการชำระเงินนี้มีผลไปแล้ว',
   'payment-expired': 'หมดเวลาชำระเงินแล้ว',
+  'wallet-insufficient': 'เงินในกระเป๋าไม่พอ ยังไม่มีการหักเงิน',
   'already-refunded': 'คำสั่งซื้อนี้คืนเงินไปแล้ว',
   'order-status-changed': 'สถานะคำสั่งซื้อเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่',
   'plan-unavailable': 'ซื้อแพ็กเกจนี้ในตอนนี้ไม่ได้',
@@ -29,6 +30,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   // Shops
   'already-applied': 'มีใบสมัครที่รอตรวจหรืออนุมัติแล้ว',
   'product-changed': 'มีคนแก้ไขสินค้านี้ไปก่อนแล้ว กรุณาโหลดหน้าใหม่แล้วแก้อีกครั้ง',
+  'mall-name-fixed': 'ร้านใน Apirat Mall เปลี่ยนชื่อไม่ได้',
   'sku-taken': 'SKU นี้ใช้กับสินค้าอื่นในร้านแล้ว',
   'sku-duplicate': 'SKU ของแต่ละตัวเลือกต้องไม่ซ้ำกัน',
   'options-duplicate': 'ชื่อหรือค่าของตัวเลือกต้องไม่ซ้ำกัน',
@@ -90,6 +92,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   usageLimit: 'จำนวนสิทธิ์',
   statement: 'เหตุผลที่สมัคร',
   reason: 'เหตุผล',
+  amount: 'จำนวนเงิน',
 };
 
 /** Turns a backend ProblemDetail response into one message for the user. */

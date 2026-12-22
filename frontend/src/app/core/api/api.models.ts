@@ -427,8 +427,32 @@ export interface SellerOrder {
 
 export type PaymentOutcome = 'SUCCESS' | 'FAILURE' | 'TIMEOUT';
 
+/** Pay from the wallet, or with the simulated provider and the answer it should give. */
+export type PaymentChoice = PaymentOutcome | 'WALLET';
+
 export interface Payment {
   readonly checkoutId: string;
   readonly amount: number;
   readonly status: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+  readonly fromWallet: boolean;
+}
+
+export interface Wallet {
+  readonly balance: number;
+}
+
+export interface WalletEntry {
+  readonly kind: 'TOP_UP' | 'PAYMENT' | 'REFUND' | 'SALE' | 'WITHDRAWAL';
+  /** Negative for money that went out. */
+  readonly amount: number;
+  readonly balanceAfter: number;
+  /** Already taken off a sale. */
+  readonly commission: number | null;
+  readonly referenceId: string;
+  readonly createdAt: string;
+}
+
+export interface PendingEarnings {
+  readonly sellerAmount: number;
+  readonly commission: number;
 }

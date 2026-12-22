@@ -13,6 +13,7 @@ export function robotsTxt(origin: string): string {
     '/orders',
     '/membership',
     '/addresses',
+    '/wallet',
     '/unauthorized',
   ];
   return [

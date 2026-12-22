@@ -3,7 +3,9 @@ package com.apirat.shop.payment.infrastructure.messaging;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
+import com.apirat.shop.payment.application.usecase.ManageWalletUseCase;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
 import com.apirat.shop.payment.application.usecase.RefundOrderUseCase;
 import java.util.UUID;
@@ -25,18 +27,23 @@ public class CheckoutEventsListener {
             };
     private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<OrderCompletedEvent>> ORDER_COMPLETED = new TypeReference<>() {
+    };
 
     private final ProcessPaymentUseCase processPayment;
     private final RefundOrderUseCase refundOrder;
+    private final ManageWalletUseCase wallets;
     private final JsonMapper jsonMapper;
 
     public CheckoutEventsListener(
             ProcessPaymentUseCase processPayment,
             RefundOrderUseCase refundOrder,
+            ManageWalletUseCase wallets,
             JsonMapper jsonMapper
     ) {
         this.processPayment = processPayment;
         this.refundOrder = refundOrder;
+        this.wallets = wallets;
         this.jsonMapper = jsonMapper;
     }
 
@@ -53,6 +60,11 @@ public class CheckoutEventsListener {
     @KafkaListener(topics = OrderCancelledEvent.TOPIC)
     public void onOrderCancelled(String message) {
         handle(message, ORDER_CANCELLED, refundOrder::onOrderCancelled);
+    }
+
+    @KafkaListener(topics = OrderCompletedEvent.TOPIC)
+    public void onOrderCompleted(String message) {
+        handle(message, ORDER_COMPLETED, wallets::onOrderCompleted);
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {
