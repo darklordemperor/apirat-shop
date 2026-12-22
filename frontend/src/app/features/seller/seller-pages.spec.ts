@@ -1,0 +1,97 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { SellerOrder, StockItem } from '../../core/api/api.models';
+import { ApplySellerPageComponent } from './apply-seller.page';
+import { ProductStockPageComponent } from './product-stock.page';
+import { SellerDashboardPageComponent } from './seller-dashboard.page';
+import { SellerOrdersPageComponent } from './seller-orders.page';
+
+describe('seller pages', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'p1' }) } },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('sends an application only when the form is complete', async () => {
+    const page = TestBed.createComponent(ApplySellerPageComponent).componentInstance;
+    const form = {
+      shopName: 'Shop',
+      description: 'Mugs',
+      phone: 'not a number',
+      pickupAddress: 'Bangkok',
+    };
+    page.form.setValue(form);
+    await page.submit();
+    http.expectNone('/api/v1/auth/csrf');
+    expect(page.error()).not.toBe('');
+
+    page.form.patchValue({ phone: '0812345678' });
+    const sending = page.submit();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne('/api/v1/seller-applications');
+    expect(request.request.body).toEqual({ ...form, phone: '0812345678' });
+    request.flush({});
+    await sending;
+    expect(page.error()).toBe('');
+  });
+
+  it('shows how to open a shop when the seller has none', async () => {
+    const fixture = TestBed.createComponent(SellerDashboardPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/seller/shop').flush({}, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne((request) => request.url === '/api/v1/seller/products')
+      .flush({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('บัญชีนี้ยังไม่มีร้านค้า');
+    expect(fixture.nativeElement.textContent).not.toContain('+ เพิ่มสินค้า');
+  });
+
+  it('sends the stock that the seller saw, so a change in between is not overwritten', async () => {
+    const page = TestBed.createComponent(ProductStockPageComponent).componentInstance;
+    const item = { variantId: 'v1', onHand: 5, reserved: 1, available: 4 } as StockItem;
+
+    const saving = page.save(item, 9);
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne(
+      (candidate) => candidate.url.includes('v1') && candidate.method !== 'GET',
+    );
+    expect(Object.values(request.request.body)).toEqual(expect.arrayContaining([9, 5]));
+    request.flush({}, { status: 409, statusText: 'Conflict' });
+    await saving;
+
+    expect(page.notice()).toBe('');
+    expect(page.error()).not.toBe('');
+  });
+
+  it('starts on the first page of another status and reports a failed shipment', async () => {
+    const page = TestBed.createComponent(SellerOrdersPageComponent).componentInstance;
+    page.page.set(2);
+    page.filter('SHIPPED');
+    expect([page.status(), page.page()]).toEqual(['SHIPPED', 0]);
+
+    const shipping = page.ship({ order: { id: 'o1' } } as SellerOrder);
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http
+      .expectOne('/api/v1/seller/orders/o1/ship')
+      .flush({}, { status: 409, statusText: 'Conflict' });
+    await shipping;
+    expect(page.error()).not.toBe('');
+    expect(page.busy()).toBe(false);
+  });
+});

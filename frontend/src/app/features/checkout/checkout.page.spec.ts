@@ -1,0 +1,80 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { Checkout } from '../../core/api/api.models';
+import { CheckoutPageComponent } from './checkout.page';
+
+const CHECKOUT = {
+  id: 'c1',
+  status: 'PENDING_PAYMENT',
+  cancelReason: null,
+  grandTotal: 140,
+  paymentExpiresAt: '2026-12-22T10:15:00Z',
+  recipientName: 'Somchai',
+  phone: '0812345678',
+  address: 'Bangkok',
+  orders: [],
+} as unknown as Checkout;
+
+describe('CheckoutPageComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<CheckoutPageComponent>;
+  const text = (): string => fixture.nativeElement.textContent;
+
+  async function show(change: Partial<Checkout>): Promise<CheckoutPageComponent> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c1' }) } },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CheckoutPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/checkout/c1').flush({ ...CHECKOUT, ...change });
+    await fixture.whenStable();
+    return fixture.componentInstance;
+  }
+
+  async function pay(page: CheckoutPageComponent, status: string): Promise<void> {
+    const paying = page.pay('SUCCESS');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http.expectOne((request) => request.url.startsWith('/api/v1/payments')).flush({ status });
+    await paying;
+    await fixture.whenStable();
+  }
+
+  it('waits for the order after a decided payment and hides the pay buttons', async () => {
+    const page = await show({});
+    expect(text()).toContain('ชำระเงินสำเร็จ');
+
+    await pay(page, 'SUCCEEDED');
+
+    expect(text()).toContain('กำลังยืนยันการชำระเงิน');
+    expect(text()).not.toContain('ชำระเงินสำเร็จ');
+    expect(page.canCancel()).toBe(false);
+  });
+
+  it('lets the customer pay again when the provider did not answer', async () => {
+    const page = await show({});
+
+    await pay(page, 'PROCESSING');
+
+    expect(text()).toContain('ผู้ให้บริการไม่ตอบกลับ');
+    expect(text()).toContain('ชำระเงินสำเร็จ');
+    expect(page.canCancel()).toBe(true);
+  });
+
+  it('explains why a checkout was cancelled', async () => {
+    const page = await show({ status: 'CANCELLED', cancelReason: 'STOCK_TIMEOUT' });
+
+    expect(text()).toContain('ระบบจองสินค้าไม่ตอบกลับ');
+    expect(page.canCancel()).toBe(false);
+  });
+});

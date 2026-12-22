@@ -65,7 +65,14 @@ npm.cmd run build
 npm.cmd start
 ```
 
+End-to-end tests need the whole system with the demo data. `E2E_BASE_URL` points them to a running one, such as the Compose stack below; without it they start the dev server:
+```powershell
+npx.cmd playwright install --only-shell chromium webkit
+$env:E2E_BASE_URL = "http://localhost:4200"; npm.cmd run e2e
+```
+
 ### 5. Optional: Run Full Stack in Docker Compose
 ```powershell
-docker compose --profile app up -d --build
+docker compose --profile app up -d --build --wait
 ```
+The containers use the same ports as services started by hand, so stop those first. Add `--profile monitoring` for Prometheus with alerts on http://localhost:9090. Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.

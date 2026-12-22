@@ -43,7 +43,7 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 - One database per service (one PostgreSQL container, isolated DBs & DB roles). No cross-service `JOIN` or shared tables.
 - Each service is built, tested and started on its own. `shared-contracts` holds contracts only, and `service-support` only technical plumbing (outbox, consumed events, dead letters, request ids, problem responses); neither has business logic.
 - Synchronous REST for queries needed to answer a request, with timeouts.
-- Kafka events for state changes: transactional outbox (`outbox_events`), idempotent consumers (`processed_events`), dead-letter topic.
+- Kafka events for state changes: transactional outbox (`outbox_events`), idempotent consumers (`processed_events`), dead-letter topic with replay by an admin (`dead_letters`).
 - Checkout is a saga with compensation (release stock, refund).
 - Propagate `X-Request-Id` across services for tracing.
 
@@ -72,3 +72,4 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 5. Coupons *(Phase 5 — Completed)*
 6. Subscription *(Phase 6 — Completed)*
 7. Apirat Mall *(Phase 7 — Completed)*
+8. Hardening: monitoring, dead letters, uploads, end-to-end tests *(Phase 9 — Completed)*

@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
+Last updated: `2026-12-22` (Phase 9 hardening by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -22,6 +22,7 @@ Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 | **5** | Coupons (`PLATFORM`/`SHOP`, `PRODUCT`/`SHIPPING`, `scope`: `ALL`/`SHOP`/`MALL`, proportional allocation, preview endpoint) | **DONE** | Completed & verified `2026-12-22` |
 | **6** | Subscription (`BRONZE`/`SILVER`/`GOLD`, monthly/annual, immediate prorated upgrade, next-term downgrade, monthly tier coupon quota) | **DONE** | Completed & verified `2026-12-22` |
 | **7** | Apirat Mall (shop application, admin approval, `Mall` badge, `MALL` scope coupons) | **DONE** | Completed & verified `2026-12-22` |
+| **9** | Refactor and hardening: listing speed, pictures, shared module, monitoring, dead letters, full Docker stack, end-to-end tests | **DONE** | Completed & verified `2026-12-22` |
 
 ---
 
@@ -252,7 +253,7 @@ Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 
 ---
 
-## Phase 9 (Refactor, in progress)
+## Phase 9 (Refactor and hardening)
 
 ### Product listing for large catalogs (`2026-12-22`)
 - **Before**: `JdbcProductSearch` read the variants of every matching product before it sorted and cut the page.
@@ -282,12 +283,32 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 ### Product pictures (`2026-12-22`)
 - `V5__product_image.sql`: `products.image_url`, optional. Cards and the product page show it (`product-image.component.ts`), or the first letter of the name as before. A seller edit keeps it.
 - The pictures are static files of the frontend, created outside this repository's code from `scripts/product-images.md`. `seed-demo.mjs` sets the address, with a hash so that a replaced file is loaded again.
-- Sellers cannot upload a picture. The cart and the orders do not show pictures.
+- Uploads by sellers, and pictures in cart and orders, came later: see "Uploaded pictures" below.
 - All 48 pictures are in the repository (1.5 MB).
 - **Tests**: backend `115/115`, Vitest `28/28`, `4/4` browser checks with one sample picture.
+
+### Hardening (`2026-12-22`)
+- **`PENDING_STOCK` deadline**: a checkout without an answer about its stock is cancelled after `app.checkout.stock-window` (5 minutes) with `STOCK_TIMEOUT`. A cancellation that reaches inventory before its request leaves a `RELEASED` reservation, so a late or replayed request never holds stock.
+- **Shop page**: `/shops/:id`, rendered on the server, a real 404 for unknown shops.
+- **`service-support`**: one copy of the outbox, `processed_events`, transactions, request ids, Kafka error handling and problem responses. Services import `ServiceSupportConfiguration`. It must not depend on business events (`ServiceSupportArchitectureTest`).
+- **Cleanup job**: deletes published outbox rows after 7 days, ids of consumed events and decided dead letters after 30 (`app.event-history.*`).
+- **Dead letters**: every service copies its own from the `-dlt` topics into `dead_letters`, with the root cause. `/admin/dead-letters` sends them again or discards them. After 14 days (`app.dead-letters.replay-within`) only discarding is possible; this must stay below the 30 days above, or a replay could apply an event twice.
+- **Metrics**: `/actuator/prometheus` on the five domain services without a login, for the internal network only. The gateway does not route it and has no metrics itself. Alerts are in `docker/prometheus/alerts.yml`; nothing sends them anywhere yet.
+- **Docker Compose**: the `app` profile works, with healthchecks. It uses the same ports as services started by hand, so stop those first.
+
+### Uploaded pictures (`2026-12-22`)
+- `PUT /api/v1/seller/products/{id}/picture`, stored in `product_pictures` of `catalog_db`. Limit 1 MB; JPEG, PNG or WebP, judged by the content. The browser crops to 800x800 and encodes again, which also drops the location data of phone photos.
+- A picture has a fixed address and may be cached for 7 days. The latest five per product are kept, because orders show the picture of the day they were placed; an older one falls back to the first letter.
+- An upload does not change the product version. Pictures of blocked products and sellers answer 404.
+
+### Phase 9 Verification Results (`2026-12-22`)
+- Backend `mvnw -B -T 4 verify`: `121/121`. Vitest: `45/45`. SSR build passes.
+- Playwright `12/12` (Chromium and mobile Safari) against the full Compose stack with demo data: seller adds a product with a picture and stock, customer buys and pays, seller ships, customer receives.
+- A broken event sent to the running stack was stored by both consumers of its topic and raised the `DeadLettersWaiting` alert. Replay is covered by an integration test with real Kafka.
+- **Not measured**: load, many simultaneous users.
 
 ---
 
 ## Next Steps
 
-All seven phases are done. Open: run `docker compose --profile app` once, run `npm run e2e` with the matching browsers, and merge the stacked branches `feat/phase-2-seller-catalog` to `feat/phase-7-mall` into `main`.
+Known limits: the gateway keeps logins in memory, so it cannot run as several copies; alerts have no receiver; a failed refund is only tried again by the customer.
