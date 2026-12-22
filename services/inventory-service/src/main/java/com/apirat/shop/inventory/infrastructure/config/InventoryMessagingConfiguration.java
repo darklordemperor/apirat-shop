@@ -2,6 +2,7 @@ package com.apirat.shop.inventory.infrastructure.config;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.support.messaging.DeadLetters;
@@ -21,6 +22,7 @@ public class InventoryMessagingConfiguration {
     public KafkaAdmin.NewTopics inventoryTopics() {
         return new KafkaAdmin.NewTopics(
                 topic(StockReservationDecidedEvent.TOPIC),
+                topic(ProductStockChangedEvent.TOPIC),
                 topic(VariantCreatedEvent.TOPIC),
                 topic(VariantCreatedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(CheckoutStatusChangedEvent.TOPIC),

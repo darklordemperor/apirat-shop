@@ -51,6 +51,18 @@ public class InventoryController {
         return manageStock.listForSeller(jwt.getSubject(), productId).stream().map(StockResponse::from).toList();
     }
 
+    /** Sellable units per product, for the product list of the seller. */
+    @GetMapping("/api/v1/seller/inventory/totals")
+    @PreAuthorize("hasRole('SELLER')")
+    public List<ProductTotalResponse> listTotals(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam @NotEmpty @Size(max = 100) List<UUID> productIds
+    ) {
+        return manageStock.getTotalsForSeller(jwt.getSubject(), productIds).entrySet().stream()
+                .map(total -> new ProductTotalResponse(total.getKey(), total.getValue()))
+                .toList();
+    }
+
     @PutMapping("/api/v1/seller/inventory/{variantId}")
     @PreAuthorize("hasRole('SELLER')")
     public StockResponse setStock(
@@ -70,6 +82,9 @@ public class InventoryController {
     }
 
     public record AvailabilityResponse(UUID variantId, int available) {
+    }
+
+    public record ProductTotalResponse(UUID productId, int available) {
     }
 
     public record StockResponse(UUID variantId, int onHand, int reserved, int available) {

@@ -54,12 +54,19 @@ export interface ManagedProduct {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
+  readonly imageUrl: string | null;
   readonly shopName: string;
   readonly minPrice: number;
   readonly maxPrice: number;
   readonly variantCount: number;
   readonly blocked: boolean;
   readonly sellerBlocked: boolean;
+}
+
+/** Sellable units of all variants together. */
+export interface ProductStockTotal {
+  readonly productId: string;
+  readonly available: number;
 }
 
 export interface OptionGroup {

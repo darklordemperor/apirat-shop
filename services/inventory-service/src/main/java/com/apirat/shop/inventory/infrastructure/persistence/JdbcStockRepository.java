@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -107,6 +108,41 @@ public class JdbcStockRepository implements StockRepository {
                 .param("now", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", variantId)
                 .update());
+    }
+
+    @Override
+    public Optional<Boolean> refreshProductState(UUID productId) {
+        // Locked in its own statement: the next one then also sees what the transaction before us committed
+        jdbcClient.sql("INSERT INTO product_stock_states VALUES (:id, FALSE) ON CONFLICT DO NOTHING")
+                .param("id", productId)
+                .update();
+        jdbcClient.sql("SELECT 1 FROM product_stock_states WHERE product_id = :id FOR UPDATE")
+                .param("id", productId)
+                .query(Integer.class)
+                .single();
+        return jdbcClient.sql("""
+                        UPDATE product_stock_states SET in_stock = NOT in_stock
+                        WHERE product_id = :id AND in_stock <> EXISTS (
+                            SELECT 1 FROM stock_items WHERE product_id = :id AND on_hand > reserved)
+                        RETURNING in_stock
+                        """)
+                .param("id", productId)
+                .query(Boolean.class)
+                .optional();
+    }
+
+    @Override
+    public Map<UUID, Integer> sumAvailable(String sellerKeycloakSub, Collection<UUID> productIds) {
+        return jdbcClient.sql("""
+                        SELECT product_id, sum(on_hand - reserved) AS available FROM stock_items
+                        WHERE seller_keycloak_sub = :sub AND product_id IN (:ids)
+                        GROUP BY product_id
+                        """)
+                .param("sub", sellerKeycloakSub)
+                .param("ids", productIds)
+                .query((rs, rowNum) -> Map.entry(rs.getObject("product_id", UUID.class), rs.getInt("available")))
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     private StockItem mapRow(ResultSet rs, int rowNum) throws SQLException {

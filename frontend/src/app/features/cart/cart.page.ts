@@ -68,7 +68,7 @@ const MAX_REQUESTED_COUPONS = 5;
                   shop.shopName
                 }}</a>
                 @if (shop.mall) {
-                  <app-mall-badge />
+                  <app-mall-badge class="ml-1" />
                 }
               </h2>
               <p class="text-xs text-ink-muted">ค่าจัดส่ง {{ price(shop.shippingFee) }}</p>

@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.infrastructure.config;
 
+import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
@@ -15,7 +16,7 @@ public class CatalogMessagingConfiguration {
 
     private static final int PARTITIONS = 3;
 
-    /** Consumed topics are declared too, so this service can start before user-service. */
+    /** Consumed topics are declared too, so this service can start before the ones that send them. */
     @Bean
     public KafkaAdmin.NewTopics catalogTopics() {
         return new KafkaAdmin.NewTopics(
@@ -23,7 +24,9 @@ public class CatalogMessagingConfiguration {
                 topic(SellerApprovedEvent.TOPIC),
                 topic(SellerApprovedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(UserBlockedEvent.TOPIC),
-                topic(UserBlockedEvent.TOPIC + DeadLetters.SUFFIX));
+                topic(UserBlockedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(ProductStockChangedEvent.TOPIC),
+                topic(ProductStockChangedEvent.TOPIC + DeadLetters.SUFFIX));
     }
 
     private static NewTopic topic(String name) {

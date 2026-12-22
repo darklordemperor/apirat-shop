@@ -25,5 +25,8 @@ public interface ProductRepository {
 
     boolean setBlocked(UUID id, boolean blocked, Instant updatedAt);
 
+    /** Ignores news that is older than what is already known. */
+    void setInStock(UUID id, boolean inStock, Instant changedAt);
+
     boolean softDelete(UUID id, Instant deletedAt);
 }

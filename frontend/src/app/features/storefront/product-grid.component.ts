@@ -58,7 +58,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           <p class="mt-1 truncate text-xs text-ink-muted">
             @if (showShop()) {
               @if (item.mall) {
-                <app-mall-badge />
+                <app-mall-badge class="mr-1" />
               }
               <!-- Above the product link, which covers the whole card -->
               <a [routerLink]="['/shops', item.shopId]" class="relative z-10 hover:underline">{{

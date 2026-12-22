@@ -12,6 +12,7 @@ import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 public class ReserveStockUseCase {
 
     private final StockRepository stock;
+    private final ProductStockAnnouncer announcer;
     private final ReservationRepository reservations;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
@@ -32,6 +34,7 @@ public class ReserveStockUseCase {
 
     public ReserveStockUseCase(
             StockRepository stock,
+            ProductStockAnnouncer announcer,
             ReservationRepository reservations,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -39,6 +42,7 @@ public class ReserveStockUseCase {
             Clock clock
     ) {
         this.stock = stock;
+        this.announcer = announcer;
         this.reservations = reservations;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
@@ -73,8 +77,9 @@ public class ReserveStockUseCase {
             if (processedEvents.markProcessed(eventId, OrderCancelledEvent.TOPIC, now)) {
                 Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
                         OrderCancelledEvent.Item::variantId, OrderCancelledEvent.Item::quantity));
-                stock.lockAll(returned.keySet());
+                List<StockItem> locked = stock.lockAll(returned.keySet());
                 stock.adjust(returned, 1, 0, now);
+                announcer.announceChanges(locked);
             }
             return null;
         });
@@ -96,6 +101,7 @@ public class ReserveStockUseCase {
         }
         if (enough) {
             stock.adjust(wanted, 0, 1, now);
+            announcer.announceChanges(locked.values());
         }
         outbox.append(StockReservationDecidedEvent.TOPIC, "checkout", event.checkoutId().toString(), now,
                 new StockReservationDecidedEvent(event.checkoutId(), enough, now));
@@ -111,7 +117,8 @@ public class ReserveStockUseCase {
             return;
         }
         Map<UUID, Integer> held = reservations.findQuantities(checkoutId);
-        stock.lockAll(held.keySet());
+        List<StockItem> locked = stock.lockAll(held.keySet());
         stock.adjust(held, finalStatus == ReservationStatus.COMMITTED ? -1 : 0, -1, now);
+        announcer.announceChanges(locked);
     }
 }

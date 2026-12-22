@@ -11,22 +11,26 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class ManageStockUseCase {
 
     private final StockRepository stock;
+    private final ProductStockAnnouncer announcer;
     private final ProcessedEvents processedEvents;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public ManageStockUseCase(
             StockRepository stock,
+            ProductStockAnnouncer announcer,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
     ) {
         this.stock = stock;
+        this.announcer = announcer;
         this.processedEvents = processedEvents;
         this.transactions = transactions;
         this.clock = clock;
@@ -54,6 +58,11 @@ public class ManageStockUseCase {
         return stock.findOwnedByProduct(sellerKeycloakSub, productId);
     }
 
+    /** Sellable units per product. Products of other sellers are left out. */
+    public Map<UUID, Integer> getTotalsForSeller(String sellerKeycloakSub, Collection<UUID> productIds) {
+        return stock.sumAvailable(sellerKeycloakSub, productIds);
+    }
+
     /**
      * Sets the counted stock. {@code expectedOnHand} is what the seller saw, so a sale that happened
      * in between is not silently overwritten.
@@ -71,6 +80,7 @@ public class ManageStockUseCase {
                         "%d units are reserved by open checkouts".formatted(current.reserved()));
             }
             stock.setOnHand(variantId, onHand, Instant.now(clock));
+            announcer.announceChanges(List.of(current));
             return new StockItem(current.variantId(), current.productId(), onHand, current.reserved());
         });
     }

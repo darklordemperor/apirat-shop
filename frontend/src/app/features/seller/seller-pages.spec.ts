@@ -62,6 +62,29 @@ describe('seller pages', () => {
     expect(fixture.nativeElement.textContent).not.toContain('+ เพิ่มสินค้า');
   });
 
+  it('shows what is left of each product and searches from the first page', async () => {
+    const fixture = TestBed.createComponent(SellerDashboardPageComponent);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    const item = (id: string) => ({ id, name: id, imageUrl: null, minPrice: 1, maxPrice: 1 });
+    http
+      .expectOne((request) => request.url === '/api/v1/seller/products')
+      .flush({ items: [item('p1'), item('p2')], page: 0, size: 20, totalItems: 2, totalPages: 1 });
+    await vi.waitFor(() =>
+      http
+        .expectOne((request) => request.url === '/api/v1/seller/inventory/totals')
+        .flush([{ productId: 'p1', available: 1200 }]),
+    );
+    await vi.waitFor(() =>
+      expect(fixture.nativeElement.querySelector('li').textContent).toContain('เหลือ 1,200 ชิ้น'),
+    );
+    expect(fixture.nativeElement.textContent.match(/สินค้าหมด/g)).toHaveLength(1);
+
+    page.page.set(2);
+    page.search('  mug ');
+    expect([page.query(), page.page()]).toEqual(['mug', 0]);
+  });
+
   it('sends the stock that the seller saw, so a change in between is not overwritten', async () => {
     const page = TestBed.createComponent(ProductStockPageComponent).componentInstance;
     const item = { variantId: 'v1', onHand: 5, reserved: 1, available: 4 } as StockItem;

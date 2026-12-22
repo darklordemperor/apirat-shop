@@ -122,6 +122,18 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
+    public void setInStock(UUID id, boolean inStock, Instant changedAt) {
+        jdbcClient.sql("""
+                        UPDATE products SET in_stock = :inStock, stock_changed_at = :changedAt
+                         WHERE id = :id AND (stock_changed_at IS NULL OR stock_changed_at < :changedAt)
+                        """)
+                .param("inStock", inStock)
+                .param("changedAt", JdbcTimestamps.toUtc(changedAt))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
     public boolean softDelete(UUID id, Instant deletedAt) {
         // One statement: hiding the product and freeing its SKUs for reuse happen together
         return jdbcClient.sql("""

@@ -72,7 +72,7 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
               required
               (change)="categoryId.set($any($event.target).value)"
             >
-              <option value="" [selected]="categoryId() === ''">เลือกหมวดหมู่</option>
+              <option value="" hidden [selected]="categoryId() === ''">เลือกหมวดหมู่</option>
               @if (categories.hasValue()) {
                 @for (category of categories.value(); track category.id) {
                   <option [value]="category.id" [selected]="category.id === categoryId()">
@@ -100,11 +100,16 @@ const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
         <div class="panel flex flex-wrap items-center gap-4">
           <app-product-image class="w-32 text-5xl" [name]="name()" [url]="pictureUrl()" />
           <div class="space-y-2 text-sm">
-            <label class="block font-medium">
-              รูปสินค้า
+            <p class="font-medium" id="picture-label">รูปสินค้า</p>
+            <!-- The button of a file input is in the language of the browser, so it is only there for keyboards -->
+            <label
+              class="inline-block cursor-pointer rounded-xl border border-border-subtle bg-surface-card px-4 py-2 font-medium focus-within:outline-2 focus-within:outline-brand-primary hover:bg-surface-canvas"
+            >
+              {{ pictureUrl() ? 'เปลี่ยนรูป' : 'เลือกรูป' }}
               <input
-                class="field-input mt-1"
+                class="sr-only"
                 type="file"
+                aria-describedby="picture-label"
                 name="picture"
                 [accept]="pictureTypes"
                 (change)="

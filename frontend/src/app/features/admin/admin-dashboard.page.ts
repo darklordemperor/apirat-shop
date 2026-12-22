@@ -8,7 +8,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   template: `
     <section class="space-y-5">
       <h1 class="text-xl font-bold text-ink-primary">จัดการแพลตฟอร์ม</h1>
-      <nav aria-label="เมนูผู้ดูแลระบบ" class="flex gap-5 border-b border-border-subtle text-sm">
+      <nav
+        aria-label="เมนูผู้ดูแลระบบ"
+        class="flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap"
+      >
         @for (tab of tabs; track tab.path) {
           <a
             [routerLink]="tab.path"

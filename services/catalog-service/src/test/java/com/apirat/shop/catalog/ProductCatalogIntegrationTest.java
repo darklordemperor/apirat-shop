@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
@@ -155,6 +156,26 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$.items[0].minPrice").value(10.5));
         list(seller, "NEWEST", 2).andExpect(jsonPath("$.items[0].id").value(cheap));
         list(seller, "NEWEST", 3).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void soldOutProductsComeLastInEveryOrderAndOldNewsIsIgnored() throws Exception {
+        Seller seller = approvedSeller();
+        String available = create(seller, keyboard("Available", 1)).path("id").asString();
+        String soldOut = create(seller, keyboard("Newer but sold out", 2)).path("id").asString();
+        list(seller, "NEWEST", 0).andExpect(jsonPath("$.items[0].id").value(soldOut));
+
+        Instant now = Instant.now();
+        publishStock(available, true, now);
+        publishStock(available, false, now.minusSeconds(5));
+        for (String sort : List.of("NEWEST", "PRICE_ASC", "PRICE_DESC")) {
+            await().atMost(TIMEOUT).untilAsserted(() ->
+                    list(seller, sort, 0).andExpect(jsonPath("$.items[0].id").value(available)));
+            list(seller, sort, 1).andExpect(jsonPath("$.items[0].id").value(soldOut));
+        }
+        // Sellers look for what they added last
+        mockMvc.perform(get("/api/v1/seller/products").with(asSeller(seller)))
+                .andExpect(jsonPath("$.items[0].id").value(soldOut));
     }
 
     @Test
@@ -521,6 +542,14 @@ class ProductCatalogIntegrationTest {
         send(UserBlockedEvent.TOPIC, seller, new EventEnvelope<>(eventId, UserBlockedEvent.TOPIC, 1, changedAt, null,
                 new UserBlockedEvent(seller.userId(), seller.sub(), blocked, changedAt)));
         return eventId;
+    }
+
+    private void publishStock(String productId, boolean inStock, Instant changedAt) {
+        UUID eventId = UUID.randomUUID();
+        kafkaTemplate.send(ProductStockChangedEvent.TOPIC, productId, jsonMapper.writeValueAsString(
+                new EventEnvelope<>(eventId, ProductStockChangedEvent.TOPIC, 1, changedAt, null,
+                        new ProductStockChangedEvent(UUID.fromString(productId), inStock, changedAt)))).join();
+        await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
     }
 
     private void send(String topic, Seller seller, Object envelope) {

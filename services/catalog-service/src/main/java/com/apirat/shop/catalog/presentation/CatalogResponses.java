@@ -79,6 +79,7 @@ final class CatalogResponses {
             UUID id,
             String slug,
             String name,
+            String imageUrl,
             UUID shopId,
             String shopName,
             BigDecimal minPrice,
@@ -90,8 +91,8 @@ final class CatalogResponses {
     ) {
         static ManagedProductResponse from(ProductSearch.Summary summary) {
             return new ManagedProductResponse(
-                    summary.id(), summary.slug(), summary.name(), summary.shopId(), summary.shopName(),
-                    summary.minPrice(), summary.maxPrice(), summary.variantCount(),
+                    summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
+                    summary.shopName(), summary.minPrice(), summary.maxPrice(), summary.variantCount(),
                     summary.blocked(), summary.sellerBlocked(), summary.createdAt());
         }
     }

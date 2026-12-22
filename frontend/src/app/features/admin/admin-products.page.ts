@@ -4,12 +4,13 @@ import { ManagedProduct, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPriceRange } from '../../shared/format-price';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from './reason-form.component';
 
 @Component({
   selector: 'app-admin-products-page',
-  imports: [ReasonFormComponent, ShopButtonComponent],
+  imports: [ProductImageComponent, ReasonFormComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="mb-3 flex gap-2" (submit)="$event.preventDefault(); search(text.value)">
@@ -30,8 +31,14 @@ import { ReasonFormComponent } from './reason-form.component';
     } @else if (products.hasValue()) {
       <ul class="space-y-2">
         @for (item of products.value().items; track item.id) {
-          <li class="panel flex flex-wrap items-center justify-between gap-3 text-sm">
-            <div class="min-w-0">
+          <li class="panel flex flex-wrap items-center gap-3 text-sm">
+            <app-product-image
+              class="w-14 shrink-0 text-xl"
+              [name]="item.name"
+              [url]="item.imageUrl"
+              [lazy]="true"
+            />
+            <div class="min-w-0 flex-1 basis-48">
               <p class="truncate font-semibold">{{ item.name }}</p>
               <p class="text-xs text-ink-muted">{{ item.shopName }} · {{ priceRange(item) }}</p>
               @if (item.blocked) {

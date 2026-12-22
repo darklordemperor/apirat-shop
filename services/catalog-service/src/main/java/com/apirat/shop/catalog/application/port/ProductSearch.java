@@ -19,7 +19,8 @@ public interface ProductSearch {
     }
 
     /**
-     * Null filters are ignored. {@code publicOnly} hides blocked products and products of blocked sellers.
+     * Null filters are ignored. {@code publicOnly} hides blocked products and products of blocked sellers, and
+     * lists sold-out products last.
      * The price filter finds products with at least one variant in that range.
      */
     record Criteria(

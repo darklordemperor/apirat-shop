@@ -28,7 +28,7 @@ public class JdbcProductSearch implements ProductSearch {
             return Page.empty(criteria);
         }
 
-        String orderBy = switch (criteria.sort()) {
+        String orderBy = (criteria.publicOnly() ? "p.in_stock DESC, " : "") + switch (criteria.sort()) {
             case NEWEST -> "p.created_at DESC, p.id";
             case PRICE_ASC -> "p.min_price ASC, p.id";
             case PRICE_DESC -> "p.min_price DESC, p.id";
@@ -40,7 +40,7 @@ public class JdbcProductSearch implements ProductSearch {
                         SELECT p.*, variants.max_price, variants.variant_count
                         FROM (
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
-                                   p.blocked, s.seller_blocked, p.created_at, p.min_price
+                                   p.blocked, s.seller_blocked, p.created_at, p.min_price, p.in_stock
                         """ + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
                         ) p

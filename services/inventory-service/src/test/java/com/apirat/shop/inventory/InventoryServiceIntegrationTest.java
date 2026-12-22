@@ -15,6 +15,7 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
@@ -202,6 +203,63 @@ class InventoryServiceIntegrationTest {
         reserveStock.onOrderCancelled(eventId, cancelled);
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PAID, items));
         assertStock(variant, 5, 0);
+    }
+
+    @Test
+    void tellsOtherServicesOnlyWhenAProductSellsOutOrComesBack() {
+        Variant variant = stockedVariant(2);
+        UUID first = UUID.randomUUID();
+        List<Item> oneUnit = List.of(new Item(variant.id(), 1));
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(first, Status.PENDING_STOCK, oneUnit));
+        assertThat(announcedStates(variant)).containsExactly(true);
+
+        reserveStock.onCheckoutStatusChanged(
+                UUID.randomUUID(), event(UUID.randomUUID(), Status.PENDING_STOCK, oneUnit));
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(first, Status.CANCELLED, oneUnit));
+        assertThat(announcedStates(variant)).containsExactly(true, false, true);
+    }
+
+    @Test
+    void aProductSellsOutWhenItsLastTwoVariantsAreSoldAtTheSameTime() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            Variant red = stockedVariant(1);
+            Variant blue = new Variant(UUID.randomUUID(), red.productId(), red.sellerSub());
+            jdbcClient.sql("""
+                            INSERT INTO stock_items SELECT :blue, product_id, shop_id, seller_keycloak_sub, on_hand, 0,
+                                   created_at, updated_at FROM stock_items WHERE variant_id = :red
+                            """).param("blue", blue.id()).param("red", red.id()).update();
+            try (var executor = Executors.newFixedThreadPool(2)) {
+                for (var sale : executor.invokeAll(List.of(red, blue).stream().<Callable<Void>>map(variant -> () -> {
+                    reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(
+                            UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(variant.id(), 1))));
+                    return null;
+                }).toList())) {
+                    sale.get();
+                }
+            }
+            assertThat(announcedStates(red)).containsExactly(true, false);
+        }
+    }
+
+    @Test
+    void sellersSeeTheTotalStockOfTheirOwnProducts() throws Exception {
+        Variant own = stockedVariant(3);
+        Variant foreign = stockedVariant(4);
+        mockMvc.perform(get("/api/v1/seller/inventory/totals").with(asSeller(own.sellerSub()))
+                        .param("productIds", own.productId().toString(), foreign.productId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].productId").value(own.productId().toString()))
+                .andExpect(jsonPath("$[0].available").value(3));
+    }
+
+    private List<Boolean> announcedStates(Variant variant) {
+        return jdbcClient.sql("""
+                        SELECT CAST(payload -> 'payload' ->> 'inStock' AS BOOLEAN) FROM outbox_events
+                        WHERE event_type = :topic AND aggregate_id = :id ORDER BY created_at
+                        """)
+                .param("topic", ProductStockChangedEvent.TOPIC).param("id", variant.productId().toString())
+                .query(Boolean.class).list();
     }
 
     private Variant newVariant() {

@@ -1,17 +1,24 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ManagedProduct, Page, Shop } from '../../core/api/api.models';
+import { ManagedProduct, Page, ProductStockTotal, Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPriceRange } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
+import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { MallApplicationComponent } from './mall-application.component';
 
 @Component({
   selector: 'app-seller-dashboard-page',
-  imports: [MallApplicationComponent, OnlyCharactersDirective, RouterLink, ShopButtonComponent],
+  imports: [
+    MallApplicationComponent,
+    OnlyCharactersDirective,
+    ProductImageComponent,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-5">
@@ -84,22 +91,46 @@ import { MallApplicationComponent } from './mall-application.component';
         }
       </div>
 
+      <form role="search" class="flex gap-2" (submit)="$event.preventDefault(); search(text.value)">
+        <input
+          #text
+          type="search"
+          name="q"
+          class="field-input min-w-0 flex-1"
+          aria-label="ค้นหาสินค้าของร้าน"
+          placeholder="ค้นหาชื่อสินค้า"
+        />
+        <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+      </form>
+
       @if (products.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(products.error()) }}</p>
       } @else if (products.hasValue()) {
         <ul class="space-y-2">
           @for (item of products.value().items; track item.id) {
-            <li class="panel flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0">
+            <li class="panel flex flex-wrap items-center gap-3">
+              <app-product-image
+                class="w-14 shrink-0 text-xl"
+                [name]="item.name"
+                [url]="item.imageUrl"
+                [lazy]="true"
+              />
+              <div class="min-w-0 flex-1 basis-48">
                 <p class="truncate font-semibold">{{ item.name }}</p>
                 <p class="text-xs text-ink-muted">
                   {{ priceRange(item) }} · {{ item.variantCount }} ตัวเลือก
+                  @if (stockOf(item); as stock) {
+                    ·
+                    <span [class]="stock.empty ? 'font-semibold text-danger' : ''">{{
+                      stock.text
+                    }}</span>
+                  }
                   @if (item.blocked) {
                     <span class="font-semibold text-danger">· ถูกผู้ดูแลระบบระงับ</span>
                   }
                 </p>
               </div>
-              <div class="flex gap-4 text-sm font-medium">
+              <div class="flex items-center gap-4 text-sm font-medium">
                 <a
                   [routerLink]="['/seller/products', item.id, 'stock']"
                   class="text-brand-primary hover:underline"
@@ -112,13 +143,19 @@ import { MallApplicationComponent } from './mall-application.component';
                 >
                   แก้ไข
                 </a>
-                <button type="button" class="text-danger hover:underline" (click)="remove(item)">
+                <button
+                  type="button"
+                  class="border-l border-border-subtle pl-4 text-danger hover:underline"
+                  (click)="remove(item)"
+                >
                   ลบ
                 </button>
               </div>
             </li>
           } @empty {
-            <li class="panel text-center text-sm text-ink-muted">ยังไม่มีสินค้า</li>
+            <li class="panel text-center text-sm text-ink-muted">
+              {{ query() ? 'ไม่พบสินค้าที่ค้นหา' : 'ยังไม่มีสินค้า' }}
+            </li>
           }
         </ul>
         @if (products.value().totalPages > 1) {
@@ -150,11 +187,20 @@ export class SellerDashboardPageComponent {
   private readonly api = inject(ShopApi);
 
   readonly page = signal(0);
+  readonly query = signal('');
   readonly shop = httpResource<Shop>(() => '/api/v1/seller/shop');
   readonly products = httpResource<Page<ManagedProduct>>(() => ({
     url: '/api/v1/seller/products',
-    params: { page: this.page() },
+    params: { q: this.query(), page: this.page() },
   }));
+  private readonly totals = httpResource<readonly ProductStockTotal[]>(() => {
+    const productIds = this.products.hasValue()
+      ? this.products.value().items.map((item) => item.id)
+      : [];
+    return productIds.length > 0
+      ? { url: '/api/v1/seller/inventory/totals', params: { productIds } }
+      : undefined;
+  });
   readonly hasNoShop = computed(() => {
     const error = this.shop.error();
     return error instanceof HttpErrorResponse && error.status === 404;
@@ -165,6 +211,22 @@ export class SellerDashboardPageComponent {
 
   priceRange(item: ManagedProduct): string {
     return formatPriceRange(item.minPrice, item.maxPrice);
+  }
+
+  /** Undefined until the stock is known; the list works without it. */
+  stockOf(item: ManagedProduct): { readonly text: string; readonly empty: boolean } | undefined {
+    if (!this.totals.hasValue()) {
+      return undefined;
+    }
+    const units = this.totals.value().find((total) => total.productId === item.id)?.available ?? 0;
+    return units > 0
+      ? { text: `เหลือ ${units.toLocaleString('th-TH')} ชิ้น`, empty: false }
+      : { text: 'สินค้าหมด', empty: true };
+  }
+
+  search(text: string): void {
+    this.query.set(text.trim());
+    this.page.set(0);
   }
 
   async saveFee(fee: number): Promise<void> {

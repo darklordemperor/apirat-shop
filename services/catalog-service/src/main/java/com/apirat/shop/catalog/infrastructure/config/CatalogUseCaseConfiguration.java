@@ -12,6 +12,7 @@ import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
+import com.apirat.shop.catalog.application.usecase.ReplicateStockUseCase;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
@@ -80,5 +81,15 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new ReplicateSellerUseCase(shops, processedEvents, transactions, clock);
+    }
+
+    @Bean
+    public ReplicateStockUseCase replicateStockUseCase(
+            ProductRepository products,
+            ProcessedEvents processedEvents,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ReplicateStockUseCase(products, processedEvents, transactions, clock);
     }
 }

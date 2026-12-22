@@ -28,6 +28,12 @@ public interface StockRepository {
     /** Locks the records in a fixed order, so checkouts sharing variants cannot deadlock. */
     List<StockItem> lockAll(Collection<UUID> variantIds);
 
+    /** Compares the stock of a product with what was last announced. Returns the new state when it changed. */
+    Optional<Boolean> refreshProductState(UUID productId);
+
+    /** Sellable units of each of the given products, as far as they belong to this seller. */
+    Map<UUID, Integer> sumAvailable(String sellerKeycloakSub, Collection<UUID> productIds);
+
     /** Applies the given changes per unit reserved: +1/-1/0 to on-hand and to reserved. */
     void adjust(Map<UUID, Integer> quantities, int onHandSign, int reservedSign, Instant updatedAt);
 }

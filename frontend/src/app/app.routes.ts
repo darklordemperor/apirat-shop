@@ -18,35 +18,41 @@ export const routes: Routes = [
   },
   {
     path: 'cart',
+    title: 'ตะกร้าสินค้า',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPageComponent),
   },
   {
     path: 'checkout/:id',
+    title: 'ชำระเงิน',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/checkout/checkout.page').then((m) => m.CheckoutPageComponent),
   },
   {
     path: 'orders',
+    title: 'คำสั่งซื้อของฉัน',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
   },
   {
     path: 'membership',
+    title: 'สมาชิก',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
   },
   {
     path: 'sell',
+    title: 'เปิดร้าน',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/seller/apply-seller.page').then((m) => m.ApplySellerPageComponent),
   },
   {
     path: 'seller',
+    title: 'Seller Center',
     canActivate: [requireRole('SELLER')],
     children: [
       {
@@ -58,11 +64,13 @@ export const routes: Routes = [
       },
       {
         path: 'orders',
+        title: 'คำสั่งซื้อของร้าน',
         loadComponent: () =>
           import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
       },
       {
         path: 'coupons',
+        title: 'คูปองของร้าน',
         data: { issuer: 'seller' },
         loadComponent: () =>
           import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
@@ -74,16 +82,19 @@ export const routes: Routes = [
       },
       {
         path: 'products/new',
+        title: 'เพิ่มสินค้า',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
       },
       {
         path: 'products/:id',
+        title: 'แก้ไขสินค้า',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
       },
       {
         path: 'products/:id/stock',
+        title: 'สต็อกสินค้า',
         loadComponent: () =>
           import('./features/seller/product-stock.page').then((m) => m.ProductStockPageComponent),
       },
@@ -91,6 +102,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
+    title: 'จัดการแพลตฟอร์ม',
     canActivate: [requireRole('ADMIN')],
     loadComponent: () =>
       import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPageComponent),
@@ -98,6 +110,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'seller-applications' },
       {
         path: 'seller-applications',
+        title: 'ใบสมัครร้านค้า',
         loadComponent: () =>
           import('./features/admin/admin-applications.page').then(
             (m) => m.AdminApplicationsPageComponent,
@@ -105,16 +118,19 @@ export const routes: Routes = [
       },
       {
         path: 'users',
+        title: 'ผู้ใช้',
         loadComponent: () =>
           import('./features/admin/admin-users.page').then((m) => m.AdminUsersPageComponent),
       },
       {
         path: 'products',
+        title: 'สินค้า',
         loadComponent: () =>
           import('./features/admin/admin-products.page').then((m) => m.AdminProductsPageComponent),
       },
       {
         path: 'mall',
+        title: 'Apirat Mall',
         loadComponent: () =>
           import('./features/admin/admin-mall.page').then((m) => m.AdminMallPageComponent),
       },
@@ -125,6 +141,7 @@ export const routes: Routes = [
       },
       {
         path: 'dead-letters',
+        title: 'เหตุการณ์ที่ล้มเหลว',
         loadComponent: () =>
           import('./features/admin/admin-dead-letters.page').then(
             (m) => m.AdminDeadLettersPageComponent,
@@ -132,6 +149,7 @@ export const routes: Routes = [
       },
       {
         path: 'coupons',
+        title: 'คูปองแพลตฟอร์ม',
         data: { issuer: 'admin' },
         loadComponent: () =>
           import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
@@ -140,11 +158,14 @@ export const routes: Routes = [
   },
   {
     path: 'unauthorized',
+    title: 'ไม่มีสิทธิ์เข้าถึง',
     loadComponent: () =>
       import('./features/auth/unauthorized.page').then((m) => m.UnauthorizedPageComponent),
   },
   {
     path: '**',
-    redirectTo: '',
+    title: 'ไม่พบหน้านี้',
+    loadComponent: () =>
+      import('./features/storefront/not-found.page').then((m) => m.NotFoundPageComponent),
   },
 ];
