@@ -17,8 +17,27 @@ docker compose up -d
 
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
-- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves
+- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves, or the demo data is loaded
 - `admin1` / `Admin123!` (`CUSTOMER`, `ADMIN`)
+
+#### Optional: demo data
+After every service has started once (Flyway creates the tables), run:
+```powershell
+node scripts/seed-demo.mjs
+```
+It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons and 40 checkouts (50 orders) from the last two months. Running it again adds only what is missing. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
+
+| Account | What to look at |
+|---|---|
+| `customer1` | 11 orders in most states, one failed refund to retry, a filled cart |
+| `customer2`, `customer3`, `customer4` | Bronze, Silver and Gold membership |
+| `customer5`, `customer6` | Seller application: pending, rejected |
+| `customer7`, `customer8` | Orders only; blocked, cannot log in |
+| `seller1`, `seller2` | Shops in Apirat Mall |
+| `seller3`, `seller4`, `seller5`, `seller6` | Mall application: pending, none, rejected, revoked |
+| `admin1` | One seller application and one Mall application to decide |
+
+Orders keep moving: after 7 days a paid order is cancelled and refunded, and a shipped one is completed. Memberships of `customer2` and `customer3` end about 18 days after seeding.
 
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
 ```powershell

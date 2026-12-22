@@ -74,7 +74,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             <p>
               ขายโดย <span class="font-semibold text-ink-primary">{{ item.shop.name }}</span>
               @if (item.shop.mall) {
-                <app-mall-badge />
+                <app-mall-badge class="ml-1" />
               }
             </p>
             <p>ค่าจัดส่งต่อร้าน {{ price(item.shop.shippingFee) }}</p>

@@ -246,6 +246,9 @@ Last updated: `2026-12-22` (Phase 7 completed by **Claude Code**)
 - **`e2e/storefront.spec.ts`**: `2/2` with an installed Chromium 1259 and a temporary config. `npm run e2e` itself fails to start: the browser versions of Playwright 1.66 (for example WebKit 2413) are not installed, so the mobile Safari project never ran.
 - **Not run**: `docker compose --profile app` (container images).
 
+### Demo data
+- `node scripts/seed-demo.mjs` fills Keycloak and all five databases (see README). It writes rows directly, without events, and never changes existing rows. A new column or table that the pages need must be added there too.
+
 ---
 
 ## Next Steps
