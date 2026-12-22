@@ -1,0 +1,17 @@
+# Built inside the images; copying the host's versions would overwrite Linux binaries with Windows ones
+**/target/
+**/node_modules/
+frontend/.angular/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+.git/
+.github/
+.idea/
+.vscode/
+.env
+.env.*
+**/*.log
+*.md

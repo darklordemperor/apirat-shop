@@ -1,3 +1,10 @@
+x-service-health: &service-health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 90s
+  start_interval: 2s
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -88,6 +95,9 @@ services:
         condition: service_healthy
     ports:
       - "8081:8081"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health > /dev/null"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
@@ -117,6 +127,9 @@ services:
         condition: service_healthy
     ports:
       - "8082:8082"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health > /dev/null"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
@@ -144,6 +157,9 @@ services:
         condition: service_healthy
     ports:
       - "8083:8083"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health > /dev/null"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
@@ -171,6 +187,9 @@ services:
         condition: service_healthy
     ports:
       - "8084:8084"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health > /dev/null"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
@@ -201,6 +220,9 @@ services:
         condition: service_healthy
     ports:
       - "8085:8085"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/actuator/health > /dev/null"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
@@ -223,17 +245,20 @@ services:
       keycloak:
         condition: service_healthy
       user-service:
-        condition: service_started
+        condition: service_healthy
       catalog-service:
-        condition: service_started
+        condition: service_healthy
       inventory-service:
-        condition: service_started
+        condition: service_healthy
       order-service:
-        condition: service_started
+        condition: service_healthy
       mock-payment-service:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "8080:8080"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health > /dev/null"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: local,docker
@@ -254,9 +279,14 @@ services:
       dockerfile: docker/frontend.Dockerfile
     container_name: apirat-shop-frontend
     depends_on:
-      - api-gateway
+      api-gateway:
+        condition: service_healthy
     ports:
       - "4200:4200"
+    healthcheck:
+      <<: *service-health
+      # A static file: a page would also depend on the gateway
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4200/favicon.ico > /dev/null"]
     environment:
       API_GATEWAY_INTERNAL_URL: http://api-gateway:8080
       # Angular SSR rejects requests for any host not listed here
