@@ -7,6 +7,7 @@ import {
   CheckoutPreview,
   CheckoutRequest,
   CouponRequest,
+  DeliveryAddress,
   MallApplication,
   MemberTier,
   Order,
@@ -141,6 +142,22 @@ export class ShopApi {
 
   removeFromCart(variantId: string): Promise<unknown> {
     return this.send(() => this.http.delete(`/api/v1/cart/items/${variantId}`));
+  }
+
+  /** Adds an address, or changes the one with this id. */
+  saveAddress(address: DeliveryAddress, id?: string): Promise<unknown> {
+    const url = '/api/v1/users/me/addresses';
+    return this.send(() =>
+      id ? this.http.put(`${url}/${id}`, address) : this.http.post(url, address),
+    );
+  }
+
+  setDefaultAddress(id: string): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/users/me/addresses/${id}/default`, {}));
+  }
+
+  deleteAddress(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/users/me/addresses/${id}`));
   }
 
   previewCheckout(

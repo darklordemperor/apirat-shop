@@ -37,11 +37,24 @@ export const routes: Routes = [
       import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
   },
   {
-    path: 'membership',
-    title: 'สมาชิก',
+    path: '',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
-      import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
+      import('./features/account/account-layout.page').then((m) => m.AccountLayoutPageComponent),
+    children: [
+      {
+        path: 'membership',
+        title: 'สมาชิก',
+        loadComponent: () =>
+          import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
+      },
+      {
+        path: 'addresses',
+        title: 'ที่อยู่จัดส่ง',
+        loadComponent: () =>
+          import('./features/account/addresses.page').then((m) => m.AddressesPageComponent),
+      },
+    ],
   },
   {
     path: 'sell',

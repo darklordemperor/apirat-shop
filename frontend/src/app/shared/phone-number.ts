@@ -11,6 +11,11 @@ export function subscriberDigits(text: string): string {
   return digits.slice(0, /^[689]/.test(digits) ? 9 : 8);
 }
 
+/** National form to international: "0812345678" is "+66 81 234 5678". */
+export function formatPhone(national: string): string {
+  return `+66 ${groupDigits(subscriberDigits(national))}`;
+}
+
 /** Grouped for reading: "81 234 5678", "2 123 4567", "53 123 456". */
 export function groupDigits(digits: string): string {
   const area = digits.startsWith('2') ? 1 : 2;

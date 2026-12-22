@@ -4,10 +4,12 @@ import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import com.apirat.shop.user.application.port.DeliveryAddressRepository;
 import com.apirat.shop.user.application.port.IdentityProvider;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
 import com.apirat.shop.user.application.port.SubscriptionRepository;
 import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.application.usecase.ManageAddressesUseCase;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
@@ -65,6 +67,16 @@ public class UserUseCaseConfiguration {
             Clock clock
     ) {
         return new ModerateUserUseCase(users, identityProvider, actions, outbox, transactions, clock);
+    }
+
+    @Bean
+    public ManageAddressesUseCase manageAddressesUseCase(
+            DeliveryAddressRepository addresses,
+            UserAccountRepository users,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ManageAddressesUseCase(addresses, users, transactions, clock);
     }
 
     @Bean

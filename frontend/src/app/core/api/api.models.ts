@@ -333,13 +333,25 @@ export interface CheckoutPreview {
   readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
 }
 
-export interface CheckoutRequest {
-  readonly variantIds: readonly string[];
-  readonly couponCodes: readonly string[];
-  readonly expectedTotal: number;
+export interface DeliveryAddress {
   readonly recipientName: string;
   readonly phone: string;
   readonly address: string;
+}
+
+/** One address of a customer who has any is the default. */
+export interface SavedAddress extends DeliveryAddress {
+  readonly id: string;
+  readonly isDefault: boolean;
+}
+
+/** As in user-service. */
+export const MAX_ADDRESSES = 10;
+
+export interface CheckoutRequest extends DeliveryAddress {
+  readonly variantIds: readonly string[];
+  readonly couponCodes: readonly string[];
+  readonly expectedTotal: number;
 }
 
 export type OrderStatus =

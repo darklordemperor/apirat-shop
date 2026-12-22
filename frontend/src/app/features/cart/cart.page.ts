@@ -7,18 +7,25 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Cart, CartItem, Coupon, MemberQuota } from '../../core/api/api.models';
+import {
+  Cart,
+  CartItem,
+  Coupon,
+  MAX_ADDRESSES,
+  MemberQuota,
+  SavedAddress,
+} from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
-import { THAI_PHONE } from '../../shared/phone-number';
+import { formatPhone } from '../../shared/phone-number';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
-import { PhoneInputComponent } from '../../shared/ui/phone-input.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { AddressFieldsComponent, addressForm } from '../account/address-fields.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
 import { TIER_NAMES } from '../membership/membership-text';
 import { buyableIds, isBuyable, selectedTotals } from './cart-selection';
@@ -29,9 +36,9 @@ const MAX_REQUESTED_COUPONS = 5;
 @Component({
   selector: 'app-cart-page',
   imports: [
+    AddressFieldsComponent,
     MallBadgeComponent,
     OnlyCharactersDirective,
-    PhoneInputComponent,
     ProductImageComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -259,40 +266,51 @@ const MAX_REQUESTED_COUPONS = 5;
 
           <form class="panel space-y-3 text-sm" [formGroup]="address" (ngSubmit)="checkout()">
             <h2 class="font-bold">ที่อยู่จัดส่ง</h2>
-            <label class="block font-medium">
-              ชื่อผู้รับ
-              <input
-                class="field-input mt-1"
-                autocomplete="name"
-                maxlength="100"
-                placeholder="เช่น สมชาย ใจดี"
-                formControlName="recipientName"
-              />
-              @if (invalid('recipientName')) {
-                <span class="field-error">กรอกชื่อผู้รับ</span>
+            @if (savedAddresses().length > 0) {
+              <fieldset class="space-y-2">
+                <legend class="sr-only">เลือกที่อยู่</legend>
+                @for (item of savedAddresses(); track item.id) {
+                  <label class="flex items-start gap-2" data-testid="address-choice">
+                    <input
+                      type="radio"
+                      name="saved-address"
+                      class="mt-1 accent-brand-primary"
+                      [checked]="chosenAddress()?.id === item.id"
+                      (change)="chosenAddressId.set(item.id)"
+                    />
+                    <span class="min-w-0">
+                      <span class="font-medium">{{ item.recipientName }}</span>
+                      <span class="text-ink-muted"> · {{ phone(item.phone) }}</span>
+                      <span class="block break-words text-ink-muted">{{ item.address }}</span>
+                    </span>
+                  </label>
+                }
+                <label class="flex items-start gap-2">
+                  <input
+                    type="radio"
+                    name="saved-address"
+                    class="mt-1 accent-brand-primary"
+                    [checked]="!chosenAddress()"
+                    (change)="chosenAddressId.set('')"
+                  />
+                  ส่งไปที่อยู่อื่น
+                </label>
+              </fieldset>
+            }
+            @if (!chosenAddress()) {
+              <app-address-fields [form]="address" />
+              @if (canSaveAddress()) {
+                <label class="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    class="accent-brand-primary"
+                    [checked]="saveAddress()"
+                    (change)="saveAddress.set(!saveAddress())"
+                  />
+                  บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป
+                </label>
               }
-            </label>
-            <label class="block font-medium">
-              เบอร์โทรศัพท์
-              <app-phone-input class="mt-1" formControlName="phone" />
-              @if (invalid('phone')) {
-                <span class="field-error">เบอร์มือถือ 9 หลัก หรือเบอร์บ้าน 8 หลัก ต่อจาก +66</span>
-              }
-            </label>
-            <label class="block font-medium">
-              ที่อยู่
-              <textarea
-                class="field-input mt-1"
-                rows="3"
-                autocomplete="street-address"
-                maxlength="500"
-                placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"
-                formControlName="address"
-              ></textarea>
-              @if (invalid('address')) {
-                <span class="field-error">กรอกที่อยู่จัดส่ง</span>
-              }
-            </label>
+            }
             <dl class="grid grid-cols-2 gap-1 border-t border-border-subtle pt-3">
               <dt class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
               <dd class="text-right">{{ price(totals().merchandise) }}</dd>
@@ -383,29 +401,34 @@ export class CartPageComponent {
   readonly price = formatPrice;
   readonly buyable = isBuyable;
   readonly message = problemMessage;
+  readonly phone = formatPhone;
   readonly reasons = COUPON_REJECTION_LABELS;
   readonly describe = describeCoupon;
   readonly tiers = TIER_NAMES;
 
-  readonly address = new FormGroup({
-    recipientName: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\p{L}/u)],
-    }),
-    phone: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(THAI_PHONE)],
-    }),
-    address: requiredText(),
+  /** An error only hides the list; an address can still be typed. */
+  private readonly addressBook = httpResource<readonly SavedAddress[]>(
+    () => '/api/v1/users/me/addresses',
+  );
+  readonly savedAddresses = computed(() =>
+    this.addressBook.hasValue() ? this.addressBook.value() : [],
+  );
+  /** Undefined until the customer chooses, '' for another address than the saved ones. */
+  readonly chosenAddressId = signal<string | undefined>(undefined);
+  readonly chosenAddress = computed(() => {
+    const id = this.chosenAddressId();
+    return this.savedAddresses().find((item) =>
+      id === undefined ? item.isDefault : item.id === id,
+    );
   });
+  readonly address = addressForm();
+  readonly saveAddress = signal(true);
+  readonly canSaveAddress = computed(
+    () => this.addressBook.hasValue() && this.savedAddresses().length < MAX_ADDRESSES,
+  );
 
   /** Kept while the same request is retried, so a lost response can never place two checkouts. */
   private attempt = { request: '', key: '' };
-
-  invalid(name: keyof typeof this.address.controls): boolean {
-    const control = this.address.controls[name];
-    return control.touched && control.invalid;
-  }
 
   toggle(variantId: string): void {
     this.deselected.update((current) => {
@@ -447,17 +470,21 @@ export class CartPageComponent {
   }
 
   async checkout(): Promise<void> {
+    const saved = this.chosenAddress();
     this.address.markAllAsTouched();
-    if (this.address.invalid) {
+    if (!saved && this.address.invalid) {
       this.error.set('กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง');
       return;
     }
+    const { recipientName, phone, address } = saved ?? this.address.getRawValue();
     const quote = this.quote();
     const request = {
       variantIds: [...this.selected()],
       couponCodes: quote?.appliedCoupons.map((coupon) => coupon.code) ?? [],
       expectedTotal: quote?.grandTotal ?? this.totals().grand,
-      ...this.address.getRawValue(),
+      recipientName,
+      phone,
+      address,
     };
     const serialized = JSON.stringify(request);
     if (this.attempt.request !== serialized) {
@@ -465,6 +492,10 @@ export class CartPageComponent {
     }
     await this.run(async () => {
       const placed = await this.api.placeCheckout(request, this.attempt.key);
+      if (!saved && this.saveAddress() && this.canSaveAddress()) {
+        // The order is placed, so a failure here must not look like a failed order
+        await this.api.saveAddress({ recipientName, phone, address }).catch(() => undefined);
+      }
       await this.router.navigate(['/checkout', placed.id]);
     });
     if (this.error()) {
@@ -484,11 +515,4 @@ export class CartPageComponent {
       this.busy.set(false);
     }
   }
-}
-
-function requiredText(): FormControl<string> {
-  return new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.pattern(/\S/)],
-  });
 }

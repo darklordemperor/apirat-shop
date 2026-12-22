@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { SavedAddress } from '../../core/api/api.models';
 import { CartPageComponent } from './cart.page';
 
 describe('CartPageComponent coupons', () => {
@@ -51,6 +52,7 @@ describe('CartPageComponent coupons', () => {
       used: 3,
       periodEnd: '2027-02-01T00:00:00Z',
     });
+    http.expectOne('/api/v1/users/me/addresses').flush([]);
     await fixture.whenStable();
   });
 
@@ -85,7 +87,44 @@ describe('CartPageComponent coupons', () => {
     const placed = http.expectOne('/api/v1/checkout');
     expect(placed.request.body).toMatchObject({ couponCodes: ['BEST15'], expectedTotal: 125 });
     placed.flush({ id: 'c1' });
+    await new Promise((resolve) => setTimeout(resolve));
+    // A new address is saved, but that may fail without a word: the order is placed
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http.expectOne('/api/v1/users/me/addresses').flush({}, { status: 503, statusText: 'Down' });
     await placing;
+    expect(page.error()).toBe('');
+  });
+
+  it('delivers to the default address unless another one is chosen', async () => {
+    const page = fixture.componentInstance;
+    const saved = (id: string, isDefault: boolean): SavedAddress => ({
+      id,
+      isDefault,
+      recipientName: id,
+      phone: '0812345678',
+      address: id,
+    });
+    page['addressBook'].set([saved('home', true), saved('work', false)]);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('app-address-fields')).toBeNull();
+
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    for (const [choice, name] of [
+      [undefined, 'home'],
+      ['work', 'work'],
+    ] as const) {
+      page.chosenAddressId.set(choice);
+      const placing = page.checkout();
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      const placed = http.expectOne('/api/v1/checkout');
+      expect(placed.request.body).toMatchObject({ recipientName: name, address: name });
+      placed.flush({ id: 'c1' });
+      await placing;
+    }
+
+    page.chosenAddressId.set('');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('app-address-fields')).not.toBeNull();
   });
 
   it('does not let the customer order while the discount is unknown', async () => {

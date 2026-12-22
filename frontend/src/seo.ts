@@ -12,6 +12,7 @@ export function robotsTxt(origin: string): string {
     '/checkout',
     '/orders',
     '/membership',
+    '/addresses',
     '/unauthorized',
   ];
   return [

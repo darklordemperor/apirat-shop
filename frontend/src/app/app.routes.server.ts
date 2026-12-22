@@ -11,6 +11,7 @@ export const serverRoutes: ServerRoute[] = [
     'checkout/**',
     'orders',
     'membership',
+    'addresses',
     'sell',
     'seller/**',
     'admin/**',
