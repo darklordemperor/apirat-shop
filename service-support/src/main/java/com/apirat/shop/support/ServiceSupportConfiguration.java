@@ -4,6 +4,7 @@ import com.apirat.shop.support.messaging.EventHistoryCleanup;
 import com.apirat.shop.support.messaging.EventMessagingConfiguration;
 import com.apirat.shop.support.persistence.SpringTransactionRunner;
 import com.apirat.shop.support.port.TransactionRunner;
+import com.apirat.shop.support.web.DeadLetterController;
 import com.apirat.shop.support.web.RequestIdFilter;
 import java.time.Clock;
 import java.time.Duration;
@@ -16,12 +17,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Imported by every domain service. It needs a {@link Clock} bean and the tables {@code outbox_events} and
- * {@code processed_events}, which each service creates in its own database.
+ * Imported by every domain service. It needs a {@link Clock} bean and the tables {@code outbox_events},
+ * {@code processed_events} and {@code dead_letters}, which each service creates in its own database.
  */
 @Configuration
 @EnableScheduling
-@Import(EventMessagingConfiguration.class)
+@Import({EventMessagingConfiguration.class, DeadLetterController.class})
 public class ServiceSupportConfiguration {
 
     @Bean

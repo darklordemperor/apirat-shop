@@ -137,6 +137,15 @@ export interface UserProfile {
   readonly blocked: boolean;
 }
 
+/** An event that a service could not process. */
+export interface DeadLetter {
+  readonly id: string;
+  readonly topic: string;
+  readonly messageKey: string | null;
+  readonly error: string;
+  readonly failedAt: string;
+}
+
 export interface VariantAvailability {
   readonly variantId: string;
   readonly available: number;

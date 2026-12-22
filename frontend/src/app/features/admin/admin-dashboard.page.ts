@@ -31,5 +31,6 @@ export class AdminDashboardPageComponent {
     { path: '/admin/users', label: 'ผู้ใช้' },
     { path: '/admin/products', label: 'สินค้า' },
     { path: '/admin/coupons', label: 'คูปอง' },
+    { path: '/admin/dead-letters', label: 'เหตุการณ์ล้มเหลว' },
   ];
 }

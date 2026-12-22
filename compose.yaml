@@ -292,5 +292,14 @@ services:
       # Angular SSR rejects requests for any host not listed here
       NG_ALLOWED_HOSTS: localhost
 
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.2.1
+    container_name: apirat-shop-prometheus
+    ports:
+      - "${PROMETHEUS_HOST_PORT:-9090}:9090"
+    volumes:
+      - ./docker/prometheus:/etc/prometheus:ro
+
 volumes:
   apirat_postgres_data:

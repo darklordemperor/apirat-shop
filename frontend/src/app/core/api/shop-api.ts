@@ -66,6 +66,12 @@ export class ShopApi {
     );
   }
 
+  decideDeadLetter(service: string, id: string, decision: 'replay' | 'discard'): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/admin/dead-letters/${service}/${id}/${decision}`, {}),
+    );
+  }
+
   setUserBlocked(id: string, blocked: boolean): Promise<unknown> {
     return this.send(() => this.http.patch(`/api/v1/admin/users/${id}/block`, { blocked }));
   }

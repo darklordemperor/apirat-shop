@@ -38,6 +38,8 @@ public class PaymentSecurityConfiguration {
                         .requestMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**",
+                                // Read by Prometheus inside the network; the gateway does not route it
+                                "/actuator/prometheus",
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**"

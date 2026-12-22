@@ -3,6 +3,7 @@ package com.apirat.shop.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -307,7 +309,7 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
-    void duplicateEventIsAppliedOnceAndMalformedEventGoesToDeadLetterTopic() {
+    void duplicateEventIsAppliedOnceAndMalformedEventWaitsForAnAdmin() throws Exception {
         Seller seller = newSeller();
         UUID eventId = UUID.randomUUID();
         publishApproval(seller, eventId);
@@ -317,12 +319,45 @@ class ProductCatalogIntegrationTest {
         kafkaTemplate.send(SellerApprovedEvent.TOPIC, seller.userId().toString(), marker);
         assertThat(awaitRecord(SellerApprovedEvent.TOPIC + "-dlt", marker)).isEqualTo(marker);
 
+        String deadLetters = "/api/v1/admin/dead-letters/catalog-service";
+        String id = await().atMost(TIMEOUT).until(() -> jdbcClient.sql(
+                        "SELECT CAST(id AS TEXT) FROM dead_letters WHERE payload = :payload")
+                .param("payload", marker).query(String.class).optional(), Optional::isPresent).orElseThrow();
+        mockMvc.perform(get(deadLetters).with(asSeller(seller))).andExpect(status().isForbidden());
+        mockMvc.perform(get(deadLetters).with(asAdmin()))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].topic").value(SellerApprovedEvent.TOPIC))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].error").value(hasItem(containsString("StreamReadException"))));
+        decide("replay", id).andExpect(status().isNoContent());
+        // Still not JSON, so it comes back as a new dead letter
+        await().atMost(TIMEOUT).until(() -> deadLetterStatuses(marker).equals(List.of("PENDING", "REPLAYED")));
+        decide("discard", id).andExpect(status().isNotFound());
+
+        // Consumers may have forgotten the ids of old events
+        String second = jdbcClient.sql("""
+                        UPDATE dead_letters SET failed_at = now() - interval '15 days'
+                        WHERE status = 'PENDING' AND payload = :payload RETURNING CAST(id AS TEXT)
+                        """)
+                .param("payload", marker).query(String.class).single();
+        decide("replay", second).andExpect(status().isConflict());
+        decide("discard", second).andExpect(status().isNoContent());
+        assertThat(deadLetterStatuses(marker)).containsExactly("DISCARDED", "REPLAYED");
+
         // Same key, same partition: the listener moved past the poison message
         Seller next = new Seller(seller.userId(), seller.sub(), seller.shopId());
         UUID blockEvent = publishBlock(next, true, Instant.now());
         await().atMost(TIMEOUT).until(() -> isProcessed(blockEvent));
         assertThat(jdbcClient.sql("SELECT count(*) FROM shops WHERE owner_user_id = :id")
                 .param("id", seller.userId()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    private ResultActions decide(String decision, String id) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/v1/admin/dead-letters/catalog-service/{id}/{decision}", id, decision).with(asAdmin()));
+    }
+
+    private List<String> deadLetterStatuses(String payload) {
+        return jdbcClient.sql("SELECT status FROM dead_letters WHERE payload = :payload ORDER BY status")
+                .param("payload", payload).query(String.class).list();
     }
 
     private static Seller newSeller() {

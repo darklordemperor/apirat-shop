@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+# The gateway faces the internet, so it does not expose metrics.
+scrape_configs:
+  - job_name: apirat-services
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - user-service:8081
+          - catalog-service:8082
+          - inventory-service:8083
+          - order-service:8084
+          - mock-payment-service:8085
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):.*"
+        target_label: service

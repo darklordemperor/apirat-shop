@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 /**
  * Deletes events that are no longer needed: published outbox rows, and the ids of consumed events once Kafka
- * cannot deliver them again. Unpublished rows are never deleted.
+ * cannot deliver them again, and decided dead letters. Unpublished rows and undecided dead letters are never deleted.
  */
 public class EventHistoryCleanup {
 
@@ -45,8 +45,13 @@ public class EventHistoryCleanup {
                     SELECT event_id FROM processed_events WHERE processed_at < :before
                     LIMIT :limit FOR UPDATE SKIP LOCKED)
                 """, now.minus(keepProcessed));
-        if (published + processed > 0) {
-            log.info("Deleted old events: {} published, {} processed", published, processed);
+        int resolved = deleteInBatches("""
+                DELETE FROM dead_letters WHERE id IN (
+                    SELECT id FROM dead_letters WHERE resolved_at < :before
+                    LIMIT :limit FOR UPDATE SKIP LOCKED)
+                """, now.minus(keepProcessed));
+        if (published + processed + resolved > 0) {
+            log.info("Deleted old events: {} published, {} processed, {} dead letters", published, processed, resolved);
         }
     }
 

@@ -114,6 +114,13 @@ export const routes: Routes = [
           import('./features/admin/admin-mall.page').then((m) => m.AdminMallPageComponent),
       },
       {
+        path: 'dead-letters',
+        loadComponent: () =>
+          import('./features/admin/admin-dead-letters.page').then(
+            (m) => m.AdminDeadLettersPageComponent,
+          ),
+      },
+      {
         path: 'coupons',
         data: { issuer: 'admin' },
         loadComponent: () =>
