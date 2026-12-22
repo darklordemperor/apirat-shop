@@ -61,4 +61,21 @@ describe('OrdersPageComponent', () => {
     expect(actions).toEqual(['ยกเลิกและขอคืนเงิน', 'ได้รับสินค้าแล้ว', '', '', '', 'ขอคืนเงินอีกครั้ง']);
     expect(fixture.nativeElement.textContent).toContain('ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด');
   });
+
+  it('identifies each order and tells its states apart by colour', async () => {
+    await show(
+      order('a1b2c3d4-0000-4000-8000-000000000000', {}),
+      order('done', { status: 'COMPLETED' }),
+      order('owed', { status: 'CANCELLED', refundStatus: 'FAILED' }),
+    );
+    const card: HTMLElement = fixture.nativeElement.querySelector('[data-testid=order]');
+    expect(card.textContent).toContain('A1B2C3D4');
+    expect(card.textContent).toContain('2569');
+    const states: HTMLElement[] = [
+      ...fixture.nativeElement.querySelectorAll(
+        '[data-testid=order-status], [data-testid=refund-status]',
+      ),
+    ];
+    expect(new Set(states.map((state) => state.className)).size).toBe(4);
+  });
 });

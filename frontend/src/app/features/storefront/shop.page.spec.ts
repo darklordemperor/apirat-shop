@@ -56,6 +56,10 @@ describe('ShopPageComponent', () => {
     expect(request.request.params.get('sort')).toBe('PRICE_ASC');
     expect(request.request.params.get('page')).toBe('1');
     request.flush({ items: [CARD], page: 1, size: 20, totalItems: 21, totalPages: 2 });
+    const stock = await vi.waitFor(() =>
+      http.expectOne((r) => r.url === '/api/v1/inventory/in-stock'),
+    );
+    stock.flush(['p1']);
     await fixture.whenStable();
 
     expect(element().querySelector('h1')?.textContent).toContain('Tech Hub');

@@ -50,6 +50,17 @@ public class JdbcStockRepository implements StockRepository {
     }
 
     @Override
+    public List<UUID> findProductsInStock(Collection<UUID> productIds) {
+        return productIds.isEmpty() ? List.of() : jdbcClient.sql("""
+                        SELECT DISTINCT product_id FROM stock_items
+                        WHERE product_id IN (:ids) AND on_hand > reserved
+                        """)
+                .param("ids", productIds)
+                .query(UUID.class)
+                .list();
+    }
+
+    @Override
     public List<StockItem> findOwnedByProduct(String sellerKeycloakSub, UUID productId) {
         return jdbcClient.sql(SELECT + "WHERE seller_keycloak_sub = :sub AND product_id = :productId")
                 .param("sub", sellerKeycloakSub)

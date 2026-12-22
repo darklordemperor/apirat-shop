@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { OrderStatus, Page, SellerOrder } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
 
@@ -108,9 +109,7 @@ export class SellerOrdersPageComponent {
   }
 
   date(value: string | null): string {
-    return value
-      ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })
-      : '';
+    return value ? formatDateTime(value) : '';
   }
 
   async ship(row: SellerOrder): Promise<void> {

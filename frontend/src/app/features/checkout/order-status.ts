@@ -9,6 +9,21 @@ export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
   CANCELLED: 'ยกเลิกแล้ว',
 };
 
+const WAITING = 'bg-amber-100 text-amber-900';
+const ACTIVE = 'bg-violet-100 text-brand-violet';
+const DONE = 'bg-emerald-100 text-emerald-900';
+const CLOSED = 'bg-slate-100 text-slate-700';
+const FAILED = 'bg-pink-100 text-brand-pink';
+
+export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
+  PENDING_STOCK: WAITING,
+  PENDING_PAYMENT: WAITING,
+  PAID: ACTIVE,
+  SHIPPED: ACTIVE,
+  COMPLETED: DONE,
+  CANCELLED: CLOSED,
+};
+
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   OUT_OF_STOCK: 'สินค้าไม่พอ',
   STOCK_TIMEOUT: 'จองสินค้าไม่สำเร็จ',
@@ -23,4 +38,11 @@ export const REFUND_STATUS_LABELS: Readonly<Record<NonNullable<Order['refundStat
   PROCESSING: 'ผู้ให้บริการยังไม่ตอบกลับ ยังไม่ได้คืนเงิน',
   SUCCEEDED: 'คืนเงินแล้ว',
   FAILED: 'คืนเงินไม่สำเร็จ',
+};
+
+export const REFUND_STATUS_COLORS: Readonly<Record<NonNullable<Order['refundStatus']>, string>> = {
+  PENDING: WAITING,
+  PROCESSING: WAITING,
+  SUCCEEDED: DONE,
+  FAILED,
 };

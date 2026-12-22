@@ -307,6 +307,13 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - A broken event sent to the running stack was stored by both consumers of its topic and raised the `DeadLettersWaiting` alert. Replay is covered by an integration test with real Kafka.
 - **Not measured**: load, many simultaneous users.
 
+### Storefront and order screens (`2026-12-22`)
+- **Phone navigation**: the bottom bar has icons, the cart, and only pages the user may open (`mobileLinks` in `app.ts`). Logout is only in the header. Seller pages have tabs on phones, because the sidebar with the coupon link is hidden there.
+- **Sold out**: public `GET /api/v1/inventory/in-stock?productIds=` (at most 100) returns the products with units to sell; the product grid marks the others. Read in the browser, not part of the SSR page. No mark when inventory does not answer. `V5__stock_by_product.sql` adds the index.
+- Inventory does not know about removed options. A product whose only stock is on a removed option is not marked in lists; its page still says that it is sold out.
+- **Order cards**: number (first eight characters of the order id, same for customer and seller), date, and a colour per state. The number cannot be searched for yet.
+- **Tests**: backend `124/124`, Vitest `50/50`, SSR build passes. Clicked through on the running system at 375 and 1280 px.
+
 ---
 
 ## Next Steps

@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { ShopRole } from './core/auth/auth.models';
 import { routes } from './app.routes';
 
 describe('App Shell', () => {
@@ -21,5 +22,31 @@ describe('App Shell', () => {
     expect(compiled.querySelector('[data-testid="top-header"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="mobile-bottom-nav"]')).not.toBeNull();
     expect(compiled.textContent).toContain('Apirat Shop');
+  });
+
+  it.each<[ShopRole[] | null, string[]]>([
+    [null, ['/', '/cart', '/orders', '/sell']],
+    [['CUSTOMER'], ['/', '/cart', '/orders', '/sell']],
+    [
+      ['CUSTOMER', 'SELLER'],
+      ['/', '/cart', '/orders', '/seller'],
+    ],
+    [['ADMIN'], ['/', '/admin']],
+  ])('gives %j only bottom links that work, and no logout there', async (roles, paths) => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const user = { id: '1', username: 'u', email: 'u@example.com', displayName: 'U', roles };
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/auth/session')
+      .flush({ authenticated: roles !== null, user: roles && user });
+
+    const nav: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-bottom-nav"]',
+    );
+    await vi.waitFor(() => {
+      const links = [...nav.querySelectorAll('a')];
+      expect(links.map((link) => link.getAttribute('href'))).toEqual(paths);
+    });
+    expect(nav.querySelector('button')).toBeNull();
   });
 });

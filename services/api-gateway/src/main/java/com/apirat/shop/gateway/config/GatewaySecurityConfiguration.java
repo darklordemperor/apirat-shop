@@ -86,7 +86,8 @@ public class GatewaySecurityConfiguration {
                                 "/api/v1/products/**",
                                 "/api/v1/categories/**",
                                 "/api/v1/shops/**",
-                                "/api/v1/inventory/availability"
+                                "/api/v1/inventory/availability",
+                                "/api/v1/inventory/in-stock"
                         ).permitAll()
                         .pathMatchers("/api/v1/admin/**").hasRole(ShopRole.ADMIN.name())
                         .pathMatchers("/api/v1/seller/**").hasRole(ShopRole.SELLER.name())

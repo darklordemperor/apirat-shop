@@ -89,6 +89,23 @@ class InventoryServiceIntegrationTest {
     }
 
     @Test
+    void anyoneCanAskWhichProductsAreNotSoldOut() throws Exception {
+        Variant inStock = stockedVariant(1);
+        Variant reserved = stockedVariant(1);
+        Variant empty = newVariant();
+        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(),
+                event(UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(reserved.id(), 1))));
+
+        mockMvc.perform(get("/api/v1/inventory/in-stock").param("productIds", inStock.productId().toString(),
+                        reserved.productId().toString(), empty.productId().toString(), UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value(inStock.productId().toString()));
+        mockMvc.perform(get("/api/v1/inventory/in-stock").param("productIds", ""))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void paidCheckoutTakesStockAndCancelledCheckoutReturnsIt() throws Exception {
         Variant variant = stockedVariant(5);
         UUID paid = UUID.randomUUID();

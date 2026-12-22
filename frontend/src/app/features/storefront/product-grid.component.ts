@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  output,
+  PLATFORM_ID,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Page, ProductCard } from '../../core/api/api.models';
 import { formatPriceRange } from '../../shared/format-price';
@@ -23,12 +32,23 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
         <article
           class="relative flex flex-col rounded-2xl border border-border-subtle bg-surface-card p-3.5 transition-shadow hover:shadow-sm"
         >
-          <app-product-image
-            class="text-3xl"
-            [name]="item.name"
-            [url]="item.imageUrl"
-            [lazy]="true"
-          />
+          @let soldOut = isSoldOut(item);
+          <div class="relative">
+            <app-product-image
+              class="text-3xl"
+              [class.opacity-50]="soldOut"
+              [name]="item.name"
+              [url]="item.imageUrl"
+              [lazy]="true"
+            />
+            @if (soldOut) {
+              <span
+                class="absolute bottom-2 left-2 rounded-lg bg-ink-primary px-2 py-1 text-xs font-semibold text-white"
+                data-testid="sold-out"
+                >สินค้าหมด</span
+              >
+            }
+          </div>
           <a
             [routerLink]="['/products', item.slug]"
             class="mt-2.5 line-clamp-2 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
@@ -88,6 +108,20 @@ export class ProductGridComponent {
   readonly showShop = input(true);
   readonly emptyText = input('ไม่พบสินค้าที่ตรงกับเงื่อนไข');
   readonly pageChange = output<number>();
+
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  /** Stock changes all the time, so it is read in the browser and never becomes part of the SSR page. */
+  private readonly inStock = httpResource<readonly string[]>(() => {
+    const productIds = this.products().items.map((item) => item.id);
+    return this.isBrowser && productIds.length > 0
+      ? { url: '/api/v1/inventory/in-stock', params: { productIds } }
+      : undefined;
+  });
+
+  /** False while the stock is not known: the product page has the final word. */
+  isSoldOut(item: ProductCard): boolean {
+    return this.inStock.hasValue() && !this.inStock.value().includes(item.id);
+  }
 
   priceRange(item: ProductCard): string {
     return formatPriceRange(item.minPrice, item.maxPrice);

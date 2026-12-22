@@ -45,7 +45,10 @@ public class InventorySecurityConfiguration {
                                 "/swagger-ui.html",
                                 "/swagger-ui/**"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/inventory/availability").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/inventory/availability",
+                                "/api/v1/inventory/in-stock"
+                        ).permitAll()
                         .requestMatchers("/api/v1/seller/**").hasRole(ShopRole.SELLER.name())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

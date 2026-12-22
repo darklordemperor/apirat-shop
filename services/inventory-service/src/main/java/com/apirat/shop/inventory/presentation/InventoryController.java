@@ -39,6 +39,12 @@ public class InventoryController {
                 .toList();
     }
 
+    /** Public: which of these products have at least one unit to sell. All others are sold out. */
+    @GetMapping("/api/v1/inventory/in-stock")
+    public List<UUID> getProductsInStock(@RequestParam @NotEmpty @Size(max = 100) List<UUID> productIds) {
+        return manageStock.getProductsInStock(productIds);
+    }
+
     @GetMapping("/api/v1/seller/inventory")
     @PreAuthorize("hasRole('SELLER')")
     public List<StockResponse> listStock(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID productId) {

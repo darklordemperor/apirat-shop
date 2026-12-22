@@ -30,9 +30,21 @@ describe('StorefrontPageComponent', () => {
     http
       .expectOne((request) => request.url === '/api/v1/products')
       .flush({ items: [card('1'), card('2')], page: 0, size: 20, totalItems: 22, totalPages: 2 });
-    await fixture.whenStable();
 
     const element: HTMLElement = fixture.nativeElement;
+    const stock = await vi.waitFor(() =>
+      http.expectOne((request) => request.url === '/api/v1/inventory/in-stock'),
+    );
+    // Nothing is called sold out before the stock is known
+    expect(element.querySelectorAll('article')).toHaveLength(2);
+    expect(element.querySelector('[data-testid="sold-out"]')).toBeNull();
+    expect(stock.request.params.getAll('productIds')).toEqual(['1', '2']);
+    stock.flush(['1']);
+    await fixture.whenStable();
+    const soldOut = element.querySelectorAll('[data-testid="sold-out"]');
+    expect(soldOut).toHaveLength(1);
+    expect(soldOut[0].closest('article')?.textContent).toContain('Product 2');
+
     const links = [...element.querySelectorAll('article:first-child a')];
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/products/slug-1',

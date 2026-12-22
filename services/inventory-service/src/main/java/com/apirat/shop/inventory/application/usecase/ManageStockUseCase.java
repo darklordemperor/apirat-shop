@@ -46,6 +46,10 @@ public class ManageStockUseCase {
         return stock.findByIds(variantIds);
     }
 
+    public List<UUID> getProductsInStock(Collection<UUID> productIds) {
+        return stock.findProductsInStock(productIds);
+    }
+
     public List<StockItem> listForSeller(String sellerKeycloakSub, UUID productId) {
         return stock.findOwnedByProduct(sellerKeycloakSub, productId);
     }

@@ -15,6 +15,9 @@ public interface StockRepository {
 
     List<StockItem> findByIds(Collection<UUID> variantIds);
 
+    /** Those of the given products that have a variant with sellable units. */
+    List<UUID> findProductsInStock(Collection<UUID> productIds);
+
     List<StockItem> findOwnedByProduct(String sellerKeycloakSub, UUID productId);
 
     /** Locks one record of this seller until the transaction ends. Empty when it is not theirs. */
