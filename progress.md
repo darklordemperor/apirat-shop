@@ -302,7 +302,7 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - An upload does not change the product version. Pictures of blocked products and sellers answer 404.
 
 ### Phase 9 Verification Results (`2026-12-22`)
-- Backend `mvnw -B -T 4 verify`: `121/121`. Vitest: `45/45`. SSR build passes.
+- Backend `mvnw -B -T 4 verify`: `123/123`. Vitest: `45/45`. SSR build passes.
 - Playwright `12/12` (Chromium and mobile Safari) against the full Compose stack with demo data: seller adds a product with a picture and stock, customer buys and pays, seller ships, customer receives.
 - A broken event sent to the running stack was stored by both consumers of its topic and raised the `DeadLettersWaiting` alert. Replay is covered by an integration test with real Kafka.
 - **Not measured**: load, many simultaneous users.
