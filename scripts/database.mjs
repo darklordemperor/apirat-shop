@@ -16,7 +16,7 @@ import {
   renameSync,
   statSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -33,6 +33,7 @@ const DATABASES = {
   payment_db: 'payment_svc',
 };
 const NAMES = Object.keys(DATABASES);
+const BACKUPS = join(ROOT, 'backups');
 
 /** Runs a program in the container of PostgreSQL; `input` and `output` are streams. Returns what it printed. */
 const run = (command, streams) => compose(['exec', '-T', 'postgres', ...command], command[0], streams);
@@ -109,7 +110,7 @@ async function backup() {
     console.warn(`Still in use: ${busy.join(', ')}. The databases may not fit together exactly.`);
   }
   const time = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
-  const folder = join(ROOT, 'backups', time);
+  const folder = join(BACKUPS, time);
   // Gets its name at the end, so an interrupted backup never looks like a complete one
   const unfinished = `${folder}.unfinished`;
   mkdirSync(unfinished, { recursive: true });
@@ -126,6 +127,15 @@ async function backup() {
   console.log(`Pictures: ${Math.ceil(statSync(pictures).size / 1024)} KB`);
   renameSync(unfinished, folder);
   console.log(`Saved to ${folder}`);
+}
+
+/** Only folders directly in backups/, so a wrong path never reads anything else. */
+function backupFolder(path) {
+  const folder = resolve(path);
+  if (relative(BACKUPS, dirname(folder)) !== '') {
+    throw new Error(`Copy the backup into ${BACKUPS} first`);
+  }
+  return join(BACKUPS, basename(folder));
 }
 
 /** Fills new databases first and swaps them at the end: a broken backup leaves the current data as it is. */
@@ -193,7 +203,7 @@ try {
   if (action === 'backup' && !folder) {
     await backup();
   } else if (action === 'restore' && folder) {
-    await restore(resolve(folder), values.replace);
+    await restore(backupFolder(folder), values.replace);
   } else {
     throw new Error('Usage: node scripts/database.mjs backup | restore <folder> --replace');
   }

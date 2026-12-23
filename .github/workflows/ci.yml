@@ -112,7 +112,7 @@ jobs:
 
       - name: Analyse
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v9
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
 
   e2e:
     name: End to end (Docker Compose + Playwright)

@@ -15,6 +15,8 @@ import { parseArgs } from 'node:util';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ENV_FILE = join(ROOT, '.env');
 const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z0-9]$/;
+/** Never starts like an option of a program. */
+const USERNAME = /^[\p{L}\p{N}_][\p{L}\p{N}._@+-]{0,254}$/u;
 const SECRETS = [
   'POSTGRES_SUPERUSER_PASSWORD',
   ...['KEYCLOAK', 'USER', 'CATALOG', 'INVENTORY', 'ORDER', 'PAYMENT'].map((name) => `${name}_DB_PASSWORD`),
@@ -104,6 +106,9 @@ function productionRealm() {
 async function makeAdmin(username) {
   if (!username) {
     throw new Error('Whom? The account must exist already');
+  }
+  if (!USERNAME.test(username)) {
+    throw new Error('This is not a username');
   }
   const { DOCKER } = await import('./docker.mjs');
   const command = `

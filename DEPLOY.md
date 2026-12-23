@@ -76,7 +76,7 @@ docker compose stop caddy frontend api-gateway user-service catalog-service inve
 node scripts/database.mjs backup
 docker compose up -d --no-build --wait
 ```
-Copy the folder in `backups/` to another place, together with `.env`. It holds personal data.
+Copy the folder in `backups/` to another place, together with `.env`. It holds personal data. To restore it, copy it back into `backups/` first.
 
 ## Administer the logins
 
