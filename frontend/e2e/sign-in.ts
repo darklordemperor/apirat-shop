@@ -18,7 +18,7 @@ export async function signIn(browser: Browser, username: string): Promise<Page> 
   await page.locator('#kc-login').waitFor();
   await page.waitForLoadState();
   await page.locator('#username').fill(username);
-  const first = username.replace(/\d+$/, '1');
+  const first = `${username.replace(/\d/g, '')}1`;
   const password = REALM.users.find((user) => user.username === first)?.credentials?.[0].value;
   await page.locator('#password').fill(password ?? '');
   await page.locator('#kc-login').click();

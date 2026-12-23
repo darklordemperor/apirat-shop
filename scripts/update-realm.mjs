@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { DOCKER } from "./docker.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { realm, roles, defaultRoles, clients, users, ...settings } = JSON.parse(
@@ -26,7 +27,7 @@ $kcadm config credentials --config "$config" --server http://localhost:8080 --re
 $kcadm update realms/${realm} --config "$config" -f -`;
 
 const result = spawnSync(
-  "docker",
+  DOCKER,
   ["compose", "exec", "-T", "keycloak", "sh", "-c", KCADM],
   {
     cwd: ROOT,

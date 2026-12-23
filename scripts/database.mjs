@@ -20,6 +20,7 @@ import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { DOCKER } from './docker.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Database and owner, as in docker/postgres/init-multi-db.sh. */
@@ -35,7 +36,7 @@ const NAMES = Object.keys(DATABASES);
 
 /** Runs a program in the container of PostgreSQL; `input` and `output` are streams. Returns what it printed. */
 async function run(command, { input, output } = {}) {
-  const child = spawn('docker', ['compose', 'exec', '-T', 'postgres', ...command], { cwd: ROOT });
+  const child = spawn(DOCKER, ['compose', 'exec', '-T', 'postgres', ...command], { cwd: ROOT });
   const closed = once(child, 'close');
   let printed = '';
   let errors = '';

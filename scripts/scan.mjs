@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DOCKER } from './docker.mjs';
 
 /** Pinned to the content, not only to the tag, which somebody could move. */
 const TRIVY =
@@ -17,7 +18,7 @@ const TRIVY =
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 function docker(args, stdio = 'inherit') {
-  const { status, stdout, error } = spawnSync('docker', args, {
+  const { status, stdout, error } = spawnSync(DOCKER, args, {
     cwd: ROOT,
     encoding: 'utf8',
     stdio,

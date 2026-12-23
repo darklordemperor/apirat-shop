@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { DOCKER } from './docker.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REALM = 'apirat-shop';
@@ -24,7 +25,7 @@ const ago = (days, minutes = 0) => new Date(NOW - days * DAY + minutes * MINUTE)
 // ---------------------------------------------------------------------------------------------- helpers
 
 function compose(service, command, input) {
-  const result = spawnSync('docker', ['compose', 'exec', '-T', service, ...command], {
+  const result = spawnSync(DOCKER, ['compose', 'exec', '-T', service, ...command], {
     cwd: ROOT,
     input,
     encoding: 'utf8',
