@@ -1,11 +1,12 @@
 name: Deploy
 
-# After CI has passed on main, or by hand. Does nothing until the repository has the variable DEPLOY_HOST, see DEPLOY.md
+# The last job of ci.yml on main, or by hand. Does nothing until the repository has the variable DEPLOY_HOST, see
+# DEPLOY.md
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    secrets:
+      DEPLOY_SSH_KEY:
+        required: false
   workflow_dispatch:
 
 permissions:
@@ -17,16 +18,12 @@ concurrency:
 
 env:
   # Exactly what CI has tested
-  VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}
+  VERSION: ${{ github.sha }}
 
 jobs:
   images:
     name: Build and publish the images
-    # "push" keeps out pull requests from a branch called main in a fork
-    if: >-
-      vars.DEPLOY_HOST != '' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    if: vars.DEPLOY_HOST != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -37,16 +34,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          # With its history, for the next step
-          ref: main
-          fetch-depth: 0
-
-      # Only what was merged can reach the server, never code of a fork
-      - name: Take the version that CI has tested
-        run: |
-          git merge-base --is-ancestor "$VERSION" HEAD
-          git checkout --detach "$VERSION"
 
       - name: Name the images
         id: names
@@ -81,16 +68,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          # With its history, for the next step
-          ref: main
-          fetch-depth: 0
-
-      # Only what was merged can reach the server, never code of a fork
-      - name: Take the version that CI has tested
-        run: |
-          git merge-base --is-ancestor "$VERSION" HEAD
-          git checkout --detach "$VERSION"
 
       - name: Prepare the connection
         env:

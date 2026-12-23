@@ -134,8 +134,8 @@ app.use((req, res, next) => {
   res
     .cookie('lang', language, { maxAge: 31_536_000_000, sameSite: 'lax' })
     .set('Cache-Control', 'no-store')
-    // Two slashes at the beginning, such as from "/x/..//other.site", would lead to another website
-    .redirect(302, `/${url.pathname.replace(/^\/+/, '')}${url.search}`);
+    // Browsers drop "/.". Without it, a path with two slashes, as from "/x/..//other.site", would be another website
+    .redirect(302, `/.${url.pathname}${url.search}`);
 });
 
 /**
