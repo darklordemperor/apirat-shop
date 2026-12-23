@@ -1,6 +1,8 @@
 package com.apirat.shop.payment.application.usecase;
 
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.payment.application.port.PaymentRepository;
 import com.apirat.shop.payment.application.port.RefundRepository;
@@ -14,13 +16,14 @@ import com.apirat.shop.payment.domain.model.WalletEntryKind;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Pays back one cancelled order out of its checkout's payment. When the first attempt fails or times out, it is
+ * Pays back one cancelled or returned order out of its checkout's payment. When the first attempt fails or times out, it is
  * tried again later, and the customer can ask for it sooner.
  */
 public class RefundOrderUseCase {
@@ -54,20 +57,38 @@ public class RefundOrderUseCase {
     }
 
     public void onOrderCancelled(UUID eventId, OrderCancelledEvent event) {
+        refund(eventId, OrderCancelledEvent.TOPIC, event.checkoutId(), event.orderId(), event.refundAmount(),
+                event.refundToWallet(), event.simulatedRefundOutcome());
+    }
+
+    public void onOrderReturned(UUID eventId, OrderReturnedEvent event) {
+        refund(eventId, OrderReturnedEvent.TOPIC, event.checkoutId(), event.orderId(), event.refundAmount(),
+                event.refundToWallet(), event.simulatedRefundOutcome());
+    }
+
+    private void refund(
+            UUID eventId,
+            String topic,
+            UUID checkoutId,
+            UUID orderId,
+            BigDecimal amount,
+            Boolean refundToWallet,
+            RefundOutcome simulatedOutcome
+    ) {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            if (!processedEvents.markProcessed(eventId, OrderCancelledEvent.TOPIC, now)) {
+            if (!processedEvents.markProcessed(eventId, topic, now)) {
                 return null;
             }
-            Payment payment = payments.lockByCheckout(event.checkoutId()).orElseThrow(
-                    () -> new IllegalStateException("No payment for cancelled order " + event.orderId()));
-            boolean toWallet = payment.fromWallet() || Boolean.TRUE.equals(event.refundToWallet());
-            Refund refund = Refund.owed(payment.id(), event.orderId(), event.refundAmount(), toWallet);
+            Payment payment = payments.lockByCheckout(checkoutId).orElseThrow(
+                    () -> new IllegalStateException("No payment for the order to refund " + orderId));
+            boolean toWallet = payment.fromWallet() || Boolean.TRUE.equals(refundToWallet);
+            Refund refund = Refund.owed(payment.id(), orderId, amount, toWallet);
             if (refunds.insert(refund, now)) {
                 // Only the bank can fail or stay silent
                 SimulatedOutcome outcome = toWallet
                         ? SimulatedOutcome.SUCCESS
-                        : SimulatedOutcome.valueOf(event.simulatedRefundOutcome().name());
+                        : SimulatedOutcome.valueOf(simulatedOutcome.name());
                 record(payment, refund.attempt(outcome, now), eventId.toString(), outcome, now);
             }
             return null;

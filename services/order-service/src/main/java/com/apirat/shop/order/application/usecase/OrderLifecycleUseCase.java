@@ -2,6 +2,8 @@ package com.apirat.shop.order.application.usecase;
 
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
+import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -18,6 +20,7 @@ import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.order.domain.model.Shipment;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -35,6 +38,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * An order after payment: PAID -> SHIPPED -> COMPLETED, or CANCELLED with a refund before it ships.
+ * What happens when the customer wants to return it is in {@link ReturnOrderUseCase}.
  * Repeating an action that already happened returns the order unchanged, so retries are safe.
  */
 public class OrderLifecycleUseCase {
@@ -42,6 +46,8 @@ public class OrderLifecycleUseCase {
     private static final Logger log = LoggerFactory.getLogger(OrderLifecycleUseCase.class);
 
     private static final int BATCH_SIZE = 100;
+    private static final Set<OrderStatus> UNCONFIRMED =
+            Set.of(OrderStatus.SHIPPED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURN_DISPUTED);
 
     private final OrderRepository orders;
     private final BlockedSellers blockedSellers;
@@ -92,15 +98,24 @@ public class OrderLifecycleUseCase {
         return requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
     }
 
-    public Order ship(String sellerKeycloakSub, UUID orderId) {
+    public Order ship(String sellerKeycloakSub, UUID orderId, Shipment shipment) {
         requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
-        return change(orderId, OrderStatus.SHIPPED,
-                () -> move(orderId, OrderStatus.PAID, OrderStatus.SHIPPED));
+        return change(orderId, OrderStatus.SHIPPED, () -> ship(orderId, shipment));
     }
 
+    /** For a mistyped tracking number. It does not move the deadline of the order. */
+    public Order correctShipment(String sellerKeycloakSub, UUID orderId, Shipment shipment) {
+        requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
+        if (!orders.correctShipment(orderId, shipment, Instant.now(clock))) {
+            throw new BusinessConflictException("order-status-changed", "Only a shipped order has a tracking number");
+        }
+        return orders.findById(orderId).orElseThrow();
+    }
+
+    /** Also takes back a return request that is not decided yet. */
     public Order confirmReceived(String customerKeycloakSub, UUID orderId) {
         requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
-        return change(orderId, OrderStatus.COMPLETED, () -> complete(orderId));
+        return change(orderId, OrderStatus.COMPLETED, () -> complete(orderId, UNCONFIRMED, null));
     }
 
     /** What the seller will get when the paid orders are completed. */
@@ -119,7 +134,12 @@ public class OrderLifecycleUseCase {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, RefundStatusChangedEvent.TOPIC, now)) {
-                orders.updateRefundStatus(event.orderId(), RefundStatus.valueOf(event.status().name()), now);
+                RefundStatus status = RefundStatus.valueOf(event.status().name());
+                boolean changed = orders.updateRefundStatus(event.orderId(), status, now);
+                if (changed && status == RefundStatus.SUCCEEDED) {
+                    OrderNews.publish(
+                            outbox, orders.findById(event.orderId()).orElseThrow(), Change.REFUNDED, null, now);
+                }
                 log.info("Refund of order {} is {}", event.orderId(), event.status());
             }
             return null;
@@ -151,10 +171,10 @@ public class OrderLifecycleUseCase {
     /** Completes shipped orders the customer never confirmed. Returns how many were changed. */
     public int completeUnconfirmed() {
         return changeOverdue(OrderStatus.SHIPPED, Instant.now(clock).minus(deadlines.completeAfter()),
-                this::complete);
+                id -> complete(id, Set.of(OrderStatus.SHIPPED), Reason.NOT_CONFIRMED));
     }
 
-    private int changeOverdue(OrderStatus status, Instant changedUntil, Function<UUID, Boolean> change) {
+    int changeOverdue(OrderStatus status, Instant changedUntil, Function<UUID, Boolean> change) {
         return changeEach(orders.findUnchangedSince(status, changedUntil, BATCH_SIZE), change);
     }
 
@@ -163,23 +183,28 @@ public class OrderLifecycleUseCase {
         return (int) orderIds.stream().filter(id -> transactions.inTransaction(() -> change.apply(id))).count();
     }
 
-    private boolean move(UUID orderId, OrderStatus from, OrderStatus to) {
-        boolean moved = orders.transition(orderId, from, to, Instant.now(clock));
-        if (moved) {
-            log.info("Order {} is {}", orderId, to);
+    private boolean ship(UUID orderId, Shipment shipment) {
+        Instant now = Instant.now(clock);
+        boolean shipped = orders.ship(orderId, shipment, now);
+        if (shipped) {
+            log.info("Order {} is SHIPPED by {}", orderId, shipment.carrier());
+            OrderNews.publish(outbox, orders.findById(orderId).orElseThrow(), Change.SHIPPED, null, now);
         }
-        return moved;
+        return shipped;
     }
 
-    private boolean complete(UUID orderId) {
+    /** Pays the seller. {@code reason} is null when the customer confirmed. */
+    boolean complete(UUID orderId, Set<OrderStatus> from, Reason reason) {
         Instant now = Instant.now(clock);
-        if (!move(orderId, OrderStatus.SHIPPED, OrderStatus.COMPLETED)) {
+        if (!orders.transition(orderId, from, OrderStatus.COMPLETED, now)) {
             return false;
         }
-        String seller = orders.findById(orderId).orElseThrow().sellerKeycloakSub();
+        log.info("Order {} is COMPLETED", orderId);
+        Order order = orders.findById(orderId).orElseThrow();
+        OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
         Earnings earnings = orders.findEarnings(orderId, commissionRate);
         outbox.append(OrderCompletedEvent.TOPIC, "order", orderId.toString(), now, new OrderCompletedEvent(
-                orderId, seller, earnings.sellerAmount(), earnings.commission(), now));
+                orderId, order.sellerKeycloakSub(), earnings.sellerAmount(), earnings.commission(), now));
         return true;
     }
 
@@ -192,6 +217,8 @@ public class OrderLifecycleUseCase {
         log.info("Order {} is CANCELLED: {}", orderId, reason);
         Order order = orders.findById(orderId).orElseThrow();
         coupons.returnUses(order.checkoutId(), now);
+        OrderNews.publish(outbox, order, Change.CANCELLED,
+                reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()), now);
         outbox.append(OrderCancelledEvent.TOPIC, "order", orderId.toString(), now, new OrderCancelledEvent(
                 orderId,
                 order.checkoutId(),
@@ -205,7 +232,7 @@ public class OrderLifecycleUseCase {
         return true;
     }
 
-    private Order change(UUID orderId, OrderStatus target, BooleanSupplier transition) {
+    Order change(UUID orderId, OrderStatus target, BooleanSupplier transition) {
         return transactions.inTransaction(() -> {
             boolean changed = transition.getAsBoolean();
             Order current = orders.findById(orderId).orElseThrow();
@@ -217,7 +244,7 @@ public class OrderLifecycleUseCase {
         });
     }
 
-    private Order requireOwned(UUID orderId, Function<Order, String> owner, String keycloakSub) {
+    Order requireOwned(UUID orderId, Function<Order, String> owner, String keycloakSub) {
         return orders.findById(orderId)
                 .filter(order -> owner.apply(order).equals(keycloakSub))
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));

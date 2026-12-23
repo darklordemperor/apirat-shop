@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.presentation;
 
+import com.apirat.shop.catalog.application.port.VariantLookup;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.PictureFile;
@@ -47,9 +48,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class SellerCatalogController {
 
     private final ManageSellerCatalogUseCase sellerCatalog;
+    private final VariantLookup variants;
 
-    public SellerCatalogController(ManageSellerCatalogUseCase sellerCatalog) {
+    public SellerCatalogController(ManageSellerCatalogUseCase sellerCatalog, VariantLookup variants) {
         this.sellerCatalog = sellerCatalog;
+        this.variants = variants;
     }
 
     @GetMapping("/shop")
@@ -78,6 +81,19 @@ public class SellerCatalogController {
     ) {
         return PageResponse.from(
                 sellerCatalog.listProducts(jwt.getSubject(), q, page, size), ManagedProductResponse::from);
+    }
+
+    /** Names variants for the stock warnings. Leaves out what is not for sale and what belongs to others. */
+    @GetMapping("/products/variants")
+    public List<VariantNameResponse> listVariantNames(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam @NotEmpty @Size(max = 100) List<UUID> ids
+    ) {
+        return variants.findByIds(ids).stream()
+                .filter(variant -> variant.sellable() && variant.sellerKeycloakSub().equals(jwt.getSubject()))
+                .map(variant -> new VariantNameResponse(
+                        variant.variantId(), variant.productId(), variant.productName(), variant.optionLabel()))
+                .toList();
     }
 
     @GetMapping("/products/{id}")
@@ -238,5 +254,8 @@ public class SellerCatalogController {
             @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal salePrice,
             @NotNull List<@NotBlank String> optionValues
     ) {
+    }
+
+    public record VariantNameResponse(UUID variantId, UUID productId, String productName, String optionLabel) {
     }
 }

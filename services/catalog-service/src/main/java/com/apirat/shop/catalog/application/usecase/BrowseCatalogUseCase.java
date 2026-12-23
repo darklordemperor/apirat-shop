@@ -4,12 +4,14 @@ import com.apirat.shop.catalog.application.port.CategoryRepository;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.ReviewRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.SitemapReader;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.Category;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Product;
+import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Shop;
 import java.time.Clock;
 import java.time.Instant;
@@ -35,6 +37,7 @@ public class BrowseCatalogUseCase {
     private final ProductPictures pictures;
     private final ShopRepository shops;
     private final CategoryRepository categories;
+    private final ReviewRepository reviews;
     private final SitemapReader sitemap;
     private final Clock clock;
 
@@ -44,6 +47,7 @@ public class BrowseCatalogUseCase {
             ProductPictures pictures,
             ShopRepository shops,
             CategoryRepository categories,
+            ReviewRepository reviews,
             SitemapReader sitemap,
             Clock clock
     ) {
@@ -52,12 +56,13 @@ public class BrowseCatalogUseCase {
         this.pictures = pictures;
         this.shops = shops;
         this.categories = categories;
+        this.reviews = reviews;
         this.sitemap = sitemap;
         this.clock = clock;
     }
 
     /** {@code readAt} decides which prices count. */
-    public record ProductDetail(Product product, Shop shop, Category category, Instant readAt) {
+    public record ProductDetail(Product product, Shop shop, Category category, Rating rating, Instant readAt) {
     }
 
     public List<Category> listCategories() {
@@ -83,7 +88,8 @@ public class BrowseCatalogUseCase {
                 .filter(candidate -> !candidate.sellerBlocked())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Category category = categories.findById(product.categoryId()).orElseThrow();
-        return new ProductDetail(product, shop, category, Instant.now(clock));
+        return new ProductDetail(
+                product, shop, category, reviews.findRating(product.id()), Instant.now(clock));
     }
 
     public PictureFile getPicture(UUID id, boolean small) {

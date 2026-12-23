@@ -51,6 +51,13 @@ public class InventoryController {
         return manageStock.listForSeller(jwt.getSubject(), productId).stream().map(StockResponse::from).toList();
     }
 
+    /** What is almost or completely sold out. */
+    @GetMapping("/api/v1/seller/inventory/low-stock")
+    @PreAuthorize("hasRole('SELLER')")
+    public List<StockResponse> listLowStock(@AuthenticationPrincipal Jwt jwt) {
+        return manageStock.listLowForSeller(jwt.getSubject()).stream().map(StockResponse::from).toList();
+    }
+
     /** Sellable units per product, for the product list of the seller. */
     @GetMapping("/api/v1/seller/inventory/totals")
     @PreAuthorize("hasRole('SELLER')")

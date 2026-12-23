@@ -1,13 +1,18 @@
 package com.apirat.shop.order.domain.model;
 
 /**
- * A checkout uses the same states up to PAID or CANCELLED; SHIPPED and COMPLETED belong to orders only.
+ * A checkout uses the same states up to PAID or CANCELLED; the others belong to orders only.
  */
 public enum OrderStatus {
     PENDING_STOCK,
     PENDING_PAYMENT,
     PAID,
     SHIPPED,
+    /** The seller has to accept or refuse the return. */
+    RETURN_REQUESTED,
+    /** The seller refused, so an admin has to decide. */
+    RETURN_DISPUTED,
+    RETURNED,
     COMPLETED,
     CANCELLED
 }

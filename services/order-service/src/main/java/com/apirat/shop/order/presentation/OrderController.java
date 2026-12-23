@@ -3,7 +3,12 @@ package com.apirat.shop.order.presentation;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.domain.model.OrderStatus;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderLifecycleUseCase orders;
+    private final ReturnOrderUseCase returns;
 
-    public OrderController(OrderLifecycleUseCase orders) {
+    public OrderController(OrderLifecycleUseCase orders, ReturnOrderUseCase returns) {
         this.orders = orders;
+        this.returns = returns;
     }
 
     @GetMapping
@@ -64,6 +71,23 @@ public class OrderController {
                 : request.simulatedRefundOutcome();
         boolean refundToWallet = request != null && Boolean.TRUE.equals(request.refundToWallet());
         return OrderResponse.from(orders.cancel(jwt.getSubject(), id, outcome, refundToWallet));
+    }
+
+    /** Only for a shipped order that is not confirmed yet. The seller answers it. */
+    @PostMapping("/{id}/return")
+    public OrderResponse requestReturn(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReturnOrderRequest request) {
+        return OrderResponse.from(returns.request(
+                jwt.getSubject(),
+                id,
+                request.reason().strip(),
+                Objects.requireNonNullElse(request.simulatedRefundOutcome(), RefundOutcome.SUCCESS),
+                Boolean.TRUE.equals(request.refundToWallet())));
+    }
+
+    /** What is said about the refund in {@link CancelRequest} is true here too. */
+    public record ReturnOrderRequest(
+            @NotBlank @Size(max = 500) String reason, RefundOutcome simulatedRefundOutcome, Boolean refundToWallet) {
     }
 
     /**

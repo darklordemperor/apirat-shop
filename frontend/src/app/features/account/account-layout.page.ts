@@ -29,6 +29,7 @@ export class AccountLayoutPageComponent {
   readonly tabs = [
     { path: '/membership', label: 'สมาชิก' },
     { path: '/wallet', label: 'กระเป๋าเงิน' },
+    { path: '/wishlist', label: 'รายการโปรด' },
     { path: '/addresses', label: 'ที่อยู่จัดส่ง' },
   ];
 }

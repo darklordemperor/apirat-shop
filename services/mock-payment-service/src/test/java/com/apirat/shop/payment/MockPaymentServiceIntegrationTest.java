@@ -14,6 +14,7 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.payment.application.usecase.RefundOrderUseCase;
@@ -174,6 +175,22 @@ class MockPaymentServiceIntegrationTest {
         refundOrder.retryDue(SimulatedOutcome.FAILURE);
         assertThat(refundEvents(neverRecovers)).hasSize(6).containsOnly("FAILED");
         assertThat(meterRegistry.get("apirat.refunds.given.up").gauge().value()).isEqualTo(givenUpBefore + 1);
+    }
+
+    @Test
+    void aReturnedOrderIsRefundedOnceLikeACancelledOne() throws Exception {
+        UUID order = UUID.randomUUID();
+        UUID checkout = openPayment(Instant.now().plusSeconds(900));
+        charge(checkout, "key-00001", "SUCCESS").andExpect(status().isOk());
+        UUID eventId = UUID.randomUUID();
+        String message = jsonMapper.writeValueAsString(new EventEnvelope<>(
+                eventId, OrderReturnedEvent.TOPIC, 1, Instant.now(), null, new OrderReturnedEvent(
+                        order, checkout, new BigDecimal("250.50"), RefundOutcome.SUCCESS, false, Instant.now())));
+        kafkaTemplate.send(OrderReturnedEvent.TOPIC, order.toString(), message).join();
+        kafkaTemplate.send(OrderReturnedEvent.TOPIC, order.toString(), message).join();
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(refundEvents(order)).containsExactly("SUCCEEDED"));
+        assertThat(jdbcClient.sql("SELECT amount FROM refunds WHERE order_id = :id")
+                .param("id", order).query(BigDecimal.class).single()).isEqualByComparingTo("250.50");
     }
 
     private UUID failedRefund() {

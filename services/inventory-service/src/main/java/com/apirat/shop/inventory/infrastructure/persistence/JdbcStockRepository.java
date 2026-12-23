@@ -71,6 +71,20 @@ public class JdbcStockRepository implements StockRepository {
     }
 
     @Override
+    public List<StockItem> findLow(String sellerKeycloakSub, int maxAvailable, int limit) {
+        return jdbcClient.sql(SELECT + """
+                        WHERE seller_keycloak_sub = :sub AND on_hand - reserved <= :maxAvailable
+                        ORDER BY updated_at DESC, variant_id
+                        LIMIT :limit
+                        """)
+                .param("sub", sellerKeycloakSub)
+                .param("maxAvailable", maxAvailable)
+                .param("limit", limit)
+                .query(this::mapRow)
+                .list();
+    }
+
+    @Override
     public Optional<StockItem> lockOwned(String sellerKeycloakSub, UUID variantId) {
         return jdbcClient.sql(SELECT + "WHERE seller_keycloak_sub = :sub AND variant_id = :id FOR UPDATE")
                 .param("sub", sellerKeycloakSub)

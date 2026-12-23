@@ -1,0 +1,88 @@
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { SalesSummary } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { formatPrice } from '../../shared/format-price';
+import { SalesChartComponent } from './sales-chart.component';
+
+@Component({
+  selector: 'app-sales-summary',
+  imports: [RouterLink, SalesChartComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
+  template: `
+    <section class="panel space-y-4" aria-labelledby="sales-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="sales-heading" class="font-bold">ยอดขาย</h2>
+        <select
+          #period
+          aria-label="ช่วงเวลา"
+          class="field-select w-40"
+          (change)="days.set(+period.value)"
+        >
+          @for (option of periods; track option) {
+            <option [value]="option" [selected]="option === days()">{{ option }} วันล่าสุด</option>
+          }
+        </select>
+      </div>
+      @if (summary.hasValue()) {
+        <dl class="flex flex-wrap gap-x-10 gap-y-3">
+          <div>
+            <dt class="text-sm text-ink-muted">ยอดขายสินค้า</dt>
+            <dd class="text-2xl font-bold" data-testid="total-sales">{{ price(total().sales) }}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-ink-muted">คำสั่งซื้อ</dt>
+            <dd class="text-2xl font-bold">{{ total().orders.toLocaleString('en-US') }}</dd>
+          </div>
+        </dl>
+        @if (total().orders > 0) {
+          <app-sales-chart [days]="summary.value().days" />
+          <div>
+            <h3 class="text-sm font-semibold">สินค้าขายดี</h3>
+            <ol class="mt-1 divide-y divide-border-subtle text-sm">
+              @for (item of summary.value().bestSellers; track item.productId) {
+                <li class="flex items-baseline justify-between gap-3 py-1.5">
+                  <a [routerLink]="['/products', item.slug]" class="truncate hover:underline">{{
+                    item.name
+                  }}</a>
+                  <span class="shrink-0 text-ink-muted">
+                    {{ item.units.toLocaleString('en-US') }} ชิ้น
+                  </span>
+                </li>
+              }
+            </ol>
+          </div>
+        } @else {
+          <p class="text-sm text-ink-muted">ยังไม่มียอดขายในช่วงนี้</p>
+        }
+        <p class="text-xs text-ink-muted">
+          นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง
+          และยังไม่หักค่าธรรมเนียม
+        </p>
+      } @else if (summary.error()) {
+        <p class="text-sm text-danger" role="alert">{{ message(summary.error()) }}</p>
+      } @else {
+        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      }
+    </section>
+  `,
+})
+export class SalesSummaryComponent {
+  readonly periods = [7, 30, 90];
+  readonly days = signal(30);
+  readonly summary = httpResource<SalesSummary>(() => ({
+    url: '/api/v1/seller/orders/summary',
+    params: { days: this.days() },
+  }));
+  readonly total = computed(() => {
+    const days = this.summary.hasValue() ? this.summary.value().days : [];
+    return {
+      sales: days.reduce((sum, day) => sum + day.sales, 0),
+      orders: days.reduce((sum, day) => sum + day.orders, 0),
+    };
+  });
+  readonly price = formatPrice;
+  readonly message = problemMessage;
+}

@@ -277,13 +277,23 @@ const CHECKOUTS = [
   ['customer4', 8, 'seller3:COMPLETED', 'GOLD20'],
   ['customer1', 5, 'seller2:SHIPPED'],
   ['customer3', 5, 'seller1:SHIPPED', 'SILVERSHIP'],
-  ['customer7', 4, 'seller5:SHIPPED seller6:SHIPPED'],
+  ['customer7', 4, 'seller5:RETURN_REQUESTED seller6:RETURN_DISPUTED'],
   ['customer1', 3, 'seller5:REFUND_FAILED'],
   ['customer6', 3, 'seller3:SHIPPED'],
   ['customer5', 2, 'seller4:PAID'],
   ['customer2', 1, 'seller1:PAID seller3:PAID'],
   ['customer4', 1, 'seller2:PAID', 'MALL15'],
   ['customer1', 0, 'seller1:PAID seller2:PAID'],
+];
+/** Of completed orders, in turns: the stars and the text, or null for customers who write nothing. */
+const REVIEWS = [
+  [5, 'ของตรงปก แพ็กมาดีมาก ส่งไวด้วย'],
+  [4, 'คุณภาพดีเกินราคา แต่สีเข้มกว่าในรูปนิดหน่อย'],
+  null,
+  [5, 'ซื้อซ้ำรอบที่สองแล้ว ร้านตอบแชตเร็ว'],
+  [3, 'ใช้ได้ตามราคา กล่องบุบมาเล็กน้อย'],
+  [5, ''],
+  [2, 'ใช้ไปสองสัปดาห์เริ่มมีปัญหา'],
 ];
 const CART = { customer: 'customer1', products: ['wireless-earbuds', 'ceramic-mug', 'arabica-coffee'] };
 
@@ -315,9 +325,9 @@ function importUsers() {
 function requireTables() {
   for (const [database, table] of [
     ['user_db', 'subscription_terms'],
-    ['catalog_db', 'mall_applications'],
+    ['catalog_db', 'reviews'],
     ['inventory_db', 'stock_items'],
-    ['order_db', 'member_coupon_quotas'],
+    ['order_db', 'order_returns'],
     ['payment_db', 'refunds'],
   ]) {
     if (!query(database, `SELECT to_regclass('public.${table}') IS NOT NULL AS found`)[0].found) {
@@ -455,6 +465,8 @@ function buildOrder(checkout, shop, outcome, codes, coupons) {
   const [status, changedAt, cancelReason, refund] = {
     PAID: ['PAID', paidAt],
     SHIPPED: ['SHIPPED', later(20)],
+    RETURN_REQUESTED: ['RETURN_REQUESTED', later(72)],
+    RETURN_DISPUTED: ['RETURN_DISPUTED', later(72)],
     COMPLETED: ['COMPLETED', later(96)],
     CUSTOMER_CANCELLED: ['CANCELLED', later(2), 'CUSTOMER_CANCELLED', 'SUCCEEDED'],
     REFUND_FAILED: ['CANCELLED', later(2), 'CUSTOMER_CANCELLED', 'FAILED'],
@@ -473,6 +485,7 @@ function buildOrder(checkout, shop, outcome, codes, coupons) {
     shippingDiscount,
     total: subtotal + shop.fee - productDiscount - shippingDiscount,
     status,
+    shipped: ['SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED', 'COMPLETED'].includes(status),
     changedAt,
     cancelReason,
     refund,
@@ -579,6 +592,48 @@ function seedMemberships(userIds, subs) {
   return new Map(
     query('user_db', `SELECT u.username, t.starts_at FROM subscription_terms t JOIN users u ON u.id = t.user_id WHERE t.id IN (${ids})`)
       .map((row) => [row.username, row.starts_at]),
+  );
+}
+
+/** Who may review what, and what they wrote. */
+function reviewSql(checkouts, subs) {
+  const purchases = checkouts.flatMap((checkout) =>
+    checkout.orders
+      .filter((order) => order.status === 'COMPLETED')
+      .flatMap((order) =>
+        order.items.map(({ product }) => ({ customer: checkout.customer, product, completedAt: order.changedAt })),
+      ),
+  );
+  const reviews = purchases.flatMap(({ customer, product, completedAt }, index) => {
+    const review = REVIEWS[index % REVIEWS.length];
+    const at = new Date(Math.min(completedAt.getTime() + DAY, NOW));
+    return review ? [{ customer, product, stars: review[0], text: review[1], at }] : [];
+  });
+  return (
+    insert(
+      'purchases',
+      purchases.map(({ customer, product, completedAt }) => ({
+        customer_keycloak_sub: subs.get(customer),
+        product_id: product.id,
+        completed_at: completedAt,
+      })),
+    ) +
+    insert(
+      'reviews',
+      reviews.map(({ customer, product, stars, text, at }) => ({
+        id: id(`review:${customer}:${product.id}`),
+        product_id: product.id,
+        customer_keycloak_sub: subs.get(customer),
+        reviewer_name: `${customer.at(0)}***${customer.at(-1)}`,
+        stars,
+        text,
+        created_at: at,
+        updated_at: at,
+      })),
+    ) +
+    `UPDATE products SET rating_count = r.count, rating_sum = r.sum
+     FROM (SELECT product_id, count(*) AS count, sum(stars) AS sum FROM reviews GROUP BY product_id) r
+     WHERE r.product_id = products.id;\n`
   );
 }
 
@@ -771,6 +826,9 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
         status: order.status,
         cancel_reason: order.cancelReason,
         refund_status: order.refund,
+        // Not random(): that would change all data after it
+        carrier: order.shipped ? 'FLASH_EXPRESS' : null,
+        tracking_number: order.shipped ? `TH${order.id.slice(0, 8).toUpperCase()}` : null,
         subtotal: baht(order.subtotal),
         shipping_fee: baht(order.shop.fee),
         product_discount: baht(order.productDiscount),
@@ -797,6 +855,20 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
           position,
         })),
       ),
+    ) +
+    // On later runs these orders may have moved on
+    insert(
+      'order_returns',
+      orders
+        .filter(({ order }) => firstRun && order.status.startsWith('RETURN_'))
+        .map(({ order }) => ({
+          order_id: order.id,
+          reason: 'สินค้าไม่ตรงกับที่สั่ง ขอคืนครับ',
+          refund_to_wallet: false,
+          simulated_refund_outcome: 'SUCCESS',
+          refusal: order.status === 'RETURN_DISPUTED' ? 'ตรวจก่อนส่งแล้ว สินค้าตรงตามที่สั่งทุกชิ้น' : null,
+          requested_at: order.changedAt,
+        })),
     ) +
     insert(
       'checkout_coupons',
@@ -935,6 +1007,7 @@ function main() {
   const existing = new Set(query('catalog_db', 'SELECT id FROM products').map((product) => product.id));
   const firstRun = query('order_db', `SELECT 1 FROM checkouts WHERE id = ${literal(id('checkout:1'))}`).length === 0;
   sql('catalog_db', catalogSql(shops, userIds, subs, categories, existing));
+  sql('catalog_db', reviewSql(checkouts, subs));
   sql('inventory_db', inventorySql(shops, checkouts));
   sql('order_db', orderSql(shops, coupons, checkouts, subs, terms, firstRun));
   sql('payment_db', paymentSql(checkouts, subs));
@@ -945,7 +1018,7 @@ function main() {
   console.log('Rows in the databases now:');
   for (const [database, tables] of [
     ['user_db', ['users', 'seller_applications', 'subscription_terms']],
-    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants']],
+    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews']],
     ['inventory_db', ['stock_items']],
     ['order_db', ['coupons', 'checkouts', 'orders', 'order_items', 'cart_items']],
     ['payment_db', ['payments', 'refunds']],

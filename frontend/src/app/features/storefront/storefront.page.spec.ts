@@ -17,6 +17,8 @@ const card = (id: string) => ({
   regularMinPrice: 120,
   onSale: true,
   variantCount: 3,
+  ratingAverage: null,
+  ratingCount: 0,
 });
 
 describe('StorefrontPageComponent', () => {

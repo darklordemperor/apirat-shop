@@ -1,0 +1,191 @@
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ManagedCategory } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ReasonFormComponent } from './reason-form.component';
+
+@Component({
+  selector: 'app-admin-categories-page',
+  imports: [ReasonFormComponent, ShopButtonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="space-y-3">
+      <form
+        #form
+        class="panel flex flex-wrap items-end gap-2"
+        (submit)="$event.preventDefault(); create(name.value, slug.value, form)"
+      >
+        <label class="min-w-0 flex-1 basis-48 text-xs font-medium">
+          ชื่อหมวดหมู่ใหม่
+          <input #name class="field-input mt-1" required maxlength="60" placeholder="เช่น สัตว์เลี้ยง" />
+        </label>
+        <label class="min-w-0 flex-1 basis-48 text-xs font-medium">
+          ชื่อในลิงก์ (เปลี่ยนภายหลังไม่ได้)
+          <input
+            #slug
+            class="field-input mt-1 font-mono"
+            required
+            maxlength="80"
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            title="ตัวพิมพ์เล็ก a-z และตัวเลข คั่นด้วย -"
+            autocapitalize="none"
+            placeholder="เช่น pets"
+          />
+        </label>
+        <app-shop-button type="submit" [disabled]="busy()">เพิ่มหมวดหมู่</app-shop-button>
+      </form>
+      @if (error()) {
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
+      }
+      @if (categories.error()) {
+        <p class="panel text-sm text-danger" role="alert">{{ message(categories.error()) }}</p>
+      } @else if (categories.hasValue()) {
+        <ol class="space-y-2">
+          @for (category of categories.value(); track category.id; let i = $index) {
+            <li class="panel space-y-3 text-sm" data-testid="category">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div class="min-w-0 flex-1 basis-40">
+                  <p class="font-semibold">{{ category.name }}</p>
+                  <p class="text-xs text-ink-muted">
+                    <span class="font-mono">{{ category.slug }}</span> · สินค้า
+                    {{ category.products }} รายการ
+                  </p>
+                </div>
+                <div class="flex items-center gap-3 font-medium text-brand-primary">
+                  <button
+                    type="button"
+                    class="size-8 disabled:opacity-40"
+                    [disabled]="busy() || i === 0"
+                    [attr.aria-label]="'เลื่อน ' + category.name + ' ขึ้น'"
+                    (click)="move(i, i - 1)"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    class="size-8 disabled:opacity-40"
+                    [disabled]="busy() || i === categories.value().length - 1"
+                    [attr.aria-label]="'เลื่อน ' + category.name + ' ลง'"
+                    (click)="move(i, i + 1)"
+                  >
+                    ↓
+                  </button>
+                  <button type="button" class="hover:underline" (click)="open('rename', category)">
+                    เปลี่ยนชื่อ
+                  </button>
+                  @if (categories.value().length > 1) {
+                    <button
+                      type="button"
+                      class="text-danger hover:underline"
+                      (click)="open('delete', category)"
+                    >
+                      ลบ
+                    </button>
+                  }
+                </div>
+              </div>
+              @if (editing().id === category.id) {
+                @if (editing().action === 'rename') {
+                  <form
+                    class="flex flex-wrap gap-2"
+                    (submit)="$event.preventDefault(); rename(category, newName.value)"
+                  >
+                    <input
+                      #newName
+                      class="field-input min-w-0 flex-1 basis-48"
+                      required
+                      maxlength="60"
+                      aria-label="ชื่อใหม่"
+                      [value]="category.name"
+                    />
+                    <app-shop-button type="submit" [disabled]="busy()">บันทึก</app-shop-button>
+                    <app-shop-button variant="secondary" (pressed)="close()">ยกเลิก</app-shop-button>
+                  </form>
+                } @else {
+                  <label class="block text-xs font-medium">
+                    ย้ายสินค้าไปที่
+                    <select #target class="field-select mt-1 sm:w-64">
+                      @for (other of categories.value(); track other.id) {
+                        @if (other.id !== category.id) {
+                          <option [value]="other.id">{{ other.name }}</option>
+                        }
+                      }
+                    </select>
+                  </label>
+                  <app-reason-form
+                    warning="หมวดหมู่จะหายไปจากหน้าร้าน และลิงก์เดิมของหมวดนี้จะไม่พบสินค้า"
+                    confirmLabel="ยืนยันลบหมวดหมู่"
+                    [busy]="busy()"
+                    (confirmed)="remove(category, target.value, $event)"
+                    (cancelled)="close()"
+                  />
+                }
+              }
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      }
+    </div>
+  `,
+})
+export class AdminCategoriesPageComponent {
+  private readonly api = inject(ShopApi);
+
+  readonly categories = httpResource<readonly ManagedCategory[]>(() => '/api/v1/admin/categories');
+  /** The category whose form is open; an empty id for none. */
+  readonly editing = signal<{ readonly action: 'rename' | 'delete'; readonly id: string }>({
+    action: 'rename',
+    id: '',
+  });
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly message = problemMessage;
+
+  open(action: 'rename' | 'delete', category: ManagedCategory): void {
+    this.editing.set({ action, id: category.id });
+  }
+
+  close(): void {
+    this.editing.set({ action: 'rename', id: '' });
+  }
+
+  async create(name: string, slug: string, form: HTMLFormElement): Promise<void> {
+    if (await this.run(() => this.api.createCategory(slug.trim(), name.trim()))) {
+      form.reset();
+    }
+  }
+
+  rename(category: ManagedCategory, name: string): Promise<boolean> {
+    return this.run(() => this.api.renameCategory(category.id, name.trim()));
+  }
+
+  move(from: number, to: number): Promise<boolean> {
+    const ids = (this.categories.value() ?? []).map((category) => category.id);
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    return this.run(() => this.api.reorderCategories(ids));
+  }
+
+  remove(category: ManagedCategory, moveProductsTo: string, reason: string): Promise<boolean> {
+    return this.run(() => this.api.deleteCategory(category.id, moveProductsTo, reason));
+  }
+
+  private async run(action: () => Promise<unknown>): Promise<boolean> {
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await action();
+      this.close();
+      return true;
+    } catch (error) {
+      this.error.set(problemMessage(error));
+      return false;
+    } finally {
+      this.busy.set(false);
+      this.categories.reload();
+    }
+  }
+}

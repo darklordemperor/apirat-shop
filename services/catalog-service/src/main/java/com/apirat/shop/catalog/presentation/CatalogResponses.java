@@ -70,13 +70,16 @@ final class CatalogResponses {
             BigDecimal maxPrice,
             BigDecimal regularMinPrice,
             boolean onSale,
-            int variantCount
+            int variantCount,
+            BigDecimal ratingAverage,
+            int ratingCount
     ) {
         static ProductCardResponse from(ProductSearch.Summary summary) {
             return new ProductCardResponse(
                     summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
                     summary.shopName(), summary.mall(), summary.minPrice(), summary.maxPrice(),
-                    summary.regularMinPrice(), summary.onSale(), summary.variantCount());
+                    summary.regularMinPrice(), summary.onSale(), summary.variantCount(),
+                    summary.rating().average(), summary.rating().count());
         }
     }
 
@@ -143,6 +146,8 @@ final class CatalogResponses {
             List<String> moreImageUrls,
             CategoryResponse category,
             ShopResponse shop,
+            BigDecimal ratingAverage,
+            int ratingCount,
             List<OptionGroupResponse> optionGroups,
             List<VariantResponse> variants,
             Instant saleEndsAt
@@ -159,6 +164,8 @@ final class CatalogResponses {
                     product.moreImageUrls(),
                     CategoryResponse.from(detail.category()),
                     ShopResponse.from(detail.shop()),
+                    detail.rating().average(),
+                    detail.rating().count(),
                     product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
                     product.variants().stream()
                             .map(variant -> VariantResponse.from(product, variant, detail.readAt()))

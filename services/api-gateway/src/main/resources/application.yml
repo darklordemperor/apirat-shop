@@ -7,6 +7,15 @@ app:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
   session:
     cookie-secure: true
+  # Requests of one user or one address to one service. Generous, because a page can show many uploaded pictures and
+  # an office or a phone network can share one address: this stops scripts, not people.
+  rate-limit:
+    user:
+      per-second: ${RATE_LIMIT_USER_PER_SECOND:50}
+      burst: ${RATE_LIMIT_USER_BURST:150}
+    visitor:
+      per-second: ${RATE_LIMIT_VISITOR_PER_SECOND:100}
+      burst: ${RATE_LIMIT_VISITOR_BURST:300}
 
 spring:
   application:
@@ -51,16 +60,26 @@ spring:
             connect-timeout: 3000
             response-timeout: 5s
           default-filters:
+            - name: RequestRateLimiter
+              args:
+                rate-limiter: "#{@userRateLimiter}"
+                key-resolver: "#{@userKeyResolver}"
+                deny-empty-key: false
+            - name: RequestRateLimiter
+              args:
+                rate-limiter: "#{@visitorRateLimiter}"
+                key-resolver: "#{@visitorKeyResolver}"
+                deny-empty-key: false
             - TokenRelay=
           routes:
             - id: user-service
               uri: ${USER_SERVICE_URI:http://localhost:8081}
               predicates:
-                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**
+                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/notifications/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/wishlist/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/reviews/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URI:http://localhost:8083}
               predicates:
@@ -68,7 +87,7 @@ spring:
             - id: order-service
               uri: ${ORDER_SERVICE_URI:http://localhost:8084}
               predicates:
-                - Path=/api/v1/cart/**,/api/v1/coupons/**,/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller/orders/**,/api/v1/seller/coupons/**,/api/v1/admin/coupons/**,/api/v1/admin/orders/**,/api/v1/admin/dead-letters/order-service/**
+                - Path=/api/v1/cart/**,/api/v1/coupons/**,/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller/orders/**,/api/v1/seller/coupons/**,/api/v1/admin/coupons/**,/api/v1/admin/orders/**,/api/v1/admin/returns/**,/api/v1/admin/dead-letters/order-service/**,/api/v1/admin/actions/order-service/**
             - id: mock-payment-service
               uri: ${PAYMENT_SERVICE_URI:http://localhost:8085}
               predicates:

@@ -12,6 +12,19 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "verifyEmail": true,
+  "passwordPolicy": "length(8) and maxLength(64) and notUsername(undefined) and notEmail(undefined)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@apirat-shop.local",
+    "fromDisplayName": "Apirat Shop"
+  },
   "sslRequired": "external",
   "roles": {
     "realm": [

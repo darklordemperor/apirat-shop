@@ -16,7 +16,15 @@ const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   MALL_APPROVED: 'อนุมัติเข้า Apirat Mall',
   MALL_REJECTED: 'ปฏิเสธใบสมัคร Apirat Mall',
   MALL_REVOKED: 'ถอนจาก Apirat Mall',
+  CATEGORY_CREATED: 'เพิ่มหมวดหมู่',
+  CATEGORY_RENAMED: 'เปลี่ยนชื่อหมวดหมู่',
+  CATEGORY_DELETED: 'ลบหมวดหมู่',
+  REVIEW_DELETED: 'ลบรีวิว',
+  RETURN_ACCEPTED: 'ให้คืนสินค้า',
+  RETURN_REJECTED: 'ไม่ให้คืนสินค้า',
 };
+
+type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
 
 @Component({
   selector: 'app-admin-actions-page',
@@ -30,7 +38,8 @@ const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
       (change)="show($any($event.target).value)"
     >
       <option value="user-service">ผู้ใช้และใบสมัครร้านค้า</option>
-      <option value="catalog-service">สินค้าและ Apirat Mall</option>
+      <option value="catalog-service">สินค้า รีวิว หมวดหมู่ และ Apirat Mall</option>
+      <option value="order-service">คำขอคืนสินค้า</option>
     </select>
     @if (actions.error()) {
       <p class="panel text-sm text-danger" role="alert">{{ message(actions.error()) }}</p>
@@ -78,7 +87,7 @@ const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   `,
 })
 export class AdminActionsPageComponent {
-  readonly service = signal<'user-service' | 'catalog-service'>('user-service');
+  readonly service = signal<HistoryService>('user-service');
   readonly page = signal(0);
   readonly actions = httpResource<Page<AdminAction>>(() => ({
     url: `/api/v1/admin/actions/${this.service()}`,
@@ -88,7 +97,7 @@ export class AdminActionsPageComponent {
   readonly message = problemMessage;
   readonly dateTime = formatDateTime;
 
-  show(service: 'user-service' | 'catalog-service'): void {
+  show(service: HistoryService): void {
     this.service.set(service);
     this.page.set(0);
   }

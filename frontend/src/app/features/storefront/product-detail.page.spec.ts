@@ -26,6 +26,8 @@ const PRODUCT: ProductDetail = {
     freeShippingFrom: null,
     mall: false,
   },
+  ratingAverage: 4.5,
+  ratingCount: 2,
   optionGroups: [
     { name: 'Color', values: ['Black', 'White'] },
     { name: 'Size', values: ['S', 'M'] },
@@ -57,6 +59,10 @@ describe('ProductDetailPageComponent', () => {
     fixture.detectChanges();
   });
 
+  const noReviews = (): void =>
+    http
+      .expectOne('/api/v1/products/p1/reviews?page=0')
+      .flush({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 });
   const text = (): string => fixture.nativeElement.textContent;
   const price = (): string =>
     fixture.nativeElement.querySelector('[data-testid="product-price"]').textContent.trim();
@@ -73,6 +79,7 @@ describe('ProductDetailPageComponent', () => {
         .expectOne((request) => request.url === '/api/v1/inventory/availability')
         .flush([{ variantId: 'v3', available: 2 }]),
     );
+    noReviews();
     await fixture.whenStable();
     expect(price()).toBe('฿100.00');
     expect(text()).toContain('สินค้าหมด');
@@ -96,6 +103,7 @@ describe('ProductDetailPageComponent', () => {
     await vi.waitFor(() =>
       http.expectOne((r) => r.url === '/api/v1/inventory/availability').flush([]),
     );
+    noReviews();
     await fixture.whenStable();
     const page = fixture.componentInstance;
     const thumbnails: HTMLButtonElement[] = [
@@ -127,6 +135,7 @@ describe('ProductDetailPageComponent', () => {
         .expectOne((request) => request.url === '/api/v1/inventory/availability')
         .flush([{ variantId: 'v1', available: 5 }]),
     );
+    noReviews();
     await fixture.whenStable();
     vi.spyOn(TestBed.inject(AuthStore), 'isAuthenticated').mockReturnValue(true);
     vi.spyOn(TestBed.inject(AuthStore), 'hasRole').mockReturnValue(true);

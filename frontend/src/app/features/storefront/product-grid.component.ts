@@ -10,11 +10,14 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Page, ProductCard } from '../../core/api/api.models';
+import { WishlistStore } from '../../core/wishlist.store';
 import { formatPriceRange } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { RatingComponent } from '../../shared/ui/rating.component';
 import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { WishButtonComponent } from '../../shared/ui/wish-button.component';
 
 /** One page of product cards with its paging buttons. */
 @Component({
@@ -22,14 +25,19 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   imports: [
     MallBadgeComponent,
     ProductImageComponent,
+    RatingComponent,
     RegularPriceComponent,
     RouterLink,
     ShopButtonComponent,
+    WishButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block space-y-6' },
   template: `
     <p class="text-xs text-ink-muted">พบ {{ products().totalItems }} รายการ</p>
+    @if (wishlist.error()) {
+      <p class="text-sm text-danger" role="alert">{{ wishlist.error() }}</p>
+    }
     <!-- Mobile-first product grid: 2 cols mobile, 3 cols tablet, 5 cols desktop -->
     <div
       data-testid="product-grid"
@@ -62,6 +70,12 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               >
             }
           </div>
+          <!-- Above the product link, which covers the whole card -->
+          <app-wish-button
+            class="absolute top-5 right-5 z-10"
+            [productId]="item.id"
+            [name]="item.name"
+          />
           <a
             [routerLink]="['/products', item.slug]"
             class="mt-2.5 line-clamp-2 min-h-6 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
@@ -73,7 +87,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               @if (item.mall) {
                 <app-mall-badge class="mr-1" />
               }
-              <!-- Above the product link, which covers the whole card -->
+              <!-- Above the product link too -->
               <a [routerLink]="['/shops', item.shopId]" class="relative z-10 hover:underline">{{
                 item.shopName
               }}</a>
@@ -85,6 +99,11 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               {{ item.variantCount }} ตัวเลือก
             }
           </p>
+          <app-rating
+            class="mt-1 text-xs"
+            [average]="item.ratingAverage"
+            [count]="item.ratingCount"
+          />
           <p class="mt-auto pt-2 text-sm font-bold text-brand-primary">
             {{ priceRange(item) }}
             @if (item.regularMinPrice > item.minPrice) {
@@ -126,6 +145,7 @@ export class ProductGridComponent {
   readonly showShop = input(true);
   readonly emptyText = input('ไม่พบสินค้าที่ตรงกับเงื่อนไข');
   readonly pageChange = output<number>();
+  protected readonly wishlist = inject(WishlistStore);
 
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** Stock changes all the time, so it is read in the browser and never becomes part of the SSR page. */

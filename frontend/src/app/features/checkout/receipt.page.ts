@@ -109,7 +109,8 @@ import { REFUND_STATUS_LABELS, wasPaid } from './order-status';
           </dl>
           @if (order.refundStatus; as refund) {
             <p class="font-semibold" data-testid="receipt-refund">
-              คำสั่งซื้อนี้ถูกยกเลิก: {{ refundLabels[refund] }}
+              {{ order.status === 'RETURNED' ? 'คืนสินค้าแล้ว' : 'คำสั่งซื้อนี้ถูกยกเลิก' }}:
+              {{ refundLabels[refund] }}
             </p>
           }
           <p class="text-xs text-ink-muted">

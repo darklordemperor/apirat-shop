@@ -7,11 +7,14 @@ import com.apirat.shop.support.port.AdminActionLog.Target;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.user.application.port.IdentityProvider;
+import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
 import com.apirat.shop.user.application.port.SellerApplicationRepository.ApplicationWithApplicant;
 import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.domain.exception.BusinessConflictException;
 import com.apirat.shop.user.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.user.domain.model.Notification;
+import com.apirat.shop.user.domain.model.NotificationKind;
 import com.apirat.shop.user.domain.model.SellerApplication;
 import com.apirat.shop.user.domain.model.SellerApplicationStatus;
 import com.apirat.shop.user.domain.model.UserAccount;
@@ -29,6 +32,7 @@ public class SellerApplicationUseCase {
     private final SellerApplicationRepository applications;
     private final UserAccountRepository users;
     private final IdentityProvider identityProvider;
+    private final NotificationRepository notifications;
     private final AdminActionLog actions;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -38,6 +42,7 @@ public class SellerApplicationUseCase {
             SellerApplicationRepository applications,
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            NotificationRepository notifications,
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -46,6 +51,7 @@ public class SellerApplicationUseCase {
         this.applications = applications;
         this.users = users;
         this.identityProvider = identityProvider;
+        this.notifications = notifications;
         this.actions = actions;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -78,8 +84,7 @@ public class SellerApplicationUseCase {
             Instant now = Instant.now(clock);
             SellerApplication approved =
                     review(applicationId, SellerApplicationStatus.APPROVED, null, reviewer, now);
-            UserAccount applicant = users.findByIdForUpdate(approved.userId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Applicant account not found"));
+            UserAccount applicant = requireApplicant(approved);
             if (applicant.blocked()) {
                 throw new BusinessConflictException("applicant-blocked", "Applicant account is blocked");
             }
@@ -98,6 +103,8 @@ public class SellerApplicationUseCase {
                             approved.phone(),
                             approved.pickupAddress(),
                             now));
+            notifications.insert(Notification.aboutShop(
+                    applicant.keycloakSub(), NotificationKind.SHOP_APPROVED, approved.shopName(), now));
             // Last step on purpose: if it fails everything above rolls back, and if the commit fails
             // the application stays PENDING so the admin can retry this idempotent call.
             identityProvider.grantSellerRole(applicant.keycloakSub());
@@ -106,8 +113,19 @@ public class SellerApplicationUseCase {
     }
 
     public SellerApplication reject(UUID applicationId, Admin reviewer, String reason) {
-        return transactions.inTransaction(() -> review(
-                applicationId, SellerApplicationStatus.REJECTED, reason, reviewer, Instant.now(clock)));
+        return transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            SellerApplication rejected =
+                    review(applicationId, SellerApplicationStatus.REJECTED, reason, reviewer, now);
+            notifications.insert(Notification.aboutShop(
+                    requireApplicant(rejected).keycloakSub(), NotificationKind.SHOP_REJECTED, rejected.shopName(), now));
+            return rejected;
+        });
+    }
+
+    private UserAccount requireApplicant(SellerApplication application) {
+        return users.findByIdForUpdate(application.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("Applicant account not found"));
     }
 
     private SellerApplication review(

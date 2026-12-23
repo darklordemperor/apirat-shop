@@ -6,6 +6,7 @@ import { formatPrice } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import {
   CANCEL_REASON_LABELS,
+  CARRIER_LABELS,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
   REFUND_STATUS_COLORS,
@@ -61,8 +62,31 @@ import {
         }
         <span class="ml-2 font-bold text-brand-primary">{{ price(order().total) }}</span>
       </p>
+      @if (order().shipment; as shipment) {
+        <p class="mt-2 text-xs text-ink-muted" data-testid="shipment">
+          {{ carriers[shipment.carrier] }}
+          @if (shipment.trackingNumber; as number) {
+            · เลขพัสดุ
+            <span class="font-mono text-ink-primary select-all">{{ number }}</span>
+          }
+        </p>
+      }
       @if (order().cancelReason; as reason) {
         <p class="mt-2 text-xs text-ink-muted">เหตุผล: {{ cancelReasons[reason] }}</p>
+      }
+      @if (order().returnRequest; as request) {
+        <div
+          class="mt-2 space-y-1 border-t border-border-subtle pt-2 break-words whitespace-pre-line"
+          data-testid="return"
+        >
+          <p><span class="font-semibold">เหตุผลที่ขอคืน:</span> {{ request.reason }}</p>
+          @if (request.refusal) {
+            <p><span class="font-semibold">ร้านไม่รับคืน:</span> {{ request.refusal }}</p>
+          }
+          @if (request.decision) {
+            <p><span class="font-semibold">ผู้ดูแลระบบตัดสิน:</span> {{ request.decision }}</p>
+          }
+        </div>
       }
       @if (order().refundStatus; as refund) {
         <p
@@ -85,6 +109,7 @@ export class OrderCardComponent {
   readonly labels = ORDER_STATUS_LABELS;
   readonly colors = ORDER_STATUS_COLORS;
   readonly cancelReasons = CANCEL_REASON_LABELS;
+  readonly carriers = CARRIER_LABELS;
   readonly refundLabels = REFUND_STATUS_LABELS;
   readonly refundColors = REFUND_STATUS_COLORS;
   readonly dateTime = formatDateTime;

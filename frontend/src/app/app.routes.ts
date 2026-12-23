@@ -62,12 +62,27 @@ export const routes: Routes = [
           import('./features/wallet/wallet.page').then((m) => m.WalletPageComponent),
       },
       {
+        path: 'wishlist',
+        title: 'รายการโปรด',
+        loadComponent: () =>
+          import('./features/wishlist/wishlist.page').then((m) => m.WishlistPageComponent),
+      },
+      {
         path: 'addresses',
         title: 'ที่อยู่จัดส่ง',
         loadComponent: () =>
           import('./features/account/addresses.page').then((m) => m.AddressesPageComponent),
       },
     ],
+  },
+  {
+    path: 'notifications',
+    title: 'การแจ้งเตือน',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/notifications/notifications.page').then(
+        (m) => m.NotificationsPageComponent,
+      ),
   },
   {
     path: 'sell',
@@ -164,6 +179,14 @@ export const routes: Routes = [
           import('./features/admin/admin-products.page').then((m) => m.AdminProductsPageComponent),
       },
       {
+        path: 'categories',
+        title: 'หมวดหมู่สินค้า',
+        loadComponent: () =>
+          import('./features/admin/admin-categories.page').then(
+            (m) => m.AdminCategoriesPageComponent,
+          ),
+      },
+      {
         path: 'orders',
         title: 'คำสั่งซื้อทั้งหมด',
         loadComponent: () =>
@@ -174,6 +197,12 @@ export const routes: Routes = [
         title: 'Apirat Mall',
         loadComponent: () =>
           import('./features/admin/admin-mall.page').then((m) => m.AdminMallPageComponent),
+      },
+      {
+        path: 'returns',
+        title: 'คำขอคืนสินค้า',
+        loadComponent: () =>
+          import('./features/admin/admin-returns.page').then((m) => m.AdminReturnsPageComponent),
       },
       {
         path: 'actions',

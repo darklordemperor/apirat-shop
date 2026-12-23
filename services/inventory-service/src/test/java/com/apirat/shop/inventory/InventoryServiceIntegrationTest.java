@@ -254,6 +254,19 @@ class InventoryServiceIntegrationTest {
                 .andExpect(jsonPath("$[0].available").value(3));
     }
 
+    @Test
+    void sellersAreWarnedAboutTheirLowStock() throws Exception {
+        Variant variant = stockedVariant(6);
+        stockedVariant(1);
+        mockMvc.perform(get("/api/v1/seller/inventory/low-stock").with(asSeller(variant.sellerSub())))
+                .andExpect(jsonPath("$.length()").value(0));
+        setStock(variant, variant.sellerSub(), 5, 6).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/seller/inventory/low-stock").with(asSeller(variant.sellerSub())))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].variantId").value(variant.id().toString()))
+                .andExpect(jsonPath("$[0].available").value(5));
+    }
+
     private List<Boolean> announcedStates(Variant variant) {
         return jdbcClient.sql("""
                         SELECT CAST(payload -> 'payload' ->> 'inStock' AS BOOLEAN) FROM outbox_events

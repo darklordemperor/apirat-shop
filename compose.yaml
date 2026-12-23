@@ -353,9 +353,8 @@ services:
     volumes:
       - ./docker/prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
 
-  # The mailbox of the alerts
+  # The mailbox of everybody: Keycloak and the alerts send here, and nothing leaves this computer
   mailpit:
-    profiles: ["monitoring"]
     image: axllent/mailpit:v1.34.1
     container_name: apirat-shop-mailpit
     ports:

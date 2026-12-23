@@ -1,5 +1,6 @@
 package com.apirat.shop.user.infrastructure.config;
 
+import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
@@ -28,8 +29,10 @@ public class UserMessagingConfiguration {
 
     /** Consumed topics are declared too, so services can start in any order. */
     @Bean
-    public KafkaAdmin.NewTopics subscriptionTopics() {
+    public KafkaAdmin.NewTopics consumedTopics() {
         return new KafkaAdmin.NewTopics(
+                TopicBuilder.name(OrderChangedEvent.TOPIC).partitions(PARTITIONS).build(),
+                TopicBuilder.name(OrderChangedEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
                 TopicBuilder.name(SubscriptionPurchaseChangedEvent.TOPIC).partitions(PARTITIONS).build(),
                 TopicBuilder.name(PaymentDecidedEvent.TOPIC).partitions(PARTITIONS).build(),
                 TopicBuilder.name(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build());

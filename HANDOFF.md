@@ -32,10 +32,10 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 ## Services
 | Service | Port | DB (`user`) | Owns |
 |---|---:|---|---|
-| `api-gateway` | `8080` | *(none; logins in Redis)* | OIDC login + PKCE, session cookie, CSRF, routing, token relay |
-| `user-service` | `8081` | `user_db` (`user_svc`) | profile, seller application, admin user block, subscription |
-| `catalog-service` | `8082` | `catalog_db` (`catalog_svc`) | products, variants, sales, pictures, categories, shop shipping fee, block |
-| `order-service` | `8084` | `order_db` (`order_svc`) | cart, coupons, checkout saga, orders |
+| `api-gateway` | `8080` | *(none; logins in Redis)* | OIDC login + PKCE, session cookie, CSRF, routing, token relay, rate limit |
+| `user-service` | `8081` | `user_db` (`user_svc`) | profile, seller application, admin user block, subscription, notifications |
+| `catalog-service` | `8082` | `catalog_db` (`catalog_svc`) | products, variants, sales, pictures, categories, shop shipping fee, block, wishlists, reviews |
+| `order-service` | `8084` | `order_db` (`order_svc`) | cart, coupons, checkout saga, orders, returns, sales summary |
 | `inventory-service` | `8083` | `inventory_db` (`inventory_svc`) | stock per variant, reservations |
 | `mock-payment-service` | `8085` | `payment_db` (`payment_svc`) | simulated charge and refund, wallets |
 
@@ -46,7 +46,7 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 - Kafka events for state changes: transactional outbox (`outbox_events`), idempotent consumers (`processed_events`), dead-letter topic with replay by an admin (`dead_letters`).
 - Checkout is a saga with compensation (release stock, refund).
 - Propagate `X-Request-Id` across services. Traces (W3C `traceparent`) also cross the outbox and Kafka.
-- Every decision of an admin about users, sellers, products or Mall shops goes to `admin_actions` in the same transaction (`AdminActionLog`); blocking and deleting need a reason.
+- Every decision of an admin about users, sellers, products, categories, reviews, returns or Mall shops goes to `admin_actions` in the same transaction (`AdminActionLog`); blocking and deleting need a reason.
 
 ## Theme and responsive UI
 - Tailwind CSS v4 tokens in `frontend/src/styles.css`, named by role: `brand-primary` (wine `#881337`), `brand-accent` (peach `#fed7aa`), `danger` (red `#d11f1f`), surface `#fdf8f6`.
@@ -62,7 +62,10 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 - **Sale**: One period per product, with a lower price for at least one variant. Customers pay the sale price from `startsAt` until just before `endsAt`; the price of the moment of the checkout counts. Coupons apply on top of it.
 - **Cart & checkout**: Multi-shop cart. One checkout = one payment, split into one order per shop. Flat shipping fee per shop, waived from an amount the shop may set; products count at their current price, before coupons. All-or-nothing stock reservation. Server computes all prices (`BigDecimal` / `NUMERIC(19,2)`). `Idempotency-Key` on checkout, payment and refund.
 - **Coupons**: `type`: `PRODUCT` | `SHIPPING`. Fixed or percent, min spend, max discount, optional start, expiry, usage limit, optional limit per customer. `issuer`: `PLATFORM` | `SHOP`. `scope`: `ALL` | `SHOP` | `MALL` (include `scope` in schema from start). `min_tier`: none | `BRONZE` | `SILVER` | `GOLD` (platform only). Max 1 `PRODUCT` + 1 `SHIPPING` per checkout, same issuer. `SHOP` coupons only for single-shop checkout matching owner. `POST /api/v1/checkout/preview`. Proportional allocation across orders, last order takes rounding remainder. Usage limits hold under concurrency.
-- **Order lifecycle**: `PENDING_STOCK` -> `PENDING_PAYMENT` -> `PAID` -> `SHIPPED` -> `COMPLETED`, or `CANCELLED`. Seller marks `SHIPPED`, customer confirms `COMPLETED`. Manual cancel is customer-only before `SHIPPED`. Conditional SQL updates on current status. Cancel releases/restores stock and refunds paid amount. Blocking a seller cancels and refunds everything not shipped yet. Coupons returned only when every order in checkout is cancelled and coupon not expired.
+- **Order lifecycle**: `PENDING_STOCK` -> `PENDING_PAYMENT` -> `PAID` -> `SHIPPED` -> `COMPLETED`, or `CANCELLED`. Seller marks `SHIPPED` with a carrier and tracking number (none when the shop delivers itself), customer confirms `COMPLETED`. Manual cancel is customer-only before `SHIPPED`. Conditional SQL updates on current status. Cancel releases/restores stock and refunds paid amount. Blocking a seller cancels and refunds everything not shipped yet. Coupons returned only when every order in checkout is cancelled and coupon not expired.
+- **Returns**: Only while an order is `SHIPPED`, so before the customer confirms it or 7 days pass: the seller is not paid until then, and nothing has to be taken back. `RETURN_REQUESTED` -> seller accepts, or says nothing for 7 days: `RETURNED` with a full refund including shipping. Seller refuses: `RETURN_DISPUTED`, and an admin decides between `RETURNED` and `COMPLETED`. Until it is decided the customer can still confirm the order. Whole orders only. Units do not go back on sale and coupons are not returned.
+- **Reviews**: 1 to 5 stars and an optional text, one per customer and product, only after an order with it was `COMPLETED`, and never for one's own shop. Names are shortened before they are stored (`s***i`). When an admin deletes a review, the customer has to buy the product again to write a new one.
+- **Notifications**: In the app only, kept for 90 days. Nobody is told about what they did themselves.
 - **Subscription**: Bronze (59/mo, 590/yr, Bronze tier, 2/mo), Silver (129/mo, 1,290/yr, Bronze+Silver, 4/mo), Gold (249/mo, 2,490/yr, all tiers, 8/mo). Configurable prices/quotas, 1 calendar month or 1 year, no auto-renew in v1, monthly quota reset without rollover.
 - **Mock payment**: Own service supporting forced `SUCCESS`, `FAILURE`, `TIMEOUT` for checkout charge, per-order refund, and subscription payment. Refunds that failed are tried again by themselves.
 - **Wallet**: Simulated money in `payment_db`; one account per customer and one per seller. Every change is a row in the append-only `wallet_entries`, and a balance is never negative. A payment from the wallet is always refunded to it; other payments go where the customer chooses. A seller is paid when an order is `COMPLETED`: products after the shop's own discount, minus 5%, plus shipping. The platform bears its own coupons. No transfers between users, no mixed payments, no real bank.

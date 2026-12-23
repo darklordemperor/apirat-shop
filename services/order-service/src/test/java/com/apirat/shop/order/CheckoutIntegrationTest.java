@@ -17,7 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
+import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
+import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
@@ -26,6 +28,7 @@ import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -51,6 +54,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -77,6 +81,8 @@ class CheckoutIntegrationTest {
     private CheckoutUseCase checkoutUseCase;
     @Autowired
     private OrderLifecycleUseCase orderLifecycle;
+    @Autowired
+    private ReturnOrderUseCase returnOrders;
 
     private final String customer = "customer-" + UUID.randomUUID();
 
@@ -394,10 +400,67 @@ class CheckoutIntegrationTest {
                     .andExpect(jsonPath("$.status").value("COMPLETED"));
         }
         assertThat(completedEvents(order)).containsExactly(seller + " 14.50 0.50");
+        assertThat(news(order)).containsExactly("PAID", "SHIPPED", "COMPLETED");
         expectPendingEarnings(seller, 0, 0);
         sellerShips(order, seller).andExpect(status().isConflict());
         mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
                 .andExpect(jsonPath("$.items[0].shipTo").isEmpty());
+    }
+
+    @Test
+    void parcelsHaveATrackingNumberThatTheSellerCanCorrect() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
+        String seller = shirt.sellerKeycloakSub();
+        UUID order = paidOrder(shirt, "key-00001");
+        String wrongNumber = "{\"carrier\":\"KEX\",\"trackingNumber\":\"%s\"}";
+        for (String body : List.of("{}", "{\"carrier\":\"KEX\"}", "{\"carrier\":\"PIGEON\",\"trackingNumber\":\"TH123456\"}",
+                "{\"trackingNumber\":\"TH123456\"}", wrongNumber.formatted("TH1"), wrongNumber.formatted("TH 123456"))) {
+            shipment(post("/api/v1/seller/orders/{id}/ship", order), seller, body).andExpect(status().isBadRequest());
+        }
+        String corrected = "{\"carrier\":\"KEX\",\"trackingNumber\":\"KEX-000111\"}";
+        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, corrected).andExpect(status().isConflict());
+
+        sellerShips(order, seller).andExpect(jsonPath("$.order.shipment.trackingNumber").value("TH0123456789A"));
+        shipment(put("/api/v1/seller/orders/{id}/shipment", order), "another-seller", corrected)
+                .andExpect(status().isNotFound());
+        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, corrected).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.items[0].status").value("SHIPPED"))
+                .andExpect(jsonPath("$.items[0].shipment.carrier").value("KEX"))
+                .andExpect(jsonPath("$.items[0].shipment.trackingNumber").value("KEX-000111"));
+
+        UUID delivered = paidOrder(shirt, "key-00002");
+        shipment(post("/api/v1/seller/orders/{id}/ship", delivered), seller, "{\"carrier\":\"SHOP\"}")
+                .andExpect(jsonPath("$.order.shipment.carrier").value("SHOP"))
+                .andExpect(jsonPath("$.order.shipment.trackingNumber").isEmpty());
+    }
+
+    @Test
+    void sellersSeeWhatTheySoldPerDayAndWhatSellsBest() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
+        String seller = shirt.sellerKeycloakSub();
+        UUID lastWeek = paidOrder(shirt, UUID.randomUUID().toString());
+        jdbcClient.sql("UPDATE orders SET created_at = created_at - INTERVAL '6 days' WHERE id = :id")
+                .param("id", lastWeek).update();
+        paidOrder(shirt, UUID.randomUUID().toString());
+        orderAction("cancel", paidOrder(shirt, UUID.randomUUID().toString()), asCustomer(customer))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/seller/orders/summary").param("days", "7").with(asSeller(seller)))
+                .andExpect(jsonPath("$.days.length()").value(7))
+                .andExpect(jsonPath("$.days[0].orders").value(1))
+                .andExpect(jsonPath("$.days[1].orders").value(0))
+                .andExpect(jsonPath("$.days[6].orders").value(1))
+                .andExpect(jsonPath("$.days[6].sales").value(10.0))
+                .andExpect(jsonPath("$.bestSellers[0].productId").value(shirt.productId().toString()))
+                .andExpect(jsonPath("$.bestSellers[0].units").value(2));
+        mockMvc.perform(get("/api/v1/seller/orders/summary").param("days", "6").with(asSeller(seller)))
+                .andExpect(jsonPath("$.bestSellers[0].units").value(1));
+        mockMvc.perform(get("/api/v1/seller/orders/summary").with(asSeller("another-seller")))
+                .andExpect(jsonPath("$.days.length()").value(30))
+                .andExpect(jsonPath("$.bestSellers").isEmpty());
+        mockMvc.perform(get("/api/v1/seller/orders/summary").with(asCustomer(customer)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -424,8 +487,10 @@ class CheckoutIntegrationTest {
                             || (payload -> 'payload' -> 'items' -> 0 ->> 'quantity') || ' '
                             || (payload -> 'payload' ->> 'simulatedRefundOutcome') || ' '
                             || (payload -> 'payload' ->> 'refundToWallet')
-                        FROM outbox_events WHERE aggregate_id = :id
-                        """).param("id", shirtOrder.toString()).query(String.class).list())
+                        FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
+                        """)
+                .param("id", shirtOrder.toString()).param("topic", OrderCancelledEvent.TOPIC)
+                .query(String.class).list())
                 .containsExactly("25.00 2 FAILURE true");
         assertThat(orderStatus(orderOf(checkout, mug))).isEqualTo("PAID");
 
@@ -453,10 +518,139 @@ class CheckoutIntegrationTest {
         assertThat(orderStatus(recent)).isEqualTo("PAID");
         assertThat(orderStatus(shipped)).isEqualTo("COMPLETED");
         assertThat(orderStatus(unshipped)).isEqualTo("CANCELLED");
-        assertThat(jdbcClient.sql("SELECT count(*) FROM outbox_events WHERE aggregate_id = :id")
-                .param("id", unshipped.toString()).query(Long.class).single()).isEqualTo(1);
+        expectRefundRequested(unshipped);
+        assertThat(news(unshipped)).containsExactly("PAID", "CANCELLED NOT_SHIPPED");
+        assertThat(news(shipped)).containsExactly("PAID", "SHIPPED", "COMPLETED NOT_CONFIRMED");
         mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.items[?(@.id == '" + unshipped + "')].cancelReason").value("NOT_SHIPPED"));
+    }
+
+    @Test
+    void aReturnThatTheSellerAcceptsIsRefundedAndNotEarned() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
+        String seller = shirt.sellerKeycloakSub();
+        UUID order = paidOrder(shirt, "key-00001");
+        requestReturn(order, customer, "Torn").andExpect(status().isConflict());
+        sellerShips(order, seller).andExpect(status().isOk());
+        requestReturn(order, customer, " ").andExpect(status().isBadRequest());
+        requestReturn(order, "someone-else", "Torn").andExpect(status().isNotFound());
+        answerReturn(order, seller, "accept", "").andExpect(status().isConflict());
+
+        requestReturn(order, customer, "Torn").andExpect(jsonPath("$.status").value("RETURN_REQUESTED"));
+        requestReturn(order, customer, "Too late to change it").andExpect(jsonPath("$.returnRequest.reason").value("Torn"));
+        moveBack(order, "6 days 23 hours");
+        orderLifecycle.completeUnconfirmed();
+        returnOrders.acceptUnanswered();
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
+                .andExpect(jsonPath("$.items[0].order.status").value("RETURN_REQUESTED"))
+                .andExpect(jsonPath("$.items[0].order.returnRequest.reason").value("Torn"))
+                .andExpect(jsonPath("$.items[0].shipTo").isEmpty())
+                .andExpect(jsonPath("$.items[0].deadline").isNotEmpty());
+        expectPendingEarnings(seller, 14.5, 0.5);
+
+        answerReturn(order, "another-seller", "accept", "").andExpect(status().isNotFound());
+        for (int request = 0; request < 2; request++) {
+            answerReturn(order, seller, "accept", "").andExpect(jsonPath("$.order.status").value("RETURNED"));
+        }
+        orderAction("complete", order, asCustomer(customer)).andExpect(status().isConflict());
+        assertThat(returnedEvents(order)).containsExactly("15.00 FAILURE true");
+        assertThat(completedEvents(order)).isEmpty();
+        assertThat(news(order)).containsExactly("PAID", "SHIPPED", "RETURN_REQUESTED", "RETURNED");
+        expectPendingEarnings(seller, 0, 0);
+        mockMvc.perform(get("/api/v1/seller/orders/summary").with(asSeller(seller)))
+                .andExpect(jsonPath("$.bestSellers").isEmpty());
+        refundChanged(order, RefundStatusChangedEvent.Status.SUCCEEDED);
+        awaitRefund(order, "SUCCEEDED");
+    }
+
+    @Test
+    void anAdminDecidesAboutAReturnThatTheSellerRefuses() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
+        String seller = shirt.sellerKeycloakSub();
+        UUID forCustomer = disputedReturn(shirt, "key-00001");
+        UUID forSeller = disputedReturn(shirt, "key-00002");
+        UUID withdrawn = disputedReturn(shirt, "key-00003");
+        answerReturn(forCustomer, seller, "accept", "").andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/v1/admin/returns").with(asSeller(seller))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/returns").with(asAdmin()))
+                .andExpect(jsonPath("$.items[0].id").value(forCustomer.toString()))
+                .andExpect(jsonPath("$.items[0].returnRequest.refusal").value("It was fine"));
+        orderAction("complete", withdrawn, asCustomer(customer)).andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        decide(forCustomer, asSeller(seller), true, "Photo").andExpect(status().isForbidden());
+        decide(forCustomer, asAdmin(), true, "").andExpect(status().isBadRequest());
+        decide(UUID.randomUUID(), asAdmin(), true, "Photo").andExpect(status().isNotFound());
+        decide(withdrawn, asAdmin(), true, "Photo").andExpect(status().isConflict());
+        decide(forCustomer, asAdmin(), true, "Photo").andExpect(jsonPath("$.status").value("RETURNED"))
+                .andExpect(jsonPath("$.returnRequest.decision").value("Photo"));
+        decide(forCustomer, asAdmin(), false, "Changed my mind").andExpect(status().isConflict());
+        decide(forSeller, asAdmin(), false, "Worn").andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        assertThat(returnedEvents(forCustomer)).hasSize(1);
+        assertThat(completedEvents(forCustomer)).isEmpty();
+        assertThat(returnedEvents(forSeller)).isEmpty();
+        assertThat(completedEvents(forSeller)).containsExactly(seller + " 14.50 0.50");
+        assertThat(news(forCustomer)).endsWith("RETURN_REFUSED", "RETURNED RETURN_ACCEPTED_BY_ADMIN");
+        assertThat(news(forSeller)).endsWith("RETURN_REFUSED", "COMPLETED RETURN_REJECTED_BY_ADMIN");
+        mockMvc.perform(get("/api/v1/admin/actions/order-service").with(asAdmin()))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].action").value("RETURN_REJECTED"))
+                .andExpect(jsonPath("$.items[1].reason").value("Photo"));
+    }
+
+    @Test
+    void aReturnThatTheSellerIgnoresIsAccepted() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        UUID order = paidOrder(shirt, "key-00001");
+        sellerShips(order, shirt.sellerKeycloakSub());
+        requestReturn(order, customer, "Torn").andExpect(status().isOk());
+        moveBack(order, "7 days 1 second");
+        for (int run = 0; run < 2; run++) {
+            orderLifecycle.completeUnconfirmed();
+            returnOrders.acceptUnanswered();
+        }
+        assertThat(orderStatus(order)).isEqualTo("RETURNED");
+        assertThat(returnedEvents(order)).hasSize(1);
+        assertThat(news(order)).endsWith("RETURNED RETURN_NOT_ANSWERED");
+    }
+
+    private UUID disputedReturn(VariantSnapshot variant, String key) throws Exception {
+        UUID order = paidOrder(variant, key);
+        sellerShips(order, variant.sellerKeycloakSub());
+        requestReturn(order, customer, "Torn").andExpect(status().isOk());
+        answerReturn(order, variant.sellerKeycloakSub(), "refuse", "{\"reason\":\"It was fine\"}")
+                .andExpect(jsonPath("$.order.status").value("RETURN_DISPUTED"));
+        return order;
+    }
+
+    private ResultActions requestReturn(UUID order, String sub, String reason) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/{id}/return", order).with(asCustomer(sub))
+                .contentType(MediaType.APPLICATION_JSON).content(
+                        "{\"reason\":\"%s\",\"simulatedRefundOutcome\":\"FAILURE\",\"refundToWallet\":true}"
+                                .formatted(reason)));
+    }
+
+    private ResultActions answerReturn(UUID order, String seller, String answer, String body) throws Exception {
+        return mockMvc.perform(post("/api/v1/seller/orders/{id}/return/" + answer, order).with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions decide(UUID order, RequestPostProcessor user, boolean refund, String reason) throws Exception {
+        return mockMvc.perform(post("/api/v1/admin/returns/{id}/decision", order).with(user)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refund\":%s,\"reason\":\"%s\"}".formatted(refund, reason)));
+    }
+
+    private List<String> returnedEvents(UUID order) {
+        return jdbcClient.sql("""
+                        SELECT (payload -> 'payload' ->> 'refundAmount') || ' '
+                            || (payload -> 'payload' ->> 'simulatedRefundOutcome') || ' '
+                            || (payload -> 'payload' ->> 'refundToWallet')
+                        FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
+                        """)
+                .param("id", order.toString()).param("topic", OrderReturnedEvent.TOPIC)
+                .query(String.class).list();
     }
 
     @Test
@@ -577,6 +771,15 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.commission", closeTo(commission, 0.001), Double.class));
     }
 
+    /** What other services were told about an order, with the reason if the platform did it. */
+    private List<String> news(UUID order) {
+        return jdbcClient.sql("""
+                        SELECT concat_ws(' ', payload -> 'payload' ->> 'change', payload -> 'payload' ->> 'reason')
+                        FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic ORDER BY created_at
+                        """)
+                .param("id", order.toString()).param("topic", OrderChangedEvent.TOPIC).query(String.class).list();
+    }
+
     private List<String> completedEvents(UUID order) {
         return jdbcClient.sql("""
                         SELECT (payload -> 'payload' ->> 'sellerKeycloakSub') || ' '
@@ -606,7 +809,12 @@ class CheckoutIntegrationTest {
     }
 
     private ResultActions sellerShips(UUID order, String seller) throws Exception {
-        return mockMvc.perform(post("/api/v1/seller/orders/{id}/ship", order).with(asSeller(seller)));
+        return shipment(post("/api/v1/seller/orders/{id}/ship", order), seller,
+                "{\"carrier\":\"FLASH_EXPRESS\",\"trackingNumber\":\"th0123456789a\"}");
+    }
+
+    private ResultActions shipment(MockHttpServletRequestBuilder request, String seller, String body) throws Exception {
+        return mockMvc.perform(request.with(asSeller(seller)).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private UUID orderId(UUID checkout) {
@@ -736,7 +944,7 @@ class CheckoutIntegrationTest {
     }
 
     private static RequestPostProcessor asAdmin() {
-        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")).jwt(builder -> builder.subject("admin"));
     }
 
     private static RequestPostProcessor asCustomer(String sub) {

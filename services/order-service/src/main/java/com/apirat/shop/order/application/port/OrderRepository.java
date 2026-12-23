@@ -4,6 +4,8 @@ import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.order.domain.model.ReturnRequest;
+import com.apirat.shop.order.domain.model.Shipment;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -32,14 +34,34 @@ public interface OrderRepository {
      */
     OrderPage findAll(Set<OrderStatus> statuses, String numberOrPhone, int page, int size);
 
-    /** Returns false when the order already left the expected state. */
-    boolean transition(UUID id, OrderStatus from, OrderStatus to, Instant now);
+    /** Those an admin has to decide about, longest waiting first. */
+    OrderPage findDisputedReturns(int page, int size);
+
+    /** Returns false when the order is in none of the expected states. */
+    boolean transition(UUID id, Set<OrderStatus> from, OrderStatus to, Instant now);
+
+    /** PAID to SHIPPED. Returns false when the order is not PAID any more. */
+    boolean ship(UUID id, Shipment shipment, Instant now);
+
+    /** Returns false when the order is not SHIPPED. */
+    boolean correctShipment(UUID id, Shipment shipment, Instant now);
 
     /** PAID to CANCELLED with a refund pending. Returns false when the order is not PAID any more. */
     boolean cancelPaid(UUID id, CancelReason reason, Instant now);
 
-    /** A refund that succeeded never changes again. */
-    void updateRefundStatus(UUID id, RefundStatus status, Instant now);
+    /** SHIPPED to RETURN_REQUESTED. Returns false when the order is not SHIPPED. */
+    boolean requestReturn(UUID id, ReturnRequest request);
+
+    /** RETURN_REQUESTED to RETURN_DISPUTED. Returns false when there is no request to answer. */
+    boolean refuseReturn(UUID id, String refusal, Instant now);
+
+    /** To RETURNED with a refund pending. Returns false when the order is not in the expected state. */
+    boolean acceptReturn(UUID id, OrderStatus from, Instant now);
+
+    void saveReturnDecision(UUID id, String decision);
+
+    /** A refund that succeeded never changes again; then this returns false. */
+    boolean updateRefundStatus(UUID id, RefundStatus status, Instant now);
 
     /** Orders that have been in the given state since {@code changedUntil} or longer. */
     List<UUID> findUnchangedSince(OrderStatus status, Instant changedUntil, int limit);

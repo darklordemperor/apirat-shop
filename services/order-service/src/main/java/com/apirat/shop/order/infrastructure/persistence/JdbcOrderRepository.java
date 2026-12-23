@@ -2,10 +2,13 @@ package com.apirat.shop.order.infrastructure.persistence;
 
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.domain.model.CancelReason;
+import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.order.domain.model.ReturnRequest;
+import com.apirat.shop.order.domain.model.Shipment;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
@@ -29,14 +32,28 @@ public class JdbcOrderRepository implements OrderRepository {
             SELECT o.id, o.checkout_id, o.customer_keycloak_sub, o.shop_id, o.shop_name, o.seller_keycloak_sub,
                    o.status, o.cancel_reason, o.refund_status, o.subtotal, o.shipping_fee,
                    o.product_discount, o.shipping_discount, o.total,
-                   o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address
-            FROM orders o JOIN checkouts c ON c.id = o.checkout_id
+                   o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address,
+                   o.carrier, o.tracking_number,
+                   r.reason AS return_reason, r.refund_to_wallet, r.simulated_refund_outcome,
+                   r.refusal, r.decision, r.requested_at
+            FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
             """;
     private static final String FOR_CUSTOMER = "WHERE o.customer_keycloak_sub = :sub ";
     /** Sellers never see checkouts that were abandoned before payment. */
     private static final String FOR_SELLER = """
             WHERE o.seller_keycloak_sub = :sub
-              AND (o.status IN ('PAID', 'SHIPPED', 'COMPLETED') OR o.refund_status IS NOT NULL)
+              AND (o.status IN ('PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED', 'COMPLETED')
+                  OR o.refund_status IS NOT NULL)
+            """;
+
+    /** For a query on orders o: {@code c.by_shop} tells whether the shop bears the discounts of the order. */
+    static final String WHO_BEARS_DISCOUNTS = """
+            CROSS JOIN LATERAL (
+                SELECT EXISTS (
+                    SELECT 1 FROM checkout_coupons used JOIN coupons ON coupons.id = used.coupon_id
+                    WHERE used.checkout_id = o.checkout_id AND coupons.issuer = 'SHOP'
+                ) AS by_shop
+            ) c
             """;
 
     private static final String NUMBER = "AND starts_with(CAST(o.id AS TEXT), :number) ";
@@ -58,12 +75,7 @@ public class JdbcOrderRepository implements OrderRepository {
                     SELECT o.subtotal - CASE WHEN c.by_shop THEN o.product_discount ELSE 0 END AS products,
                            o.shipping_fee - CASE WHEN c.by_shop THEN o.shipping_discount ELSE 0 END AS shipping
                     FROM orders o
-                    CROSS JOIN LATERAL (
-                        SELECT EXISTS (
-                            SELECT 1 FROM checkout_coupons used JOIN coupons ON coupons.id = used.coupon_id
-                            WHERE used.checkout_id = o.checkout_id AND coupons.issuer = 'SHOP'
-                        ) AS by_shop
-                    ) c
+                    """ + WHO_BEARS_DISCOUNTS + """
                     WHERE %s
                 ) amounts
             ) with_commission
@@ -135,15 +147,55 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
-    public boolean transition(UUID id, OrderStatus from, OrderStatus to, Instant now) {
+    public OrderPage findDisputedReturns(int page, int size) {
+        long total = jdbcClient.sql("SELECT count(*) FROM orders WHERE status = 'RETURN_DISPUTED'")
+                .query(Long.class)
+                .single();
+        List<Order> orders = jdbcClient.sql(SELECT + """
+                        WHERE o.status = 'RETURN_DISPUTED'
+                        ORDER BY o.status_changed_at, o.id
+                        LIMIT :limit OFFSET :offset
+                        """)
+                .param("limit", size)
+                .param("offset", (long) page * size)
+                .query(this::mapOrder)
+                .list();
+        return new OrderPage(withItems(orders), page, size, total);
+    }
+
+    @Override
+    public boolean transition(UUID id, Set<OrderStatus> from, OrderStatus to, Instant now) {
         return jdbcClient.sql("""
                         UPDATE orders SET status = :to, status_changed_at = :now, updated_at = :now
-                        WHERE id = :id AND status = :from
+                        WHERE id = :id AND status IN (:from)
                         """)
                 .param("to", to.name())
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", id)
-                .param("from", from.name())
+                .param("from", from.stream().map(OrderStatus::name).toList())
+                .update() == 1;
+    }
+
+    @Override
+    public boolean ship(UUID id, Shipment shipment, Instant now) {
+        return updateShipment(id, shipment, now, "status = 'SHIPPED', status_changed_at = :now,", OrderStatus.PAID);
+    }
+
+    @Override
+    public boolean correctShipment(UUID id, Shipment shipment, Instant now) {
+        return updateShipment(id, shipment, now, "", OrderStatus.SHIPPED);
+    }
+
+    private boolean updateShipment(UUID id, Shipment shipment, Instant now, String alsoSet, OrderStatus expected) {
+        return jdbcClient.sql("""
+                        UPDATE orders SET %s carrier = :carrier, tracking_number = :trackingNumber, updated_at = :now
+                        WHERE id = :id AND status = :expected
+                        """.formatted(alsoSet))
+                .param("carrier", shipment.carrier().name())
+                .param("trackingNumber", shipment.trackingNumber())
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", id)
+                .param("expected", expected.name())
                 .update() == 1;
     }
 
@@ -162,15 +214,67 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
-    public void updateRefundStatus(UUID id, RefundStatus status, Instant now) {
+    public boolean requestReturn(UUID id, ReturnRequest request) {
+        if (!transition(id, Set.of(OrderStatus.SHIPPED), OrderStatus.RETURN_REQUESTED, request.requestedAt())) {
+            return false;
+        }
         jdbcClient.sql("""
+                        INSERT INTO order_returns
+                            (order_id, reason, refund_to_wallet, simulated_refund_outcome, requested_at)
+                        VALUES (:id, :reason, :refundToWallet, :outcome, :requestedAt)
+                        """)
+                .param("id", id)
+                .param("reason", request.reason())
+                .param("refundToWallet", request.refundToWallet())
+                .param("outcome", request.simulatedRefundOutcome())
+                .param("requestedAt", JdbcTimestamps.toUtc(request.requestedAt()))
+                .update();
+        return true;
+    }
+
+    @Override
+    public boolean refuseReturn(UUID id, String refusal, Instant now) {
+        if (!transition(id, Set.of(OrderStatus.RETURN_REQUESTED), OrderStatus.RETURN_DISPUTED, now)) {
+            return false;
+        }
+        jdbcClient.sql("UPDATE order_returns SET refusal = :refusal WHERE order_id = :id")
+                .param("refusal", refusal)
+                .param("id", id)
+                .update();
+        return true;
+    }
+
+    @Override
+    public boolean acceptReturn(UUID id, OrderStatus from, Instant now) {
+        return jdbcClient.sql("""
+                        UPDATE orders
+                        SET status = 'RETURNED', refund_status = 'PENDING', status_changed_at = :now, updated_at = :now
+                        WHERE id = :id AND status = :from
+                        """)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", id)
+                .param("from", from.name())
+                .update() == 1;
+    }
+
+    @Override
+    public void saveReturnDecision(UUID id, String decision) {
+        jdbcClient.sql("UPDATE order_returns SET decision = :decision WHERE order_id = :id")
+                .param("decision", decision)
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public boolean updateRefundStatus(UUID id, RefundStatus status, Instant now) {
+        return jdbcClient.sql("""
                         UPDATE orders SET refund_status = :status, updated_at = :now
                         WHERE id = :id AND refund_status <> 'SUCCEEDED'
                         """)
                 .param("status", status.name())
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", id)
-                .update();
+                .update() == 1;
     }
 
     @Override
@@ -184,7 +288,10 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public Earnings sumPendingEarnings(String sellerKeycloakSub, BigDecimal commissionRate) {
-        return jdbcClient.sql(EARNINGS.formatted("o.seller_keycloak_sub = :sub AND o.status IN ('PAID', 'SHIPPED')"))
+        return jdbcClient.sql(EARNINGS.formatted("""
+                        o.seller_keycloak_sub = :sub
+                          AND o.status IN ('PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED')
+                        """))
                 .param("sub", sellerKeycloakSub)
                 .param("rate", commissionRate)
                 .query(Earnings.class)
@@ -233,18 +340,15 @@ public class JdbcOrderRepository implements OrderRepository {
                                     rs.getString("image_url")));
                 });
         return orders.stream()
-                .map(order -> new Order(order.id(), order.checkoutId(), order.customerKeycloakSub(), order.shopId(),
-                        order.shopName(), order.sellerKeycloakSub(), order.status(), order.cancelReason(),
-                        order.refundStatus(), order.subtotal(), order.shippingFee(),
-                        order.productDiscount(), order.shippingDiscount(), order.total(),
-                        order.shippingAddress(), order.createdAt(), order.statusChangedAt(),
-                        itemsByOrder.getOrDefault(order.id(), List.of())))
+                .map(order -> order.withItems(itemsByOrder.getOrDefault(order.id(), List.of())))
                 .toList();
     }
 
     private Order mapOrder(ResultSet rs, int rowNum) throws SQLException {
         String cancelReason = rs.getString("cancel_reason");
         String refundStatus = rs.getString("refund_status");
+        String carrier = rs.getString("carrier");
+        String returnReason = rs.getString("return_reason");
         return new Order(
                 rs.getObject("id", UUID.class),
                 rs.getObject("checkout_id", UUID.class),
@@ -264,6 +368,14 @@ public class JdbcOrderRepository implements OrderRepository {
                         rs.getString("recipient_name"),
                         rs.getString("recipient_phone"),
                         rs.getString("shipping_address")),
+                carrier == null ? null : new Shipment(Carrier.valueOf(carrier), rs.getString("tracking_number")),
+                returnReason == null ? null : new ReturnRequest(
+                        returnReason,
+                        rs.getBoolean("refund_to_wallet"),
+                        rs.getString("simulated_refund_outcome"),
+                        rs.getString("refusal"),
+                        rs.getString("decision"),
+                        JdbcTimestamps.instant(rs, "requested_at")),
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "status_changed_at"),
                 List.of());

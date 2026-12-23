@@ -1,0 +1,51 @@
+package com.apirat.shop.contracts.events;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Something the customer or the seller of a paid order wants to know. It moves neither money nor stock: see
+ * {@link OrderCancelledEvent}, {@link OrderReturnedEvent} and {@link OrderCompletedEvent} for that.
+ * {@code reason} says why the platform did it, and is null for what the customer or the seller did themselves.
+ */
+public record OrderChangedEvent(
+        UUID orderId,
+        String customerKeycloakSub,
+        String sellerKeycloakSub,
+        String shopName,
+        Change change,
+        Reason reason,
+        List<Item> items,
+        Instant changedAt
+) {
+
+    public static final String TOPIC = "order.order-changed.v1";
+
+    public record Item(UUID productId, String productName) {
+    }
+
+    public enum Change {
+        PAID,
+        SHIPPED,
+        COMPLETED,
+        CANCELLED,
+        /** The customer asked to return it. */
+        RETURN_REQUESTED,
+        /** The seller did not agree, so an admin decides. */
+        RETURN_REFUSED,
+        /** The return was accepted; the refund follows. */
+        RETURNED,
+        REFUNDED
+    }
+
+    public enum Reason {
+        NOT_SHIPPED,
+        SELLER_BLOCKED,
+        NOT_CONFIRMED,
+        /** The seller did not answer the return request in time. */
+        RETURN_NOT_ANSWERED,
+        RETURN_ACCEPTED_BY_ADMIN,
+        RETURN_REJECTED_BY_ADMIN
+    }
+}

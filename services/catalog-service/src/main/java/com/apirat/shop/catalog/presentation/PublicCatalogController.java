@@ -60,7 +60,7 @@ public class PublicCatalogController {
             @RequestParam(defaultValue = "20") int size
     ) {
         ProductSearch.Page result = catalog.search(
-                new ProductSearch.Criteria(true, q, category, shopId, null,
+                new ProductSearch.Criteria(true, null, q, category, shopId, null,
                 new ProductSearch.PriceRange(minPrice, maxPrice), mall, sort, page, size));
         return ok(PageResponse.from(result, ProductCardResponse::from));
     }

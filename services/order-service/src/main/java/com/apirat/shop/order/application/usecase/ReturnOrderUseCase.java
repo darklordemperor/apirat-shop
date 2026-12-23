@@ -1,0 +1,141 @@
+package com.apirat.shop.order.application.usecase;
+
+import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
+import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
+import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
+import com.apirat.shop.contracts.events.OrderReturnedEvent;
+import com.apirat.shop.order.application.port.OrderRepository;
+import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
+import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.order.domain.model.Order;
+import com.apirat.shop.order.domain.model.OrderDeadlines;
+import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.ReturnRequest;
+import com.apirat.shop.support.port.AdminActionLog;
+import com.apirat.shop.support.port.AdminActionLog.Admin;
+import com.apirat.shop.support.port.AdminActionLog.Target;
+import com.apirat.shop.support.port.EventOutbox;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * SHIPPED -> RETURN_REQUESTED -> (seller accepts) RETURNED, or (seller refuses) RETURN_DISPUTED, where an admin decides
+ * between RETURNED and COMPLETED. The seller is paid on COMPLETED only, so a return never takes money back from them.
+ */
+public class ReturnOrderUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ReturnOrderUseCase.class);
+
+    private final OrderRepository orders;
+    private final OrderLifecycleUseCase lifecycle;
+    private final AdminActionLog actions;
+    private final EventOutbox outbox;
+    private final Clock clock;
+    private final OrderDeadlines deadlines;
+
+    public ReturnOrderUseCase(
+            OrderRepository orders,
+            OrderLifecycleUseCase lifecycle,
+            AdminActionLog actions,
+            EventOutbox outbox,
+            Clock clock,
+            OrderDeadlines deadlines
+    ) {
+        this.orders = orders;
+        this.lifecycle = lifecycle;
+        this.actions = actions;
+        this.outbox = outbox;
+        this.clock = clock;
+        this.deadlines = deadlines;
+    }
+
+    public OrderPage listDisputed(int page, int size) {
+        return orders.findDisputedReturns(Math.max(0, page), Math.clamp(size, 1, 50));
+    }
+
+    /** The choices about the refund are kept until the return is accepted. */
+    public Order request(
+            String customerKeycloakSub,
+            UUID orderId,
+            String reason,
+            RefundOutcome simulatedRefundOutcome,
+            boolean refundToWallet
+    ) {
+        lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
+        return lifecycle.change(orderId, OrderStatus.RETURN_REQUESTED, () -> {
+            Instant now = Instant.now(clock);
+            return orders.requestReturn(orderId, new ReturnRequest(
+                            reason, refundToWallet, simulatedRefundOutcome.name(), null, null, now))
+                    && publish(orderId, Change.RETURN_REQUESTED, now);
+        });
+    }
+
+    public Order accept(String sellerKeycloakSub, UUID orderId) {
+        lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
+        return lifecycle.change(orderId, OrderStatus.RETURNED,
+                () -> accept(orderId, OrderStatus.RETURN_REQUESTED, null));
+    }
+
+    public Order refuse(String sellerKeycloakSub, UUID orderId, String refusal) {
+        lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
+        return lifecycle.change(orderId, OrderStatus.RETURN_DISPUTED, () -> {
+            Instant now = Instant.now(clock);
+            return orders.refuseReturn(orderId, refusal, now)
+                    && publish(orderId, Change.RETURN_REFUSED, now);
+        });
+    }
+
+    /** {@code refund} sides with the customer; otherwise the order is completed and the seller is paid. */
+    public Order decide(UUID orderId, boolean refund, Admin admin, String reason) {
+        Order order = orders.findById(orderId).orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        return lifecycle.change(orderId, refund ? OrderStatus.RETURNED : OrderStatus.COMPLETED, () -> {
+            boolean decided = refund
+                    ? accept(orderId, OrderStatus.RETURN_DISPUTED, Reason.RETURN_ACCEPTED_BY_ADMIN)
+                    : lifecycle.complete(
+                            orderId, Set.of(OrderStatus.RETURN_DISPUTED), Reason.RETURN_REJECTED_BY_ADMIN);
+            if (decided) {
+                orders.saveReturnDecision(orderId, reason);
+                String number = orderId.toString().substring(0, 8).toUpperCase(Locale.ROOT);
+                actions.append(admin, refund ? "RETURN_ACCEPTED" : "RETURN_REJECTED",
+                        new Target(orderId, number + " " + order.shopName()), reason, Instant.now(clock));
+            }
+            return decided;
+        });
+    }
+
+    /** Accepts the returns that a seller did not answer in time. Returns how many were changed. */
+    public int acceptUnanswered() {
+        return lifecycle.changeOverdue(
+                OrderStatus.RETURN_REQUESTED, Instant.now(clock).minus(deadlines.answerReturnWithin()),
+                id -> accept(id, OrderStatus.RETURN_REQUESTED, Reason.RETURN_NOT_ANSWERED));
+    }
+
+    /** {@code reason} is null when the seller accepted. */
+    private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
+        Instant now = Instant.now(clock);
+        if (!orders.acceptReturn(orderId, from, now)) {
+            return false;
+        }
+        log.info("Order {} is RETURNED", orderId);
+        Order order = orders.findById(orderId).orElseThrow();
+        OrderNews.publish(outbox, order, Change.RETURNED, reason, now);
+        outbox.append(OrderReturnedEvent.TOPIC, "order", orderId.toString(), now, new OrderReturnedEvent(
+                orderId,
+                order.checkoutId(),
+                order.total(),
+                RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
+                order.returnRequest().refundToWallet(),
+                now));
+        return true;
+    }
+
+    private boolean publish(UUID orderId, Change change, Instant now) {
+        OrderNews.publish(outbox, orders.findById(orderId).orElseThrow(), change, null, now);
+        return true;
+    }
+}

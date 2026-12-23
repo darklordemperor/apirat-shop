@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -48,6 +49,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
@@ -230,10 +232,18 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$[0].sellerKeycloakSub").value(seller.sub()))
                 .andExpect(jsonPath("$[0].mall").value(false))
                 .andExpect(jsonPath("$[0].sellable").value(true));
+        mockMvc.perform(get("/api/v1/seller/products/variants").param("ids", variantId).with(asSeller(seller)))
+                .andExpect(jsonPath("$[0].productName").value("Lookup"))
+                .andExpect(jsonPath("$[0].optionLabel").value("Color: Black"));
+        mockMvc.perform(get("/api/v1/seller/products/variants").param("ids", variantId)
+                        .with(asSeller(approvedSeller())))
+                .andExpect(jsonPath("$").isEmpty());
 
         blockProduct(created.path("id").asString(), true);
         mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
                 .andExpect(jsonPath("$[0].sellable").value(false));
+        mockMvc.perform(get("/api/v1/seller/products/variants").param("ids", variantId).with(asSeller(seller)))
+                .andExpect(jsonPath("$").isEmpty());
     }
 
     @Test
@@ -714,6 +724,96 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void aWishlistShowsWhatIsStillOnSaleNewestEntryFirst() throws Exception {
+        Seller seller = approvedSeller();
+        String first = create(seller, keyboard("First", 1)).path("id").asString();
+        String second = create(seller, keyboard("Second", 2)).path("id").asString();
+        RequestPostProcessor customer = asCustomer("customer-" + UUID.randomUUID());
+
+        for (String id : List.of(second, first, first)) {
+            mockMvc.perform(put("/api/v1/wishlist/{id}", id).with(customer)).andExpect(status().isNoContent());
+        }
+        mockMvc.perform(get("/api/v1/wishlist").with(customer))
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(first))
+                .andExpect(jsonPath("$.items[1].id").value(second));
+        mockMvc.perform(get("/api/v1/wishlist").with(asCustomer("someone-else")))
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        blockProduct(first, true);
+        mockMvc.perform(get("/api/v1/wishlist").with(customer)).andExpect(jsonPath("$.totalItems").value(1));
+        mockMvc.perform(get("/api/v1/wishlist/product-ids").with(customer)).andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(put("/api/v1/wishlist/{id}", first).with(asCustomer("someone-else")))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete("/api/v1/wishlist/{id}", second).with(customer)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/wishlist").with(customer)).andExpect(jsonPath("$.totalItems").value(0));
+        mockMvc.perform(get("/api/v1/wishlist")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/wishlist").with(asAdmin())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyCustomersWhoReceivedAProductReviewItAndItsRatingFollows() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Reviewed", 0)).path("id").asString();
+        String first = "customer-" + UUID.randomUUID();
+        String second = "customer-" + UUID.randomUUID();
+        String url = "/api/v1/products/" + product + "/reviews";
+        writeReview(url, first, 5, "Great").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("not-purchased")));
+
+        completeOrder(first, seller, product);
+        completeOrder(second, seller, product);
+        completeOrder(seller.sub(), seller, product);
+        writeReview(url, first, 5, "Great").andExpect(jsonPath("$.reviewerName").value("s***i"));
+        writeReview(url, second, 2, " Loud ").andExpect(jsonPath("$.text").value("Loud"));
+        writeReview(url, first, 4, "Good").andExpect(jsonPath("$.stars").value(4));
+        writeReview(url, first, 6, "").andExpect(status().isBadRequest());
+        writeReview(url, seller.sub(), 5, "Mine").andExpect(status().isConflict());
+
+        mockMvc.perform(get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].text").value("Loud"))
+                .andExpect(jsonPath("$.items[0].customerKeycloakSub").doesNotExist());
+        mockMvc.perform(get("/api/v1/products/{id}", product))
+                .andExpect(jsonPath("$.ratingAverage").value(3.0)).andExpect(jsonPath("$.ratingCount").value(2));
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()))
+                .andExpect(jsonPath("$.items[0].ratingAverage").value(3.0));
+        mockMvc.perform(get(url + "/mine")).andExpect(status().isForbidden());
+        mockMvc.perform(get(url + "/mine").with(asCustomer(first)))
+                .andExpect(jsonPath("$.allowed").value(true)).andExpect(jsonPath("$.review.stars").value(4));
+
+        String badReview = jdbcClient.sql("SELECT id FROM reviews WHERE customer_keycloak_sub = :sub")
+                .param("sub", second).query(String.class).single();
+        MockHttpServletRequestBuilder removal = delete("/api/v1/admin/reviews/{id}", badReview)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Rude\"}");
+        mockMvc.perform(removal.with(asSeller(seller))).andExpect(status().isForbidden());
+        mockMvc.perform(removal.with(asAdmin())).andExpect(status().isNoContent());
+        mockMvc.perform(removal.with(asAdmin())).andExpect(status().isNotFound());
+        writeReview(url, second, 1, "Again").andExpect(status().isConflict());
+        mockMvc.perform(delete(url + "/mine").with(asCustomer(first))).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/products/{id}", product))
+                .andExpect(jsonPath("$.ratingAverage").isEmpty()).andExpect(jsonPath("$.ratingCount").value(0));
+    }
+
+    private ResultActions writeReview(String url, String customer, int stars, String text) throws Exception {
+        return mockMvc.perform(put(url + "/mine")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                        .jwt(builder -> builder.subject(customer).claim("preferred_username", "somchai")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"stars\":%d,\"text\":\"%s\"}".formatted(stars, text)));
+    }
+
+    private void completeOrder(String customer, Seller seller, String product) {
+        UUID eventId = UUID.randomUUID();
+        send(OrderChangedEvent.TOPIC, seller, new EventEnvelope<>(
+                eventId, OrderChangedEvent.TOPIC, 1, Instant.now(), null, new OrderChangedEvent(
+                        UUID.randomUUID(), customer, seller.sub(), "Shop", OrderChangedEvent.Change.COMPLETED, null,
+                        List.of(new OrderChangedEvent.Item(UUID.fromString(product), "Reviewed")), Instant.now())));
+        await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+    }
+
+    @Test
     void sitemapListsOnlyWhatCustomersCanOpen() throws Exception {
         Seller seller = approvedSeller();
         JsonNode visible = create(seller, keyboard("Visible", 1));
@@ -882,6 +982,10 @@ class ProductCatalogIntegrationTest {
                  "variants":[{"sku":"KB-B%s","price":1990,"optionValues":["Black"]},
                              {"sku":"KB-W%s","price":2490.00,"optionValues":["White"]}]}
                 """.formatted(name, ELECTRONICS, suffix, suffix);
+    }
+
+    private static RequestPostProcessor asCustomer(String sub) {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")).jwt(builder -> builder.subject(sub));
     }
 
     private static RequestPostProcessor asSeller(Seller seller) {

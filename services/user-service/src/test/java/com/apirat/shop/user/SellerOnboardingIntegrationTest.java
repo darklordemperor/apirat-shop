@@ -111,6 +111,9 @@ class SellerOnboardingIntegrationTest {
         mockMvc.perform(get("/api/v1/seller-applications/me").with(customer(sub)))
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.rejectionReason").value("Address is incomplete"));
+        mockMvc.perform(get("/api/v1/notifications").with(customer(sub)))
+                .andExpect(jsonPath("$.items[0].kind").value("SHOP_REJECTED"))
+                .andExpect(jsonPath("$.items[0].shopName").value("Nicha Tech"));
         assertThat(identityProvider.sellers).doesNotContain(sub);
 
         mockMvc.perform(submission(sub, VALID_APPLICATION)).andExpect(status().isCreated());

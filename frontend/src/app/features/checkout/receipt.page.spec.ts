@@ -18,6 +18,8 @@ const ORDER: Order = {
   shippingDiscount: 0,
   total: 265,
   createdAt: '2026-12-22T00:00:00Z',
+  shipment: null,
+  returnRequest: null,
   items: [
     {
       variantId: 'v1',
@@ -76,6 +78,13 @@ describe('ReceiptPageComponent', () => {
   it('says when the money went back', async () => {
     const { element } = await show({ ...ORDER, status: 'CANCELLED', refundStatus: 'SUCCEEDED' });
     expect(element.querySelector('[data-testid=receipt-refund]')?.textContent).toContain('ยกเลิก');
+  });
+
+  it('does not call a returned order cancelled', async () => {
+    const { element } = await show({ ...ORDER, status: 'RETURNED', refundStatus: 'SUCCEEDED' });
+    expect(element.querySelector('[data-testid=receipt-refund]')?.textContent).toContain(
+      'คืนสินค้าแล้ว',
+    );
   });
 
   it('gives no receipt for an order that nobody paid', async () => {

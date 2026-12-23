@@ -16,6 +16,11 @@ import java.util.UUID;
 
 public class ManageStockUseCase {
 
+    /** From this many units on, sellers are warned. */
+    private static final int LOW_STOCK = 5;
+    /** As many as catalog-service names in one request. */
+    private static final int MAX_WARNINGS = 100;
+
     private final StockRepository stock;
     private final ProductStockAnnouncer announcer;
     private final ProcessedEvents processedEvents;
@@ -56,6 +61,11 @@ public class ManageStockUseCase {
 
     public List<StockItem> listForSeller(String sellerKeycloakSub, UUID productId) {
         return stock.findOwnedByProduct(sellerKeycloakSub, productId);
+    }
+
+    /** Can contain deleted products; catalog-service knows which ones are still for sale. */
+    public List<StockItem> listLowForSeller(String sellerKeycloakSub) {
+        return stock.findLow(sellerKeycloakSub, LOW_STOCK, MAX_WARNINGS);
     }
 
     /** Sellable units per product. Products of other sellers are left out. */

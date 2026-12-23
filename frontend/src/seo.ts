@@ -11,9 +11,11 @@ export function robotsTxt(origin: string): string {
     '/cart',
     '/checkout',
     '/orders',
+    '/notifications',
     '/membership',
     '/addresses',
     '/wallet',
+    '/wishlist',
     '/unauthorized',
   ];
   return [

@@ -20,6 +20,12 @@ public interface StockRepository {
 
     List<StockItem> findOwnedByProduct(String sellerKeycloakSub, UUID productId);
 
+    /**
+     * What this seller has at most {@code maxAvailable} units of, latest change first: deleted products, which this
+     * service does not know about, stay behind.
+     */
+    List<StockItem> findLow(String sellerKeycloakSub, int maxAvailable, int limit);
+
     /** Locks one record of this seller until the transaction ends. Empty when it is not theirs. */
     Optional<StockItem> lockOwned(String sellerKeycloakSub, UUID variantId);
 

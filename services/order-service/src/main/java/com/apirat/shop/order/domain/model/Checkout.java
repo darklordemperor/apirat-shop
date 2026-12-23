@@ -48,6 +48,8 @@ public record Checkout(
                         shop.shippingDiscount(),
                         shop.total(),
                         shippingAddress,
+                        null,
+                        null,
                         now,
                         now,
                         shop.lines().lines().stream().map(OrderItem::snapshot).toList()))

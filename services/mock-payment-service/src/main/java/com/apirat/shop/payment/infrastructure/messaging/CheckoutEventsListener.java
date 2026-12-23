@@ -4,6 +4,7 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
+import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.payment.application.usecase.ManageWalletUseCase;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
@@ -26,6 +27,8 @@ public class CheckoutEventsListener {
             new TypeReference<>() {
             };
     private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {
+    };
+    private static final TypeReference<EventEnvelope<OrderReturnedEvent>> ORDER_RETURNED = new TypeReference<>() {
     };
     private static final TypeReference<EventEnvelope<OrderCompletedEvent>> ORDER_COMPLETED = new TypeReference<>() {
     };
@@ -60,6 +63,11 @@ public class CheckoutEventsListener {
     @KafkaListener(topics = OrderCancelledEvent.TOPIC)
     public void onOrderCancelled(String message) {
         handle(message, ORDER_CANCELLED, refundOrder::onOrderCancelled);
+    }
+
+    @KafkaListener(topics = OrderReturnedEvent.TOPIC)
+    public void onOrderReturned(String message) {
+        handle(message, ORDER_RETURNED, refundOrder::onOrderReturned);
     }
 
     @KafkaListener(topics = OrderCompletedEvent.TOPIC)

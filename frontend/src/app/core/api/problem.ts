@@ -16,6 +16,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'price-changed': 'ราคาหรือส่วนลดเปลี่ยนไปแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
   'cart-changed': 'สินค้าบางรายการไม่อยู่ในตะกร้าแล้ว กรุณาโหลดตะกร้าใหม่',
   'items-unavailable': 'สินค้าบางรายการเลิกขายแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
+  'not-purchased': 'รีวิวได้เฉพาะสินค้าที่ซื้อและยืนยันรับแล้ว',
+  'wishlist-full': 'รายการโปรดเต็มแล้ว (200 รายการ) กรุณานำบางรายการออกก่อน',
   'cart-full': 'ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน',
   'coupon-unavailable': 'คูปองที่เลือกใช้ไม่ได้แล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
   'member-coupons-used-up': 'ใช้คูปองสมาชิกของเดือนนี้ครบแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
@@ -49,6 +51,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'seller-is-blocked': 'เจ้าของร้านนี้ถูกระงับอยู่',
   'applicant-blocked': 'บัญชีของผู้สมัครถูกระงับอยู่',
   'admin-not-blockable': 'ระงับบัญชีผู้ดูแลระบบไม่ได้',
+  'category-slug-taken': 'มีหมวดหมู่ที่ใช้ชื่อในลิงก์นี้แล้ว',
+  'categories-changed': 'รายการหมวดหมู่เปลี่ยนไปแล้ว กรุณาลองใหม่',
   'dead-letter-decided': 'ไม่พบเหตุการณ์นี้ หรือมีคนจัดการไปแล้ว',
   'dead-letter-expired': 'เหตุการณ์นี้เก่าเกินกว่าจะส่งซ้ำได้อย่างปลอดภัย ทำได้เพียงทิ้ง',
 };
@@ -77,6 +81,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   address: 'ที่อยู่',
   categoryId: 'หมวดหมู่',
   sku: 'SKU',
+  slug: 'ชื่อในลิงก์',
+  moveProductsTo: 'หมวดหมู่ที่จะย้ายสินค้าไป',
   price: 'ราคา',
   optionGroups: 'ตัวเลือก',
   optionValues: 'ตัวเลือก',
@@ -99,6 +105,9 @@ const FIELDS: Readonly<Record<string, string>> = {
   statement: 'เหตุผลที่สมัคร',
   reason: 'เหตุผล',
   amount: 'จำนวนเงิน',
+  carrier: 'บริษัทขนส่ง',
+  trackingNumber: 'เลขพัสดุ',
+  trackingNumberGiven: 'เลขพัสดุ',
 };
 
 /** Turns a backend ProblemDetail response into one message for the user. */

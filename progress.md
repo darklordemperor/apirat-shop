@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-22` (Phase 9 hardening by **Claude Code**)
+Last updated: `2026-12-23` (Phase 9 hardening by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -377,6 +377,20 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Browser tests** also run in Firefox, and `accessibility.spec.ts` checks the main pages of every role with axe (WCAG 2.2 AA). It cannot find everything: nobody tried a screen reader.
 - New migrations: catalog V20-V23, order V20. V13-V19 are free for work that was started at the same time and **must reach a database first**: Flyway refuses a lower number afterwards.
 - **Tests**: backend `162/162`, Vitest `103/103`, SSR build passes, Playwright `41` passed and `7` skipped on purpose (Chromium, mobile Safari, Firefox) against a separate Compose stack. Backup and restore were tried there too: after a restore every table that was counted had its rows back, and a broken file changed nothing. Image scan: nothing serious left.
+
+### Ten more tasks: accounts, parcels, reviews, returns and others (`2026-12-23`)
+- **Accounts** (Keycloak): wait after 5 wrong passwords, rules for new passwords, forgotten password, and an email address that must be confirmed. Emails go to Mailpit, which now starts with the default Compose services. A realm that exists already gets the settings with `node scripts/update-realm.mjs`.
+- **Parcels**: carrier and tracking number when a seller ships (`Shipment`), and a correction afterwards (`PUT /api/v1/seller/orders/{id}/shipment`). A correction does not move the deadline of the order.
+- **Categories**: admins add, rename, sort and delete them at `/admin/categories`. Products of a deleted one move to another.
+- **Rate limit** at the gateway (`GatewayRateLimitConfiguration`, `RATE_LIMIT_*`): per user, or per address for visitors. `TRUSTED_PROXY_HOPS` must match the proxies in front of it. Rendering a page on the frontend server is not limited.
+- **Wishlist**: hearts and `/wishlist`, 200 products at most.
+- **Seller dashboard**: sales per day, best sellers, and variants with 5 units or less.
+- **Notifications**: `order.order-changed.v1` is new; `user-service` turns it into `/notifications` and the bell, and deletes them after 90 days.
+- **Reviews**: `purchases` in `catalog_db` remembers who may write one, from the same event. Orders completed before this change give no right to it; the demo data adds it for its own orders.
+- **Returns**: rules in `HANDOFF.md`. `order.order-returned.v1` is new and starts the refund. Not included: returning a part of an order, tracking the parcel back, and telling admins about a new dispute other than `/admin/returns`.
+- **A new page for members** needs a line in `app.routes.ts`, `app.routes.server.ts` and `seo.ts`. `app.routes.server.spec.ts` fails when the second is forgotten: the server would answer 404.
+- New migrations: user V9, catalog V13-V14, order V13-V14. They come before V20-V23 of the section above; continue after the highest number of a service.
+- **Tests**, together with the section above: backend `185/185`, Vitest `121/121`, SSR build passes, Playwright `50` passed and `7` skipped on purpose, against a separate Compose stack. `accessibility.spec.ts` covers the new pages too. The load test still meets its limits with the rate limit switched on, at 81 requests per second (p95: pages 233 ms, API 75 ms).
 
 ---
 

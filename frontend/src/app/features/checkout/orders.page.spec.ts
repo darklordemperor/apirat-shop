@@ -13,6 +13,8 @@ function order(id: string, extra: Partial<Order>): Order {
     status: 'PAID',
     cancelReason: null,
     refundStatus: null,
+    shipment: null,
+    returnRequest: null,
     subtotal: 10,
     shippingFee: 0,
     productDiscount: 0,
@@ -45,6 +47,8 @@ describe('OrdersPageComponent', () => {
     const actions = await show(
       order('paid', {}),
       order('shipped', { status: 'SHIPPED' }),
+      order('returning', { status: 'RETURN_REQUESTED' }),
+      order('returned', { status: 'RETURNED', refundStatus: 'PROCESSING' }),
       order('done', { status: 'COMPLETED' }),
       order('unpaid', { status: 'CANCELLED', cancelReason: 'PAYMENT_EXPIRED' }),
       order('refunded', {
@@ -61,6 +65,8 @@ describe('OrdersPageComponent', () => {
     expect(actions).toEqual([
       'ยกเลิกและขอคืนเงิน',
       'ได้รับสินค้าแล้ว',
+      'ไม่คืนแล้ว ยืนยันรับสินค้า',
+      'ขอคืนเงินอีกครั้ง',
       'ซื้ออีกครั้ง',
       'ซื้ออีกครั้ง',
       'ซื้ออีกครั้ง',
@@ -72,6 +78,8 @@ describe('OrdersPageComponent', () => {
     expect(receipts.map((link) => link.getAttribute('href')?.split('/')[2])).toEqual([
       'paid',
       'shipped',
+      'returning',
+      'returned',
       'done',
       'refunded',
       'owed',
@@ -157,7 +165,7 @@ describe('OrdersPageComponent', () => {
 
   it('needs no choice for an order that the wallet paid', async () => {
     await show(order('paid', {}));
-    fixture.componentInstance.startCancelling(order('paid', {}));
+    fixture.componentInstance.refundingId.set('paid');
     fixture.detectChanges();
     TestBed.inject(HttpTestingController)
       .expectOne('/api/v1/payments/c1')
@@ -165,6 +173,42 @@ describe('OrdersPageComponent', () => {
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelectorAll('select')).toHaveLength(0);
     expect(fixture.nativeElement.textContent).toContain('เงินจะคืนเข้ากระเป๋าเงิน');
+  });
+
+  it('sends the reason of a return, and why the seller refused it is shown', async () => {
+    await show(
+      order('shipped', { status: 'SHIPPED' }),
+      order('disputed', {
+        status: 'RETURN_DISPUTED',
+        returnRequest: {
+          reason: 'Torn',
+          refusal: 'It was fine',
+          decision: null,
+          requestedAt: '2026-12-22T00:00:00Z',
+        },
+      }),
+    );
+    const http = TestBed.inject(HttpTestingController);
+    expect(fixture.nativeElement.textContent).toContain('It was fine');
+    fixture.componentInstance.refundingId.set('shipped');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/payments/c1').flush({ fromWallet: false });
+    await fixture.whenStable();
+    const form: HTMLFormElement = fixture.nativeElement.querySelector('app-refund-form form');
+    form.dispatchEvent(new Event('submit'));
+    http.expectNone('/api/v1/auth/csrf');
+
+    const reason = form.querySelector('textarea')!;
+    reason.value = ' Broken ';
+    reason.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(http.expectOne('/api/v1/orders/shipped/return').request.body).toEqual({
+      reason: 'Broken',
+      simulatedRefundOutcome: 'SUCCESS',
+      refundToWallet: false,
+    });
   });
 
   it('finds an order by number in every state, and lists one state at a time', async () => {

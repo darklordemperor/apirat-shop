@@ -27,6 +27,8 @@ const CARD = {
   regularMinPrice: 100,
   onSale: false,
   variantCount: 1,
+  ratingAverage: null,
+  ratingCount: 0,
 };
 
 describe('ShopPageComponent', () => {

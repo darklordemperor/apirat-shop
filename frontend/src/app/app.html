@@ -30,6 +30,7 @@
 
       <div class="flex items-center gap-2.5">
         @if (auth.isCustomer()) {
+          <app-notification-bell />
           <a routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">บัญชี</a>
           <!-- Phones have it in the bottom navigation -->
           <a routerLink="/cart" class="hidden text-sm font-medium text-white/90 hover:text-white md:inline">ตะกร้า</a>
@@ -95,7 +96,12 @@
         </div>
 
         <div class="border-t border-border-subtle pt-4 text-xs text-ink-muted">
-          <p class="truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+            @if (auth.isCustomer()) {
+              <app-notification-bell class="text-brand-primary" />
+            }
+          </div>
           <button
             type="button"
             (click)="auth.logout()"

@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 import { join } from 'node:path';
 import { signIn } from './sign-in';
 
@@ -7,90 +7,99 @@ import { signIn } from './sign-in';
 
 const PICTURE = join(__dirname, '../public/product-images/ceramic-mug.webp');
 
+async function addProduct(seller: Page, name: string): Promise<void> {
+  await seller.goto('/seller/products/new');
+  await seller.getByLabel('ชื่อสินค้า').fill(name);
+  await seller.getByLabel('หมวดหมู่').selectOption({ index: 1 });
+  await seller.getByLabel('รายละเอียด').fill('Created by the end-to-end test');
+  await seller.getByLabel('รูปสินค้า').setInputFiles(PICTURE);
+  await expect(seller.getByRole('img', { name })).toBeVisible();
+  await seller.getByPlaceholder('SKU').fill(name.replaceAll(' ', '-'));
+  await seller.getByPlaceholder('ราคา (บาท)').fill('125.50');
+  await seller.getByRole('button', { name: 'บันทึกสินค้า' }).click();
+  await expect(seller).toHaveURL('/seller');
+}
+
+async function putInStock(seller: Page, name: string): Promise<void> {
+  const row = seller.getByRole('listitem').filter({ hasText: name });
+  await row.getByRole('link', { name: 'สต็อก' }).click();
+  await expect(seller).toHaveURL(/\/stock$/);
+  const quantity = seller.getByLabel('จำนวนคงคลัง');
+  // Inventory hears about new products through Kafka
+  await expect(async () => {
+    if (!(await quantity.isVisible())) {
+      await seller.reload();
+    }
+    await expect(quantity).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await quantity.fill('3');
+  await seller.getByRole('button', { name: 'บันทึก' }).click();
+  await expect(seller.getByText('พร้อมขาย 3')).toBeVisible();
+}
+
+/** Pays with the wallet. */
+async function buy(customer: Page, name: string): Promise<void> {
+  await customer.goto('/wallet');
+  await customer.getByLabel('จำนวนเงิน (บาท)').fill('500');
+  await customer.getByRole('button', { name: 'เติมเงิน' }).click();
+  await expect(customer.getByText('เติมเงิน ฿500.00 เรียบร้อย')).toBeVisible();
+
+  await customer.goto(`/?q=${encodeURIComponent(name)}`);
+  await customer.getByTestId('product-grid').getByRole('link', { name }).first().click();
+  const picture = customer.getByRole('img', { name });
+  await expect(picture).toHaveJSProperty('naturalWidth', 800);
+  await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
+  const savedAddresses = customer.waitForResponse('**/api/v1/users/me/addresses');
+  await customer.getByRole('link', { name: 'ดูตะกร้า' }).click();
+
+  const item = customer.getByTestId('cart-item').filter({ hasText: name });
+  await expect(item.getByRole('img', { name })).toBeVisible();
+  // The demo customer has other things in the cart
+  for (const other of await customer.getByTestId('cart-item').filter({ hasNotText: name }).all()) {
+    await other.getByRole('checkbox').uncheck();
+  }
+  if ((await (await savedAddresses).json()).length > 0) {
+    await customer.getByRole('radio', { name: 'ส่งไปที่อยู่อื่น' }).check();
+  }
+  await customer.getByLabel('บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป').uncheck();
+  await customer.getByLabel('ชื่อผู้รับ').fill('E2E Customer');
+  await customer.getByLabel('เบอร์โทรศัพท์').fill('0812345678');
+  await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
+  await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
+  await customer.getByRole('button', { name: 'จ่ายด้วยกระเป๋าเงิน' }).click({ timeout: 20_000 });
+  await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+/** Returns the number of the order. */
+async function ship(seller: Page, name: string): Promise<string> {
+  await seller.goto('/seller/orders');
+  const order = orderOf(seller, name);
+  await expect(order).toContainText(`Address of ${name}`);
+  const number = (await order.innerText()).match(/เลขที่\s+([0-9A-F]{8})/)![1];
+  await order.getByLabel('บริษัทขนส่ง').selectOption('Flash Express');
+  await order.getByLabel('เลขพัสดุ').fill('TH0123456789A');
+  await order.getByRole('button', { name: 'ยืนยันว่าจัดส่งแล้ว' }).click();
+  await expect(order).toHaveCount(0);
+  return number;
+}
+
+function orderOf(page: Page, name: string): Locator {
+  return page.getByTestId('order').filter({ hasText: name });
+}
+
 test('a product goes from the seller to the customer', async ({ browser }, testInfo) => {
   test.slow();
   const name = `E2E ${testInfo.project.name} ${Date.now()}`;
 
   const seller = await signIn(browser, 'seller1');
-  await test.step('seller adds a product with a picture', async () => {
-    await seller.goto('/seller/products/new');
-    await seller.getByLabel('ชื่อสินค้า').fill(name);
-    await seller.getByLabel('หมวดหมู่').selectOption({ index: 1 });
-    await seller.getByLabel('รายละเอียด').fill('Created by the end-to-end test');
-    await seller.getByLabel('รูปสินค้า').setInputFiles(PICTURE);
-    await expect(seller.getByRole('img', { name })).toBeVisible();
-    await seller.getByPlaceholder('SKU').fill(name.replaceAll(' ', '-'));
-    await seller.getByPlaceholder('ราคา (บาท)').fill('125.50');
-    await seller.getByRole('button', { name: 'บันทึกสินค้า' }).click();
-    await expect(seller).toHaveURL('/seller');
-  });
-
-  await test.step('seller puts it in stock', async () => {
-    const row = seller.getByRole('listitem').filter({ hasText: name });
-    await row.getByRole('link', { name: 'สต็อก' }).click();
-    await expect(seller).toHaveURL(/\/stock$/);
-    const quantity = seller.getByLabel('จำนวนคงคลัง');
-    // Inventory hears about new products through Kafka
-    await expect(async () => {
-      if (!(await quantity.isVisible())) {
-        await seller.reload();
-      }
-      await expect(quantity).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    await quantity.fill('3');
-    await seller.getByRole('button', { name: 'บันทึก' }).click();
-    await expect(seller.getByText('พร้อมขาย 3')).toBeVisible();
-  });
+  await test.step('seller adds a product with a picture', () => addProduct(seller, name));
+  await test.step('seller puts it in stock', () => putInStock(seller, name));
 
   const customer = await signIn(browser, 'customer1');
-  await test.step('customer puts money into the wallet', async () => {
-    await customer.goto('/wallet');
-    await customer.getByLabel('จำนวนเงิน (บาท)').fill('500');
-    await customer.getByRole('button', { name: 'เติมเงิน' }).click();
-    await expect(customer.getByText('เติมเงิน ฿500.00 เรียบร้อย')).toBeVisible();
-  });
-
-  await test.step('customer finds it and pays', async () => {
-    await customer.goto(`/?q=${encodeURIComponent(name)}`);
-    await customer.getByTestId('product-grid').getByRole('link', { name }).first().click();
-    const picture = customer.getByRole('img', { name });
-    await expect(picture).toHaveJSProperty('naturalWidth', 800);
-    await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
-    const savedAddresses = customer.waitForResponse('**/api/v1/users/me/addresses');
-    await customer.getByRole('link', { name: 'ดูตะกร้า' }).click();
-
-    const item = customer.getByTestId('cart-item').filter({ hasText: name });
-    await expect(item.getByRole('img', { name })).toBeVisible();
-    // The demo customer has other things in the cart
-    for (const other of await customer
-      .getByTestId('cart-item')
-      .filter({ hasNotText: name })
-      .all()) {
-      await other.getByRole('checkbox').uncheck();
-    }
-    if ((await (await savedAddresses).json()).length > 0) {
-      await customer.getByRole('radio', { name: 'ส่งไปที่อยู่อื่น' }).check();
-    }
-    await customer.getByLabel('บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป').uncheck();
-    await customer.getByLabel('ชื่อผู้รับ').fill('E2E Customer');
-    await customer.getByLabel('เบอร์โทรศัพท์').fill('0812345678');
-    await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
-    await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
-    await customer.getByRole('button', { name: 'จ่ายด้วยกระเป๋าเงิน' }).click({ timeout: 20_000 });
-    await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
-      timeout: 20_000,
-    });
-  });
-
-  let number = '';
-  const orderOf = (page: Page) => page.getByTestId('order').filter({ hasText: name });
-  await test.step('seller ships it', async () => {
-    await seller.goto('/seller/orders');
-    await expect(orderOf(seller)).toContainText(`Address of ${name}`);
-    number = (await orderOf(seller).innerText()).match(/เลขที่\s+([0-9A-F]{8})/)![1];
-    await orderOf(seller).getByRole('button', { name: 'ยืนยันว่าจัดส่งแล้ว' }).click();
-    await expect(orderOf(seller)).toHaveCount(0);
-  });
+  await test.step('customer finds it and pays', () => buy(customer, name));
+  const number = await test.step('seller ships it', () => ship(seller, name));
 
   await test.step('customer finds it by its number and receives it', async () => {
     await customer.goto('/orders');
@@ -98,13 +107,14 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
       .getByRole('navigation', { name: 'สถานะคำสั่งซื้อ' })
       .getByRole('button', { name: 'ยกเลิก' })
       .click();
-    await expect(orderOf(customer)).toHaveCount(0);
+    await expect(orderOf(customer, name)).toHaveCount(0);
     await customer.getByRole('searchbox', { name: 'เลขที่คำสั่งซื้อ' }).fill(`#${number}`);
     await customer.getByRole('button', { name: 'ค้นหา' }).click();
     await expect(customer.getByTestId('order')).toHaveCount(1);
-    await expect(orderOf(customer).getByRole('img', { name })).toBeVisible();
-    await orderOf(customer).getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
-    await expect(orderOf(customer)).toContainText('สำเร็จ');
+    await expect(orderOf(customer, name).getByRole('img', { name })).toBeVisible();
+    await expect(orderOf(customer, name)).toContainText(/Flash Express\s+· เลขพัสดุ\s+TH0123456789A/);
+    await orderOf(customer, name).getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
+    await expect(orderOf(customer, name)).toContainText('สำเร็จ');
   });
 
   await test.step('seller is paid', async () => {
@@ -115,6 +125,86 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
       await expect(sale).toContainText('หักค่าธรรมเนียมแล้ว ฿6.28', { timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
   });
+
+  await test.step('customer hears that it was shipped, and seller that it was sold', async () => {
+    await customer.goto('/notifications');
+    await expect(
+      customer.getByRole('listitem').filter({ hasText: name }).filter({ hasText: 'ร้านส่งสินค้าแล้ว' }),
+    ).toBeVisible();
+    await seller.goto('/notifications');
+    await expect(
+      seller.getByRole('listitem').filter({ hasText: name }).filter({ hasText: 'มีคำสั่งซื้อใหม่' }),
+    ).toBeVisible();
+  });
+
+  await test.step('customer reviews it and puts it on the wishlist', async () => {
+    await customer.goto('/orders');
+    await orderOf(customer, name)
+      .getByRole('link', { name: `รีวิว ${name}` })
+      .click();
+    await customer.waitForURL('**/products/**');
+    const text = customer.getByLabel('ข้อความรีวิว');
+    // The catalog hears about the purchase through Kafka
+    await expect(async () => {
+      if (!(await text.isVisible())) {
+        await customer.reload();
+      }
+      await expect(text).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    const fourStars = customer.getByRole('radio', { name: '4 ดาว' });
+    await customer.locator('label').filter({ has: fourStars }).click();
+    await expect(fourStars).toBeChecked();
+    await text.fill('Reviewed by the end-to-end test');
+    await customer.getByRole('button', { name: 'ส่งรีวิว' }).click();
+    await expect(customer.getByTestId('review')).toContainText('c***1');
+    await expect(customer.getByRole('img', { name: '4.0 จาก 5 ดาว 1 รีวิว' })).toBeVisible();
+    const saved = customer.waitForResponse('**/api/v1/wishlist/*');
+    await customer.getByRole('button', { name: `รายการโปรด: ${name}` }).click();
+    expect((await saved).ok()).toBe(true);
+    await customer.goto('/wishlist');
+    await expect(customer.getByRole('link', { name }).first()).toBeVisible();
+  });
+});
+
+test('an admin decides about a return that the seller refuses', async ({ browser }, testInfo) => {
+  test.slow();
+  const name = `E2E return ${testInfo.project.name} ${Date.now()}`;
+  const seller = await signIn(browser, 'seller1');
+  await addProduct(seller, name);
+  await putInStock(seller, name);
+  const customer = await signIn(browser, 'customer1');
+  await buy(customer, name);
+  await ship(seller, name);
+
+  await customer.goto('/orders');
+  await orderOf(customer, name).getByRole('button', { name: 'ขอคืนสินค้า' }).click();
+  await orderOf(customer, name).getByLabel('เหตุผลที่ขอคืน').fill('It is broken');
+  await orderOf(customer, name).getByRole('button', { name: 'ส่งคำขอคืนสินค้า' }).click();
+  await expect(orderOf(customer, name).getByTestId('order-status')).toHaveText('ขอคืนสินค้า');
+
+  await seller.goto('/seller/orders');
+  await seller.getByLabel('สถานะคำสั่งซื้อ').selectOption('ลูกค้าขอคืนสินค้า');
+  await expect(orderOf(seller, name)).toContainText('It is broken');
+  await orderOf(seller, name).getByRole('button', { name: 'ไม่รับคืน' }).click();
+  await orderOf(seller, name).getByLabel('เหตุผล').fill('It was fine');
+  await orderOf(seller, name).getByRole('button', { name: 'ไม่รับคืน' }).click();
+  await expect(orderOf(seller, name)).toHaveCount(0);
+
+  const admin = await signIn(browser, 'admin1');
+  await admin.goto('/admin/returns');
+  await expect(orderOf(admin, name)).toContainText('It was fine');
+  await orderOf(admin, name).getByRole('button', { name: 'ให้คืนเงินลูกค้า' }).click();
+  await orderOf(admin, name).getByLabel('เหตุผล').fill('The photo shows it');
+  await orderOf(admin, name).getByRole('button', { name: 'คืนเงินลูกค้า' }).click();
+  await expect(orderOf(admin, name)).toHaveCount(0);
+
+  await expect(async () => {
+    await customer.goto('/orders');
+    await expect(orderOf(customer, name).getByTestId('refund-status')).toHaveText('คืนเงินแล้ว', {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 20_000 });
+  await expect(orderOf(customer, name)).toContainText('The photo shows it');
 });
 
 test('admin sees the failed events of every service', async ({ browser }) => {

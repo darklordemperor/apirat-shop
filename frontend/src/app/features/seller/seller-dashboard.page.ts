@@ -8,15 +8,19 @@ import { formatPriceRange } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { LowStockComponent } from './low-stock.component';
 import { MallApplicationComponent } from './mall-application.component';
+import { SalesSummaryComponent } from './sales-summary.component';
 
 @Component({
   selector: 'app-seller-dashboard-page',
   imports: [
+    LowStockComponent,
     MallApplicationComponent,
     OnlyCharactersDirective,
     ProductImageComponent,
     RouterLink,
+    SalesSummaryComponent,
     ShopButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +87,8 @@ import { MallApplicationComponent } from './mall-application.component';
             <app-shop-button type="submit" variant="secondary">บันทึก</app-shop-button>
           </form>
         </div>
+        <app-sales-summary />
+        <app-low-stock />
         <app-mall-application />
       }
 

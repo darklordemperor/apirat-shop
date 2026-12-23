@@ -2,7 +2,9 @@ package com.apirat.shop.catalog.infrastructure.messaging;
 
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateStockUseCase;
+import com.apirat.shop.catalog.application.usecase.ReviewProductUseCase;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -23,15 +25,23 @@ public class CatalogEventsListener {
     };
     private static final TypeReference<EventEnvelope<ProductStockChangedEvent>> STOCK_CHANGED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {
+    };
 
     private final ReplicateSellerUseCase replicateSeller;
     private final ReplicateStockUseCase replicateStock;
+    private final ReviewProductUseCase reviews;
     private final JsonMapper jsonMapper;
 
     public CatalogEventsListener(
-            ReplicateSellerUseCase replicateSeller, ReplicateStockUseCase replicateStock, JsonMapper jsonMapper) {
+            ReplicateSellerUseCase replicateSeller,
+            ReplicateStockUseCase replicateStock,
+            ReviewProductUseCase reviews,
+            JsonMapper jsonMapper
+    ) {
         this.replicateSeller = replicateSeller;
         this.replicateStock = replicateStock;
+        this.reviews = reviews;
         this.jsonMapper = jsonMapper;
     }
 
@@ -48,6 +58,11 @@ public class CatalogEventsListener {
     @KafkaListener(topics = ProductStockChangedEvent.TOPIC)
     public void onProductStockChanged(String message) {
         handle(message, STOCK_CHANGED, replicateStock::onProductStockChanged);
+    }
+
+    @KafkaListener(topics = OrderChangedEvent.TOPIC)
+    public void onOrderChanged(String message) {
+        handle(message, ORDER_CHANGED, reviews::onOrderChanged);
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

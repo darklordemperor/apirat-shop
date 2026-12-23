@@ -8,16 +8,20 @@ import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.application.port.OrderRepository;
+import com.apirat.shop.order.application.port.SalesReport;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
+import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
 import com.apirat.shop.order.infrastructure.client.RequestContextInterceptor;
 import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
 import com.apirat.shop.order.infrastructure.client.RestInventoryClient;
 import com.apirat.shop.order.infrastructure.client.RestMembershipClient;
+import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -95,9 +99,22 @@ public class OrderUseCaseConfiguration {
     @Bean
     public OrderDeadlines orderDeadlines(
             @Value("${app.order.ship-within}") Duration shipWithin,
-            @Value("${app.order.complete-after}") Duration completeAfter
+            @Value("${app.order.complete-after}") Duration completeAfter,
+            @Value("${app.order.answer-return-within}") Duration answerReturnWithin
     ) {
-        return new OrderDeadlines(shipWithin, completeAfter);
+        return new OrderDeadlines(shipWithin, completeAfter, answerReturnWithin);
+    }
+
+    @Bean
+    public ReturnOrderUseCase returnOrderUseCase(
+            OrderRepository orders,
+            OrderLifecycleUseCase lifecycle,
+            AdminActionLog actions,
+            EventOutbox outbox,
+            Clock clock,
+            OrderDeadlines deadlines
+    ) {
+        return new ReturnOrderUseCase(orders, lifecycle, actions, outbox, clock, deadlines);
     }
 
     @Bean
@@ -127,5 +144,10 @@ public class OrderUseCaseConfiguration {
                 .requestFactory(requestFactory)
                 .requestInterceptor(new RequestContextInterceptor())
                 .build();
+    }
+
+    @Bean
+    public SellerSalesUseCase sellerSalesUseCase(SalesReport report, Clock clock) {
+        return new SellerSalesUseCase(report, clock);
     }
 }

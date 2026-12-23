@@ -1,0 +1,84 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { ShopRole } from '../../core/auth/auth.models';
+import { AuthStore } from '../../core/auth/auth.store';
+import { ProductReviewsComponent } from './product-reviews.component';
+
+const REVIEW = {
+  id: 'r1',
+  reviewerName: 's***i',
+  stars: 4,
+  text: '<b>Good</b>',
+  createdAt: '2026-12-01T00:00:00Z',
+  updatedAt: '2026-12-02T00:00:00Z',
+};
+
+describe('ProductReviewsComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<ProductReviewsComponent>;
+
+  const open = async (...roles: ShopRole[]): Promise<HTMLElement> => {
+    TestBed.inject(AuthStore).setSessionForTest({
+      authenticated: roles.length > 0,
+      user: { id: 'u1', username: 'c', displayName: 'C', email: null, roles },
+    });
+    fixture = TestBed.createComponent(ProductReviewsComponent);
+    fixture.componentRef.setInput('productId', 'p1');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/v1/products/p1/reviews?page=0')
+      .flush({ items: [REVIEW], page: 0, size: 10, totalItems: 1, totalPages: 1 });
+    return fixture.nativeElement;
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('shows visitors the reviews as plain text, without a form', async () => {
+    const page = await open();
+    await fixture.whenStable();
+    http.expectNone('/api/v1/products/p1/reviews/mine');
+    const review = page.querySelector('[data-testid="review"]')!;
+    expect(review.textContent).toContain('<b>Good</b>');
+    expect(review.textContent).toContain('(แก้ไขแล้ว)');
+    expect(review.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('4 จาก 5 ดาว');
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.textContent).not.toContain('ลบรีวิวนี้');
+  });
+
+  it('asks for stars before it sends a review, and then says that the rating changed', async () => {
+    const page = await open('CUSTOMER');
+    http.expectOne('/api/v1/products/p1/reviews/mine').flush({ allowed: true, review: null });
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    const changed = vi.fn();
+    component.changed.subscribe(changed);
+
+    await component.save('Nice');
+    http.expectNone('/api/v1/auth/csrf');
+    expect(component.error()).not.toBe('');
+
+    page.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click();
+    const saving = component.save(' Nice ');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne({ method: 'PUT', url: '/api/v1/products/p1/reviews/mine' });
+    expect(request.request.body).toEqual({ stars: 3, text: 'Nice' });
+    request.flush({});
+    await saving;
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('tells customers who did not buy the product why there is no form', async () => {
+    const page = await open('CUSTOMER');
+    http.expectOne('/api/v1/products/p1/reviews/mine').flush({ allowed: false, review: null });
+    await fixture.whenStable();
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.textContent).toContain('เขียนรีวิวได้หลังจากซื้อสินค้านี้');
+  });
+});

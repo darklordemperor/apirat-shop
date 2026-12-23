@@ -20,13 +20,17 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PageMeta } from '../../core/page-meta';
+import { WishlistStore } from '../../core/wishlist.store';
 import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice, formatShipping } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { RatingComponent } from '../../shared/ui/rating.component';
 import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { WishButtonComponent } from '../../shared/ui/wish-button.component';
+import { ProductReviewsComponent } from './product-reviews.component';
 
 @Component({
   selector: 'app-product-detail-page',
@@ -34,9 +38,12 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     MallBadgeComponent,
     OnlyCharactersDirective,
     ProductImageComponent,
+    ProductReviewsComponent,
+    RatingComponent,
     RegularPriceComponent,
     RouterLink,
     ShopButtonComponent,
+    WishButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -72,7 +79,14 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
         <div class="space-y-5">
           <div>
             <p class="text-xs font-medium text-ink-muted">{{ item.category.name }}</p>
-            <h1 class="mt-1 text-xl font-bold text-ink-primary">{{ item.name }}</h1>
+            <div class="mt-1 flex items-start justify-between gap-3">
+              <h1 class="text-xl font-bold text-ink-primary">{{ item.name }}</h1>
+              <app-wish-button [productId]="item.id" [name]="item.name" />
+            </div>
+            <app-rating class="text-sm" [average]="rating().average" [count]="rating().count" />
+            @if (wishlist.error()) {
+              <p class="text-sm text-danger" role="alert">{{ wishlist.error() }}</p>
+            }
             <p data-testid="product-price" class="mt-2 text-2xl font-bold text-brand-primary">
               @if (selectedVariant(); as variant) {
                 {{ price(variant.price) }}
@@ -181,6 +195,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ item.description }}</p>
         </div>
       </article>
+      <app-product-reviews class="panel mt-4" [productId]="item.id" (changed)="refreshRating()" />
     } @else if (product.error()) {
       <div class="panel mt-3 text-center" role="alert">
         @if (notFound()) {
@@ -205,6 +220,7 @@ export class ProductDetailPageComponent {
   private readonly api = inject(ShopApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  protected readonly wishlist = inject(WishlistStore);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly slug = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('slug') ?? '')),
@@ -218,6 +234,12 @@ export class ProductDetailPageComponent {
     const error = this.product.error();
     return error instanceof HttpErrorResponse && error.status === 404;
   });
+
+  /** Of its own, so that a new review does not reload the product and lose the picked variant. */
+  readonly rating = linkedSignal(() => ({
+    average: this.product.hasValue() ? this.product.value().ratingAverage : null,
+    count: this.product.hasValue() ? this.product.value().ratingCount : 0,
+  }));
 
   /** Starts on the first variant and resets when another product loads. */
   readonly selection = linkedSignal<readonly string[]>(() =>
@@ -295,6 +317,11 @@ export class ProductDetailPageComponent {
         responseInit.status = this.notFound() ? 404 : 503;
       }
     });
+  }
+
+  async refreshRating(): Promise<void> {
+    const { ratingAverage, ratingCount } = await this.api.getProduct(this.slug());
+    this.rating.set({ average: ratingAverage, count: ratingCount });
   }
 
   async addToCart(quantity: number): Promise<void> {

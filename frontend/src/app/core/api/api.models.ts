@@ -54,6 +54,25 @@ export interface ProductCard {
   readonly regularMinPrice: number;
   readonly onSale: boolean;
   readonly variantCount: number;
+  /** From 1 to 5; null without reviews. */
+  readonly ratingAverage: number | null;
+  readonly ratingCount: number;
+}
+
+export interface Review {
+  readonly id: string;
+  /** Shortened, like "s***i". */
+  readonly reviewerName: string;
+  readonly stars: number;
+  readonly text: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface OwnReview {
+  /** This customer received the product, so they may write or change a review. */
+  readonly allowed: boolean;
+  readonly review: Review | null;
 }
 
 export interface ManagedProduct {
@@ -105,6 +124,8 @@ export interface ProductDetail {
   readonly moreImageUrls: readonly string[];
   readonly category: Category;
   readonly shop: Shop;
+  readonly ratingAverage: number | null;
+  readonly ratingCount: number;
   readonly optionGroups: readonly OptionGroup[];
   readonly variants: readonly ProductVariant[];
   /** Null when no sale runs now. */
@@ -182,6 +203,11 @@ export interface UserProfile {
   readonly blocked: boolean;
 }
 
+/** As admins see it; `products` leaves out deleted ones. */
+export interface ManagedCategory extends Category {
+  readonly products: number;
+}
+
 export type AdminActionKind =
   | 'USER_BLOCKED'
   | 'USER_UNBLOCKED'
@@ -192,7 +218,13 @@ export type AdminActionKind =
   | 'PRODUCT_DELETED'
   | 'MALL_APPROVED'
   | 'MALL_REJECTED'
-  | 'MALL_REVOKED';
+  | 'MALL_REVOKED'
+  | 'CATEGORY_CREATED'
+  | 'CATEGORY_RENAMED'
+  | 'CATEGORY_DELETED'
+  | 'REVIEW_DELETED'
+  | 'RETURN_ACCEPTED'
+  | 'RETURN_REJECTED';
 
 /** Something an admin did, with the names as they were at that time. */
 export interface AdminAction {
@@ -396,7 +428,24 @@ export interface CheckoutRequest extends DeliveryAddress {
 }
 
 export type OrderStatus =
-  'PENDING_STOCK' | 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+  | 'PENDING_STOCK'
+  | 'PENDING_PAYMENT'
+  | 'PAID'
+  | 'SHIPPED'
+  | 'RETURN_REQUESTED'
+  | 'RETURN_DISPUTED'
+  | 'RETURNED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface ReturnRequest {
+  readonly reason: string;
+  /** Why the seller does not agree. */
+  readonly refusal: string | null;
+  /** What an admin said when they decided. */
+  readonly decision: string | null;
+  readonly requestedAt: string;
+}
 
 export type CancelReason =
   | 'OUT_OF_STOCK'
@@ -418,14 +467,26 @@ export interface OrderItem {
   readonly imageUrl: string | null;
 }
 
+export type Carrier =
+  'THAILAND_POST' | 'FLASH_EXPRESS' | 'J_AND_T' | 'KEX' | 'SPX' | 'OTHER' | 'SHOP';
+
+export interface Shipment {
+  readonly carrier: Carrier;
+  /** Null only when the shop delivers itself. */
+  readonly trackingNumber: string | null;
+}
+
 export interface Order {
   readonly id: string;
   readonly checkoutId: string;
   readonly shopName: string;
   readonly status: OrderStatus;
   readonly cancelReason: CancelReason | null;
-  /** Only set when the order was cancelled after payment. */
+  /** Only set when the order was cancelled after payment, or returned. */
   readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
+  /** Null until it was shipped. */
+  readonly shipment: Shipment | null;
+  readonly returnRequest: ReturnRequest | null;
   readonly subtotal: number;
   readonly shippingFee: number;
   readonly productDiscount: number;
@@ -494,6 +555,59 @@ export interface WalletEntry {
   readonly commission: number | null;
   readonly referenceId: string;
   readonly createdAt: string;
+}
+
+export type NotificationKind =
+  | 'ORDER_SHIPPED'
+  | 'ORDER_NOT_SHIPPED'
+  | 'ORDER_SELLER_BLOCKED'
+  | 'ORDER_AUTO_COMPLETED'
+  | 'ORDER_REFUNDED'
+  | 'ORDER_RETURN_REFUSED'
+  | 'ORDER_RETURN_ACCEPTED'
+  | 'ORDER_RETURN_REJECTED'
+  | 'SALE_NEW'
+  | 'SALE_CANCELLED'
+  | 'SALE_NOT_SHIPPED'
+  | 'SALE_COMPLETED'
+  | 'SALE_RETURN_REQUESTED'
+  | 'SALE_RETURNED'
+  | 'SHOP_APPROVED'
+  | 'SHOP_REJECTED';
+
+export interface AppNotification {
+  readonly id: string;
+  readonly kind: NotificationKind;
+  readonly orderId: string | null;
+  readonly shopName: string;
+  readonly productName: string | null;
+  readonly otherProducts: number;
+  readonly createdAt: string;
+  readonly read: boolean;
+}
+
+export interface SalesDay {
+  /** YYYY-MM-DD in Thailand */
+  readonly date: string;
+  readonly orders: number;
+  readonly sales: number;
+}
+
+export interface SalesSummary {
+  readonly days: readonly SalesDay[];
+  readonly bestSellers: readonly {
+    readonly productId: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly units: number;
+  }[];
+}
+
+export interface VariantName {
+  readonly variantId: string;
+  readonly productId: string;
+  readonly productName: string;
+  readonly optionLabel: string;
 }
 
 export interface PendingEarnings {

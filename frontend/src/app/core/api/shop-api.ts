@@ -14,10 +14,12 @@ import {
   Payment,
   PaymentChoice,
   PaymentOutcome,
+  ProductDetail,
   ProductRequest,
   SellerApplication,
   SellerApplicationRequest,
   SellerProduct,
+  Shipment,
   Shop,
   StockItem,
   SubscriptionPurchase,
@@ -90,6 +92,26 @@ export class ShopApi {
     return this.send(() => this.http.delete(`/api/v1/admin/products/${id}`, { body: { reason } }));
   }
 
+  createCategory(slug: string, name: string): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/admin/categories', { slug, name }));
+  }
+
+  renameCategory(id: string, name: string): Promise<unknown> {
+    return this.send(() => this.http.patch(`/api/v1/admin/categories/${id}`, { name }));
+  }
+
+  /** Names every category once, in the order customers should see. */
+  reorderCategories(ids: readonly string[]): Promise<unknown> {
+    return this.send(() => this.http.put('/api/v1/admin/categories/order', ids));
+  }
+
+  /** Every product needs a category, so they move to another one. */
+  deleteCategory(id: string, moveProductsTo: string, reason: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.delete(`/api/v1/admin/categories/${id}`, { body: { moveProductsTo, reason } }),
+    );
+  }
+
   /** Null when the shop never sends for free. */
   updateShipping(shippingFee: number, freeShippingFrom: number | null): Promise<Shop> {
     return this.send(() =>
@@ -153,6 +175,34 @@ export class ShopApi {
     return this.send(() =>
       this.http.put<StockItem>(`/api/v1/seller/inventory/${variantId}`, { onHand, expectedOnHand }),
     );
+  }
+
+  getProduct(slug: string): Promise<ProductDetail> {
+    return firstValueFrom(
+      this.http.get<ProductDetail>(`/api/v1/products/${encodeURIComponent(slug)}`),
+    );
+  }
+
+  saveReview(productId: string, stars: number, text: string): Promise<unknown> {
+    return this.send(() => this.http.put(ownReviewUrl(productId), { stars, text }));
+  }
+
+  deleteOwnReview(productId: string): Promise<unknown> {
+    return this.send(() => this.http.delete(ownReviewUrl(productId)));
+  }
+
+  deleteReviewAsAdmin(id: string, reason: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/admin/reviews/${id}`, { body: { reason } }));
+  }
+
+  /** `until` is the time of the newest one the user saw. */
+  markNotificationsRead(until: string): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/notifications/read', { until }));
+  }
+
+  setWished(productId: string, wished: boolean): Promise<unknown> {
+    const url = `/api/v1/wishlist/${productId}`;
+    return this.send(() => (wished ? this.http.put(url, {}) : this.http.delete(url)));
   }
 
   addToCart(variantId: string, quantity: number): Promise<unknown> {
@@ -287,6 +337,38 @@ export class ShopApi {
     return this.send(() => this.http.post<Order>(`/api/v1/orders/${orderId}/complete`, {}));
   }
 
+  /** Only for a shipped order that is not confirmed yet. */
+  requestReturn(
+    orderId: string,
+    reason: string,
+    simulatedRefundOutcome: PaymentOutcome,
+    refundToWallet: boolean,
+  ): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/orders/${orderId}/return`, {
+        reason,
+        simulatedRefundOutcome,
+        refundToWallet,
+      }),
+    );
+  }
+
+  acceptReturn(orderId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/return/accept`, {}));
+  }
+
+  refuseReturn(orderId: string, reason: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/seller/orders/${orderId}/return/refuse`, { reason }),
+    );
+  }
+
+  decideReturn(orderId: string, refund: boolean, reason: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/admin/returns/${orderId}/decision`, { refund, reason }),
+    );
+  }
+
   retryRefund(orderId: string, outcome: PaymentOutcome, idempotencyKey: string): Promise<unknown> {
     return this.send(() =>
       this.http.post(
@@ -297,8 +379,12 @@ export class ShopApi {
     );
   }
 
-  shipOrder(orderId: string): Promise<unknown> {
-    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, {}));
+  shipOrder(orderId: string, shipment: Shipment): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, shipment));
+  }
+
+  correctShipment(orderId: string, shipment: Shipment): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/seller/orders/${orderId}/shipment`, shipment));
   }
 
   private setPicture(
@@ -317,4 +403,8 @@ export class ShopApi {
   private send<T>(request: () => Observable<T>): Promise<T> {
     return firstValueFrom(this.http.get('/api/v1/auth/csrf').pipe(switchMap(request)));
   }
+}
+
+export function ownReviewUrl(productId: string): string {
+  return `/api/v1/products/${productId}/reviews/mine`;
 }

@@ -5,6 +5,7 @@ const ALLOWED = {
   decimal: /^[\d.]*$/,
   code: /^[A-Za-z0-9]*$/,
   sku: /^[A-Za-z0-9._/-]*$/,
+  tracking: /^[A-Za-z0-9-]*$/,
 } as const;
 
 /**
@@ -20,7 +21,9 @@ export class OnlyCharactersDirective {
   private readonly field = inject<ElementRef<HTMLInputElement>>(ElementRef).nativeElement;
 
   protected keyboard(): string | null {
-    return { digits: 'numeric', decimal: 'decimal', code: null, sku: null }[this.appOnly()];
+    return { digits: 'numeric', decimal: 'decimal', code: null, sku: null, tracking: null }[
+      this.appOnly()
+    ];
   }
 
   protected check(event: InputEvent): void {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
-/** Asks an admin why, before something that hurts a seller or a customer. */
+/** Asks for a reason, before something that hurts a seller or a customer. */
 @Component({
   selector: 'app-reason-form',
   imports: [ShopButtonComponent],
@@ -17,7 +17,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           required
           maxlength="500"
           aria-label="เหตุผล"
-          placeholder="เหตุผล (บันทึกในประวัติการจัดการ)"
+          [placeholder]="placeholder()"
         />
         <app-shop-button type="submit" [disabled]="busy()">{{ confirmLabel() }}</app-shop-button>
         <app-shop-button variant="secondary" (pressed)="cancelled.emit()">ยกเลิก</app-shop-button>
@@ -28,6 +28,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 export class ReasonFormComponent {
   readonly warning = input.required<string>();
   readonly confirmLabel = input.required<string>();
+  readonly placeholder = input('เหตุผล (บันทึกในประวัติการจัดการ)');
   readonly busy = input(false);
   readonly confirmed = output<string>();
   readonly cancelled = output<void>();

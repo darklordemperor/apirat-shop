@@ -20,7 +20,10 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
   test.slow();
   const name = `Sale ${testInfo.project.name} ${Date.now()}`;
   const seller = await signIn(browser, 'seller2');
-  const row = seller.getByRole('listitem').filter({ hasText: name });
+  // The list of what is nearly sold out names it too, but without this link
+  const row = seller
+    .getByRole('listitem')
+    .filter({ hasText: name, has: seller.getByRole('link', { name: 'สต็อก' }) });
 
   await test.step('seller adds a product on sale with two further pictures', async () => {
     await seller.goto('/seller/products/new');

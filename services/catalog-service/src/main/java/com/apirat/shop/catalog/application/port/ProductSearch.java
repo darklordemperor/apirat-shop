@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.application.port;
 
+import com.apirat.shop.catalog.domain.model.Rating;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -22,9 +23,11 @@ public interface ProductSearch {
      * Null filters are ignored. {@code publicOnly} hides hidden and blocked products and those of blocked
      * sellers, and lists sold-out products last.
      * The price filter finds products with at least one variant in that range.
+     * {@code wishedBy} finds the wishlist of a customer; its newest entries are the ones added last.
      */
     record Criteria(
             boolean publicOnly,
+            String wishedBy,
             String text,
             String categorySlug,
             UUID shopId,
@@ -47,7 +50,12 @@ public interface ProductSearch {
 
         /** For sellers and admins, who also see what customers cannot. */
         public static Criteria managed(String text, UUID shopId, Boolean blocked, int page, int size) {
-            return new Criteria(false, text, null, shopId, blocked, PriceRange.ANY, false, null, page, size);
+            return new Criteria(false, null, text, null, shopId, blocked, PriceRange.ANY, false, null, page, size);
+        }
+
+        public static Criteria wishlist(String customerKeycloakSub, int page, int size) {
+            return new Criteria(
+                    true, customerKeycloakSub, null, null, null, null, PriceRange.ANY, false, null, page, size);
         }
     }
 
@@ -77,6 +85,7 @@ public interface ProductSearch {
             boolean blocked,
             boolean hidden,
             boolean sellerBlocked,
+            Rating rating,
             Instant createdAt
     ) {
     }

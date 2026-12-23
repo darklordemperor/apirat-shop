@@ -1,0 +1,117 @@
+package com.apirat.shop.catalog.application.usecase;
+
+import com.apirat.shop.catalog.application.port.ReviewRepository;
+import com.apirat.shop.catalog.application.port.ReviewRepository.ReviewPage;
+import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.ProductDetail;
+import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
+import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.catalog.domain.model.Review;
+import com.apirat.shop.contracts.events.OrderChangedEvent;
+import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
+import com.apirat.shop.support.port.AdminActionLog;
+import com.apirat.shop.support.port.AdminActionLog.Admin;
+import com.apirat.shop.support.port.AdminActionLog.Target;
+import com.apirat.shop.support.port.ProcessedEvents;
+import com.apirat.shop.support.port.TransactionRunner;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Only customers whose order was completed can review its products, and nobody the products of their own shop. */
+public class ReviewProductUseCase {
+
+    private final ReviewRepository reviews;
+    private final BrowseCatalogUseCase catalog;
+    private final ProcessedEvents processedEvents;
+    private final AdminActionLog actions;
+    private final TransactionRunner transactions;
+    private final Clock clock;
+
+    public ReviewProductUseCase(
+            ReviewRepository reviews,
+            BrowseCatalogUseCase catalog,
+            ProcessedEvents processedEvents,
+            AdminActionLog actions,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        this.reviews = reviews;
+        this.catalog = catalog;
+        this.processedEvents = processedEvents;
+        this.actions = actions;
+        this.transactions = transactions;
+        this.clock = clock;
+    }
+
+    public void onOrderChanged(UUID eventId, OrderChangedEvent event) {
+        if (event.change() != Change.COMPLETED) {
+            return;
+        }
+        transactions.inTransaction(() -> {
+            if (processedEvents.markProcessed(eventId, OrderChangedEvent.TOPIC, Instant.now(clock))) {
+                event.items().forEach(item ->
+                        reviews.addPurchase(event.customerKeycloakSub(), item.productId(), event.changedAt()));
+            }
+            return null;
+        });
+    }
+
+    public ReviewPage list(UUID productId, int page, int size) {
+        catalog.getProduct(productId.toString());
+        return reviews.findByProduct(productId, Math.max(0, page), Math.clamp(size, 1, 50));
+    }
+
+    public OwnReview findOwn(String customerKeycloakSub, UUID productId) {
+        ProductDetail product = catalog.getProduct(productId.toString());
+        return new OwnReview(
+                mayReview(customerKeycloakSub, product), reviews.findByCustomer(customerKeycloakSub, productId));
+    }
+
+    /** Writes the review of this customer, or changes the one there is. */
+    public Review write(String customerKeycloakSub, String username, UUID productId, int stars, String text) {
+        if (!mayReview(customerKeycloakSub, catalog.getProduct(productId.toString()))) {
+            throw new BusinessConflictException(
+                    "not-purchased", "Only customers who received this product can review it");
+        }
+        Instant now = Instant.now(clock);
+        change(productId, () -> reviews.save(new Review(
+                UUID.randomUUID(), productId, customerKeycloakSub, Review.shortened(username), stars, text, now, now)));
+        return reviews.findByCustomer(customerKeycloakSub, productId).orElseThrow();
+    }
+
+    public void deleteOwn(String customerKeycloakSub, UUID productId) {
+        reviews.findByCustomer(customerKeycloakSub, productId)
+                .ifPresent(review -> change(productId, () -> reviews.delete(review.id())));
+    }
+
+    /** The customer can review the product again only after buying it again. */
+    public void deleteAsAdmin(UUID reviewId, Admin admin, String reason) {
+        Review review = reviews.findById(reviewId)
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
+        ProductDetail product = catalog.getProduct(review.productId().toString());
+        change(review.productId(), () -> {
+            reviews.delete(reviewId);
+            reviews.removePurchase(review.customerKeycloakSub(), review.productId());
+            actions.append(admin, "REVIEW_DELETED",
+                    new Target(reviewId, product.product().name()), reason, Instant.now(clock));
+        });
+    }
+
+    private boolean mayReview(String customerKeycloakSub, ProductDetail product) {
+        return !product.shop().ownerKeycloakSub().equals(customerKeycloakSub)
+                && reviews.hasPurchased(customerKeycloakSub, product.product().id());
+    }
+
+    private void change(UUID productId, Runnable change) {
+        transactions.inTransaction(() -> {
+            reviews.lockProduct(productId);
+            change.run();
+            reviews.refreshRating(productId);
+            return null;
+        });
+    }
+
+    public record OwnReview(boolean allowed, Optional<Review> review) {
+    }
+}

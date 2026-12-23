@@ -166,7 +166,8 @@ class CouponIntegrationTest {
         cancelOrder(shirtOrder).andExpect(status().isOk());
         assertThat(usedCount(product)).isEqualTo(1);
         assertThat(jdbcClient.sql("""
-                        SELECT payload -> 'payload' ->> 'refundAmount' FROM outbox_events WHERE aggregate_id = :id
+                        SELECT payload -> 'payload' ->> 'refundAmount' FROM outbox_events
+                        WHERE aggregate_id = :id AND event_type = 'order.order-cancelled.v1'
                         """).param("id", shirtOrder.toString()).query(BigDecimal.class).single())
                 .isEqualByComparingTo("93.34");
 

@@ -1,6 +1,7 @@
 package com.apirat.shop.order.application.usecase;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.order.application.port.BlockedSellers;
@@ -215,7 +216,9 @@ public class CheckoutUseCase {
     public void onPaymentDecided(UUID eventId, PaymentDecidedEvent event) {
         applyOnce(eventId, PaymentDecidedEvent.TOPIC, now -> {
             if (event.succeeded()) {
-                transition(event.checkoutId(), OrderStatus.PENDING_PAYMENT, Transition.paid(), now);
+                transition(event.checkoutId(), OrderStatus.PENDING_PAYMENT, Transition.paid(), now)
+                        .ifPresent(checkout -> checkout.orders()
+                                .forEach(order -> OrderNews.publish(outbox, order, Change.PAID, null, now)));
             } else {
                 cancelAndRestoreCart(event.checkoutId(), OrderStatus.PENDING_PAYMENT, CancelReason.PAYMENT_FAILED, now);
             }

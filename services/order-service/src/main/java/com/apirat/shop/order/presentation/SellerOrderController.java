@@ -3,11 +3,22 @@ package com.apirat.shop.order.presentation;
 import com.apirat.shop.order.application.port.OrderRepository.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
+import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
+import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.Shipment;
 import com.apirat.shop.order.domain.model.ShippingAddress;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +27,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,10 +39,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class SellerOrderController {
 
     private final OrderLifecycleUseCase orders;
+    private final ReturnOrderUseCase returns;
+    private final SellerSalesUseCase sales;
     private final OrderDeadlines deadlines;
 
-    public SellerOrderController(OrderLifecycleUseCase orders, OrderDeadlines deadlines) {
+    public SellerOrderController(
+            OrderLifecycleUseCase orders,
+            ReturnOrderUseCase returns,
+            SellerSalesUseCase sales,
+            OrderDeadlines deadlines
+    ) {
         this.orders = orders;
+        this.returns = returns;
+        this.sales = sales;
         this.deadlines = deadlines;
     }
 
@@ -50,9 +72,36 @@ public class SellerOrderController {
         return orders.getPendingEarnings(jwt.getSubject());
     }
 
+    @GetMapping("/summary")
+    public SellerSalesUseCase.Summary getSalesSummary(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "30") int days) {
+        return sales.summarize(jwt.getSubject(), days);
+    }
+
     @PostMapping("/{id}/ship")
-    public SellerOrderResponse ship(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return toResponse(orders.ship(jwt.getSubject(), id));
+    public SellerOrderResponse ship(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ShipmentRequest request) {
+        return toResponse(orders.ship(jwt.getSubject(), id, request.toShipment()));
+    }
+
+    /** Corrects a shipped order. */
+    @PutMapping("/{id}/shipment")
+    public SellerOrderResponse correctShipment(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ShipmentRequest request) {
+        return toResponse(orders.correctShipment(jwt.getSubject(), id, request.toShipment()));
+    }
+
+    /** Refunds the customer in full. The units do not go back on sale by themselves. */
+    @PostMapping("/{id}/return/accept")
+    public SellerOrderResponse acceptReturn(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return toResponse(returns.accept(jwt.getSubject(), id));
+    }
+
+    /** An admin decides then. */
+    @PostMapping("/{id}/return/refuse")
+    public SellerOrderResponse refuseReturn(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody RefuseReturnRequest request) {
+        return toResponse(returns.refuse(jwt.getSubject(), id, request.reason().strip()));
     }
 
     private SellerOrderResponse toResponse(Order order) {
@@ -61,9 +110,27 @@ public class SellerOrderController {
                 OrderResponse.from(order), inDelivery ? order.shippingAddress() : null, deadlines.of(order));
     }
 
+    public record RefuseReturnRequest(@NotBlank @Size(max = 500) String reason) {
+    }
+
+    public record ShipmentRequest(
+            @NotNull Carrier carrier,
+            @Pattern(regexp = "[A-Za-z0-9-]{6,30}", message = "must be 6 to 30 letters, digits or dashes")
+            String trackingNumber
+    ) {
+        @AssertTrue(message = "is required unless the shop delivers itself")
+        boolean isTrackingNumberGiven() {
+            return trackingNumber != null || carrier == Carrier.SHOP;
+        }
+
+        Shipment toShipment() {
+            return new Shipment(carrier, trackingNumber == null ? null : trackingNumber.toUpperCase(Locale.ROOT));
+        }
+    }
+
     /**
      * {@code shipTo} is the customer's personal data, so sellers get it only while they need it to deliver.
-     * {@code deadline} is when the platform cancels an unshipped or completes a shipped order.
+     * {@code deadline} is when the platform cancels an unshipped order, completes a shipped one or accepts a return.
      */
     public record SellerOrderResponse(OrderResponse order, ShippingAddress shipTo, Instant deadline) {
     }

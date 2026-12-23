@@ -8,13 +8,14 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Order, OrderStatus, Page, Payment, PaymentOutcome } from '../../core/api/api.models';
+import { Order, OrderItem, OrderStatus, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from './order-card.component';
 import { orderNumber } from './order-number';
 import { wasPaid } from './order-status';
+import { RefundChoice, RefundFormComponent } from './refund-form.component';
 
 const REFUND_POLL_MS = 1500;
 
@@ -38,12 +39,13 @@ const TABS: readonly OrderTab[] = [
   { label: 'รอจัดส่ง', statuses: ['PAID'] },
   { label: 'กำลังจัดส่ง', statuses: ['SHIPPED'] },
   { label: 'สำเร็จ', statuses: ['COMPLETED'] },
+  { label: 'คืนสินค้า', statuses: ['RETURN_REQUESTED', 'RETURN_DISPUTED', 'RETURNED'] },
   { label: 'ยกเลิก', statuses: ['CANCELLED'] },
 ];
 
 @Component({
   selector: 'app-orders-page',
-  imports: [OrderCardComponent, RouterLink, ShopButtonComponent],
+  imports: [OrderCardComponent, RefundFormComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -99,48 +101,20 @@ const TABS: readonly OrderTab[] = [
                 </a>
               }
               @case ('PAID') {
-                @if (cancellingId() === order.id) {
-                  <form
-                    class="mt-3 flex flex-wrap items-end gap-2 border-t border-border-subtle pt-3"
-                    (submit)="$event.preventDefault(); cancel(order)"
-                  >
-                    @if (paidFromWallet()) {
-                      <p class="w-full text-sm">เงินจะคืนเข้ากระเป๋าเงิน เพราะจ่ายด้วยกระเป๋าเงิน</p>
-                    } @else {
-                      <label class="text-xs font-medium">
-                        คืนเงินไปที่
-                        <select
-                          class="field-select mt-1"
-                          (change)="refundToWallet.set($any($event.target).value === 'WALLET')"
-                        >
-                          <option value="ORIGINAL">ช่องทางที่จ่ายมา</option>
-                          <option value="WALLET">กระเป๋าเงิน</option>
-                        </select>
-                      </label>
-                    }
-                    @if (!paidFromWallet() && !refundToWallet()) {
-                      <label class="text-xs font-medium">
-                        ผลการคืนเงินจำลอง
-                        <select
-                          class="field-select mt-1"
-                          (change)="refundOutcome.set($any($event.target).value)"
-                        >
-                          <option value="SUCCESS">คืนเงินสำเร็จ</option>
-                          <option value="FAILURE">ถูกปฏิเสธ</option>
-                          <option value="TIMEOUT">ไม่ตอบกลับ</option>
-                        </select>
-                      </label>
-                    }
-                    <app-shop-button type="submit" [disabled]="busy()"> ยืนยันยกเลิก </app-shop-button>
-                    <app-shop-button variant="secondary" (pressed)="cancellingId.set('')">
-                      ไม่ยกเลิก
-                    </app-shop-button>
-                  </form>
+                @if (refundingId() === order.id) {
+                  <app-refund-form
+                    confirmLabel="ยืนยันยกเลิก"
+                    dismissLabel="ไม่ยกเลิก"
+                    [checkoutId]="order.checkoutId"
+                    [busy]="busy()"
+                    (confirmed)="cancel(order, $event)"
+                    (dismissed)="refundingId.set('')"
+                  />
                 } @else {
                   <button
                     type="button"
                     class="mt-2 font-medium text-danger hover:underline"
-                    (click)="startCancelling(order)"
+                    (click)="refundingId.set(order.id)"
                   >
                     ยกเลิกและขอคืนเงิน
                   </button>
@@ -151,8 +125,59 @@ const TABS: readonly OrderTab[] = [
                   <app-shop-button [disabled]="busy()" (pressed)="confirmReceived(order)">
                     ได้รับสินค้าแล้ว
                   </app-shop-button>
+                  <p class="mt-2 text-xs text-ink-muted">
+                    ถ้าสินค้ามีปัญหา ให้ขอคืนก่อนกดได้รับสินค้าแล้ว หลังจากนั้นหรือครบ 7 วันนับจากวันจัดส่งจะขอคืนไม่ได้
+                  </p>
+                </div>
+                @if (refundingId() === order.id) {
+                  <app-refund-form
+                    confirmLabel="ส่งคำขอคืนสินค้า"
+                    dismissLabel="ไม่คืน"
+                    [asksReason]="true"
+                    [checkoutId]="order.checkoutId"
+                    [busy]="busy()"
+                    (confirmed)="requestReturn(order, $event)"
+                    (dismissed)="refundingId.set('')"
+                  />
+                } @else {
+                  <button
+                    type="button"
+                    class="mt-2 font-medium text-danger hover:underline"
+                    (click)="refundingId.set(order.id)"
+                  >
+                    ขอคืนสินค้า
+                  </button>
+                }
+              }
+              @case ('RETURN_REQUESTED')
+              @case ('RETURN_DISPUTED') {
+                <p class="mt-2 text-xs text-ink-muted">
+                  {{
+                    order.status === 'RETURN_REQUESTED'
+                      ? 'ถ้าร้านไม่ตอบภายใน 7 วัน ระบบจะคืนเงินให้คุณเอง'
+                      : 'ผู้ดูแลระบบจะอ่านเหตุผลของทั้งสองฝ่ายแล้วตัดสิน'
+                  }}
+                </p>
+                <div class="mt-3">
+                  <app-shop-button
+                    variant="secondary"
+                    [disabled]="busy()"
+                    (pressed)="confirmReceived(order)"
+                  >
+                    ไม่คืนแล้ว ยืนยันรับสินค้า
+                  </app-shop-button>
                 </div>
               }
+              @case ('COMPLETED') {
+                <p class="mt-2 flex flex-wrap gap-x-4">
+                  @for (item of products(order); track item.productSlug) {
+                    <a [routerLink]="['/products', item.productSlug]" [class]="linkClass">
+                      รีวิว {{ item.productName }} →
+                    </a>
+                  }
+                </p>
+              }
+              @case ('RETURNED')
               @case ('CANCELLED') {
                 @if (order.refundStatus === 'FAILED' || order.refundStatus === 'PROCESSING') {
                   <div class="mt-3">
@@ -249,18 +274,8 @@ export class OrdersPageComponent {
   }));
   readonly activeTab = 'border-brand-primary text-brand-primary';
   readonly idleTab = 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
-  readonly cancellingId = signal('');
-  private readonly cancellingCheckout = signal<string | undefined>(undefined);
-  private readonly payment = httpResource<Payment>(() => {
-    const checkoutId = this.cancellingCheckout();
-    return checkoutId && `/api/v1/payments/${checkoutId}`;
-  });
-  /** The payment service decides; an error here only leaves a choice on screen that has no effect. */
-  readonly paidFromWallet = computed(
-    () => this.payment.hasValue() && this.payment.value().fromWallet,
-  );
-  readonly refundToWallet = signal(false);
-  readonly refundOutcome = signal<PaymentOutcome>('SUCCESS');
+  /** The order whose cancellation or return is being filled in. */
+  readonly refundingId = signal('');
   readonly paid = wasPaid;
   readonly reordered = signal<Reordered | null>(null);
   readonly busy = signal(false);
@@ -289,6 +304,14 @@ export class OrdersPageComponent {
     });
   }
 
+  /** One of each, also when the order has several variants of it. */
+  products(order: Order): readonly OrderItem[] {
+    return order.items.filter(
+      (item, index, all) =>
+        all.findIndex((other) => other.productSlug === item.productSlug) === index,
+    );
+  }
+
   show(tab: OrderTab): void {
     this.selected.set(tab);
     this.page.set(0);
@@ -300,18 +323,16 @@ export class OrdersPageComponent {
     this.show(TABS[0]);
   }
 
-  startCancelling(order: Order): void {
-    this.refundToWallet.set(false);
-    this.refundOutcome.set('SUCCESS');
-    this.cancellingCheckout.set(order.checkoutId);
-    this.cancellingId.set(order.id);
+  async cancel(order: Order, choice: RefundChoice): Promise<void> {
+    await this.run(() => this.api.cancelOrder(order.id, choice.outcome, choice.toWallet));
+    this.refundingId.set('');
   }
 
-  async cancel(order: Order): Promise<void> {
+  async requestReturn(order: Order, choice: RefundChoice): Promise<void> {
     await this.run(() =>
-      this.api.cancelOrder(order.id, this.refundOutcome(), this.refundToWallet()),
+      this.api.requestReturn(order.id, choice.reason, choice.outcome, choice.toWallet),
     );
-    this.cancellingId.set('');
+    this.refundingId.set('');
   }
 
   async confirmReceived(order: Order): Promise<void> {

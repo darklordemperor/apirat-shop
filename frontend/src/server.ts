@@ -24,6 +24,8 @@ const keycloakOrigin = new URL(process.env['KEYCLOAK_PUBLIC_BASE_URL'] ?? 'http:
 const publicOrigin = new URL(process.env['PUBLIC_BASE_URL'] ?? 'http://localhost:4200').origin;
 
 app.disable('x-powered-by');
+/** How many proxies of our own stand between customers and this server; each adds to X-Forwarded-For. */
+app.set('trust proxy', Number(process.env['TRUSTED_PROXY_HOPS'] ?? 0));
 app.use((_req, res, next) => {
   res.set(SECURITY_HEADERS);
   next();
@@ -41,10 +43,14 @@ app.use((req, res, next) => {
     next();
     return;
   }
-  // The gateway trusts forwarding headers, so never pass on ones a client made up
-  const headers = Object.fromEntries(
-    Object.entries(req.headers).filter(([name]) => !/^(x-)?forwarded/.test(name)),
-  );
+  // The gateway trusts forwarding headers, so never pass on ones a client made up. It limits requests per address
+  // and leaves out this server, which asks itself while it renders a page.
+  const headers = {
+    ...Object.fromEntries(
+      Object.entries(req.headers).filter(([name]) => !/^(x-)?forwarded/.test(name)),
+    ),
+    'x-forwarded-for': (req.ip ?? '').replace(/^::ffff:/, ''),
+  };
   const upstream = httpRequest(
     {
       hostname: gatewayUrl.hostname,

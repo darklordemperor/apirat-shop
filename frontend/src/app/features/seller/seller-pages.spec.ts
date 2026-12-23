@@ -2,11 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { ManagedProduct, SellerOrder, StockItem } from '../../core/api/api.models';
+import { ManagedProduct, SellerOrder, Shipment, StockItem } from '../../core/api/api.models';
 import { ApplySellerPageComponent } from './apply-seller.page';
 import { ProductStockPageComponent } from './product-stock.page';
 import { SellerDashboardPageComponent } from './seller-dashboard.page';
 import { SellerOrdersPageComponent } from './seller-orders.page';
+import { ShipmentFormComponent } from './shipment-form.component';
 
 describe('seller pages', () => {
   let http: HttpTestingController;
@@ -130,6 +131,29 @@ describe('seller pages', () => {
     expect(page.error()).not.toBe('');
   });
 
+  it('asks for a tracking number unless the shop delivers itself', () => {
+    const fixture = TestBed.createComponent(ShipmentFormComponent);
+    const sent: Shipment[] = [];
+    fixture.componentInstance.confirmed.subscribe((shipment) => sent.push(shipment));
+    fixture.detectChanges();
+    const form = (fixture.nativeElement as HTMLElement).querySelector('form')!;
+    const input = form.querySelector('input')!;
+    expect(form.checkValidity()).toBe(false);
+    input.value = 'TH0123456789-A';
+    input.dispatchEvent(new Event('input'));
+    expect(form.checkValidity()).toBe(true);
+    form.dispatchEvent(new Event('submit'));
+
+    fixture.componentInstance.carrier.set('SHOP');
+    fixture.detectChanges();
+    expect(form.querySelector('input')).toBeNull();
+    form.dispatchEvent(new Event('submit'));
+    expect(sent).toEqual([
+      { carrier: 'THAILAND_POST', trackingNumber: 'TH0123456789-A' },
+      { carrier: 'SHOP', trackingNumber: null },
+    ]);
+  });
+
   it('starts on the first page of another status and reports a failed shipment', async () => {
     const page = TestBed.createComponent(SellerOrdersPageComponent).componentInstance;
     page.page.set(2);
@@ -143,11 +167,12 @@ describe('seller pages', () => {
     page.search('');
     expect([page.number(), page.status()]).toEqual(['', 'PAID']);
 
-    const shipping = page.ship({ order: { id: 'o1' } } as SellerOrder);
+    const shipment = { carrier: 'KEX', trackingNumber: 'KEX000111' } as const;
+    const shipping = page.ship({ order: { id: 'o1' } } as SellerOrder, shipment);
     http.expectOne('/api/v1/auth/csrf').flush({});
-    http
-      .expectOne('/api/v1/seller/orders/o1/ship')
-      .flush({}, { status: 409, statusText: 'Conflict' });
+    const request = http.expectOne('/api/v1/seller/orders/o1/ship');
+    expect(request.request.body).toEqual(shipment);
+    request.flush({}, { status: 409, statusText: 'Conflict' });
     await shipping;
     expect(page.error()).not.toBe('');
     expect(page.busy()).toBe(false);

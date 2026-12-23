@@ -3,6 +3,7 @@ package com.apirat.shop.catalog.infrastructure.persistence;
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CURRENT_PRICE;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.util.HashMap;
 import java.util.List;
@@ -30,10 +31,11 @@ public class JdbcProductSearch implements ProductSearch {
             return Page.empty(criteria);
         }
 
-        String orderBy = (criteria.publicOnly() ? "p.in_stock DESC, " : "") + switch (criteria.sort()) {
-            case NEWEST -> "p.created_at DESC, p.id";
-            case PRICE_ASC -> "p.min_price ASC, p.id";
-            case PRICE_DESC -> "p.min_price DESC, p.id";
+        // Names of columns in the result, so that it fits the inner and the outer query
+        String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "") + switch (criteria.sort()) {
+            case NEWEST -> "listed_at DESC, id";
+            case PRICE_ASC -> "min_price ASC, id";
+            case PRICE_DESC -> "min_price DESC, id";
         };
         params.put("limit", criteria.size());
         params.put("offset", (long) criteria.page() * criteria.size());
@@ -43,8 +45,9 @@ public class JdbcProductSearch implements ProductSearch {
                         FROM (
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
                                    p.blocked, p.hidden, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
-                                   p.sale_starts_at, p.sale_ends_at
-                        """ + filter + " ORDER BY " + orderBy + """
+                                   p.sale_starts_at, p.sale_ends_at, p.rating_count, p.rating_sum,
+                                   %s AS listed_at
+                        """.formatted(criteria.wishedBy() == null ? "p.created_at" : "w.added_at") + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
                         ) p
                         CROSS JOIN LATERAL (
@@ -77,6 +80,7 @@ public class JdbcProductSearch implements ProductSearch {
                         rs.getBoolean("blocked"),
                         rs.getBoolean("hidden"),
                         rs.getBoolean("seller_blocked"),
+                        new Rating(rs.getInt("rating_count"), rs.getInt("rating_sum")),
                         JdbcTimestamps.instant(rs, "created_at")))
                 .list();
         return new Page(items, criteria.page(), criteria.size(), total);
@@ -88,8 +92,12 @@ public class JdbcProductSearch implements ProductSearch {
                  FROM products p
                  JOIN shops s ON s.id = p.shop_id
                  JOIN categories c ON c.id = p.category_id
-                 WHERE p.deleted_at IS NULL
                 """);
+        if (criteria.wishedBy() != null) {
+            sql.append(" JOIN wishlist_items w ON w.product_id = p.id AND w.customer_keycloak_sub = :wishedBy");
+            params.put("wishedBy", criteria.wishedBy());
+        }
+        sql.append(" WHERE p.deleted_at IS NULL");
         if (criteria.publicOnly()) {
             sql.append(" AND NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked");
         }

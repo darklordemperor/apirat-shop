@@ -1,10 +1,13 @@
-import { CancelReason, Order, OrderStatus } from '../../core/api/api.models';
+import { CancelReason, Carrier, Order, OrderStatus } from '../../core/api/api.models';
 
 export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
   PENDING_STOCK: 'กำลังจองสินค้า',
   PENDING_PAYMENT: 'รอชำระเงิน',
   PAID: 'ชำระเงินแล้ว',
   SHIPPED: 'จัดส่งแล้ว',
+  RETURN_REQUESTED: 'ขอคืนสินค้า',
+  RETURN_DISPUTED: 'รอผู้ดูแลระบบตัดสิน',
+  RETURNED: 'คืนสินค้าแล้ว',
   COMPLETED: 'สำเร็จ',
   CANCELLED: 'ยกเลิกแล้ว',
 };
@@ -20,13 +23,20 @@ export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
   PENDING_PAYMENT: WAITING,
   PAID: ACTIVE,
   SHIPPED: ACTIVE,
+  RETURN_REQUESTED: WAITING,
+  RETURN_DISPUTED: WAITING,
+  RETURNED: CLOSED,
   COMPLETED: DONE,
   CANCELLED: CLOSED,
 };
 
 /** Only an order that was paid at some point has a receipt. */
 export function wasPaid(order: Order): boolean {
-  return ['PAID', 'SHIPPED', 'COMPLETED'].includes(order.status) || order.refundStatus !== null;
+  return (
+    ['PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED', 'COMPLETED'].includes(
+      order.status,
+    ) || order.refundStatus !== null
+  );
 }
 
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
@@ -37,6 +47,16 @@ export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   CUSTOMER_CANCELLED: 'ลูกค้ายกเลิก',
   NOT_SHIPPED: 'ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด',
   SELLER_BLOCKED: 'ร้านถูกผู้ดูแลระบบระงับก่อนจัดส่ง',
+};
+
+export const CARRIER_LABELS: Readonly<Record<Carrier, string>> = {
+  THAILAND_POST: 'ไปรษณีย์ไทย',
+  FLASH_EXPRESS: 'Flash Express',
+  J_AND_T: 'J&T Express',
+  KEX: 'KEX Express',
+  SPX: 'SPX Express',
+  OTHER: 'ขนส่งอื่น',
+  SHOP: 'ร้านไปส่งเอง',
 };
 
 export const REFUND_STATUS_LABELS: Readonly<Record<NonNullable<Order['refundStatus']>, string>> = {

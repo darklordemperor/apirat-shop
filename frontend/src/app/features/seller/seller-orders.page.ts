@@ -1,16 +1,19 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { OrderStatus, Page, SellerOrder } from '../../core/api/api.models';
+import { OrderStatus, Page, SellerOrder, Shipment } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatDateTime } from '../../shared/format-date-time';
+import { formatPrice } from '../../shared/format-price';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ReasonFormComponent } from '../admin/reason-form.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
 import { orderNumber } from '../checkout/order-number';
+import { ShipmentFormComponent } from './shipment-form.component';
 
 @Component({
   selector: 'app-seller-orders-page',
-  imports: [OrderCardComponent, ShopButtonComponent],
+  imports: [OrderCardComponent, ReasonFormComponent, ShipmentFormComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -56,17 +59,62 @@ import { orderNumber } from '../checkout/order-number';
               </div>
             }
             @if (row.order.status === 'PAID') {
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <app-shop-button [disabled]="busy()" (pressed)="ship(row)">
-                  ยืนยันว่าจัดส่งแล้ว
-                </app-shop-button>
+              <div class="mt-3 space-y-2 border-t border-border-subtle pt-3">
+                <app-shipment-form [busy]="busy()" (confirmed)="ship(row, $event)" />
                 <p class="text-xs text-danger">
                   ถ้าไม่จัดส่งภายใน {{ date(row.deadline) }} ระบบจะยกเลิกและคืนเงินลูกค้า
                 </p>
               </div>
             } @else if (row.order.status === 'SHIPPED') {
+              @if (correctingId() === row.order.id) {
+                <app-shipment-form
+                  class="mt-3"
+                  [shipment]="row.order.shipment"
+                  [busy]="busy()"
+                  (confirmed)="correct(row, $event)"
+                >
+                  <app-shop-button variant="secondary" (pressed)="correctingId.set('')">
+                    ยกเลิก
+                  </app-shop-button>
+                </app-shipment-form>
+              } @else {
+                <button
+                  type="button"
+                  class="mt-1 text-xs font-medium text-brand-primary hover:underline"
+                  (click)="correctingId.set(row.order.id)"
+                >
+                  แก้เลขพัสดุ
+                </button>
+              }
               <p class="mt-2 text-xs text-ink-muted">
                 ถ้าลูกค้าไม่ยืนยัน ระบบจะปิดคำสั่งซื้อเป็นสำเร็จเมื่อ {{ date(row.deadline) }}
+              </p>
+            } @else if (row.order.status === 'RETURN_REQUESTED') {
+              @if (refusingId() === row.order.id) {
+                <app-reason-form
+                  class="mt-3"
+                  warning="ผู้ดูแลระบบจะอ่านเหตุผลของทั้งสองฝ่ายแล้วตัดสิน ลูกค้าจะเห็นข้อความนี้"
+                  confirmLabel="ไม่รับคืน"
+                  placeholder="เหตุผลที่ไม่รับคืน"
+                  [busy]="busy()"
+                  (confirmed)="refuseReturn(row, $event)"
+                  (cancelled)="refusingId.set('')"
+                />
+              } @else {
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <app-shop-button [disabled]="busy()" (pressed)="acceptReturn(row)">
+                    รับคืนและคืนเงิน {{ price(row.order.total) }}
+                  </app-shop-button>
+                  <app-shop-button variant="secondary" (pressed)="refusingId.set(row.order.id)">
+                    ไม่รับคืน
+                  </app-shop-button>
+                </div>
+              }
+              <p class="mt-2 text-xs text-danger">
+                ถ้าไม่ตอบภายใน {{ date(row.deadline) }} ระบบจะคืนเงินให้ลูกค้าเอง
+              </p>
+              <p class="text-xs text-ink-muted">
+                สินค้าที่รับคืนไม่กลับเข้าสต็อกเอง ถ้ายังขายได้ให้เพิ่มจำนวนที่หน้าสินค้าของร้าน
               </p>
             }
           </app-order-card>
@@ -106,6 +154,9 @@ export class SellerOrdersPageComponent {
   readonly statuses: readonly { value: OrderStatus | ''; label: string }[] = [
     { value: 'PAID', label: 'ต้องจัดส่ง' },
     { value: 'SHIPPED', label: 'กำลังจัดส่ง' },
+    { value: 'RETURN_REQUESTED', label: 'ลูกค้าขอคืนสินค้า' },
+    { value: 'RETURN_DISPUTED', label: 'รอผู้ดูแลระบบตัดสิน' },
+    { value: 'RETURNED', label: 'คืนสินค้าแล้ว' },
     { value: 'COMPLETED', label: 'สำเร็จ' },
     { value: 'CANCELLED', label: 'ยกเลิก' },
     { value: '', label: 'ทั้งหมด' },
@@ -120,6 +171,9 @@ export class SellerOrdersPageComponent {
       params: { page: this.page(), number: this.number(), ...(status && { status }) },
     };
   });
+  readonly correctingId = signal('');
+  readonly refusingId = signal('');
+  readonly price = formatPrice;
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
@@ -139,11 +193,29 @@ export class SellerOrdersPageComponent {
     return value ? formatDateTime(value) : '';
   }
 
-  async ship(row: SellerOrder): Promise<void> {
+  ship(row: SellerOrder, shipment: Shipment): Promise<void> {
+    return this.run(() => this.api.shipOrder(row.order.id, shipment));
+  }
+
+  async correct(row: SellerOrder, shipment: Shipment): Promise<void> {
+    await this.run(() => this.api.correctShipment(row.order.id, shipment));
+    this.correctingId.set('');
+  }
+
+  acceptReturn(row: SellerOrder): Promise<void> {
+    return this.run(() => this.api.acceptReturn(row.order.id));
+  }
+
+  async refuseReturn(row: SellerOrder, reason: string): Promise<void> {
+    await this.run(() => this.api.refuseReturn(row.order.id, reason));
+    this.refusingId.set('');
+  }
+
+  private async run(action: () => Promise<unknown>): Promise<void> {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.api.shipOrder(row.order.id);
+      await action();
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {

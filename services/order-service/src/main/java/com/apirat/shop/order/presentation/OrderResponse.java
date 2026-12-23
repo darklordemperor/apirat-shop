@@ -5,6 +5,8 @@ import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.order.domain.model.ReturnRequest;
+import com.apirat.shop.order.domain.model.Shipment;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -18,6 +20,8 @@ public record OrderResponse(
         OrderStatus status,
         CancelReason cancelReason,
         RefundStatus refundStatus,
+        Shipment shipment,
+        ReturnResponse returnRequest,
         BigDecimal subtotal,
         BigDecimal shippingFee,
         BigDecimal productDiscount,
@@ -28,7 +32,17 @@ public record OrderResponse(
 ) {
     static OrderResponse from(Order order) {
         return new OrderResponse(order.id(), order.checkoutId(), order.shopId(), order.shopName(), order.status(),
-                order.cancelReason(), order.refundStatus(), order.subtotal(), order.shippingFee(),
+                order.cancelReason(), order.refundStatus(), order.shipment(),
+                ReturnResponse.from(order.returnRequest()), order.subtotal(), order.shippingFee(),
                 order.productDiscount(), order.shippingDiscount(), order.total(), order.createdAt(), order.items());
+    }
+
+    /** {@code refusal} is the answer of the seller, {@code decision} that of an admin; null until there is one. */
+    public record ReturnResponse(String reason, String refusal, String decision, Instant requestedAt) {
+
+        static ReturnResponse from(ReturnRequest request) {
+            return request == null ? null : new ReturnResponse(
+                    request.reason(), request.refusal(), request.decision(), request.requestedAt());
+        }
     }
 }

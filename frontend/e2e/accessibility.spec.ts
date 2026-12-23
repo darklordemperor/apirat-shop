@@ -44,7 +44,15 @@ test('a receipt is accessible', async ({ browser }) => {
 });
 
 for (const [account, paths] of Object.entries({
-  customer1: ['/cart', '/orders', '/membership', '/wallet', '/addresses'],
+  customer1: [
+    '/cart',
+    '/orders',
+    '/membership',
+    '/wallet',
+    '/addresses',
+    '/wishlist',
+    '/notifications',
+  ],
   seller1: [
     '/seller',
     '/seller/orders',
@@ -58,7 +66,9 @@ for (const [account, paths] of Object.entries({
     '/admin/mall',
     '/admin/users',
     '/admin/products',
+    '/admin/categories',
     '/admin/orders',
+    '/admin/returns',
     '/admin/coupons',
     '/admin/actions',
     '/admin/dead-letters',

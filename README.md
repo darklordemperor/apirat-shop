@@ -6,17 +6,24 @@ See [HANDOFF.md](HANDOFF.md) for the full domain specification and [progress.md]
 
 ## Quick Start (Windows PowerShell)
 
-### 1. Start Infrastructure (PostgreSQL, Kafka KRaft, Keycloak)
+### 1. Start Infrastructure (PostgreSQL, Kafka KRaft, Keycloak, Redis, Mailpit)
 ```powershell
 docker compose up -d
 ```
 
 - **PostgreSQL 18**: `localhost:5440` (5 isolated service DBs + `keycloak_db` via `docker/postgres/init-multi-db.sh`)
 - **Kafka 3.9.2 (KRaft)**: `localhost:9094` (internal Docker network: `kafka:29092`)
-- **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`). The realm is imported only into an empty database, so later changes to that file do not reach an existing volume.
+- **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`)
 - **Redis**: `localhost:6390`, holds the logins of the gateway, which does not start without it. It keeps nothing on disk: restarting it signs everybody out.
 
-A realm from before the Thai login page needs two settings, once, in the Keycloak admin console (realm `apirat-shop`): *Realm settings > Themes > Login theme* `apirat`, and *Realm settings > Localization* with internationalization on, `th` supported and as default.
+- **Mailpit**: `http://localhost:8025`, the mailbox that receives every email of the system: confirming an email address, a forgotten password, and the alerts. Nothing is really sent.
+
+Keycloak imports the realm only into an empty database. After a change to `realm-export.json`, give a running one the new settings (accounts and clients stay as they are):
+```powershell
+node scripts/update-realm.mjs
+```
+
+New customers confirm their email address and then choose a password of at least 8 characters. Five wrong passwords lock an account for a minute, and longer each time after that, up to 15 minutes.
 
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
@@ -28,21 +35,22 @@ After every service has started once (Flyway creates the tables), run:
 ```powershell
 node scripts/seed-demo.mjs
 ```
-It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons and 40 checkouts (50 orders) from the last two months. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
+It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons, 40 checkouts (50 orders) and reviews from the last two months. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
 
 | Account | What to look at |
 |---|---|
 | `customer1` | 11 orders in most states, one failed refund (tried again by itself soon after the start), a filled cart |
 | `customer2`, `customer3`, `customer4` | Bronze, Silver and Gold membership |
 | `customer5`, `customer6` | Seller application: pending, rejected |
-| `customer7`, `customer8` | Orders only; blocked, cannot log in |
+| `customer7`, `customer8` | Two return requests; blocked, cannot log in |
+| `seller5`, `seller6` | A return to answer; one that waits for the admin |
 | `seller1`, `seller2` | Shops in Apirat Mall |
 | `seller3`, `seller4`, `seller5`, `seller6` | Mall application: pending, none, rejected, revoked |
-| `admin1` | One seller application and one Mall application to decide |
+| `admin1` | One seller application, one Mall application and one return to decide |
 
 Product pictures: [scripts/product-images.md](scripts/product-images.md) lists the 48 files to create. The script connects those it finds in `frontend/public/product-images`; the frontend must be built again to serve them.
 
-Orders keep moving: after 7 days a paid order is cancelled and refunded, and a shipped one is completed. Memberships of `customer2` and `customer3` end about 18 days after seeding.
+Orders keep moving: after 7 days a paid order is cancelled and refunded, a shipped one is completed, and a return without an answer is accepted. Memberships of `customer2` and `customer3` end about 18 days after seeding.
 
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
 ```powershell
@@ -73,6 +81,7 @@ End-to-end tests need the whole system with the demo data. `E2E_BASE_URL` points
 npx.cmd playwright install --only-shell chromium firefox webkit
 $env:E2E_BASE_URL = "http://localhost:4200"; npm.cmd run e2e
 ```
+They read emails from Mailpit; `MAILPIT_URL` changes its address.
 
 ### 5. Optional: Run Full Stack in Docker Compose
 ```powershell
@@ -81,6 +90,8 @@ docker compose --profile app up -d --build --wait
 The containers use the same ports as services started by hand, so stop those first. Every port is open to this machine only.
 
 Set `PUBLIC_BASE_URL` of the frontend to the public address when the shop runs anywhere else than on http://localhost:4200: `sitemap.xml`, `robots.txt` and the previews of shared links need it.
+
+The gateway answers 429 to whoever sends too many requests to `/api`: more than 50 per second for a user, or 100 for the address of a visitor. `RATE_LIMIT_*` changes that (`services/api-gateway/src/main/resources/application.yml`). Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` of the frontend to the number of proxies, otherwise all visitors count as one.
 
 #### Monitoring: follow one order
 ```powershell

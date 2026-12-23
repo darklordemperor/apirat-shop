@@ -1,0 +1,40 @@
+package com.apirat.shop.catalog.application.port;
+
+import com.apirat.shop.catalog.domain.model.Rating;
+import com.apirat.shop.catalog.domain.model.Review;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ReviewRepository {
+
+    void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt);
+
+    boolean hasPurchased(String customerKeycloakSub, UUID productId);
+
+    void removePurchase(String customerKeycloakSub, UUID productId);
+
+    /** Newest first. */
+    ReviewPage findByProduct(UUID productId, int page, int size);
+
+    Optional<Review> findByCustomer(String customerKeycloakSub, UUID productId);
+
+    Optional<Review> findById(UUID id);
+
+    /** Replaces an earlier review of the same customer, which keeps its id and its first date. */
+    void save(Review review);
+
+    void delete(UUID id);
+
+    Rating findRating(UUID productId);
+
+    /** Serializes changes to the reviews of a product until the transaction ends. */
+    void lockProduct(UUID productId);
+
+    /** Counts the reviews again. Call it after {@link #lockProduct}. */
+    void refreshRating(UUID productId);
+
+    record ReviewPage(List<Review> items, int page, int size, long totalItems) {
+    }
+}

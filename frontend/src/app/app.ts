@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthStore } from './core/auth/auth.store';
+import { NotificationBellComponent } from './shared/ui/notification-bell.component';
 import { ShopButtonComponent } from './shared/ui/shop-button.component';
 
 /** Outlines on a 24 x 24 grid. */
@@ -16,7 +17,13 @@ const ICONS = {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ShopButtonComponent],
+  imports: [
+    NotificationBellComponent,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ShopButtonComponent,
+  ],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

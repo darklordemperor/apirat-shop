@@ -1,0 +1,227 @@
+import { isPlatformBrowser } from '@angular/common';
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
+import { OwnReview, Page, Review } from '../../core/api/api.models';
+import { problemMessage } from '../../core/api/problem';
+import { ownReviewUrl, ShopApi } from '../../core/api/shop-api';
+import { AuthStore } from '../../core/auth/auth.store';
+import { formatDateTime } from '../../shared/format-date-time';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ReasonFormComponent } from '../admin/reason-form.component';
+
+const STARS = [1, 2, 3, 4, 5];
+
+/** The reviews of a product, and the form of a customer who received it. */
+@Component({
+  selector: 'app-product-reviews',
+  imports: [ReasonFormComponent, ShopButtonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
+  template: `
+    <h2 class="font-bold text-ink-primary">รีวิวจากผู้ซื้อ</h2>
+
+    @if (own.hasValue()) {
+      @if (own.value().allowed) {
+        <form
+          class="mt-3 space-y-3 border-b border-border-subtle pb-5 text-sm"
+          (submit)="$event.preventDefault(); save(text.value)"
+        >
+          <fieldset>
+            <legend class="font-semibold">
+              {{ own.value().review ? 'รีวิวของคุณ' : 'ให้คะแนนสินค้านี้' }}
+            </legend>
+            <div class="mt-1 flex">
+              @for (value of allStars; track value) {
+                <label
+                  class="cursor-pointer rounded px-1 text-3xl leading-none has-focus-visible:outline-2 has-focus-visible:outline-brand-primary"
+                  [class]="value <= stars() ? 'text-brand-primary' : 'text-border-subtle'"
+                >
+                  <input
+                    type="radio"
+                    name="stars"
+                    class="sr-only"
+                    required
+                    [value]="value"
+                    [checked]="value === stars()"
+                    [attr.aria-label]="value + ' ดาว'"
+                    (change)="stars.set(value)"
+                  />
+                  <span aria-hidden="true">★</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+          <textarea
+            #text
+            class="field-input"
+            rows="3"
+            maxlength="1000"
+            aria-label="ข้อความรีวิว"
+            placeholder="เล่าให้คนอื่นฟังว่าสินค้าเป็นอย่างไร (ไม่บังคับ)"
+            [value]="own.value().review?.text ?? ''"
+          ></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <app-shop-button type="submit" [disabled]="busy()">
+              {{ own.value().review ? 'บันทึกรีวิว' : 'ส่งรีวิว' }}
+            </app-shop-button>
+            @if (own.value().review) {
+              <app-shop-button variant="secondary" [disabled]="busy()" (pressed)="removeOwn()">
+                ลบรีวิว
+              </app-shop-button>
+            }
+            <span class="text-xs text-ink-muted">ชื่อของคุณจะแสดงแบบย่อ</span>
+          </div>
+        </form>
+      } @else {
+        <p class="mt-2 text-xs text-ink-muted">เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</p>
+      }
+    }
+    @if (notice()) {
+      <p class="mt-2 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="mt-2 text-sm text-danger" role="alert">{{ error() }}</p>
+    }
+
+    @if (reviews.hasValue()) {
+      <ul class="divide-y divide-border-subtle text-sm">
+        @for (review of reviews.value().items; track review.id) {
+          <li class="py-3" data-testid="review">
+            <p class="flex flex-wrap items-baseline gap-x-2">
+              <span role="img" [attr.aria-label]="review.stars + ' จาก 5 ดาว'">
+                <span class="text-brand-primary">{{ '★'.repeat(review.stars) }}</span><span
+                  class="text-border-subtle"
+                  >{{ '★'.repeat(5 - review.stars) }}</span
+                >
+              </span>
+              <span class="font-semibold">{{ review.reviewerName }}</span>
+              <span class="text-xs text-ink-muted">
+                {{ dateTime(review.createdAt) }}
+                {{ review.updatedAt === review.createdAt ? '' : '(แก้ไขแล้ว)' }}
+              </span>
+            </p>
+            @if (review.text) {
+              <p class="mt-1 break-words whitespace-pre-line">{{ review.text }}</p>
+            }
+            @if (auth.isAdmin()) {
+              @if (deletingId() === review.id) {
+                <app-reason-form
+                  class="mt-2"
+                  warning="รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้"
+                  confirmLabel="ลบรีวิว"
+                  [busy]="busy()"
+                  (confirmed)="removeAsAdmin(review, $event)"
+                  (cancelled)="deletingId.set('')"
+                />
+              } @else {
+                <button
+                  type="button"
+                  class="mt-1 text-xs font-medium text-danger hover:underline"
+                  (click)="deletingId.set(review.id)"
+                >
+                  ลบรีวิวนี้
+                </button>
+              }
+            }
+          </li>
+        } @empty {
+          <li class="py-3 text-ink-muted">ยังไม่มีรีวิว</li>
+        }
+      </ul>
+      @if (reviews.value().totalPages > 1) {
+        <div class="flex items-center justify-center gap-3 text-sm">
+          <app-shop-button
+            variant="secondary"
+            [disabled]="page() === 0"
+            (pressed)="page.set(page() - 1)"
+          >
+            ก่อนหน้า
+          </app-shop-button>
+          <span>{{ page() + 1 }} / {{ reviews.value().totalPages }}</span>
+          <app-shop-button
+            variant="secondary"
+            [disabled]="page() + 1 >= reviews.value().totalPages"
+            (pressed)="page.set(page() + 1)"
+          >
+            ถัดไป
+          </app-shop-button>
+        </div>
+      }
+    } @else if (reviews.error()) {
+      <p class="mt-2 text-sm text-ink-muted">โหลดรีวิวไม่สำเร็จ</p>
+    }
+  `,
+})
+export class ProductReviewsComponent {
+  readonly productId = input.required<string>();
+  /** The rating of the product is different now. */
+  readonly changed = output<void>();
+
+  private readonly api = inject(ShopApi);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  protected readonly auth = inject(AuthStore);
+
+  readonly page = linkedSignal({ source: this.productId, computation: () => 0 });
+  readonly reviews = httpResource<Page<Review>>(() => ({
+    url: `/api/v1/products/${this.productId()}/reviews`,
+    params: { page: this.page() },
+  }));
+  readonly own = httpResource<OwnReview>(() =>
+    this.isBrowser && this.auth.isCustomer() ? ownReviewUrl(this.productId()) : undefined,
+  );
+  readonly stars = linkedSignal(() =>
+    this.own.hasValue() ? (this.own.value().review?.stars ?? 0) : 0,
+  );
+  readonly deletingId = signal('');
+  readonly busy = signal(false);
+  readonly notice = signal('');
+  readonly error = signal('');
+  readonly allStars = STARS;
+  readonly dateTime = formatDateTime;
+
+  async save(text: string): Promise<void> {
+    if (this.stars() === 0) {
+      this.error.set('เลือกจำนวนดาวก่อน');
+      return;
+    }
+    await this.run('บันทึกรีวิวแล้ว ขอบคุณ', () =>
+      this.api.saveReview(this.productId(), this.stars(), text.trim()),
+    );
+  }
+
+  async removeOwn(): Promise<void> {
+    await this.run('ลบรีวิวแล้ว', () => this.api.deleteOwnReview(this.productId()));
+  }
+
+  async removeAsAdmin(review: Review, reason: string): Promise<void> {
+    await this.run('ลบรีวิวแล้ว', () => this.api.deleteReviewAsAdmin(review.id, reason));
+    this.deletingId.set('');
+  }
+
+  private async run(notice: string, action: () => Promise<unknown>): Promise<void> {
+    this.busy.set(true);
+    this.notice.set('');
+    this.error.set('');
+    try {
+      await action();
+      this.notice.set(notice);
+      this.page.set(0);
+      this.reviews.reload();
+      this.own.reload();
+      this.changed.emit();
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

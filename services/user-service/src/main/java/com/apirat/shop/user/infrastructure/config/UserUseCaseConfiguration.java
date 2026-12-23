@@ -6,11 +6,13 @@ import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.user.application.port.DeliveryAddressRepository;
 import com.apirat.shop.user.application.port.IdentityProvider;
+import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
 import com.apirat.shop.user.application.port.SubscriptionRepository;
 import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.application.usecase.ManageAddressesUseCase;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
+import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
 import com.apirat.shop.user.infrastructure.identity.KeycloakAdminProperties;
@@ -48,13 +50,24 @@ public class UserUseCaseConfiguration {
             SellerApplicationRepository applications,
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            NotificationRepository notifications,
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
         return new SellerApplicationUseCase(
-                applications, users, identityProvider, actions, outbox, transactions, clock);
+                applications, users, identityProvider, notifications, actions, outbox, transactions, clock);
+    }
+
+    @Bean
+    public NotificationUseCase notificationUseCase(
+            NotificationRepository notifications,
+            ProcessedEvents processedEvents,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new NotificationUseCase(notifications, processedEvents, transactions, clock);
     }
 
     @Bean

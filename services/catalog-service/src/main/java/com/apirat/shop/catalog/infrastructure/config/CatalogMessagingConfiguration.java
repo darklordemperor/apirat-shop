@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.infrastructure.config;
 
+import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -25,6 +26,8 @@ public class CatalogMessagingConfiguration {
                 topic(SellerApprovedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(UserBlockedEvent.TOPIC),
                 topic(UserBlockedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(OrderChangedEvent.TOPIC),
+                topic(OrderChangedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(ProductStockChangedEvent.TOPIC),
                 topic(ProductStockChangedEvent.TOPIC + DeadLetters.SUFFIX));
     }
