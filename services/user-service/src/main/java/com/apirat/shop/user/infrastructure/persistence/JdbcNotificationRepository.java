@@ -6,6 +6,7 @@ import com.apirat.shop.user.domain.model.Notification;
 import com.apirat.shop.user.domain.model.NotificationKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,8 +26,9 @@ public class JdbcNotificationRepository implements NotificationRepository {
         jdbcClient.sql("""
                         INSERT INTO notifications
                             (id, recipient_keycloak_sub, kind, order_id, shop_name, product_name, other_products,
-                             created_at)
-                        VALUES (:id, :recipient, :kind, :orderId, :shopName, :productName, :otherProducts, :createdAt)
+                             product_slug, price, created_at)
+                        VALUES (:id, :recipient, :kind, :orderId, :shopName, :productName, :otherProducts,
+                                :productSlug, :price, :createdAt)
                         """)
                 .param("id", notification.id())
                 .param("recipient", notification.recipientKeycloakSub())
@@ -35,6 +37,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .param("shopName", notification.shopName())
                 .param("productName", notification.productName())
                 .param("otherProducts", notification.otherProducts())
+                .param("productSlug", notification.productSlug())
+                .param("price", notification.price(), Types.NUMERIC)
                 .param("createdAt", JdbcTimestamps.toUtc(notification.createdAt()))
                 .update();
     }
@@ -47,7 +51,7 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .single();
         return new NotificationPage(jdbcClient.sql("""
                         SELECT id, recipient_keycloak_sub, kind, order_id, shop_name, product_name, other_products,
-                               created_at, read_at IS NOT NULL AS read
+                               product_slug, price, created_at, read_at IS NOT NULL AS read
                         FROM notifications
                         WHERE recipient_keycloak_sub = :recipient
                         ORDER BY created_at DESC, id
@@ -99,6 +103,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 rs.getString("shop_name"),
                 rs.getString("product_name"),
                 rs.getInt("other_products"),
+                rs.getString("product_slug"),
+                rs.getBigDecimal("price"),
                 JdbcTimestamps.instant(rs, "created_at"),
                 rs.getBoolean("read"));
     }

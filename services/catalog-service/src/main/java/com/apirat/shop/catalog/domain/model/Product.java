@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -125,6 +126,16 @@ public record Product(
                 createdAt,
                 now
         );
+    }
+
+    /** Whether the seller sees no difference between this and an earlier state of the product. */
+    public boolean saysTheSameAs(Product earlier) {
+        return name.equals(earlier.name)
+                && description.equals(earlier.description)
+                && categoryId.equals(earlier.categoryId)
+                && optionGroups.equals(earlier.optionGroups)
+                && variants.equals(earlier.variants)
+                && Objects.equals(sale, earlier.sale);
     }
 
     /** The option values that can have their own picture. */

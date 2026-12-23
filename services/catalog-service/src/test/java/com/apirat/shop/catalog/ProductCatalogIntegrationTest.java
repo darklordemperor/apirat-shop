@@ -2,7 +2,9 @@ package com.apirat.shop.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -15,9 +17,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
+import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
+import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -26,6 +31,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -50,6 +56,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
@@ -74,7 +81,7 @@ class ProductCatalogIntegrationTest {
     @Autowired
     private JsonMapper jsonMapper;
     @Autowired
-    private ProductRepository products;
+    private ApplySalesUseCase sales;
 
     private record Seller(UUID userId, String sub, UUID shopId) {
     }
@@ -491,10 +498,10 @@ class ProductCatalogIntegrationTest {
         moveSale(id, "-2 hours", "-1 minute");
         expectVariantPrice(black, 1990.0, null);
         mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(jsonPath("$.saleEndsAt").isEmpty());
-        products.applyStartedAndEndedSales();
+        sales.applyStartedAndEndedSales();
         assertMatches(seller, 0, "maxPrice", "1500");
         moveSale(id, "-1 minute", "1 hour");
-        products.applyStartedAndEndedSales();
+        sales.applyStartedAndEndedSales();
         assertMatches(seller, 1, "maxPrice", "1500");
         expectVariantPrice(black, 1500.0, 1990.0);
 
@@ -811,6 +818,268 @@ class ProductCatalogIntegrationTest {
                         UUID.randomUUID(), customer, seller.sub(), "Shop", OrderChangedEvent.Change.COMPLETED, null,
                         List.of(new OrderChangedEvent.Item(UUID.fromString(product), "Reviewed")), Instant.now())));
         await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+    }
+
+    @Test
+    void theSellerRepliesToAReviewAndBothHearOfEachOther() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Discussed", 0)).path("id").asString();
+        String customer = "customer-" + UUID.randomUUID();
+        String url = "/api/v1/products/" + product + "/reviews";
+        completeOrder(customer, seller, product);
+        String review = jsonMapper.readTree(writeReview(url, customer, 2, "Late")
+                .andReturn().getResponse().getContentAsByteArray()).path("id").asString();
+        writeReview(url, customer, 3, "Late but good").andExpect(jsonPath("$.sellerReply").isEmpty());
+
+        listShopReviews(seller, true)
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].productName").value("Discussed"))
+                .andExpect(jsonPath("$.items[0].review.text").value("Late but good"));
+        reply(approvedSeller(), review, "Not mine").andExpect(status().isNotFound());
+        reply(seller, review, " ").andExpect(status().isBadRequest());
+        reply(seller, review, " Sorry! ").andExpect(status().isNoContent());
+        reply(seller, review, "Sorry, we ship faster now").andExpect(status().isNoContent());
+        listShopReviews(seller, true).andExpect(jsonPath("$.totalItems").value(0));
+        writeReview(url, customer, 4, "Better").andExpect(jsonPath("$.stars").value(4));
+        mockMvc.perform(get(url))
+                .andExpect(jsonPath("$.items[0].sellerReply").value("Sorry, we ship faster now"))
+                .andExpect(jsonPath("$.items[0].sellerRepliedAt").isNotEmpty());
+        assertThat(news(product)).containsExactly("REVIEWED:" + seller.sub(), "REVIEW_REPLIED:" + customer);
+
+        mockMvc.perform(delete("/api/v1/seller/reviews/{id}/reply", review).with(asSeller(seller)))
+                .andExpect(status().isNoContent());
+        listShopReviews(seller, false)
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].review.sellerReply").isEmpty());
+    }
+
+    @Test
+    void whoDeletesTheAccountIsForgottenButTheReviewStays() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Remembered", 0)).path("id").asString();
+        String customer = "customer-" + UUID.randomUUID();
+        String url = "/api/v1/products/" + product + "/reviews";
+        completeOrder(customer, seller, product);
+        writeReview(url, customer, 5, "Great").andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/wishlist/{id}", product).with(asCustomer(customer)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.wishlist[0].name").value("Remembered"))
+                .andExpect(jsonPath("$.reviews[0].text").value("Great"));
+
+        UUID eventId = UUID.randomUUID();
+        send(AccountDeletedEvent.TOPIC, seller, new EventEnvelope<>(eventId, AccountDeletedEvent.TOPIC, 1,
+                Instant.now(), null, new AccountDeletedEvent(UUID.randomUUID(), customer, Instant.now())));
+        await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+        mockMvc.perform(get(url))
+                .andExpect(jsonPath("$.items[0].text").value("Great"))
+                .andExpect(jsonPath("$.items[0].reviewerName").value(""));
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.wishlist").isEmpty());
+        writeReview(url, customer, 1, "Again").andExpect(status().isConflict());
+    }
+
+    @Test
+    void manyProductsAreAddedAndEditedWithOneFile() throws Exception {
+        Seller seller = approvedSeller();
+        String category = jdbcClient.sql("SELECT name FROM categories WHERE id = CAST(:id AS UUID)")
+                .param("id", ELECTRONICS).query(String.class).single();
+        String header = "name,description,category,option1_name,option1_value,sku,price,sale_price,sale_starts,sale_ends,"
+                + "opening_stock\n";
+        String file = header
+                + "Shirt,\"Soft, warm\",%s,Size,M,SH-M,\"1,250.00\",1000,2027-01-01 00:00,2/1/2027 0:00,5\n"
+                + "Mug,White,%s,,,MUG,99.5,,,,\n"
+                + "Shirt,ignored,%s,Size,L,SH-L,1300,,,,\n"
+                + "Nameless category,x,Nope,,,NC,1,,,,\n"
+                + "Cheap,x,%s,,,CH,abc,,,,\n"
+                + "%s,x,%s,,,LONG,1,,,,\n";
+        file = file.formatted(category, category, category, category, "n".repeat(151), category);
+        importFile(seller, file)
+                .andExpect(jsonPath("$.created").value(2))
+                .andExpect(jsonPath("$.errors[*].line").value(contains(5, 6, 7)))
+                .andExpect(jsonPath("$.errors[*].code")
+                        .value(contains("csv-category-unknown", "price-invalid", "field-invalid")))
+                .andExpect(jsonPath("$.errors[2].field").value("name"));
+        // Sent again, nothing is there twice
+        importFile(seller, file).andExpect(jsonPath("$.created").value(0)).andExpect(jsonPath("$.unchanged").value(2));
+
+        String exported = mockMvc.perform(get("/api/v1/seller/products/csv").with(asSeller(seller)))
+                .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(exported).contains(
+                "Shirt,\"Soft, warm\"," + category
+                        + ",Size,M,,,,,SH-M,1250.00,1000.00,2027-01-01 00:00,2027-01-02 00:00,");
+        importFile(seller, exported).andExpect(jsonPath("$.unchanged").value(2));
+        importFile(seller, exported.replace("99.50", "89.50"))
+                .andExpect(jsonPath("$.updated").value(1)).andExpect(jsonPath("$.unchanged").value(1));
+        // The ids in the file are of no use to another shop
+        importFile(approvedSeller(), exported)
+                .andExpect(jsonPath("$.updated").value(0))
+                .andExpect(jsonPath("$.errors[*].code").value(contains("csv-id-invalid", "csv-id-invalid")));
+        importFile(seller, "name,sku\nShirt,X\n", status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(containsString("csv-columns")));
+        assertThat(jdbcClient.sql("""
+                        SELECT concat_ws(':', payload #>> '{payload,sku}', payload #>> '{payload,openingStock}')
+                        FROM outbox_events
+                        WHERE event_type = :topic AND payload #>> '{payload,shopId}' = :shop
+                        ORDER BY 1
+                        """)
+                .param("topic", VariantCreatedEvent.TOPIC).param("shop", seller.shopId().toString())
+                .query(String.class).list()).containsExactly("MUG", "SH-L", "SH-M:5");
+    }
+
+    @Test
+    void aCustomerAndAShopWriteToEachOther() throws Exception {
+        Seller seller = approvedSeller();
+        String customer = "customer-" + UUID.randomUUID();
+        String productId = create(seller, keyboard("Asked about", 0)).path("id").asString();
+        String thread = "/api/v1/conversations/" + seller.shopId();
+        mockMvc.perform(get(thread + "/messages").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.name").value("Shop")).andExpect(jsonPath("$.messages").isEmpty());
+
+        write(thread, asCustomer(customer), "Is it loud?", productId).andExpect(status().isNoContent());
+        write(thread, asCustomer(customer), " Hello? ", null).andExpect(status().isNoContent());
+        write(thread, asCustomer(customer), " ", null).andExpect(status().isBadRequest());
+        write(thread, asCustomer(customer), "x", UUID.randomUUID().toString()).andExpect(status().isNotFound());
+        write(thread, asCustomer(seller.sub()), "Me", null)
+                .andExpect(jsonPath("$.type").value(containsString("own-shop")));
+        write("/api/v1/conversations/" + UUID.randomUUID(), asCustomer(customer), "x", null)
+                .andExpect(status().isNotFound());
+
+        JsonNode summary = body(get("/api/v1/seller/conversations").with(asSeller(seller))).path("items").path(0);
+        assertThat(summary.path("name").asString()).isEqualTo(customer);
+        assertThat(summary.path("lastText").asString()).isEqualTo("Hello?");
+        assertThat(summary.path("unread").asInt()).isEqualTo(2);
+        String ofShop = "/api/v1/seller/conversations/" + summary.path("id").asString();
+        JsonNode messages = body(get(ofShop + "/messages").with(asSeller(seller))).path("messages");
+        assertThat(messages.path(0).path("productName").asString()).isEqualTo("Asked about");
+        long first = messages.path(0).path("id").asLong();
+        long second = messages.path(1).path("id").asLong();
+        markRead(ofShop, asSeller(seller), Long.MAX_VALUE);
+        write(ofShop, asSeller(seller), "No", null).andExpect(status().isNoContent());
+
+        // Another shop has no way in
+        Seller other = approvedSeller();
+        mockMvc.perform(get(ofShop + "/messages").with(asSeller(other))).andExpect(status().isNotFound());
+        write(ofShop, asSeller(other), "x", null).andExpect(status().isNotFound());
+
+        mockMvc.perform(get(thread + "/messages").param("after", String.valueOf(second)).with(asCustomer(customer)))
+                .andExpect(jsonPath("$.messages[*].text").value(contains("No")))
+                .andExpect(jsonPath("$.messages[0].fromShop").value(true))
+                .andExpect(jsonPath("$.otherReadId").value(greaterThan((int) second)));
+        mockMvc.perform(get(thread + "/messages").param("before", String.valueOf(second)).with(asCustomer(customer)))
+                .andExpect(jsonPath("$.messages[*].id").value(contains((int) first)));
+        mockMvc.perform(get("/api/v1/conversations").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.items[0].name").value("Shop"))
+                .andExpect(jsonPath("$.items[0].unread").value(1));
+        // One for the two questions, one for the answer
+        assertThat(jdbcClient.sql("""
+                        SELECT payload #>> '{payload,recipientKeycloakSub}' FROM outbox_events
+                        WHERE event_type = :topic AND payload #>> '{payload,shopId}' = :shop
+                        ORDER BY payload #>> '{payload,sentAt}'
+                        """)
+                .param("topic", ChatMessageSentEvent.TOPIC).param("shop", seller.shopId().toString())
+                .query(String.class).list()).containsExactly(seller.sub(), customer);
+        for (int i = 0; i < 30; i++) {
+            write(thread, asCustomer(customer), "?", null).andExpect(status().isNoContent());
+        }
+        write(thread, asCustomer(customer), "?", null)
+                .andExpect(jsonPath("$.type").value(containsString("chat-unread")));
+
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.chatMessages[0].text").value("Is it loud?"));
+        UUID eventId = publishBlock(seller, true, Instant.now());
+        await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+        write(thread, asCustomer(customer), "x", null).andExpect(jsonPath("$.type").value(containsString("shop-closed")));
+        UUID deletion = UUID.randomUUID();
+        send(AccountDeletedEvent.TOPIC, seller, new EventEnvelope<>(deletion, AccountDeletedEvent.TOPIC, 1,
+                Instant.now(), null, new AccountDeletedEvent(UUID.randomUUID(), customer, Instant.now())));
+        await().atMost(TIMEOUT).until(() -> isProcessed(deletion));
+        mockMvc.perform(get("/api/v1/seller/conversations").with(asSeller(seller)))
+                .andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    private ResultActions write(String thread, RequestPostProcessor who, String text, String productId)
+            throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post(thread + "/messages").with(who)
+                .contentType(MediaType.APPLICATION_JSON).content(jsonMapper.writeValueAsString(
+                        productId == null ? Map.of("text", text) : Map.of("text", text, "productId", productId))));
+    }
+
+    private void markRead(String thread, RequestPostProcessor who, long until) throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.post(thread + "/read").with(who)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"until\":%d}".formatted(until)))
+                .andExpect(status().isNoContent());
+    }
+
+    private JsonNode body(MockHttpServletRequestBuilder request) throws Exception {
+        return jsonMapper.readTree(
+                mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+    }
+
+    private ResultActions importFile(Seller seller, String file) throws Exception {
+        return importFile(seller, file, status().isOk());
+    }
+
+    private ResultActions importFile(Seller seller, String file, ResultMatcher expected) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/seller/products/csv").with(asSeller(seller))
+                .contentType("text/csv").content(file.getBytes(StandardCharsets.UTF_8))).andExpect(expected);
+    }
+
+    private ResultActions listShopReviews(Seller seller, boolean unanswered) throws Exception {
+        return mockMvc.perform(get("/api/v1/seller/reviews").with(asSeller(seller))
+                .param("unanswered", String.valueOf(unanswered)));
+    }
+
+    private ResultActions reply(Seller seller, String review, String text) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/reviews/{id}/reply", review).with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"%s\"}".formatted(text)));
+    }
+
+    /** What was told about a product, and to whom. */
+    private List<String> news(String product) {
+        return jdbcClient.sql("""
+                        SELECT (e.payload #>> '{payload,kind}') || ':'
+                            || (SELECT string_agg(r, ',' ORDER BY r)
+                                FROM jsonb_array_elements_text(e.payload #> '{payload,recipientKeycloakSubs}') r)
+                        FROM outbox_events e WHERE e.event_type = :topic AND e.aggregate_id = :product
+                        ORDER BY e.created_at
+                        """)
+                .param("topic", ProductNewsEvent.TOPIC).param("product", product).query(String.class).list();
+    }
+
+    @Test
+    void wishlistsHearOnceADayThatAProductIsBackOrCheaper() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Awaited", 0)).path("id").asString();
+        for (String customer : List.of("wisher-a", "wisher-b")) {
+            mockMvc.perform(put("/api/v1/wishlist/{id}", product).with(asCustomer(customer)))
+                    .andExpect(status().isNoContent());
+        }
+        Instant now = Instant.now();
+        publishStock(product, true, now);
+        publishStock(product, true, now.plusSeconds(1));
+        publishStock(product, false, now.plusSeconds(2));
+        publishStock(product, true, now.plusSeconds(3));
+        assertThat(news(product)).containsExactly("BACK_IN_STOCK:wisher-a,wisher-b");
+
+        // Dearer is no news; the next lower price is
+        String priced = """
+                {"version":%d,"product":{"name":"Awaited","description":"d","categoryId":"%s","optionGroups":[],
+                 "variants":[{"sku":"A","price":%d,"optionValues":[]}]}}
+                """;
+        update(seller, product, priced.formatted(0, ELECTRONICS, 3000)).andExpect(status().isOk());
+        assertThat(news(product)).hasSize(1);
+        update(seller, product, priced.formatted(1, ELECTRONICS, 2000)).andExpect(status().isOk());
+        update(seller, product, priced.formatted(2, ELECTRONICS, 1000)).andExpect(status().isOk());
+        assertThat(news(product)).hasSize(2).last().isEqualTo("PRICE_DROPPED:wisher-a,wisher-b");
+
+        // A hidden product cannot be bought, so nobody is told
+        jdbcClient.sql("DELETE FROM wishlist_news WHERE product_id = CAST(:id AS UUID)").param("id", product).update();
+        hide(seller, product, "true").andExpect(status().isNoContent());
+        publishStock(product, false, now.plusSeconds(4));
+        publishStock(product, true, now.plusSeconds(5));
+        assertThat(news(product)).hasSize(2);
     }
 
     @Test

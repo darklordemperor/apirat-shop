@@ -26,6 +26,29 @@ public class JdbcWishlistRepository implements WishlistRepository {
     }
 
     @Override
+    public List<String> findCustomers(UUID productId) {
+        return jdbcClient.sql("SELECT customer_keycloak_sub FROM wishlist_items WHERE product_id = :productId")
+                .param("productId", productId)
+                .query(String.class)
+                .list();
+    }
+
+    @Override
+    public boolean claimNews(UUID productId, String kind, Instant now, Instant since) {
+        return jdbcClient.sql("""
+                        INSERT INTO wishlist_news (product_id, kind, sent_at)
+                        VALUES (:productId, :kind, :now)
+                        ON CONFLICT (product_id, kind) DO UPDATE SET sent_at = excluded.sent_at
+                        WHERE wishlist_news.sent_at <= :since
+                        """)
+                .param("productId", productId)
+                .param("kind", kind)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("since", JdbcTimestamps.toUtc(since))
+                .update() == 1;
+    }
+
+    @Override
     public void add(String customerKeycloakSub, UUID productId, Instant now) {
         jdbcClient.sql("""
                         INSERT INTO wishlist_items (customer_keycloak_sub, product_id, added_at)

@@ -18,7 +18,8 @@ import org.springframework.stereotype.Repository;
 public class JdbcUserAccountRepository implements UserAccountRepository {
 
     private static final String MATCHES = """
-            WHERE (CAST(:text AS VARCHAR) IS NULL
+            WHERE deleted_at IS NULL
+              AND (CAST(:text AS VARCHAR) IS NULL
                    OR username ILIKE :text OR display_name ILIKE :text OR email ILIKE :text)
               AND (CAST(:blocked AS BOOLEAN) IS NULL OR blocked = :blocked)
             """;
@@ -70,15 +71,19 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
     }
 
     @Override
-    public UserAccount upsertFromIdentity(UserAccount candidate) {
+    public Optional<UserAccount> upsertFromIdentity(UserAccount candidate, boolean admin) {
         return jdbcClient.sql("""
-                        INSERT INTO users (id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at)
-                        VALUES (:id, :keycloakSub, :username, :email, :displayName, :blocked, :createdAt, :updatedAt)
+                        INSERT INTO users
+                            (id, keycloak_sub, username, email, display_name, blocked, is_admin, created_at, updated_at)
+                        VALUES (:id, :keycloakSub, :username, :email, :displayName, :blocked, :admin, :createdAt,
+                                :updatedAt)
                         ON CONFLICT (keycloak_sub) DO UPDATE
                             SET username = EXCLUDED.username,
                                 email = EXCLUDED.email,
                                 display_name = EXCLUDED.display_name,
+                                is_admin = EXCLUDED.is_admin,
                                 updated_at = EXCLUDED.updated_at
+                            WHERE users.deleted_at IS NULL
                         RETURNING id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
                         """)
                 .param("id", candidate.id())
@@ -87,10 +92,16 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
                 .param("email", candidate.email())
                 .param("displayName", candidate.displayName())
                 .param("blocked", candidate.blocked())
+                .param("admin", admin)
                 .param("createdAt", OffsetDateTime.ofInstant(candidate.createdAt(), java.time.ZoneOffset.UTC))
                 .param("updatedAt", OffsetDateTime.ofInstant(candidate.updatedAt(), java.time.ZoneOffset.UTC))
                 .query(this::mapRow)
-                .single();
+                .optional();
+    }
+
+    @Override
+    public List<String> findAdmins() {
+        return jdbcClient.sql("SELECT keycloak_sub FROM users WHERE is_admin").query(String.class).list();
     }
 
     @Override

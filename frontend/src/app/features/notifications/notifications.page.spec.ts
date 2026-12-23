@@ -39,10 +39,20 @@ describe('notifications', () => {
           createdAt: '2026-12-01T00:00:00Z',
           read: true,
         },
+        {
+          ...news,
+          id: '3',
+          kind: 'WISH_PRICE_DROPPED',
+          orderId: null,
+          productSlug: 'mug-1',
+          price: 99.5,
+          createdAt: '2026-11-30T00:00:00Z',
+          read: true,
+        },
       ],
       page: 0,
       size: 20,
-      totalItems: 2,
+      totalItems: 3,
       totalPages: 1,
     });
     await vi.waitFor(() => http.expectOne('/api/v1/auth/csrf').flush({}));
@@ -58,8 +68,13 @@ describe('notifications', () => {
     expect(bell.nativeElement.querySelector('[data-testid="unread-badge"]')).toBeNull();
 
     const links = [...fixture.nativeElement.querySelectorAll('li a')];
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/orders', '/seller/orders']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/orders',
+      '/seller/orders',
+      '/products/mug-1',
+    ]);
     expect(links[0].textContent).toContain('ใหม่');
     expect(links[1].textContent).toContain('Mug และอีก 2 รายการ');
+    expect(links[2].textContent).toContain('฿99.50');
   });
 });

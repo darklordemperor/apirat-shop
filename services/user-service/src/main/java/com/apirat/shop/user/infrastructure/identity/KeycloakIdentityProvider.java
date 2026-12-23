@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -27,6 +28,9 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             new ParameterizedTypeReference<>() {
             };
     private static final ParameterizedTypeReference<List<RoleRepresentation>> ROLE_LIST =
+            new ParameterizedTypeReference<>() {
+            };
+    private static final ParameterizedTypeReference<List<CredentialRepresentation>> CREDENTIAL_LIST =
             new ParameterizedTypeReference<>() {
             };
 
@@ -47,6 +51,15 @@ public class KeycloakIdentityProvider implements IdentityProvider {
 
     @Override
     public boolean isAdmin(String keycloakSub) {
+        return hasRole(keycloakSub, ShopRole.ADMIN);
+    }
+
+    @Override
+    public boolean isSeller(String keycloakSub) {
+        return hasRole(keycloakSub, ShopRole.SELLER);
+    }
+
+    private boolean hasRole(String keycloakSub, ShopRole wanted) {
         return call("read user roles", () -> {
             // "composite" also returns roles inherited through groups or composite roles
             List<RoleRepresentation> roles = restClient.get()
@@ -55,7 +68,7 @@ public class KeycloakIdentityProvider implements IdentityProvider {
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .retrieve()
                     .body(ROLE_LIST);
-            return roles != null && roles.stream().anyMatch(role -> ShopRole.ADMIN.name().equals(role.name()));
+            return roles != null && roles.stream().anyMatch(role -> wanted.name().equals(role.name()));
         });
     }
 
@@ -105,6 +118,49 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         });
     }
 
+    @Override
+    public List<Authenticator> findAuthenticators(String keycloakSub) {
+        return call("read authenticators", () -> {
+            List<CredentialRepresentation> credentials = restClient.get()
+                    .uri("/admin/realms/{realm}/users/{id}/credentials", properties.realm(), keycloakSub)
+                    .header(HttpHeaders.AUTHORIZATION, bearer())
+                    .retrieve()
+                    .body(CREDENTIAL_LIST);
+            return credentials == null ? List.of() : credentials.stream()
+                    .filter(credential -> "otp".equals(credential.type()))
+                    .map(credential -> new Authenticator(credential.id(), credential.userLabel(),
+                            Instant.ofEpochMilli(credential.createdDate())))
+                    .toList();
+        });
+    }
+
+    @Override
+    public void removeAuthenticators(String keycloakSub) {
+        findAuthenticators(keycloakSub).forEach(authenticator -> call("remove an authenticator", () -> restClient
+                .delete()
+                .uri("/admin/realms/{realm}/users/{id}/credentials/{credential}",
+                        properties.realm(), keycloakSub, authenticator.id())
+                .header(HttpHeaders.AUTHORIZATION, bearer())
+                .retrieve()
+                .toBodilessEntity()));
+    }
+
+    @Override
+    public void deleteLogin(String keycloakSub) {
+        call("delete a login", () -> {
+            try {
+                return restClient.delete()
+                        .uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakSub)
+                        .header(HttpHeaders.AUTHORIZATION, bearer())
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (HttpClientErrorException.NotFound ex) {
+                // An earlier attempt got this far
+                return null;
+            }
+        });
+    }
+
     private <T> T call(String operation, Supplier<T> request) {
         try {
             return request.get();
@@ -145,5 +201,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     }
 
     record RoleRepresentation(String id, String name) {
+    }
+
+    record CredentialRepresentation(String id, String type, String userLabel, long createdDate) {
     }
 }

@@ -11,6 +11,7 @@ import {
   ORDER_STATUS_LABELS,
   REFUND_STATUS_COLORS,
   REFUND_STATUS_LABELS,
+  returnAccepted,
 } from './order-status';
 
 @Component({
@@ -79,7 +80,15 @@ import {
           class="mt-2 space-y-1 border-t border-border-subtle pt-2 break-words whitespace-pre-line"
           data-testid="return"
         >
-          <p><span class="font-semibold">เหตุผลที่ขอคืน:</span> {{ request.reason }}</p>
+          <p>
+            <span class="font-semibold">{{ accepted() ? 'คืนแล้ว:' : 'ขอคืน:' }}</span>
+            {{ returned() }}
+          </p>
+          <p><span class="font-semibold">ยอดคืนเงิน:</span> {{ price(request.refundAmount) }}</p>
+          <!-- Empty after the customer deleted the account -->
+          @if (request.reason) {
+            <p><span class="font-semibold">เหตุผลที่ขอคืน:</span> {{ request.reason }}</p>
+          }
           @if (request.refusal) {
             <p><span class="font-semibold">ร้านไม่รับคืน:</span> {{ request.refusal }}</p>
           }
@@ -104,6 +113,17 @@ import {
 export class OrderCardComponent {
   readonly order = input.required<Order>();
   readonly discount = computed(() => this.order().productDiscount + this.order().shippingDiscount);
+  readonly accepted = computed(() => returnAccepted(this.order()));
+  /** What the customer wants to return, or returned. */
+  readonly returned = computed(() => {
+    const { items, returnRequest } = this.order();
+    return (returnRequest?.items ?? [])
+      .map(({ variantId, quantity }) => {
+        const item = items.find((bought) => bought.variantId === variantId);
+        return `${item?.productName} ${item?.optionLabel} × ${quantity}`.replace(/ {2,}/, ' ');
+      })
+      .join(', ');
+  });
   /** Short enough to read out loud; customer and seller see the same one. */
   readonly number = computed(() => this.order().id.slice(0, 8).toUpperCase());
   readonly labels = ORDER_STATUS_LABELS;

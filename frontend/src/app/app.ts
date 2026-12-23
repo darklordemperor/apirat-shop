@@ -54,6 +54,8 @@ export class App implements OnInit {
   readonly sellerLinks = [
     { path: '/seller', label: 'ภาพรวมร้านค้า', exact: true },
     { path: '/seller/orders', label: 'คำสั่งซื้อของร้าน', exact: false },
+    { path: '/seller/messages', label: 'แชต', exact: false },
+    { path: '/seller/reviews', label: 'รีวิว', exact: false },
     { path: '/seller/earnings', label: 'รายได้', exact: false },
     { path: '/seller/coupons', label: 'คูปองของร้าน', exact: false },
     { path: '/seller/shop', label: 'ข้อมูลร้าน', exact: false },

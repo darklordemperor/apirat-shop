@@ -2,19 +2,25 @@ package com.apirat.shop.user.infrastructure.config;
 
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
+import com.apirat.shop.support.port.PersonalData;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import com.apirat.shop.support.web.RequestContextInterceptor;
 import com.apirat.shop.user.application.port.DeliveryAddressRepository;
 import com.apirat.shop.user.application.port.IdentityProvider;
 import com.apirat.shop.user.application.port.NotificationRepository;
+import com.apirat.shop.user.application.port.OpenBusiness;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
 import com.apirat.shop.user.application.port.SubscriptionRepository;
 import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.application.usecase.DeleteAccountUseCase;
 import com.apirat.shop.user.application.usecase.ManageAddressesUseCase;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
+import com.apirat.shop.user.infrastructure.client.DownstreamProperties;
+import com.apirat.shop.user.infrastructure.client.RestOpenBusiness;
 import com.apirat.shop.user.infrastructure.identity.KeycloakAdminProperties;
 import com.apirat.shop.user.infrastructure.identity.KeycloakIdentityProvider;
 import io.micrometer.observation.ObservationRegistry;
@@ -28,7 +34,8 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties({KeycloakAdminProperties.class, SubscriptionProperties.class})
+@EnableConfigurationProperties({
+        KeycloakAdminProperties.class, SubscriptionProperties.class, DownstreamProperties.class})
 public class UserUseCaseConfiguration {
 
     @Bean
@@ -37,12 +44,36 @@ public class UserUseCaseConfiguration {
             ObservationRegistry observations,
             Clock clock
     ) {
+        return new KeycloakIdentityProvider(restClient(observations), properties, clock);
+    }
+
+    @Bean
+    public OpenBusiness openBusiness(DownstreamProperties properties, ObservationRegistry observations) {
+        RestClient.Builder builder = restClient(observations).requestInterceptor(new RequestContextInterceptor());
+        return new RestOpenBusiness(
+                builder.clone().baseUrl(properties.orderBaseUrl()).build(),
+                builder.clone().baseUrl(properties.paymentBaseUrl()).build());
+    }
+
+    private static RestClient.Builder restClient(ObservationRegistry observations) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         requestFactory.setReadTimeout(Duration.ofSeconds(3));
-        return new KeycloakIdentityProvider(
-                RestClient.builder().observationRegistry(observations).requestFactory(requestFactory),
-                properties, clock);
+        return RestClient.builder().observationRegistry(observations).requestFactory(requestFactory);
+    }
+
+    @Bean
+    public DeleteAccountUseCase deleteAccountUseCase(
+            UserAccountRepository users,
+            IdentityProvider identityProvider,
+            OpenBusiness openBusiness,
+            PersonalData personalData,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new DeleteAccountUseCase(
+                users, identityProvider, openBusiness, personalData, outbox, transactions, clock);
     }
 
     @Bean
@@ -63,11 +94,12 @@ public class UserUseCaseConfiguration {
     @Bean
     public NotificationUseCase notificationUseCase(
             NotificationRepository notifications,
+            UserAccountRepository users,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new NotificationUseCase(notifications, processedEvents, transactions, clock);
+        return new NotificationUseCase(notifications, users, processedEvents, transactions, clock);
     }
 
     @Bean

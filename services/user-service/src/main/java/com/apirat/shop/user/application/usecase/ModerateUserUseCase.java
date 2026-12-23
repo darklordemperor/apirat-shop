@@ -43,6 +43,25 @@ public class ModerateUserUseCase {
         this.clock = clock;
     }
 
+    /**
+     * For a user who lost the phone and cannot log in any more. Not for admins: one admin could then weaken the login of
+     * another.
+     */
+    public void removeAuthenticators(UUID userId, Admin admin) {
+        transactions.inTransaction(() -> {
+            UserAccount user = users.findByIdForUpdate(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            if (identityProvider.isAdmin(user.keycloakSub())) {
+                throw new BusinessConflictException(
+                        "admin-login-protected", "The authenticator of an admin cannot be removed here");
+            }
+            actions.append(admin, "AUTHENTICATOR_REMOVED", new Target(userId, user.username()), null,
+                    Instant.now(clock));
+            identityProvider.removeAuthenticators(user.keycloakSub());
+            return null;
+        });
+    }
+
     public UserAccount setBlocked(UUID userId, boolean blocked, Admin admin, String reason) {
         return transactions.inTransaction(() -> {
             UserAccount user = users.findByIdForUpdate(userId)

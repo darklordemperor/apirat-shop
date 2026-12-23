@@ -22,7 +22,13 @@ public interface ReviewRepository {
 
     Optional<Review> findById(UUID id);
 
-    /** Replaces an earlier review of the same customer, which keeps its id and its first date. */
+    /** Newest first, of products that are not deleted. */
+    ShopReviewPage findByShop(UUID shopId, boolean unansweredOnly, int page, int size);
+
+    /** Null takes the reply away. Returns false when the review is gone. */
+    boolean setReply(UUID id, String reply, Instant repliedAt);
+
+    /** Replaces an earlier review of the same customer, which keeps its id, its first date and the reply. */
     void save(Review review);
 
     void delete(UUID id);
@@ -34,6 +40,12 @@ public interface ReviewRepository {
 
     /** Counts the reviews again. Call it after {@link #lockProduct}. */
     void refreshRating(UUID productId);
+
+    record ShopReview(Review review, String productName, String productSlug) {
+    }
+
+    record ShopReviewPage(List<ShopReview> items, int page, int size, long totalItems) {
+    }
 
     record ReviewPage(List<Review> items, int page, int size, long totalItems) {
     }

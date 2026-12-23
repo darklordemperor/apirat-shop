@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -55,8 +56,13 @@ public interface OrderRepository {
     /** RETURN_REQUESTED to RETURN_DISPUTED. Returns false when there is no request to answer. */
     boolean refuseReturn(UUID id, String refusal, Instant now);
 
-    /** To RETURNED with a refund pending. Returns false when the order is not in the expected state. */
+    /** To RETURNED with a refund pending, even if it is only about a part of the order. Returns false when the order is not in the expected state. */
     boolean acceptReturn(UUID id, OrderStatus from, Instant now);
+
+    /**
+     * Remembers how many of the returned units can be sold again. Returns false when the seller already said so before.
+     */
+    boolean restock(UUID id, Map<UUID, Integer> quantities, Instant now);
 
     void saveReturnDecision(UUID id, String decision);
 
@@ -65,6 +71,9 @@ public interface OrderRepository {
 
     /** Orders that have been in the given state since {@code changedUntil} or longer. */
     List<UUID> findUnchangedSince(OrderStatus status, Instant changedUntil, int limit);
+
+    /** Orders of a customer that still have to be delivered, or for which money has to go back. */
+    int countOpen(String customerKeycloakSub);
 
     /** What the seller gets for one order. */
     Earnings findEarnings(UUID orderId, BigDecimal commissionRate);

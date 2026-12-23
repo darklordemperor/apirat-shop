@@ -8,6 +8,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   USER_BLOCKED: 'ระงับผู้ใช้',
   USER_UNBLOCKED: 'ยกเลิกระงับผู้ใช้',
+  AUTHENTICATOR_REMOVED: 'ปิดการยืนยันสองขั้นของผู้ใช้',
   SELLER_APPROVED: 'อนุมัติร้านค้า',
   SELLER_REJECTED: 'ปฏิเสธใบสมัครร้านค้า',
   PRODUCT_BLOCKED: 'ระงับสินค้า',

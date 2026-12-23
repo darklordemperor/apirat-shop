@@ -1,0 +1,74 @@
+package com.apirat.shop.order.infrastructure.persistence;
+
+import com.apirat.shop.support.port.PersonalData;
+import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Orders stay, because sellers and the bookkeeping need them, but without saying who bought and where it was sent. An
+ * order that is not finished keeps its address until then; an account cannot be deleted while there is one.
+ */
+@Repository
+public class JdbcPersonalData implements PersonalData {
+
+    /** An order o that still has to be delivered, or for which money has to go back. */
+    static final String OPEN = """
+            (o.status NOT IN ('COMPLETED', 'RETURNED', 'CANCELLED')
+             OR coalesce(o.refund_status, 'SUCCEEDED') <> 'SUCCEEDED')""";
+
+    private static final String EXPORT = """
+            SELECT json_build_object(
+                'orders', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT o.id, o.shop_name, o.status, o.subtotal, o.shipping_fee, o.product_discount,
+                           o.shipping_discount, o.total, o.refund_status, o.created_at, c.recipient_name, c.recipient_phone,
+                           c.shipping_address, o.carrier, o.tracking_number, r.reason AS return_reason,
+                           r.refund_amount AS return_refund,
+                           (SELECT json_agg(i) FROM (
+                               SELECT product_name, option_label, unit_price, quantity
+                               FROM order_items WHERE order_id = o.id ORDER BY position
+                           ) i) AS items
+                    FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
+                    WHERE o.customer_keycloak_sub = :sub ORDER BY o.created_at
+                ) t),
+                'cart', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT variant_id, quantity, added_at FROM cart_items
+                    WHERE customer_keycloak_sub = :sub ORDER BY added_at
+                ) t)
+            )::text
+            """;
+
+    private static final List<String> ERASE = List.of(
+            """
+            DELETE FROM cart_items WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM member_coupon_quotas WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            UPDATE order_returns r SET reason = '' FROM orders o
+            WHERE o.id = r.order_id AND o.customer_keycloak_sub = :sub AND NOT """ + OPEN,
+            """
+            UPDATE checkouts c SET recipient_name = '', recipient_phone = '', shipping_address = ''
+            WHERE c.customer_keycloak_sub = :sub AND NOT EXISTS (
+                SELECT 1 FROM orders o WHERE o.checkout_id = c.id AND """ + OPEN + ")");
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcPersonalData(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public String export(String keycloakSub) {
+        return jdbcClient.sql(EXPORT).param("sub", keycloakSub).query(String.class).single();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void erase(String keycloakSub) {
+        ERASE.forEach(statement -> jdbcClient.sql(statement).param("sub", keycloakSub).update());
+    }
+}

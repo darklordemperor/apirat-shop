@@ -50,9 +50,9 @@ export class AuthStore {
     this.loadingState.set(true);
     try {
       const response = await firstValueFrom(
-        this.http.get<AuthSessionResponse>('/api/v1/auth/session').pipe(
-          catchError(() => of(ANONYMOUS_SESSION)),
-        ),
+        this.http
+          .get<AuthSessionResponse>('/api/v1/auth/session')
+          .pipe(catchError(() => of(ANONYMOUS_SESSION))),
       );
       this.sessionState.set(response);
       this.initializedState.set(true);
@@ -82,6 +82,17 @@ export class AuthStore {
     if (isPlatformBrowser(this.platformId)) {
       this.document.location.assign('/oauth2/authorization/keycloak');
     }
+  }
+
+  /** Keycloak asks for the password again, shows a code to scan, and sends the user back to /security. */
+  addAuthenticator(): void {
+    this.document.location.assign('/oauth2/authorization/keycloak?action=add-authenticator');
+  }
+
+  removeAuthenticator(id: string): void {
+    this.document.location.assign(
+      `/oauth2/authorization/keycloak?action=remove-authenticator&credential=${id}`,
+    );
   }
 
   async logout(): Promise<void> {

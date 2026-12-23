@@ -33,9 +33,10 @@ public class JdbcSalesReport implements SalesReport {
                 ) days
                 LEFT JOIN (
                     SELECT o.id, CAST(o.created_at AT TIME ZONE :zone AS DATE) AS day,
-                           o.subtotal - CASE WHEN c.by_shop THEN o.product_discount ELSE 0 END AS sales
+                    """ + JdbcOrderRepository.PRODUCTS_SOLD + """
+                           AS sales
                     FROM orders o
-                    """ + JdbcOrderRepository.WHO_BEARS_DISCOUNTS + "WHERE " + SOLD + """
+                    """ + JdbcOrderRepository.DISCOUNTS_AND_RETURNS + "WHERE " + SOLD + """
                 ) sold ON sold.day = days.day
                 GROUP BY days.day
                 ORDER BY days.day
@@ -51,10 +52,13 @@ public class JdbcSalesReport implements SalesReport {
                 SELECT i.product_id,
                        (array_agg(i.product_slug ORDER BY o.created_at DESC))[1] AS slug,
                        (array_agg(i.product_name ORDER BY o.created_at DESC))[1] AS name,
-                       sum(i.quantity) AS units
+                       sum(i.quantity - coalesce(r.quantity, 0)) AS units
                 FROM orders o JOIN order_items i ON i.order_id = o.id
+                LEFT JOIN order_return_items r
+                    ON r.order_id = o.id AND r.variant_id = i.variant_id AND o.refund_status IS NOT NULL
                 WHERE\s""" + SOLD + """
                 GROUP BY i.product_id
+                HAVING sum(i.quantity - coalesce(r.quantity, 0)) > 0
                 ORDER BY units DESC, i.product_id
                 LIMIT :limit
                 """, sellerKeycloakSub, from, to, zone)

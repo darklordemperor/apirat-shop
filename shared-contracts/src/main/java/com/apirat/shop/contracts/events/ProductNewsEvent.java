@@ -1,0 +1,34 @@
+package com.apirat.shop.contracts.events;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Something about a product that certain people want to know. It changes nothing, it only informs.
+ * {@code lowestPrice} is given only when the price dropped.
+ */
+public record ProductNewsEvent(
+        List<String> recipientKeycloakSubs,
+        Kind kind,
+        UUID productId,
+        String productSlug,
+        String productName,
+        String shopName,
+        BigDecimal lowestPrice,
+        Instant happenedAt
+) {
+
+    public static final String TOPIC = "catalog.product-news.v1";
+
+    public enum Kind {
+        /** For the seller. */
+        REVIEWED,
+        /** For the customer who wrote the review. */
+        REVIEW_REPLIED,
+        /** For customers with the product on their wishlist, like the next one. */
+        BACK_IN_STOCK,
+        PRICE_DROPPED
+    }
+}

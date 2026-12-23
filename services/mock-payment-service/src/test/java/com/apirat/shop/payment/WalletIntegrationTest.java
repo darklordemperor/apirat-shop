@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
@@ -215,6 +216,20 @@ class WalletIntegrationTest {
         assertThat(mismatches()).isEqualTo(1);
         addToBalance("-5");
         assertThat(mismatches()).isZero();
+    }
+
+    @Test
+    void whatIsLeftIsGivenUpWithTheAccount() throws Exception {
+        topUp("key-000001", "80.00", "SUCCESS");
+        mockMvc.perform(get("/api/v1/my-data/mock-payment-service").with(user("CUSTOMER", customer)))
+                .andExpect(jsonPath("$.wallet[0].amount").value(80.0))
+                .andExpect(jsonPath("$.payments").isEmpty());
+        UUID eventId = UUID.randomUUID();
+        AccountDeletedEvent deleted = new AccountDeletedEvent(UUID.randomUUID(), customer, Instant.now());
+        wallets.onAccountDeleted(eventId, deleted);
+        wallets.onAccountDeleted(eventId, deleted);
+        expectBalance("0");
+        assertThat(entries(customer)).containsExactly("TOP_UP 80.00 80.00", "FORFEITED -80.00 0.00");
     }
 
     private double mismatches() {

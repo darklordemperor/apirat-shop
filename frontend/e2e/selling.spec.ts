@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { signIn } from './sign-in';
 
@@ -147,6 +148,71 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await customer.goto(`/?q=${encodeURIComponent(name)}`);
     await expect(customer.getByText('ไม่พบสินค้า').first()).toBeVisible();
     await expect(card).toHaveCount(0);
+  });
+});
+
+test('many products with one file, and a chat about one of them', async ({ browser }, testInfo) => {
+  test.slow();
+  const name = `CSV ${testInfo.project.name} ${Date.now()}`;
+  const seller = await signIn(browser, 'seller2');
+  const file = (text: string) => ({
+    name: 'products.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(text),
+  });
+  const upload = async (text: string) => {
+    await seller.goto('/seller/products/csv');
+    await seller.getByLabel('ไฟล์ CSV').setInputFiles(file(text));
+    await seller.getByRole('button', { name: 'อัปโหลด' }).click();
+  };
+  const result = seller.getByTestId('import-result');
+
+  await test.step('seller adds a product with two variants and hears of a mistake', async () => {
+    const category = await seller.request.get('/api/v1/categories');
+    const { name: known } = (await category.json())[0];
+    await upload(
+      'name,description,category,option1_name,option1_value,sku,price,opening_stock\r\n' +
+        `${name},"Soft, warm",${known},Size,M,${name}-M,100,4\r\n` +
+        `${name},,,Size,L,${name}-L,120,\r\n` +
+        `${name} wrong,x,Nowhere,,,${name}-X,1,\r\n`,
+    );
+    await expect(result).toContainText('เพิ่มใหม่ 1');
+    await expect(seller.getByRole('list', { name: 'สินค้าที่ไม่ได้บันทึก' })).toContainText('ไม่มีหมวดหมู่ชื่อนี้');
+  });
+
+  await test.step('seller changes a price in the downloaded file', async () => {
+    const downloading = seller.waitForEvent('download');
+    await seller.getByRole('link', { name: 'ดาวน์โหลด products.csv' }).click();
+    const rows = readFileSync(await (await downloading).path(), 'utf8').split('\r\n');
+    const own = rows.filter((row) => row.includes(name));
+    expect(own).toHaveLength(2);
+    await upload([rows[0], ...own].join('\r\n').replace('120.00', '110'));
+    await expect(result).toContainText('แก้ไข 1');
+  });
+
+  const customer = await signIn(browser, 'customer2');
+  await test.step('customer asks about it', async () => {
+    await customer.goto(`/?q=${encodeURIComponent(name)}`);
+    await customer.getByTestId('product-grid').getByRole('link', { name }).first().click();
+    await expect(customer.getByText('เหลือ 4 ชิ้น')).toBeVisible();
+    await customer.getByRole('link', { name: 'ถามร้านเกี่ยวกับสินค้านี้' }).click();
+    await expect(customer.getByText(`ถามเกี่ยวกับ: ${name}`)).toBeVisible();
+    await customer.getByLabel('ข้อความถึงร้าน').fill(`How long is ${name}?`);
+    await customer.getByRole('button', { name: 'ส่ง', exact: true }).click();
+    await expect(
+      customer.getByTestId('chat-message').filter({ hasText: `How long is ${name}?` }),
+    ).toContainText(`${name}`);
+  });
+
+  await test.step('seller answers, and the customer sees it without doing anything', async () => {
+    await seller.goto('/seller/messages');
+    await seller.getByTestId('conversation').filter({ hasText: 'customer2' }).click();
+    await expect(seller.getByText(`How long is ${name}?`).first()).toBeVisible();
+    await seller.getByLabel('ข้อความถึงลูกค้า').fill(`${name} is 70 cm`);
+    await seller.getByRole('button', { name: 'ส่ง', exact: true }).click();
+    await expect(
+      customer.getByTestId('chat-message').filter({ hasText: `${name} is 70 cm` }),
+    ).toBeVisible({ timeout: 10_000 });
   });
 });
 

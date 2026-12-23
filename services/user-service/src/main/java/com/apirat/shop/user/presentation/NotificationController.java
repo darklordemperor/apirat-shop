@@ -6,6 +6,7 @@ import com.apirat.shop.user.domain.model.Notification;
 import com.apirat.shop.user.domain.model.NotificationKind;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/notifications")
-@PreAuthorize("hasAnyRole('CUSTOMER', 'SELLER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'SELLER', 'ADMIN')")
 public class NotificationController {
 
     private final NotificationUseCase notifications;
@@ -66,6 +67,8 @@ public class NotificationController {
             String shopName,
             String productName,
             int otherProducts,
+            String productSlug,
+            BigDecimal price,
             Instant createdAt,
             boolean read
     ) {
@@ -78,6 +81,8 @@ public class NotificationController {
                     notification.shopName(),
                     notification.productName(),
                     notification.otherProducts(),
+                    notification.productSlug(),
+                    notification.price(),
                     notification.createdAt(),
                     notification.read());
         }

@@ -1,9 +1,13 @@
 package com.apirat.shop.order.domain.model;
 
+import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The part of a checkout that one shop fulfils. {@code shipment} is null until it is shipped, and for orders that were
@@ -32,9 +36,60 @@ public record Order(
         List<OrderItem> items
 ) {
 
-    public Order withItems(List<OrderItem> newItems) {
+    /**
+     * Asks to return some units of this order: {@code wanted} says how many of each variant, and nothing means all of
+     * them. The customer gets back what they paid for these units, that is with their share of the discount. The
+     * delivery is refunded only when everything goes back.
+     */
+    public ReturnRequest requestReturn(
+            Map<UUID, Integer> wanted, String reason, boolean refundToWallet, String simulatedRefundOutcome, Instant now
+    ) {
+        Map<UUID, Integer> bought = items.stream().collect(Collectors.toMap(OrderItem::variantId, OrderItem::quantity));
+        Map<UUID, Integer> returned = wanted.isEmpty() ? bought : wanted;
+        returned.forEach((variantId, quantity) -> {
+            if (quantity < 1 || quantity > bought.getOrDefault(variantId, 0)) {
+                throw new BusinessConflictException("return-items-invalid", "The order does not have these units");
+            }
+        });
+        BigDecimal itemsAmount = items.stream()
+                .map(item -> item.unitPrice().multiply(
+                        BigDecimal.valueOf(returned.getOrDefault(item.variantId(), 0))))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal refund = returned.equals(bought)
+                ? total
+                : subtotal.subtract(productDiscount).multiply(itemsAmount).divide(subtotal, 2, RoundingMode.HALF_UP);
+        if (refund.signum() == 0) {
+            throw new BusinessConflictException("return-worth-nothing", "Nothing was paid for these units");
+        }
+        return new ReturnRequest(reason, refundToWallet, simulatedRefundOutcome, null, null, now,
+                items.stream()
+                        .filter(item -> returned.containsKey(item.variantId()))
+                        .map(item -> new ReturnItem(item.variantId(), returned.get(item.variantId()), 0))
+                        .toList(),
+                itemsAmount, refund, null);
+    }
+
+    /** True from the moment the seller, an admin or the clock agreed to the return. */
+    public boolean returnAccepted() {
+        return returnRequest != null && refundStatus != null;
+    }
+
+    public boolean returnsEverything() {
+        return returnRequest != null && items.stream().allMatch(item -> returnedQuantity(item) == item.quantity());
+    }
+
+    /** How many units of an item the customer wants to return, or returned. */
+    public int returnedQuantity(OrderItem item) {
+        return returnRequest == null ? 0 : returnRequest.items().stream()
+                .filter(returned -> returned.variantId().equals(item.variantId()))
+                .mapToInt(ReturnItem::quantity)
+                .sum();
+    }
+
+    public Order withItems(List<OrderItem> newItems, List<ReturnItem> returnedItems) {
         return new Order(id, checkoutId, customerKeycloakSub, shopId, shopName, sellerKeycloakSub, status, cancelReason,
                 refundStatus, subtotal, shippingFee, productDiscount, shippingDiscount, total, shippingAddress, shipment,
-                returnRequest, createdAt, statusChangedAt, newItems);
+                returnRequest == null ? null : returnRequest.withItems(returnedItems), createdAt, statusChangedAt,
+                newItems);
     }
 }

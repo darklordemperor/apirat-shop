@@ -1,6 +1,6 @@
 package com.apirat.shop.catalog.infrastructure.scheduling;
 
-import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,15 +15,15 @@ public class SalePriceJob {
 
     private static final Logger log = LoggerFactory.getLogger(SalePriceJob.class);
 
-    private final ProductRepository products;
+    private final ApplySalesUseCase sales;
 
-    public SalePriceJob(ProductRepository products) {
-        this.products = products;
+    public SalePriceJob(ApplySalesUseCase sales) {
+        this.sales = sales;
     }
 
     @Scheduled(fixedDelayString = "${app.sale.poll-interval-ms:15000}")
     public void applyStartedAndEndedSales() {
-        int changed = products.applyStartedAndEndedSales();
+        int changed = sales.applyStartedAndEndedSales();
         if (changed > 0) {
             log.info("Sales started or ended for {} products", changed);
         }

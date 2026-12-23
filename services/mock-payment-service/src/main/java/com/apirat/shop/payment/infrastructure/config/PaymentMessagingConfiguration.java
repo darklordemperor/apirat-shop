@@ -1,5 +1,6 @@
 package com.apirat.shop.payment.infrastructure.config;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
@@ -23,6 +24,8 @@ public class PaymentMessagingConfiguration {
     @Bean
     public KafkaAdmin.NewTopics paymentTopics() {
         return new KafkaAdmin.NewTopics(
+                topic(AccountDeletedEvent.TOPIC),
+                topic(AccountDeletedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(PaymentDecidedEvent.TOPIC),
                 topic(CheckoutStatusChangedEvent.TOPIC),
                 topic(CheckoutStatusChangedEvent.TOPIC + DeadLetters.SUFFIX),

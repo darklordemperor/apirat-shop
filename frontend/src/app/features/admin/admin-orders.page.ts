@@ -49,12 +49,16 @@ import { ORDER_STATUS_LABELS } from '../checkout/order-status';
         @for (item of orders.value().items; track item.order.id) {
           <app-order-card [order]="item.order">
             <div class="mt-3 border-t border-border-subtle pt-3" data-testid="order-recipient">
-              <p class="font-medium">
-                {{ item.shipTo.recipientName }} · {{ phone(item.shipTo.phone) }}
-              </p>
-              <p class="break-words whitespace-pre-line text-ink-muted">
-                {{ item.shipTo.address }}
-              </p>
+              @if (item.shipTo.recipientName) {
+                <p class="font-medium">
+                  {{ item.shipTo.recipientName }} · {{ phone(item.shipTo.phone) }}
+                </p>
+                <p class="break-words whitespace-pre-line text-ink-muted">
+                  {{ item.shipTo.address }}
+                </p>
+              } @else {
+                <p class="text-ink-muted">ลูกค้าลบบัญชีแล้ว</p>
+              }
             </div>
           </app-order-card>
         } @empty {

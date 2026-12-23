@@ -40,6 +40,12 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
           </h1>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ current.description }}</p>
           <p class="mt-2 text-sm text-ink-muted">{{ shipping(current) }}</p>
+          <a
+            [routerLink]="['/messages', current.id]"
+            class="mt-3 inline-block text-sm font-semibold text-brand-primary hover:underline"
+          >
+            แชตกับร้าน
+          </a>
         </header>
 
         <div class="flex items-center justify-between gap-2">

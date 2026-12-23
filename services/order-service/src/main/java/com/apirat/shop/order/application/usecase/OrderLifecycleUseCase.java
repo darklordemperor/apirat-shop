@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -233,12 +234,21 @@ public class OrderLifecycleUseCase {
     }
 
     Order change(UUID orderId, OrderStatus target, BooleanSupplier transition) {
+        return change(orderId, order -> order.status() == target, transition);
+    }
+
+    public int countOpen(String customerKeycloakSub) {
+        return orders.countOpen(customerKeycloakSub);
+    }
+
+    /** {@code reached} tells whether the order already is what the caller wants, so repeating a request is safe. */
+    Order change(UUID orderId, Predicate<Order> reached, BooleanSupplier transition) {
         return transactions.inTransaction(() -> {
             boolean changed = transition.getAsBoolean();
             Order current = orders.findById(orderId).orElseThrow();
-            if (!changed && current.status() != target) {
+            if (!changed && !reached.test(current)) {
                 throw new BusinessConflictException(
-                        "order-status-changed", "Order is %s and cannot become %s".formatted(current.status(), target));
+                        "order-status-changed", "Not possible any more: the order is " + current.status());
             }
             return current;
         });

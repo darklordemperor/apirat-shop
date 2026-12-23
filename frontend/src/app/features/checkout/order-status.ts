@@ -1,4 +1,4 @@
-import { CancelReason, Carrier, Order, OrderStatus } from '../../core/api/api.models';
+import { CancelReason, Carrier, Order, OrderItem, OrderStatus } from '../../core/api/api.models';
 
 export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
   PENDING_STOCK: 'กำลังจองสินค้า',
@@ -37,6 +37,19 @@ export function wasPaid(order: Order): boolean {
       order.status,
     ) || order.refundStatus !== null
   );
+}
+
+/** Whether the return of the order, or of a part of it, was accepted. */
+export function returnAccepted(order: Order): boolean {
+  return order.returnRequest !== null && order.refundStatus !== null;
+}
+
+/** Units of an item that went back to the shop. */
+export function returnedQuantity(order: Order, item: OrderItem): number {
+  return returnAccepted(order)
+    ? (order.returnRequest!.items.find((returned) => returned.variantId === item.variantId)
+        ?.quantity ?? 0)
+    : 0;
 }
 
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {

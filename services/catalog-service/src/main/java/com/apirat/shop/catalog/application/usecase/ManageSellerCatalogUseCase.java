@@ -14,6 +14,7 @@ import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
 import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -37,6 +39,7 @@ public class ManageSellerCatalogUseCase {
     private final ProductPictures pictures;
     private final ProductSearch productSearch;
     private final CategoryRepository categories;
+    private final ProductNews news;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -47,6 +50,7 @@ public class ManageSellerCatalogUseCase {
             ProductPictures pictures,
             ProductSearch productSearch,
             CategoryRepository categories,
+            ProductNews news,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
@@ -56,6 +60,7 @@ public class ManageSellerCatalogUseCase {
         this.pictures = pictures;
         this.productSearch = productSearch;
         this.categories = categories;
+        this.news = news;
         this.outbox = outbox;
         this.transactions = transactions;
         this.clock = clock;
@@ -64,6 +69,15 @@ public class ManageSellerCatalogUseCase {
     public Shop getShop(String sellerSub) {
         return shops.findByOwner(sellerSub)
                 .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
+    }
+
+    /** Blocked sellers can read, but not change anything. */
+    Shop requireActiveShop(String sellerSub) {
+        Shop shop = getShop(sellerSub);
+        if (shop.sellerBlocked()) {
+            throw new SellerBlockedException();
+        }
+        return shop;
     }
 
     public Shop updateShipping(String sellerSub, BigDecimal shippingFee, BigDecimal freeFrom) {
@@ -93,19 +107,64 @@ public class ManageSellerCatalogUseCase {
         return requireOwnedProduct(getShop(sellerSub), productId);
     }
 
+    public List<Product> listAllProducts(String sellerSub) {
+        return products.findByShop(getShop(sellerSub).id());
+    }
+
+    public enum Outcome {
+        CREATED, UPDATED, UNCHANGED
+    }
+
+    /**
+     * Saves one product of a file. Without an id it is the one that already has the SKU of the first variant, so sending
+     * a file again creates nothing twice. {@code openingStock}, by SKU, only counts for new variants.
+     */
+    public Outcome importProduct(
+            String sellerSub, UUID productId, ProductDraft draft, Map<String, Integer> openingStock) {
+        return transactions.inTransaction(() -> {
+            UUID shopId = requireActiveShop(sellerSub).id();
+            UUID id = productId != null ? productId
+                    : products.findIdBySku(shopId, draft.variants().getFirst().sku()).orElse(null);
+            if (id == null) {
+                createProduct(sellerSub, draft, openingStock);
+                return Outcome.CREATED;
+            }
+            Product current = getProduct(sellerSub, id);
+            if (current.revise(draft, current.updatedAt()).saysTheSameAs(current)) {
+                return Outcome.UNCHANGED;
+            }
+            updateProduct(sellerSub, id, current.version(), draft, openingStock);
+            return Outcome.UPDATED;
+        });
+    }
+
     public Product createProduct(String sellerSub, ProductDraft draft) {
+        return createProduct(sellerSub, draft, Map.of());
+    }
+
+    private Product createProduct(String sellerSub, ProductDraft draft, Map<String, Integer> openingStock) {
         return transactions.inTransaction(() -> {
             Shop shop = requireActiveShop(sellerSub);
             requireCategory(draft.categoryId());
             Instant now = Instant.now(clock);
             Product product = Product.create(shop.id(), draft, now);
             products.insert(product);
-            publishNewVariants(shop, product, product.variants(), now);
+            publishNewVariants(shop, product, product.variants(), openingStock, now);
             return product;
         });
     }
 
     public Product updateProduct(String sellerSub, UUID productId, long expectedVersion, ProductDraft draft) {
+        return updateProduct(sellerSub, productId, expectedVersion, draft, Map.of());
+    }
+
+    private Product updateProduct(
+            String sellerSub,
+            UUID productId,
+            long expectedVersion,
+            ProductDraft draft,
+            Map<String, Integer> openingStock
+    ) {
         return transactions.inTransaction(() -> {
             Shop shop = requireActiveShop(sellerSub);
             Product current = requireOwnedProduct(shop, productId);
@@ -116,7 +175,10 @@ public class ManageSellerCatalogUseCase {
                 throw new BusinessConflictException(
                         "product-changed", "Product was changed by someone else. Reload and try again.");
             }
-            publishNewVariants(shop, revised, revised.variantsAddedSince(current), now);
+            publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingStock, now);
+            if (revised.lowestPriceAt(now).compareTo(current.lowestPriceAt(now)) < 0) {
+                news.tellWishlists(productId, Kind.PRICE_DROPPED, now);
+            }
             return revised;
         });
     }
@@ -196,7 +258,13 @@ public class ManageSellerCatalogUseCase {
         products.softDelete(productId, Instant.now(clock));
     }
 
-    private void publishNewVariants(Shop shop, Product product, List<ProductVariant> variants, Instant now) {
+    private void publishNewVariants(
+            Shop shop,
+            Product product,
+            List<ProductVariant> variants,
+            Map<String, Integer> openingStock,
+            Instant now
+    ) {
         for (ProductVariant variant : variants) {
             outbox.append(
                     VariantCreatedEvent.TOPIC,
@@ -204,16 +272,9 @@ public class ManageSellerCatalogUseCase {
                     variant.id().toString(),
                     now,
                     new VariantCreatedEvent(
-                            variant.id(), product.id(), shop.id(), shop.ownerKeycloakSub(), variant.sku(), now));
+                            variant.id(), product.id(), shop.id(), shop.ownerKeycloakSub(), variant.sku(),
+                            openingStock.get(variant.sku()), now));
         }
-    }
-
-    private Shop requireActiveShop(String sellerSub) {
-        Shop shop = getShop(sellerSub);
-        if (shop.sellerBlocked()) {
-            throw new SellerBlockedException();
-        }
-        return shop;
     }
 
     private Product requireOwnedProduct(Shop shop, UUID productId) {

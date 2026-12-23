@@ -1,5 +1,6 @@
 package com.apirat.shop.order.infrastructure.config;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -7,6 +8,7 @@ import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
+import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.support.messaging.DeadLetters;
@@ -25,6 +27,8 @@ public class OrderMessagingConfiguration {
     @Bean
     public KafkaAdmin.NewTopics orderTopics() {
         return new KafkaAdmin.NewTopics(
+                topic(AccountDeletedEvent.TOPIC),
+                topic(AccountDeletedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(CheckoutStatusChangedEvent.TOPIC),
                 topic(StockReservationDecidedEvent.TOPIC),
                 topic(StockReservationDecidedEvent.TOPIC + DeadLetters.SUFFIX),
@@ -32,6 +36,7 @@ public class OrderMessagingConfiguration {
                 topic(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderCancelledEvent.TOPIC),
                 topic(OrderReturnedEvent.TOPIC),
+                topic(ReturnRestockedEvent.TOPIC),
                 topic(OrderCompletedEvent.TOPIC),
                 topic(OrderChangedEvent.TOPIC),
                 topic(RefundStatusChangedEvent.TOPIC),

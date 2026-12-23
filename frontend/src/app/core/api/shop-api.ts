@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 'rxjs';
 import {
   BillingPeriod,
+  ChatThread,
   Checkout,
   CheckoutPreview,
   CheckoutRequest,
@@ -15,6 +16,7 @@ import {
   PaymentChoice,
   PaymentOutcome,
   ProductDetail,
+  ProductImport,
   ProductRequest,
   SellerApplication,
   SellerApplicationRequest,
@@ -23,6 +25,7 @@ import {
   Shop,
   StockItem,
   SubscriptionPurchase,
+  Units,
 } from './api.models';
 
 const PAYMENT_RETRY_MS = 1000;
@@ -79,6 +82,26 @@ export class ShopApi {
   /** Blocking needs a reason, which other admins can read later. */
   setUserBlocked(id: string, blocked: boolean, reason?: string): Promise<unknown> {
     return this.send(() => this.http.patch(`/api/v1/admin/users/${id}/block`, { blocked, reason }));
+  }
+
+  /** For a user who lost the phone. */
+  removeAuthenticators(userId: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/admin/users/${userId}/authenticators`));
+  }
+
+  deleteAccount(username: string, giveUpBalance: boolean): Promise<unknown> {
+    return this.send(() =>
+      this.http.post('/api/v1/users/me/deletion', { username, giveUpBalance }),
+    );
+  }
+
+  /** Everything that the services know about the user, by the name of the service. */
+  async myData(): Promise<Record<string, unknown>> {
+    const services = ['user-service', 'catalog-service', 'order-service', 'mock-payment-service'];
+    const answers = await Promise.all(
+      services.map((service) => firstValueFrom(this.http.get(`/api/v1/my-data/${service}`))),
+    );
+    return Object.fromEntries(services.map((service, index) => [service, answers[index]]));
   }
 
   /** Blocking needs a reason, which other admins can read later. */
@@ -163,6 +186,31 @@ export class ShopApi {
     return this.send(() => this.http.delete(`/api/v1/seller/products/${id}/pictures/${pictureId}`));
   }
 
+  /** `chat` is the address of one conversation. With neither limit it is the newest messages. */
+  chatMessages(
+    chat: string,
+    range: { readonly before?: number; readonly after?: number },
+  ): Promise<ChatThread> {
+    return firstValueFrom(this.http.get<ChatThread>(`${chat}/messages`, { params: { ...range } }));
+  }
+
+  sendChatMessage(chat: string, text: string, productId: string | null): Promise<unknown> {
+    return this.send(() => this.http.post(`${chat}/messages`, { text, productId }));
+  }
+
+  markChatRead(chat: string, until: number): Promise<unknown> {
+    return this.send(() => this.http.post(`${chat}/read`, { until }));
+  }
+
+  /** A file in the format of /api/v1/seller/products/csv. */
+  importProducts(file: Blob): Promise<ProductImport> {
+    return this.send(() =>
+      this.http.post<ProductImport>('/api/v1/seller/products/csv', file, {
+        headers: { 'Content-Type': 'text/csv' },
+      }),
+    );
+  }
+
   setProductHidden(id: string, hidden: boolean): Promise<unknown> {
     return this.send(() => this.http.put(`/api/v1/seller/products/${id}/hidden`, { hidden }));
   }
@@ -193,6 +241,12 @@ export class ShopApi {
 
   deleteReviewAsAdmin(id: string, reason: string): Promise<unknown> {
     return this.send(() => this.http.delete(`/api/v1/admin/reviews/${id}`, { body: { reason } }));
+  }
+
+  /** Null takes the reply away. */
+  replyToReview(id: string, text: string | null): Promise<unknown> {
+    const url = `/api/v1/seller/reviews/${id}/reply`;
+    return this.send(() => (text === null ? this.http.delete(url) : this.http.put(url, { text })));
   }
 
   /** `until` is the time of the newest one the user saw. */
@@ -340,6 +394,7 @@ export class ShopApi {
   /** Only for a shipped order that is not confirmed yet. */
   requestReturn(
     orderId: string,
+    items: readonly Units[],
     reason: string,
     simulatedRefundOutcome: PaymentOutcome,
     refundToWallet: boolean,
@@ -347,6 +402,7 @@ export class ShopApi {
     return this.send(() =>
       this.http.post(`/api/v1/orders/${orderId}/return`, {
         reason,
+        items,
         simulatedRefundOutcome,
         refundToWallet,
       }),
@@ -355,6 +411,13 @@ export class ShopApi {
 
   acceptReturn(orderId: string): Promise<unknown> {
     return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/return/accept`, {}));
+  }
+
+  /** Once per order, for the returned units that can be sold again. */
+  restockReturn(orderId: string, items: readonly Units[]): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/seller/orders/${orderId}/return/restock`, { items }),
+    );
   }
 
   refuseReturn(orderId: string, reason: string): Promise<unknown> {

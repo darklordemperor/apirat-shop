@@ -1,7 +1,10 @@
 package com.apirat.shop.user.infrastructure.config;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
+import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
+import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -27,12 +30,21 @@ public class UserMessagingConfiguration {
         return TopicBuilder.name(UserBlockedEvent.TOPIC).partitions(PARTITIONS).build();
     }
 
+    @Bean
+    public NewTopic accountDeletedTopic() {
+        return TopicBuilder.name(AccountDeletedEvent.TOPIC).partitions(PARTITIONS).build();
+    }
+
     /** Consumed topics are declared too, so services can start in any order. */
     @Bean
     public KafkaAdmin.NewTopics consumedTopics() {
         return new KafkaAdmin.NewTopics(
                 TopicBuilder.name(OrderChangedEvent.TOPIC).partitions(PARTITIONS).build(),
                 TopicBuilder.name(OrderChangedEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
+                TopicBuilder.name(ChatMessageSentEvent.TOPIC).partitions(PARTITIONS).build(),
+                TopicBuilder.name(ChatMessageSentEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
+                TopicBuilder.name(ProductNewsEvent.TOPIC).partitions(PARTITIONS).build(),
+                TopicBuilder.name(ProductNewsEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
                 TopicBuilder.name(SubscriptionPurchaseChangedEvent.TOPIC).partitions(PARTITIONS).build(),
                 TopicBuilder.name(PaymentDecidedEvent.TOPIC).partitions(PARTITIONS).build(),
                 TopicBuilder.name(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build());

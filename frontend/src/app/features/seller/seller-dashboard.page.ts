@@ -8,6 +8,7 @@ import { formatPriceRange } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { TwoStepHintComponent } from '../account/two-step-hint.component';
 import { LowStockComponent } from './low-stock.component';
 import { MallApplicationComponent } from './mall-application.component';
 import { SalesSummaryComponent } from './sales-summary.component';
@@ -22,6 +23,7 @@ import { SalesSummaryComponent } from './sales-summary.component';
     RouterLink,
     SalesSummaryComponent,
     ShopButtonComponent,
+    TwoStepHintComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -35,6 +37,8 @@ import { SalesSummaryComponent } from './sales-summary.component';
           คำสั่งซื้อของร้าน →
         </a>
       </div>
+
+      <app-two-step-hint />
 
       @if (hasNoShop()) {
         <div class="panel text-sm">
@@ -99,15 +103,23 @@ import { SalesSummaryComponent } from './sales-summary.component';
         <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
 
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-bold">สินค้าของฉัน</h2>
         @if (shop.hasValue()) {
-          <a
-            routerLink="/seller/products/new"
-            class="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
-          >
-            + เพิ่มสินค้า
-          </a>
+          <div class="flex items-center gap-4">
+            <a
+              routerLink="/seller/products/csv"
+              class="text-sm font-semibold text-brand-primary hover:underline"
+            >
+              หลายรายการด้วยไฟล์
+            </a>
+            <a
+              routerLink="/seller/products/new"
+              class="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
+            >
+              + เพิ่มสินค้า
+            </a>
+          </div>
         }
       </div>
 

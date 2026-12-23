@@ -10,6 +10,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.apirat.shop.user.application.port.IdentityProvider.Authenticator;
 import com.apirat.shop.user.application.port.IdentityProvider.IdentityProviderException;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -69,6 +71,34 @@ class KeycloakIdentityProviderTest {
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         identityProvider.setLoginEnabled("u1", false);
+        server.verify();
+    }
+
+    @Test
+    void findsAndRemovesOnlyAuthenticators() {
+        String credentials = """
+                [{"id":"c1","type":"password","createdDate":1},
+                 {"id":"c2","type":"otp","userLabel":"Phone","createdDate":1000}]
+                """;
+        server.expect(ExpectedCount.twice(), requestTo(ADMIN_API + "/users/u1/credentials"))
+                .andRespond(withSuccess(credentials, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c2")).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+        assertThat(identityProvider.findAuthenticators("u1"))
+                .containsExactly(new Authenticator("c2", "Phone", Instant.ofEpochSecond(1)));
+        identityProvider.removeAuthenticators("u1");
+        server.verify();
+    }
+
+    @Test
+    void deletingALoginTwiceIsFine() {
+        server.expect(requestTo(ADMIN_API + "/users/u1")).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        server.expect(requestTo(ADMIN_API + "/users/u1")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        identityProvider.deleteLogin("u1");
+        identityProvider.deleteLogin("u1");
         server.verify();
     }
 

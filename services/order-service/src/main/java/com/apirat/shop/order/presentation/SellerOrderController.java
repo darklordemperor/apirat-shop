@@ -14,10 +14,12 @@ import com.apirat.shop.order.domain.model.ShippingAddress;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -91,10 +93,17 @@ public class SellerOrderController {
         return toResponse(orders.correctShipment(jwt.getSubject(), id, request.toShipment()));
     }
 
-    /** Refunds the customer in full. The units do not go back on sale by themselves. */
+    /** Refunds the customer. The units do not go back on sale by themselves, see {@link #restock}. */
     @PostMapping("/{id}/return/accept")
     public SellerOrderResponse acceptReturn(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return toResponse(returns.accept(jwt.getSubject(), id));
+    }
+
+    /** Once per order, for the returned units that can be sold again. */
+    @PostMapping("/{id}/return/restock")
+    public SellerOrderResponse restock(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody RestockRequest request) {
+        return toResponse(returns.restock(jwt.getSubject(), id, UnitsRequest.sum(request.items())));
     }
 
     /** An admin decides then. */
@@ -108,6 +117,9 @@ public class SellerOrderController {
         boolean inDelivery = order.status() == OrderStatus.PAID || order.status() == OrderStatus.SHIPPED;
         return new SellerOrderResponse(
                 OrderResponse.from(order), inDelivery ? order.shippingAddress() : null, deadlines.of(order));
+    }
+
+    public record RestockRequest(@NotEmpty @Size(max = 100) List<@Valid @NotNull UnitsRequest> items) {
     }
 
     public record RefuseReturnRequest(@NotBlank @Size(max = 500) String reason) {

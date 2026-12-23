@@ -6,6 +6,7 @@ import com.apirat.shop.catalog.domain.model.Review;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,8 +17,14 @@ import org.springframework.stereotype.Repository;
 public class JdbcReviewRepository implements ReviewRepository {
 
     private static final String SELECT = """
-            SELECT id, product_id, customer_keycloak_sub, reviewer_name, stars, text, created_at, updated_at
+            SELECT id, product_id, customer_keycloak_sub, reviewer_name, stars, text, created_at, updated_at,
+                   seller_reply, seller_replied_at
             FROM reviews
+            """;
+
+    private static final String OF_SHOP = """
+            FROM reviews r JOIN products p ON p.id = r.product_id
+            WHERE p.shop_id = :shopId AND p.deleted_at IS NULL AND (NOT :unansweredOnly OR r.seller_reply IS NULL)
             """;
 
     private final JdbcClient jdbcClient;
@@ -93,6 +100,36 @@ public class JdbcReviewRepository implements ReviewRepository {
     }
 
     @Override
+    public ShopReviewPage findByShop(UUID shopId, boolean unansweredOnly, int page, int size) {
+        long total = jdbcClient.sql("SELECT count(*) " + OF_SHOP)
+                .param("shopId", shopId)
+                .param("unansweredOnly", unansweredOnly)
+                .query(Long.class)
+                .single();
+        return new ShopReviewPage(
+                jdbcClient.sql("SELECT r.*, p.name AS product_name, p.slug AS product_slug " + OF_SHOP
+                                + "ORDER BY r.created_at DESC, r.id LIMIT :limit OFFSET :offset")
+                        .param("shopId", shopId)
+                        .param("unansweredOnly", unansweredOnly)
+                        .param("limit", size)
+                        .param("offset", (long) page * size)
+                        .query((rs, rowNum) -> new ShopReview(
+                                mapRow(rs, rowNum), rs.getString("product_name"), rs.getString("product_slug")))
+                        .list(),
+                page, size, total);
+    }
+
+    @Override
+    public boolean setReply(UUID id, String reply, Instant repliedAt) {
+        return jdbcClient.sql("UPDATE reviews SET seller_reply = :reply, seller_replied_at = :repliedAt WHERE id = :id")
+                .param("reply", reply, Types.VARCHAR)
+                .param("repliedAt", reply == null ? null : JdbcTimestamps.toUtc(repliedAt),
+                        Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("id", id)
+                .update() == 1;
+    }
+
+    @Override
     public void save(Review review) {
         jdbcClient.sql("""
                         INSERT INTO reviews
@@ -154,6 +191,8 @@ public class JdbcReviewRepository implements ReviewRepository {
                 rs.getInt("stars"),
                 rs.getString("text"),
                 JdbcTimestamps.instant(rs, "created_at"),
-                JdbcTimestamps.instant(rs, "updated_at"));
+                JdbcTimestamps.instant(rs, "updated_at"),
+                rs.getString("seller_reply"),
+                rs.getObject("seller_replied_at") == null ? null : JdbcTimestamps.instant(rs, "seller_replied_at"));
     }
 }

@@ -2,6 +2,7 @@ package com.apirat.shop.user.infrastructure.web;
 
 import com.apirat.shop.support.web.ProblemDetailSupport;
 import com.apirat.shop.user.application.port.IdentityProvider.IdentityProviderException;
+import com.apirat.shop.user.application.port.OpenBusiness.OpenBusinessUnknownException;
 import com.apirat.shop.user.domain.exception.BusinessConflictException;
 import com.apirat.shop.user.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.user.domain.exception.UserBlockedException;
@@ -31,6 +32,13 @@ public class ProblemDetailExceptionHandler extends ProblemDetailSupport {
     @ExceptionHandler(BusinessConflictException.class)
     public ProblemDetail handleConflict(BusinessConflictException ex, HttpServletRequest request) {
         return problem(HttpStatus.CONFLICT, "Conflict", ex.code(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(OpenBusinessUnknownException.class)
+    public ProblemDetail handleOpenBusiness(OpenBusinessUnknownException ex, HttpServletRequest request) {
+        log.warn("Another service did not answer", ex);
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "downstream-unavailable",
+                ex.getMessage(), request);
     }
 
     @ExceptionHandler(IdentityProviderException.class)

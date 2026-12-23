@@ -8,6 +8,7 @@ import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.Review;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
+import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.AdminActionLog.Admin;
 import com.apirat.shop.support.port.AdminActionLog.Target;
@@ -23,6 +24,7 @@ public class ReviewProductUseCase {
 
     private final ReviewRepository reviews;
     private final BrowseCatalogUseCase catalog;
+    private final ProductNews news;
     private final ProcessedEvents processedEvents;
     private final AdminActionLog actions;
     private final TransactionRunner transactions;
@@ -31,6 +33,7 @@ public class ReviewProductUseCase {
     public ReviewProductUseCase(
             ReviewRepository reviews,
             BrowseCatalogUseCase catalog,
+            ProductNews news,
             ProcessedEvents processedEvents,
             AdminActionLog actions,
             TransactionRunner transactions,
@@ -38,6 +41,7 @@ public class ReviewProductUseCase {
     ) {
         this.reviews = reviews;
         this.catalog = catalog;
+        this.news = news;
         this.processedEvents = processedEvents;
         this.actions = actions;
         this.transactions = transactions;
@@ -68,15 +72,22 @@ public class ReviewProductUseCase {
                 mayReview(customerKeycloakSub, product), reviews.findByCustomer(customerKeycloakSub, productId));
     }
 
-    /** Writes the review of this customer, or changes the one there is. */
+    /** Writes the review of this customer, or changes the one there is. The seller hears only of the first. */
     public Review write(String customerKeycloakSub, String username, UUID productId, int stars, String text) {
-        if (!mayReview(customerKeycloakSub, catalog.getProduct(productId.toString()))) {
+        ProductDetail product = catalog.getProduct(productId.toString());
+        if (!mayReview(customerKeycloakSub, product)) {
             throw new BusinessConflictException(
                     "not-purchased", "Only customers who received this product can review it");
         }
         Instant now = Instant.now(clock);
-        change(productId, () -> reviews.save(new Review(
-                UUID.randomUUID(), productId, customerKeycloakSub, Review.shortened(username), stars, text, now, now)));
+        change(productId, () -> {
+            boolean first = reviews.findByCustomer(customerKeycloakSub, productId).isEmpty();
+            reviews.save(new Review(UUID.randomUUID(), productId, customerKeycloakSub, Review.shortened(username),
+                    stars, text, now, now, null, null));
+            if (first) {
+                news.tell(product.shop().ownerKeycloakSub(), Kind.REVIEWED, product.product(), product.shop(), now);
+            }
+        });
         return reviews.findByCustomer(customerKeycloakSub, productId).orElseThrow();
     }
 

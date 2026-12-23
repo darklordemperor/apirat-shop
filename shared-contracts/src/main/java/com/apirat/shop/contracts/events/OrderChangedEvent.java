@@ -8,6 +8,7 @@ import java.util.UUID;
  * Something the customer or the seller of a paid order wants to know. It moves neither money nor stock: see
  * {@link OrderCancelledEvent}, {@link OrderReturnedEvent} and {@link OrderCompletedEvent} for that.
  * {@code reason} says why the platform did it, and is null for what the customer or the seller did themselves.
+ * {@code items} are those it is about: of an order that is returned in part, only the returned ones or only the others.
  */
 public record OrderChangedEvent(
         UUID orderId,

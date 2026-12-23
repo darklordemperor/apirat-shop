@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -14,7 +15,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from './order-card.component';
 import { orderNumber } from './order-number';
-import { wasPaid } from './order-status';
+import { returnedQuantity, wasPaid } from './order-status';
 import { RefundChoice, RefundFormComponent } from './refund-form.component';
 
 const REFUND_POLL_MS = 1500;
@@ -45,7 +46,13 @@ const TABS: readonly OrderTab[] = [
 
 @Component({
   selector: 'app-orders-page',
-  imports: [OrderCardComponent, RefundFormComponent, RouterLink, ShopButtonComponent],
+  imports: [
+    NgTemplateOutlet,
+    OrderCardComponent,
+    RefundFormComponent,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -89,6 +96,7 @@ const TABS: readonly OrderTab[] = [
       } @else if (orders.hasValue()) {
         @for (order of orders.value().items; track order.id) {
           <app-order-card [order]="order">
+            <a [routerLink]="['/messages', order.shopId]" [class]="linkClass + ' mr-4'">แชตกับร้าน</a>
             @switch (order.status) {
               @case ('PENDING_STOCK') {
                 <a [routerLink]="['/checkout', order.checkoutId]" [class]="linkClass">
@@ -133,7 +141,7 @@ const TABS: readonly OrderTab[] = [
                   <app-refund-form
                     confirmLabel="ส่งคำขอคืนสินค้า"
                     dismissLabel="ไม่คืน"
-                    [asksReason]="true"
+                    [returnable]="order.items"
                     [checkoutId]="order.checkoutId"
                     [busy]="busy()"
                     (confirmed)="requestReturn(order, $event)"
@@ -169,6 +177,12 @@ const TABS: readonly OrderTab[] = [
                 </div>
               }
               @case ('COMPLETED') {
+                @if (refundIsStuck(order)) {
+                  <ng-container
+                    [ngTemplateOutlet]="stuckRefund"
+                    [ngTemplateOutletContext]="{ order }"
+                  />
+                }
                 <p class="mt-2 flex flex-wrap gap-x-4">
                   @for (item of products(order); track item.productSlug) {
                     <a [routerLink]="['/products', item.productSlug]" [class]="linkClass">
@@ -179,19 +193,11 @@ const TABS: readonly OrderTab[] = [
               }
               @case ('RETURNED')
               @case ('CANCELLED') {
-                @if (order.refundStatus === 'FAILED' || order.refundStatus === 'PROCESSING') {
-                  <div class="mt-3">
-                    <app-shop-button
-                      variant="secondary"
-                      [disabled]="busy()"
-                      (pressed)="retryRefund(order)"
-                    >
-                      ขอคืนเงินอีกครั้ง
-                    </app-shop-button>
-                    <p class="mt-2 text-xs text-ink-muted">
-                      ระบบจะลองคืนเงินให้เองเป็นระยะ หรือกดลองตอนนี้ได้
-                    </p>
-                  </div>
+                @if (refundIsStuck(order)) {
+                  <ng-container
+                    [ngTemplateOutlet]="stuckRefund"
+                    [ngTemplateOutletContext]="{ order }"
+                  />
                 }
               }
             }
@@ -257,6 +263,15 @@ const TABS: readonly OrderTab[] = [
         <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
+
+    <ng-template #stuckRefund let-order="order">
+      <div class="mt-3">
+        <app-shop-button variant="secondary" [disabled]="busy()" (pressed)="retryRefund(order)">
+          ขอคืนเงินอีกครั้ง
+        </app-shop-button>
+        <p class="mt-2 text-xs text-ink-muted">ระบบจะลองคืนเงินให้เองเป็นระยะ หรือกดลองตอนนี้ได้</p>
+      </div>
+    </ng-template>
   `,
 })
 export class OrdersPageComponent {
@@ -304,9 +319,14 @@ export class OrdersPageComponent {
     });
   }
 
-  /** One of each, also when the order has several variants of it. */
+  refundIsStuck(order: Order): boolean {
+    return order.refundStatus === 'FAILED' || order.refundStatus === 'PROCESSING';
+  }
+
+  /** What the customer kept: one of each, also when the order has several variants of it. */
   products(order: Order): readonly OrderItem[] {
-    return order.items.filter(
+    const kept = order.items.filter((item) => item.quantity > returnedQuantity(order, item));
+    return kept.filter(
       (item, index, all) =>
         all.findIndex((other) => other.productSlug === item.productSlug) === index,
     );
@@ -330,7 +350,13 @@ export class OrdersPageComponent {
 
   async requestReturn(order: Order, choice: RefundChoice): Promise<void> {
     await this.run(() =>
-      this.api.requestReturn(order.id, choice.reason, choice.outcome, choice.toWallet),
+      this.api.requestReturn(
+        order.id,
+        choice.units,
+        choice.reason,
+        choice.outcome,
+        choice.toWallet,
+      ),
     );
     this.refundingId.set('');
   }

@@ -5,5 +5,7 @@ public enum WalletEntryKind {
     PAYMENT,
     REFUND,
     SALE,
-    WITHDRAWAL
+    WITHDRAWAL,
+    /** What was left when the owner deleted the account. */
+    FORFEITED
 }

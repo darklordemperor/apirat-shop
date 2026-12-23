@@ -16,6 +16,7 @@ import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
+import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
@@ -87,6 +88,16 @@ class InventoryServiceIntegrationTest {
         mockMvc.perform(get("/api/v1/seller/inventory").param("productId", variant.productId().toString())
                         .with(asSeller("another-seller")))
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void aNewVariantCanStartWithStock() {
+        Variant variant = new Variant(UUID.randomUUID(), UUID.randomUUID(), "seller-" + UUID.randomUUID());
+        send(VariantCreatedEvent.TOPIC, variant.id(), new VariantCreatedEvent(variant.id(), variant.productId(),
+                UUID.randomUUID(), variant.sellerSub(), "SKU", 7, Instant.now()));
+        await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM stock_items WHERE variant_id = :id")
+                .param("id", variant.id()).query(Long.class).single() == 1);
+        assertStock(variant, 7, 0);
     }
 
     @Test
@@ -207,6 +218,15 @@ class InventoryServiceIntegrationTest {
     }
 
     @Test
+    void returnedUnitsThatCanBeSoldAgainGoBackOnSale() {
+        Variant variant = stockedVariant(1);
+        UUID order = UUID.randomUUID();
+        send(ReturnRestockedEvent.TOPIC, order, new ReturnRestockedEvent(
+                order, List.of(new ReturnRestockedEvent.Item(variant.id(), 2)), Instant.now()));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertStock(variant, 3, 0));
+    }
+
+    @Test
     void tellsOtherServicesOnlyWhenAProductSellsOutOrComesBack() {
         Variant variant = stockedVariant(2);
         UUID first = UUID.randomUUID();
@@ -280,7 +300,7 @@ class InventoryServiceIntegrationTest {
         Variant variant = new Variant(UUID.randomUUID(), UUID.randomUUID(), "seller-" + UUID.randomUUID());
         Instant now = Instant.now();
         send(VariantCreatedEvent.TOPIC, variant.id(), new VariantCreatedEvent(
-                variant.id(), variant.productId(), UUID.randomUUID(), variant.sellerSub(), "SKU", now));
+                variant.id(), variant.productId(), UUID.randomUUID(), variant.sellerSub(), "SKU", null, now));
         await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM stock_items WHERE variant_id = :id")
                 .param("id", variant.id()).query(Long.class).single() == 1);
         return variant;

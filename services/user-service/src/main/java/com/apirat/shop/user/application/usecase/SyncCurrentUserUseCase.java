@@ -25,11 +25,13 @@ public class SyncCurrentUserUseCase {
             String keycloakSub,
             String username,
             String email,
-            String displayName
+            String displayName,
+            boolean admin
     ) {
         Instant now = Instant.now(clock);
         UserAccount candidate = UserAccount.createNew(keycloakSub, username, email, displayName, now);
-        UserAccount persisted = repository.upsertFromIdentity(candidate);
+        UserAccount persisted = repository.upsertFromIdentity(candidate, admin)
+                .orElseThrow(() -> new UserBlockedException(keycloakSub));
         if (persisted.blocked()) {
             throw new UserBlockedException(keycloakSub);
         }

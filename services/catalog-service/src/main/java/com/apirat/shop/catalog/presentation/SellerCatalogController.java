@@ -223,7 +223,7 @@ public class SellerCatalogController {
             @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants,
             @Valid SaleRequest sale
     ) {
-        ProductDraft toDraft() {
+        public ProductDraft toDraft() {
             return new ProductDraft(
                     name,
                     description,

@@ -1,0 +1,96 @@
+package com.apirat.shop.gateway.config;
+
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.web.server.WebFilterExchange;
+import org.springframework.security.web.server.authentication.RedirectServerAuthenticationSuccessHandler;
+import org.springframework.security.web.server.authentication.ServerAuthenticationSuccessHandler;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+
+/**
+ * Lets users change how they log in on the pages of Keycloak: {@code /oauth2/authorization/keycloak?action=...} is a
+ * login after which Keycloak asks for one thing more. The user then comes back to the page about security.
+ */
+class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestResolver {
+
+    static final String ADD_AUTHENTICATOR = "add-authenticator";
+    static final String REMOVE_AUTHENTICATOR = "remove-authenticator";
+
+    private static final String RETURN_PATH = AccountActionRequestResolver.class.getName() + ".returnPath";
+    private static final String SECURITY_PAGE = "/security";
+    /** Seconds. After an older login Keycloak asks for the password again: the browser may be open to others. */
+    private static final int MAX_LOGIN_AGE = 300;
+
+    private final ServerOAuth2AuthorizationRequestResolver logins;
+
+    AccountActionRequestResolver(ServerOAuth2AuthorizationRequestResolver logins) {
+        this.logins = logins;
+    }
+
+    @Override
+    public Mono<OAuth2AuthorizationRequest> resolve(ServerWebExchange exchange) {
+        return logins.resolve(exchange).flatMap(login -> withAction(login, exchange));
+    }
+
+    @Override
+    public Mono<OAuth2AuthorizationRequest> resolve(ServerWebExchange exchange, String clientRegistrationId) {
+        return logins.resolve(exchange, clientRegistrationId).flatMap(login -> withAction(login, exchange));
+    }
+
+    /** The user goes on to the shop after a login, or back to where the action was started. */
+    static ServerAuthenticationSuccessHandler returnTo(String frontendOrigin) {
+        ServerAuthenticationSuccessHandler home = new RedirectServerAuthenticationSuccessHandler(frontendOrigin);
+        ServerAuthenticationSuccessHandler security =
+                new RedirectServerAuthenticationSuccessHandler(frontendOrigin + SECURITY_PAGE);
+        return (WebFilterExchange exchange, Authentication authentication) -> exchange.getExchange().getSession()
+                .flatMap(session -> (session.getAttributes().remove(RETURN_PATH) == null ? home : security)
+                        .onAuthenticationSuccess(exchange, authentication));
+    }
+
+    private static Mono<OAuth2AuthorizationRequest> withAction(
+            OAuth2AuthorizationRequest login, ServerWebExchange exchange) {
+        String action = keycloakAction(exchange.getRequest());
+        return exchange.getSession().map(session -> {
+            if (action == null) {
+                // A login that somebody gave up must not decide where the next one leads
+                session.getAttributes().remove(RETURN_PATH);
+                return login;
+            }
+            session.getAttributes().put(RETURN_PATH, SECURITY_PAGE);
+            return OAuth2AuthorizationRequest.from(login)
+                    .additionalParameters(parameters -> {
+                        parameters.put("kc_action", action);
+                        parameters.put("max_age", MAX_LOGIN_AGE);
+                    })
+                    .build();
+        });
+    }
+
+    /** Only these two: Keycloak has other actions that the shop does not offer. */
+    private static String keycloakAction(ServerHttpRequest request) {
+        String action = request.getQueryParams().getFirst("action");
+        if (action == null) {
+            return null;
+        }
+        return switch (action) {
+            case ADD_AUTHENTICATOR -> "CONFIGURE_TOTP";
+            // Keycloak checks that it belongs to the user, and asks once more
+            case REMOVE_AUTHENTICATOR -> "delete_credential:" + credential(request);
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown action");
+        };
+    }
+
+    private static UUID credential(ServerHttpRequest request) {
+        try {
+            return UUID.fromString(String.valueOf(request.getQueryParams().getFirst("credential")));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown authenticator", ex);
+        }
+    }
+}

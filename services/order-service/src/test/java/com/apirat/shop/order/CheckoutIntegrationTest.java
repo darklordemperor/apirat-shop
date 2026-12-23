@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
@@ -15,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -22,6 +24,7 @@ import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
+import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
@@ -613,6 +616,111 @@ class CheckoutIntegrationTest {
         assertThat(orderStatus(order)).isEqualTo("RETURNED");
         assertThat(returnedEvents(order)).hasSize(1);
         assertThat(news(order)).endsWith("RETURNED RETURN_NOT_ANSWERED");
+    }
+
+    @Test
+    void someUnitsAreReturnedAndTheRestIsEarned() throws Exception {
+        UUID shop = UUID.randomUUID();
+        VariantSnapshot shirt = variant(shop, "10.00", "5.00");
+        VariantSnapshot mug = variant(shop, "30.00", "5.00");
+        String seller = shirt.sellerKeycloakSub();
+        addToCart(shirt, 2);
+        addToCart(mug, 1);
+        UUID checkout = placed(checkout("key-00001", "55.00", shirt, mug));
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        paymentDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        UUID order = orderId(checkout);
+        sellerShips(order, seller).andExpect(status().isOk());
+
+        returnUnits(order, shirt, 3).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("return-items-invalid")));
+        returnUnits(order, shirt, 0).andExpect(status().isBadRequest());
+        returnUnits(order, shirt, 1)
+                .andExpect(jsonPath("$.returnRequest.refundAmount").value(10.0))
+                .andExpect(jsonPath("$.returnRequest.items.length()").value(1));
+        restock(order, seller, shirt, 1).andExpect(status().isConflict());
+        for (int request = 0; request < 2; request++) {
+            answerReturn(order, seller, "accept", "")
+                    .andExpect(jsonPath("$.order.status").value("COMPLETED"))
+                    .andExpect(jsonPath("$.order.refundStatus").value("PENDING"));
+        }
+        assertThat(returnedEvents(order)).containsExactly("10.00 FAILURE true");
+        // 40.00 for products less 5%, and all of the delivery
+        assertThat(completedEvents(order)).containsExactly(seller + " 43.00 2.00");
+        assertThat(news(order)).containsExactly("PAID", "SHIPPED", "RETURN_REQUESTED", "RETURNED", "COMPLETED");
+        mockMvc.perform(get("/api/v1/seller/orders/summary").with(asSeller(seller)))
+                .andExpect(jsonPath("$.bestSellers.length()").value(2))
+                .andExpect(jsonPath("$.bestSellers[*].units", everyItem(is(1))))
+                .andExpect(jsonPath("$.days[-1:].sales").value(40.0));
+
+        restock(order, seller, shirt, 2).andExpect(status().isConflict());
+        restock(order, seller, mug, 1).andExpect(status().isConflict());
+        restock(order, "another-seller", shirt, 1).andExpect(status().isNotFound());
+        restock(order, seller, shirt, 1)
+                .andExpect(jsonPath("$.order.returnRequest.items[0].restocked").value(1))
+                .andExpect(jsonPath("$.order.returnRequest.restockedAt").isNotEmpty());
+        restock(order, seller, shirt, 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("already-restocked")));
+        assertThat(jdbcClient.sql("""
+                        SELECT payload #>> '{payload,items,0,quantity}' FROM outbox_events
+                        WHERE aggregate_id = :id AND event_type = :topic
+                        """)
+                .param("id", order.toString()).param("topic", ReturnRestockedEvent.TOPIC)
+                .query(String.class).list()).containsExactly("1");
+    }
+
+    @Test
+    void whoDeletesTheAccountIsForgottenButFinishedOrdersStay() throws Exception {
+        VariantSnapshot variant = variant(UUID.randomUUID(), "10.00", "5.00");
+        UUID finished = paidOrder(variant, "key-00001");
+        sellerShips(finished, variant.sellerKeycloakSub()).andExpect(status().isOk());
+        expectOpenOrders(1);
+        orderAction("complete", finished, asCustomer(customer)).andExpect(status().isOk());
+        expectOpenOrders(0);
+        UUID open = paidOrder(variant, "key-00002");
+        expectOpenOrders(1);
+        addToCart(variant, 1);
+        mockMvc.perform(get("/api/v1/my-data/order-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.orders.length()").value(2))
+                .andExpect(jsonPath("$.orders[0].shipping_address").value("Bangkok"))
+                .andExpect(jsonPath("$.orders[0].items[0].quantity").value(1))
+                .andExpect(jsonPath("$.cart.length()").value(1));
+
+        send(AccountDeletedEvent.TOPIC, UUID.randomUUID(),
+                new AccountDeletedEvent(UUID.randomUUID(), customer, Instant.now()));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(addressOf(finished)).isEmpty());
+        assertThat(addressOf(open)).isEqualTo("Test0812345678Bangkok");
+        assertThat(jdbcClient.sql("SELECT count(*) FROM cart_items WHERE customer_keycloak_sub = :sub")
+                .param("sub", customer).query(Integer.class).single()).isZero();
+        assertThat(orderStatus(finished)).isEqualTo("COMPLETED");
+    }
+
+    private void expectOpenOrders(int count) throws Exception {
+        mockMvc.perform(get("/internal/v1/orders/open/count").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.count").value(count));
+    }
+
+    private String addressOf(UUID order) {
+        return jdbcClient.sql("""
+                        SELECT c.recipient_name || c.recipient_phone || c.shipping_address
+                        FROM checkouts c JOIN orders o ON o.checkout_id = c.id WHERE o.id = :id
+                        """)
+                .param("id", order).query(String.class).single();
+    }
+
+    private ResultActions returnUnits(UUID order, VariantSnapshot variant, int quantity) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/{id}/return", order).with(asCustomer(customer))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"reason":"Too small","simulatedRefundOutcome":"FAILURE","refundToWallet":true,
+                         "items":[{"variantId":"%s","quantity":%d}]}
+                        """.formatted(variant.variantId(), quantity)));
+    }
+
+    private ResultActions restock(UUID order, String seller, VariantSnapshot variant, int quantity) throws Exception {
+        return answerReturn(order, seller, "restock",
+                "{\"items\":[{\"variantId\":\"%s\",\"quantity\":%d}]}".formatted(variant.variantId(), quantity));
     }
 
     private UUID disputedReturn(VariantSnapshot variant, String key) throws Exception {

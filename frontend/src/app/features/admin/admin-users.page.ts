@@ -31,6 +31,9 @@ import { ReasonFormComponent } from './reason-form.component';
         <option value="true">ถูกระงับ</option>
       </select>
     </form>
+    @if (notice()) {
+      <p class="mb-3 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
+    }
     @if (error()) {
       <p class="mb-3 text-sm text-danger" role="alert">{{ error() }}</p>
     }
@@ -50,13 +53,22 @@ import { ReasonFormComponent } from './reason-form.component';
                 <p class="text-xs font-semibold text-danger">ถูกระงับ</p>
               }
             </div>
-            <app-shop-button
-              variant="secondary"
-              [disabled]="busyId() !== ''"
-              (pressed)="user.blocked ? setBlocked(user, false) : blockingId.set(user.id)"
-            >
-              {{ user.blocked ? 'ยกเลิกระงับ' : 'ระงับผู้ใช้' }}
-            </app-shop-button>
+            <div class="flex flex-wrap gap-2">
+              <app-shop-button
+                variant="secondary"
+                [disabled]="busyId() !== ''"
+                (pressed)="removeAuthenticators(user)"
+              >
+                ปิดการยืนยันสองขั้น
+              </app-shop-button>
+              <app-shop-button
+                variant="secondary"
+                [disabled]="busyId() !== ''"
+                (pressed)="user.blocked ? setBlocked(user, false) : blockingId.set(user.id)"
+              >
+                {{ user.blocked ? 'ยกเลิกระงับ' : 'ระงับผู้ใช้' }}
+              </app-shop-button>
+            </div>
             @if (blockingId() === user.id) {
               <app-reason-form
                 warning="ผู้ใช้จะเข้าสู่ระบบไม่ได้ ถ้าเป็นผู้ขาย สินค้าจะถูกซ่อน และคำสั่งซื้อที่ยังไม่จัดส่งจะถูกยกเลิกพร้อมคืนเงิน"
@@ -112,6 +124,7 @@ export class AdminUsersPageComponent {
   /** The user whose block waits for a reason. */
   readonly blockingId = signal('');
   readonly busyId = signal('');
+  readonly notice = signal('');
   readonly error = signal('');
   readonly message = problemMessage;
 
@@ -126,12 +139,30 @@ export class AdminUsersPageComponent {
   }
 
   async setBlocked(user: UserProfile, blocked: boolean, reason?: string): Promise<void> {
-    this.busyId.set(user.id);
-    this.error.set('');
-    try {
+    await this.run(user, async () => {
       await this.api.setUserBlocked(user.id, blocked, reason);
       this.blockingId.set('');
       this.users.reload();
+    });
+  }
+
+  /** Only after the admin made sure that it is the user who asks: the password alone is enough afterwards. */
+  async removeAuthenticators(user: UserProfile): Promise<void> {
+    const question = `ปิดการยืนยันสองขั้นของ "${user.displayName}" ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น`;
+    if (confirm(question)) {
+      await this.run(user, async () => {
+        await this.api.removeAuthenticators(user.id);
+        this.notice.set(`${user.displayName} เข้าสู่ระบบด้วยรหัสผ่านอย่างเดียวได้แล้ว`);
+      });
+    }
+  }
+
+  private async run(user: UserProfile, action: () => Promise<void>): Promise<void> {
+    this.busyId.set(user.id);
+    this.notice.set('');
+    this.error.set('');
+    try {
+      await action();
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {

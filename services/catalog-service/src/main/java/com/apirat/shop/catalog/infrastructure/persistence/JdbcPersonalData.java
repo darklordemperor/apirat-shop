@@ -1,0 +1,63 @@
+package com.apirat.shop.catalog.infrastructure.persistence;
+
+import com.apirat.shop.support.port.PersonalData;
+import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Reviews stay without a name: other customers rely on them. Chats are deleted for the shop as well. */
+@Repository
+public class JdbcPersonalData implements PersonalData {
+
+    private static final String EXPORT = """
+            SELECT json_build_object(
+                'wishlist', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT p.name, p.slug, w.added_at FROM wishlist_items w JOIN products p ON p.id = w.product_id
+                    WHERE w.customer_keycloak_sub = :sub ORDER BY w.added_at
+                ) t),
+                'reviews', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT p.name AS product, r.stars, r.text, r.seller_reply, r.created_at, r.updated_at
+                    FROM reviews r JOIN products p ON p.id = r.product_id
+                    WHERE r.customer_keycloak_sub = :sub ORDER BY r.created_at
+                ) t),
+                'chatMessages', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT s.name AS shop, m.from_shop, m.text, m.sent_at
+                    FROM conversations c JOIN chat_messages m ON m.conversation_id = c.id JOIN shops s ON s.id = c.shop_id
+                    WHERE c.customer_keycloak_sub = :sub ORDER BY m.id
+                ) t)
+            )::text
+            """;
+
+    private static final List<String> ERASE = List.of(
+            """
+            DELETE FROM wishlist_items WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM purchases WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM conversations WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            UPDATE reviews SET reviewer_name = '' WHERE customer_keycloak_sub = :sub
+            """);
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcPersonalData(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public String export(String keycloakSub) {
+        return jdbcClient.sql(EXPORT).param("sub", keycloakSub).query(String.class).single();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void erase(String keycloakSub) {
+        ERASE.forEach(statement -> jdbcClient.sql(statement).param("sub", keycloakSub).update());
+    }
+}

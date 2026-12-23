@@ -17,16 +17,19 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -86,6 +89,13 @@ public class UserController {
             @Valid @RequestBody BlockRequest request
     ) {
         return toDto(moderateUserUseCase.setBlocked(id, request.blocked(), adminOf(jwt), request.reason()), Set.of());
+    }
+
+    @DeleteMapping("/api/v1/admin/users/{id}/authenticators")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeAuthenticators(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        moderateUserUseCase.removeAuthenticators(id, adminOf(jwt));
     }
 
     public record UserPageResponse(

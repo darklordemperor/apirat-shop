@@ -7,7 +7,9 @@ import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -80,14 +82,22 @@ public class OrderController {
         return OrderResponse.from(returns.request(
                 jwt.getSubject(),
                 id,
+                UnitsRequest.sum(request.items()),
                 request.reason().strip(),
                 Objects.requireNonNullElse(request.simulatedRefundOutcome(), RefundOutcome.SUCCESS),
                 Boolean.TRUE.equals(request.refundToWallet())));
     }
 
-    /** What is said about the refund in {@link CancelRequest} is true here too. */
+    /**
+     * Without {@code items} the whole order goes back. What is said about the refund in {@link CancelRequest} is true
+     * here too.
+     */
     public record ReturnOrderRequest(
-            @NotBlank @Size(max = 500) String reason, RefundOutcome simulatedRefundOutcome, Boolean refundToWallet) {
+            @NotBlank @Size(max = 500) String reason,
+            @Size(max = 100) List<@Valid @NotNull UnitsRequest> items,
+            RefundOutcome simulatedRefundOutcome,
+            Boolean refundToWallet
+    ) {
     }
 
     /**

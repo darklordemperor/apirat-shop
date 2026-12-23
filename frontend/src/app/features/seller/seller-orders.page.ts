@@ -1,6 +1,13 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { OrderStatus, Page, SellerOrder, Shipment } from '../../core/api/api.models';
+import {
+  OrderItem,
+  OrderStatus,
+  Page,
+  SellerOrder,
+  Shipment,
+  Units,
+} from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatDateTime } from '../../shared/format-date-time';
@@ -9,11 +16,19 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from '../admin/reason-form.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
 import { orderNumber } from '../checkout/order-number';
+import { returnAccepted, returnedQuantity } from '../checkout/order-status';
+import { allUnits, UnitPickerComponent } from '../checkout/unit-picker.component';
 import { ShipmentFormComponent } from './shipment-form.component';
 
 @Component({
   selector: 'app-seller-orders-page',
-  imports: [OrderCardComponent, ReasonFormComponent, ShipmentFormComponent, ShopButtonComponent],
+  imports: [
+    OrderCardComponent,
+    ReasonFormComponent,
+    ShipmentFormComponent,
+    ShopButtonComponent,
+    UnitPickerComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -44,6 +59,9 @@ import { ShipmentFormComponent } from './shipment-form.component';
           }
         </select>
       </form>
+      @if (notice()) {
+        <p class="text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
+      }
       @if (error()) {
         <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
@@ -103,7 +121,8 @@ import { ShipmentFormComponent } from './shipment-form.component';
               } @else {
                 <div class="mt-3 flex flex-wrap gap-2">
                   <app-shop-button [disabled]="busy()" (pressed)="acceptReturn(row)">
-                    รับคืนและคืนเงิน {{ price(row.order.total) }}
+                    รับคืนและคืนเงิน
+                    {{ price(row.order.returnRequest?.refundAmount ?? row.order.total) }}
                   </app-shop-button>
                   <app-shop-button variant="secondary" (pressed)="refusingId.set(row.order.id)">
                     ไม่รับคืน
@@ -114,8 +133,44 @@ import { ShipmentFormComponent } from './shipment-form.component';
                 ถ้าไม่ตอบภายใน {{ date(row.deadline) }} ระบบจะคืนเงินให้ลูกค้าเอง
               </p>
               <p class="text-xs text-ink-muted">
-                สินค้าที่รับคืนไม่กลับเข้าสต็อกเอง ถ้ายังขายได้ให้เพิ่มจำนวนที่หน้าสินค้าของร้าน
+                สินค้าที่รับคืนไม่กลับเข้าสต็อกเอง ตรวจสภาพแล้วใส่กลับได้หลังจากกดรับคืน
               </p>
+            }
+            @if (row.order.returnRequest?.restockedAt) {
+              <p class="mt-2 text-xs text-ink-muted" data-testid="restocked">
+                ใส่กลับเข้าสต็อกแล้ว {{ restocked(row) }} ชิ้น
+              </p>
+            } @else if (accepted(row.order)) {
+              @if (restockingId() === row.order.id) {
+                <form
+                  class="mt-3 space-y-2 border-t border-border-subtle pt-3"
+                  (submit)="$event.preventDefault(); restock(row)"
+                >
+                  <app-unit-picker
+                    label="จำนวนที่ยังขายได้"
+                    [items]="returnedItems(row)"
+                    [units]="units()"
+                    (unitsChange)="units.set($event)"
+                  />
+                  <p class="text-xs text-ink-muted">ทำได้ครั้งเดียวต่อคำสั่งซื้อ ชิ้นที่ไม่ใส่กลับจะไม่ถูกขายอีก</p>
+                  <div class="flex gap-2">
+                    <app-shop-button type="submit" [disabled]="busy() || units().length === 0">
+                      ใส่กลับเข้าสต็อก
+                    </app-shop-button>
+                    <app-shop-button variant="secondary" (pressed)="restockingId.set('')">
+                      ยกเลิก
+                    </app-shop-button>
+                  </div>
+                </form>
+              } @else {
+                <button
+                  type="button"
+                  class="mt-2 text-sm font-medium text-brand-primary hover:underline"
+                  (click)="startRestocking(row)"
+                >
+                  ใส่สินค้าที่คืนกลับเข้าสต็อก
+                </button>
+              }
             }
           </app-order-card>
         } @empty {
@@ -173,6 +228,11 @@ export class SellerOrdersPageComponent {
   });
   readonly correctingId = signal('');
   readonly refusingId = signal('');
+  readonly restockingId = signal('');
+  /** What the seller wants to put back on sale. */
+  readonly units = signal<readonly Units[]>([]);
+  readonly accepted = returnAccepted;
+  readonly notice = signal('');
   readonly price = formatPrice;
   readonly busy = signal(false);
   readonly error = signal('');
@@ -202,8 +262,34 @@ export class SellerOrdersPageComponent {
     this.correctingId.set('');
   }
 
-  acceptReturn(row: SellerOrder): Promise<void> {
-    return this.run(() => this.api.acceptReturn(row.order.id));
+  async acceptReturn(row: SellerOrder): Promise<void> {
+    await this.run(() => this.api.acceptReturn(row.order.id));
+    if (!this.error()) {
+      // It is in another state now, so it leaves the list
+      this.filter('');
+      this.notice.set('รับคืนแล้ว เมื่อได้ของคืนและตรวจสภาพแล้ว ใส่กลับเข้าสต็อกได้จากคำสั่งซื้อนี้');
+    }
+  }
+
+  /** As they were bought, but only with the units that came back. */
+  returnedItems({ order }: SellerOrder): readonly OrderItem[] {
+    return order.items
+      .map((item) => ({ ...item, quantity: returnedQuantity(order, item) }))
+      .filter((item) => item.quantity > 0);
+  }
+
+  restocked({ order }: SellerOrder): number {
+    return (order.returnRequest?.items ?? []).reduce((sum, item) => sum + item.restocked, 0);
+  }
+
+  startRestocking(row: SellerOrder): void {
+    this.units.set(allUnits(this.returnedItems(row)));
+    this.restockingId.set(row.order.id);
+  }
+
+  async restock(row: SellerOrder): Promise<void> {
+    await this.run(() => this.api.restockReturn(row.order.id, this.units()));
+    this.restockingId.set('');
   }
 
   async refuseReturn(row: SellerOrder, reason: string): Promise<void> {
@@ -213,6 +299,7 @@ export class SellerOrdersPageComponent {
 
   private async run(action: () => Promise<unknown>): Promise<void> {
     this.busy.set(true);
+    this.notice.set('');
     this.error.set('');
     try {
       await action();

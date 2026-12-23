@@ -38,7 +38,7 @@ async function putInStock(seller: Page, name: string): Promise<void> {
 }
 
 /** Pays with the wallet. */
-async function buy(customer: Page, name: string): Promise<void> {
+async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
   await customer.goto('/wallet');
   await customer.getByLabel('จำนวนเงิน (บาท)').fill('500');
   await customer.getByRole('button', { name: 'เติมเงิน' }).click();
@@ -48,6 +48,7 @@ async function buy(customer: Page, name: string): Promise<void> {
   await customer.getByTestId('product-grid').getByRole('link', { name }).first().click();
   const picture = customer.getByRole('img', { name });
   await expect(picture).toHaveJSProperty('naturalWidth', 800);
+  await customer.getByLabel('จำนวน').fill(String(quantity));
   await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
   const savedAddresses = customer.waitForResponse('**/api/v1/users/me/addresses');
   await customer.getByRole('link', { name: 'ดูตะกร้า' }).click();
@@ -164,6 +165,17 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await customer.goto('/wishlist');
     await expect(customer.getByRole('link', { name }).first()).toBeVisible();
   });
+
+  await test.step('seller answers the review', async () => {
+    await seller.goto('/seller/reviews');
+    await seller.getByLabel('รีวิวที่จะแสดง').selectOption('ยังไม่ได้ตอบ');
+    const review = seller.getByTestId('shop-review').filter({ hasText: name });
+    await review.getByRole('textbox').fill('Answered by the end-to-end test');
+    await review.getByRole('button', { name: 'ตอบรีวิว' }).click();
+    await expect(review).toHaveCount(0);
+    await customer.getByRole('link', { name }).first().click();
+    await expect(customer.getByTestId('review')).toContainText('Answered by the end-to-end test');
+  });
 });
 
 test('an admin decides about a return that the seller refuses', async ({ browser }, testInfo) => {
@@ -205,6 +217,47 @@ test('an admin decides about a return that the seller refuses', async ({ browser
     });
   }).toPass({ timeout: 20_000 });
   await expect(orderOf(customer, name)).toContainText('The photo shows it');
+});
+
+test('a part of an order goes back and is sold again', async ({ browser }, testInfo) => {
+  test.slow();
+  const name = `E2E part ${testInfo.project.name} ${Date.now()}`;
+  const seller = await signIn(browser, 'seller1');
+  await addProduct(seller, name);
+  await putInStock(seller, name);
+  const stockPage = seller.url();
+  const customer = await signIn(browser, 'customer1');
+  await buy(customer, name, 2);
+  await ship(seller, name);
+
+  await customer.goto('/orders');
+  const order = orderOf(customer, name);
+  await order.getByRole('button', { name: 'ขอคืนสินค้า' }).click();
+  await order.getByLabel(new RegExp(`จาก 2 ชิ้น · ${name}`)).fill('1');
+  await order.getByLabel('เหตุผลที่ขอคืน').fill('One is too many');
+  await order.getByRole('button', { name: 'ส่งคำขอคืนสินค้า' }).click();
+  await expect(order.getByTestId('order-status')).toHaveText('ขอคืนสินค้า');
+
+  await seller.goto('/seller/orders');
+  await seller.getByLabel('สถานะคำสั่งซื้อ').selectOption('ลูกค้าขอคืนสินค้า');
+  await orderOf(seller, name)
+    .getByRole('button', { name: /รับคืนและคืนเงิน\s+฿125\.50/ })
+    .click();
+  // The list shows every order now, so this one stays
+  await expect(orderOf(seller, name).getByTestId('order-status')).toHaveText('สำเร็จ');
+  await orderOf(seller, name).getByRole('button', { name: 'ใส่สินค้าที่คืนกลับเข้าสต็อก' }).click();
+  await orderOf(seller, name).getByRole('button', { name: 'ใส่กลับเข้าสต็อก' }).click();
+  await expect(orderOf(seller, name).getByTestId('restocked')).toContainText('1 ชิ้น');
+  await expect(async () => {
+    await seller.goto(stockPage);
+    await expect(seller.getByText('พร้อมขาย 2')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+
+  await expect(async () => {
+    await customer.goto('/orders');
+    await expect(order.getByTestId('refund-status')).toContainText('คืนเงินแล้ว', { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(order.getByTestId('order-status')).toHaveText('สำเร็จ');
 });
 
 test('admin sees the failed events of every service', async ({ browser }) => {

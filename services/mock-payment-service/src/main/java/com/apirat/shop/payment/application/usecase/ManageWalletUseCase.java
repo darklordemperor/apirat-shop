@@ -1,5 +1,6 @@
 package com.apirat.shop.payment.application.usecase;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.payment.application.port.WalletRepository;
 import com.apirat.shop.payment.application.port.WalletRepository.EntryPage;
@@ -68,6 +69,20 @@ public class ManageWalletUseCase {
                 WalletAccount seller = wallets.lock(event.sellerKeycloakSub(), WalletKind.SELLER, now);
                 ledger.add(seller, WalletEntryKind.SALE, event.orderId(), event.sellerAmount(),
                         event.commission(), now);
+            }
+            return null;
+        });
+    }
+
+    /** Who deletes an account with money in the wallet agreed to lose it. */
+    public void onAccountDeleted(UUID eventId, AccountDeletedEvent event) {
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, AccountDeletedEvent.TOPIC, now)) {
+                WalletAccount wallet = wallets.lock(event.keycloakSub(), WalletKind.CUSTOMER, now);
+                if (wallet.balance().signum() > 0) {
+                    ledger.add(wallet, WalletEntryKind.FORFEITED, event.userId(), wallet.balance().negate(), null, now);
+                }
             }
             return null;
         });

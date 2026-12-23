@@ -1,5 +1,6 @@
 package com.apirat.shop.inventory.application.usecase;
 
+import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.inventory.application.port.StockRepository;
 import com.apirat.shop.inventory.domain.exception.BusinessConflictException;
@@ -13,6 +14,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class ManageStockUseCase {
 
@@ -43,12 +45,35 @@ public class ManageStockUseCase {
 
     public void onVariantCreated(UUID eventId, VariantCreatedEvent event) {
         transactions.inTransaction(() -> {
-            if (processedEvents.markProcessed(eventId, VariantCreatedEvent.TOPIC, Instant.now(clock))) {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, VariantCreatedEvent.TOPIC, now)) {
                 stock.open(event.variantId(), event.productId(), event.shopId(), event.sellerKeycloakSub(),
                         event.createdAt());
+                if (event.openingStock() != null && event.openingStock() > 0) {
+                    addUnits(Map.of(event.variantId(), event.openingStock()), now);
+                }
             }
             return null;
         });
+    }
+
+    /** Units that a customer sent back and the seller found good enough to sell again. */
+    public void onReturnRestocked(UUID eventId, ReturnRestockedEvent event) {
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, ReturnRestockedEvent.TOPIC, now)) {
+                Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
+                        ReturnRestockedEvent.Item::variantId, ReturnRestockedEvent.Item::quantity));
+                addUnits(returned, now);
+            }
+            return null;
+        });
+    }
+
+    private void addUnits(Map<UUID, Integer> units, Instant now) {
+        List<StockItem> locked = stock.lockAll(units.keySet());
+        stock.adjust(units, 1, 0, now);
+        announcer.announceChanges(locked);
     }
 
     public List<StockItem> getAvailability(Collection<UUID> variantIds) {

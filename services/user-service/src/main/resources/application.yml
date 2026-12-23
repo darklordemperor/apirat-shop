@@ -54,6 +54,9 @@ app:
         monthly-price: 249
         annual-price: 2490
         monthly-coupon-quota: 8
+  downstream:
+    order-base-url: ${ORDER_SERVICE_URI:http://localhost:8084}
+    payment-base-url: ${PAYMENT_SERVICE_URI:http://localhost:8085}
   keycloak-admin:
     base-url: ${KEYCLOAK_INTERNAL_BASE_URL:http://localhost:8180}
     realm: apirat-shop

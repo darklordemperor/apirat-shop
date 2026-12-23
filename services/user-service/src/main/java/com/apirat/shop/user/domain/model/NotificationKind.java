@@ -1,6 +1,9 @@
 package com.apirat.shop.user.domain.model;
 
-/** ORDER_* is for the customer of an order, SALE_* for its seller, SHOP_* for whoever applied to open a shop. */
+/**
+ * ORDER_* is for the customer of an order, SALE_* for its seller, SHOP_* for whoever applied to open a shop, WISH_* for
+ * customers with the product on their wishlist, and ADMIN_* for every admin.
+ */
 public enum NotificationKind {
     ORDER_SHIPPED,
     ORDER_NOT_SHIPPED,
@@ -17,5 +20,16 @@ public enum NotificationKind {
     SALE_RETURN_REQUESTED,
     SALE_RETURNED,
     SHOP_APPROVED,
-    SHOP_REJECTED
+    SHOP_REJECTED,
+    /** For the seller. */
+    PRODUCT_REVIEWED,
+    /** For the customer who wrote the review. */
+    REVIEW_REPLIED,
+    WISH_BACK_IN_STOCK,
+    WISH_PRICE_DROPPED,
+    ADMIN_RETURN_DISPUTED,
+    /** For the customer. */
+    CHAT_FROM_SHOP,
+    /** For the seller. */
+    CHAT_FROM_CUSTOMER
 }

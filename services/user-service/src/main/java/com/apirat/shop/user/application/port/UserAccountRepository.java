@@ -13,7 +13,13 @@ public interface UserAccountRepository {
     /** Locks the row until the current transaction ends, serializing block and approval decisions. */
     Optional<UserAccount> findByIdForUpdate(UUID id);
 
-    UserAccount upsertFromIdentity(UserAccount candidate);
+    /**
+     * {@code admin} is only remembered to know whom to tell when an admin is needed. Empty when the account was deleted.
+     */
+    Optional<UserAccount> upsertFromIdentity(UserAccount candidate, boolean admin);
+
+    /** The Keycloak subjects of everybody whose last login was one of an admin. */
+    List<String> findAdmins();
 
     UserAccount updateBlocked(UUID id, boolean blocked, Instant updatedAt);
 

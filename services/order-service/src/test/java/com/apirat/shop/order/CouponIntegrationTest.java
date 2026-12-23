@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
@@ -197,6 +198,47 @@ class CouponIntegrationTest {
         pay(placed(checkout("key-00002", "130.00", List.of(platform), shirt)));
         // Another 100 + 40 less 5% of 100
         expectPendingEarnings(shirt, 125.5 + 135, 4.5 + 5);
+    }
+
+    @Test
+    void aPartOfAnOrderIsReturnedWithItsShareOfTheDiscount() throws Exception {
+        UUID shop = UUID.randomUUID();
+        VariantSnapshot shirt = variant(shop, "100.00", "40.00");
+        VariantSnapshot mug = variant(shop, "300.00", "40.00");
+        String own = code();
+        shopCoupon(shop, own, "PRODUCT", "40");
+        // The customer paid 360 for products worth 400; the shop earned 270 with the mug, less 5%, and the delivery
+        assertThat(earnedAfterReturning(shirt, mug, "key-00001", own)).isEqualTo("90.00 296.50 13.50");
+        String platform = code();
+        platformCoupon(platform, "PRODUCT", "FIXED", "40", 5);
+        assertThat(earnedAfterReturning(shirt, mug, "key-00002", platform)).isEqualTo("90.00 325.00 15.00");
+    }
+
+    /** What the customer gets back for {@code returned}, and what the seller and the platform earn with the rest. */
+    private String earnedAfterReturning(VariantSnapshot returned, VariantSnapshot kept, String key, String coupon)
+            throws Exception {
+        addToCart(returned);
+        addToCart(kept);
+        UUID checkout = placed(checkout(key, "400.00", List.of(coupon), returned, kept));
+        pay(checkout);
+        UUID order = orderOf(checkout, returned);
+        RequestPostProcessor seller = user("SELLER", returned.sellerKeycloakSub());
+        mockMvc.perform(post("/api/v1/seller/orders/{id}/ship", order).with(seller)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"carrier\":\"KEX\",\"trackingNumber\":\"TH0123456789\"}")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/orders/{id}/return", order).with(user("CUSTOMER", customer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Torn\",\"items\":[{\"variantId\":\"%s\",\"quantity\":1}]}"
+                        .formatted(returned.variantId()))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/seller/orders/{id}/return/accept", order).with(seller))
+                .andExpect(status().isOk());
+        return jdbcClient.sql("""
+                        SELECT concat_ws(' ', r.refund_amount, e.payload #>> '{payload,sellerAmount}',
+                                         e.payload #>> '{payload,commission}')
+                        FROM order_returns r JOIN outbox_events e ON e.aggregate_id = r.order_id::text
+                        WHERE r.order_id = :order AND e.event_type = :topic
+                        """)
+                .param("order", order).param("topic", OrderCompletedEvent.TOPIC).query(String.class).single();
     }
 
     private void expectPendingEarnings(VariantSnapshot variant, double amount, double commission) throws Exception {

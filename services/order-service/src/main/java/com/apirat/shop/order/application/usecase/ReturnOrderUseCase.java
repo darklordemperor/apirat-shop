@@ -4,13 +4,15 @@ import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
 import com.apirat.shop.contracts.events.OrderReturnedEvent;
+import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
+import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
-import com.apirat.shop.order.domain.model.ReturnRequest;
+import com.apirat.shop.order.domain.model.ReturnItem;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.AdminActionLog.Admin;
 import com.apirat.shop.support.port.AdminActionLog.Target;
@@ -18,14 +20,18 @@ import com.apirat.shop.support.port.EventOutbox;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * SHIPPED -> RETURN_REQUESTED -> (seller accepts) RETURNED, or (seller refuses) RETURN_DISPUTED, where an admin decides
  * between RETURNED and COMPLETED. The seller is paid on COMPLETED only, so a return never takes money back from them.
+ * When only a part of the order is returned, the rest of it is COMPLETED at once.
  */
 public class ReturnOrderUseCase {
 
@@ -58,27 +64,61 @@ public class ReturnOrderUseCase {
         return orders.findDisputedReturns(Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
-    /** The choices about the refund are kept until the return is accepted. */
+    /**
+     * {@code wanted} says how many units of which variants; nothing means the whole order. The choices about the refund
+     * are kept until the return is accepted.
+     */
     public Order request(
             String customerKeycloakSub,
             UUID orderId,
+            Map<UUID, Integer> wanted,
             String reason,
             RefundOutcome simulatedRefundOutcome,
             boolean refundToWallet
     ) {
-        lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
+        Order order = lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
         return lifecycle.change(orderId, OrderStatus.RETURN_REQUESTED, () -> {
             Instant now = Instant.now(clock);
-            return orders.requestReturn(orderId, new ReturnRequest(
-                            reason, refundToWallet, simulatedRefundOutcome.name(), null, null, now))
+            return orders.requestReturn(orderId, order.requestReturn(
+                            wanted, reason, refundToWallet, simulatedRefundOutcome.name(), now))
                     && publish(orderId, Change.RETURN_REQUESTED, now);
         });
     }
 
     public Order accept(String sellerKeycloakSub, UUID orderId) {
         lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
-        return lifecycle.change(orderId, OrderStatus.RETURNED,
+        return lifecycle.change(orderId, Order::returnAccepted,
                 () -> accept(orderId, OrderStatus.RETURN_REQUESTED, null));
+    }
+
+    /**
+     * Puts returned units back on sale. The seller says once how many of each, after looking at them; the others stay
+     * out of stock.
+     */
+    public Order restock(String sellerKeycloakSub, UUID orderId, Map<UUID, Integer> quantities) {
+        Order order = lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
+        if (!order.returnAccepted()) {
+            throw new BusinessConflictException("order-status-changed", "Nothing of this order was returned");
+        }
+        Map<UUID, Integer> returned = order.returnRequest().items().stream()
+                .collect(Collectors.toMap(ReturnItem::variantId, ReturnItem::quantity));
+        if (quantities.isEmpty() || quantities.entrySet().stream().anyMatch(entry ->
+                entry.getValue() < 1 || entry.getValue() > returned.getOrDefault(entry.getKey(), 0))) {
+            throw new BusinessConflictException("return-items-invalid", "These units were not returned");
+        }
+        return lifecycle.change(orderId, current -> false, () -> {
+            Instant now = Instant.now(clock);
+            if (!orders.restock(orderId, quantities, now)) {
+                throw new BusinessConflictException("already-restocked", "The seller already did this for the order");
+            }
+            outbox.append(ReturnRestockedEvent.TOPIC, "order", orderId.toString(), now, new ReturnRestockedEvent(
+                    orderId,
+                    quantities.entrySet().stream()
+                            .map(entry -> new ReturnRestockedEvent.Item(entry.getKey(), entry.getValue()))
+                            .toList(),
+                    now));
+            return true;
+        });
     }
 
     public Order refuse(String sellerKeycloakSub, UUID orderId, String refusal) {
@@ -93,7 +133,10 @@ public class ReturnOrderUseCase {
     /** {@code refund} sides with the customer; otherwise the order is completed and the seller is paid. */
     public Order decide(UUID orderId, boolean refund, Admin admin, String reason) {
         Order order = orders.findById(orderId).orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-        return lifecycle.change(orderId, refund ? OrderStatus.RETURNED : OrderStatus.COMPLETED, () -> {
+        Predicate<Order> reached = current -> refund
+                ? current.returnAccepted()
+                : current.status() == OrderStatus.COMPLETED && !current.returnAccepted();
+        return lifecycle.change(orderId, reached, () -> {
             boolean decided = refund
                     ? accept(orderId, OrderStatus.RETURN_DISPUTED, Reason.RETURN_ACCEPTED_BY_ADMIN)
                     : lifecycle.complete(
@@ -127,10 +170,13 @@ public class ReturnOrderUseCase {
         outbox.append(OrderReturnedEvent.TOPIC, "order", orderId.toString(), now, new OrderReturnedEvent(
                 orderId,
                 order.checkoutId(),
-                order.total(),
+                order.returnRequest().refundAmount(),
                 RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
                 order.returnRequest().refundToWallet(),
                 now));
+        if (!order.returnsEverything()) {
+            lifecycle.complete(orderId, Set.of(OrderStatus.RETURNED), null);
+        }
         return true;
     }
 

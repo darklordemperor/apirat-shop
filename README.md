@@ -25,6 +25,8 @@ node scripts/update-realm.mjs
 
 New customers confirm their email address and then choose a password of at least 8 characters. Five wrong passwords lock an account for a minute, and longer each time after that, up to 15 minutes.
 
+Everybody can switch on a second step with an authenticator app at `/security`. Somebody who loses the phone asks an admin, who switches it off at `/admin/users`. For an admin it has to be done in the Keycloak console (http://localhost:8180): **Users → the admin → Credentials**, and delete the entry of the type `otp`.
+
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
 - `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves, or the demo data is loaded
@@ -35,7 +37,7 @@ After every service has started once (Flyway creates the tables), run:
 ```powershell
 node scripts/seed-demo.mjs
 ```
-It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons, 40 checkouts (50 orders) and reviews from the last two months. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
+It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons, 40 checkouts (50 orders), reviews from the last two months and three chats. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
 
 | Account | What to look at |
 |---|---|
@@ -131,3 +133,33 @@ With the whole system running and the demo data loaded:
 docker run --rm --add-host host.docker.internal:host-gateway -v "${PWD}:/shop:ro" grafana/k6:2.4.0 run /shop/load-test/shop.js
 ```
 It takes about a minute: 40 visitors look around while 7 customers buy, pay by wallet and cancel again. It fails when more than 1% of the requests do, or when they get too slow (`thresholds` in `load-test/shop.js`). `-e VISITORS=100` changes the number, `-e BASE_URL=...` the address. Stock and money return, but the cancelled orders stay in the history, so do not run it against data that matters.
+
+#### Products in a CSV file
+
+Sellers find it under **Seller Center → หลายรายการด้วยไฟล์** (`/seller/products/csv`). The downloaded file has every column; a new one needs only `name`, `description`, `category`, `sku` and `price`:
+
+| Column | Meaning |
+|---|---|
+| `product_id` | Empty for a new product. Without it, a product that already has the SKU of the first row is changed |
+| `category` | Name of the category, as customers see it |
+| `option1_name`, `option1_value` ... `option3_value` | For products with variants: one row per variant, with the same `name` |
+| `sale_price`, `sale_starts`, `sale_ends` | Times of Thailand, such as `2027-01-31 18:00` |
+| `opening_stock` | Only for new variants |
+
+At most 2 MB and 5,000 rows. In Excel, save it as **CSV UTF-8**.
+
+#### Test coverage
+
+Every CI run measures how much of the code the tests reach (JaCoCo for Java, V8 for the frontend). To see it in
+SonarQube Cloud, do this once:
+
+1. In SonarQube Cloud, open the project, then **Administration → Analysis Method**, and switch **Automatic Analysis**
+   off. It cannot read coverage, and a second analysis fails while it is on.
+2. Create a token under **My Account → Security**.
+3. In GitHub, open **Settings → Secrets and variables → Actions** and save it as the repository secret `SONAR_TOKEN`.
+
+Without the secret the job `SonarQube Cloud with coverage` does nothing. With it, the Quality Gate also looks at the
+coverage of new code, so a pull request that was green before can turn red.
+
+To look at the numbers on this computer: `./mvnw verify` writes `target/site/jacoco/index.html` into every module, and
+`npm test -- --watch=false --coverage` (in `frontend/`) prints them.

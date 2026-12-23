@@ -18,6 +18,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'items-unavailable': 'สินค้าบางรายการเลิกขายแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
   'not-purchased': 'รีวิวได้เฉพาะสินค้าที่ซื้อและยืนยันรับแล้ว',
   'wishlist-full': 'รายการโปรดเต็มแล้ว (200 รายการ) กรุณานำบางรายการออกก่อน',
+  'own-shop': 'นี่คือร้านของคุณเอง',
+  'shop-closed': 'ร้านนี้ปิดให้บริการแล้ว',
+  'chat-unread': 'ส่งไปหลายข้อความแล้ว กรุณารอให้อีกฝ่ายอ่านก่อน',
   'cart-full': 'ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน',
   'coupon-unavailable': 'คูปองที่เลือกใช้ไม่ได้แล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
   'member-coupons-used-up': 'ใช้คูปองสมาชิกของเดือนนี้ครบแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง',
@@ -27,6 +30,14 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'wallet-insufficient': 'เงินในกระเป๋าไม่พอ ยังไม่มีการหักเงิน',
   'already-refunded': 'คำสั่งซื้อนี้คืนเงินไปแล้ว',
   'order-status-changed': 'สถานะคำสั่งซื้อเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่',
+  'username-does-not-match': 'ชื่อผู้ใช้ไม่ตรงกับบัญชีนี้',
+  'orders-still-open': 'ยังมีคำสั่งซื้อที่ไม่เสร็จหรือเงินที่ยังคืนไม่ครบ รอให้เสร็จก่อนแล้วลองใหม่',
+  'wallet-not-empty': 'ยังมีเงินในกระเป๋าเงิน ใช้ให้หมดก่อน หรือเลือกยอมสละเงินที่เหลือ',
+  'account-has-duties': 'บัญชีผู้ขายและผู้ดูแลระบบลบเองไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
+  'admin-login-protected': 'ปิดการยืนยันสองขั้นของผู้ดูแลระบบคนอื่นจากหน้านี้ไม่ได้',
+  'return-items-invalid': 'จำนวนที่เลือกไม่ตรงกับคำสั่งซื้อ กรุณาตรวจสอบอีกครั้ง',
+  'return-worth-nothing': 'สินค้าที่เลือกไม่มียอดให้คืนเงิน เพราะส่วนลดครอบคลุมทั้งหมดแล้ว',
+  'already-restocked': 'ใส่สินค้าของคำสั่งซื้อนี้กลับเข้าสต็อกไปแล้ว',
   'plan-unavailable': 'ซื้อแพ็กเกจนี้ในตอนนี้ไม่ได้',
   'address-book-full': 'บันทึกที่อยู่ครบ 10 แห่งแล้ว กรุณาลบที่อยู่เก่าก่อน',
   // Shops
@@ -40,6 +51,15 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'sale-invalid': 'ราคาลดต้องต่ำกว่าราคาปกติ มีอย่างน้อย 1 แบบ และเวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม',
   'product-invalid': 'ข้อมูลตัวเลือกสินค้าไม่ครบหรือไม่ถูกต้อง',
   'category-missing': 'กรุณาเลือกหมวดหมู่',
+  'csv-not-utf8': 'อ่านภาษาไทยในไฟล์ไม่ได้ ใน Excel ให้บันทึกเป็นชนิด "CSV UTF-8"',
+  'csv-quote-open': 'ไฟล์มีเครื่องหมาย " ที่ไม่ได้ปิด',
+  'csv-empty': 'ไฟล์นี้ไม่มีสินค้า',
+  'csv-too-large': 'ไฟล์ใหญ่เกินไป (ไม่เกิน 2 MB และ 5,000 แถว)',
+  'csv-columns': 'ไฟล์ต้องมีคอลัมน์ name, description, category, sku และ price',
+  'csv-category-unknown': 'ไม่มีหมวดหมู่ชื่อนี้',
+  'csv-id-invalid': 'ไม่พบสินค้าตาม product_id นี้ในร้าน ถ้าเป็นสินค้าใหม่ให้เว้นว่าง',
+  'csv-stock-invalid': 'opening_stock ต้องเป็นจำนวนเต็ม 0–1,000,000',
+  'csv-time-invalid': 'เวลาของการลดราคาต้องเขียนแบบ 2027-01-31 18:00',
   'picture-too-large': 'รูปต้องมีขนาดไม่เกิน 1 MB',
   'pictures-full': 'รูปเพิ่มเติมครบจำนวนแล้ว กรุณาลบบางรูปก่อน',
   'picture-type': 'รูปต้องเป็นไฟล์ JPEG, PNG หรือ WebP',
@@ -95,6 +115,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   endsAt: 'เวลาสิ้นสุด',
   onHand: 'จำนวนสต็อก',
   quantity: 'จำนวน',
+  text: 'ข้อความ',
   code: 'รหัสคูปอง',
   couponCodes: 'คูปอง',
   discountValue: 'ส่วนลด',
@@ -125,6 +146,13 @@ export function problemMessage(error: unknown): string {
     return `กรุณาตรวจสอบ: ${[...new Set(fields)].join(', ')}`;
   }
   return BY_STATUS[error.status] ?? `คำขอไม่สำเร็จ (${error.status})`;
+}
+
+/** For a code that did not come as a ProblemDetail, with the field it is about if there is one. */
+export function codeMessage(code: string, field: string | null): string {
+  return field
+    ? `กรุณาตรวจสอบ: ${fieldName(field)}`
+    : (BY_CODE[code] ?? 'ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
 }
 
 /** `product.variants[0].price` is about the price. */

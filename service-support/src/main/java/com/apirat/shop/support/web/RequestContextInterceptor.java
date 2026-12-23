@@ -1,4 +1,4 @@
-package com.apirat.shop.order.infrastructure.client;
+package com.apirat.shop.support.web;
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import java.io.IOException;

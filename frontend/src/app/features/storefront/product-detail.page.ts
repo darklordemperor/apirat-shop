@@ -140,6 +140,13 @@ import { ProductReviewsComponent } from './product-reviews.component';
               }
             </p>
             <p>{{ shipping(item.shop) }}</p>
+            <a
+              [routerLink]="['/messages', item.shop.id]"
+              [queryParams]="{ product: item.id }"
+              class="my-1 inline-block font-semibold text-brand-primary hover:underline"
+            >
+              ถามร้านเกี่ยวกับสินค้านี้
+            </a>
             @if (selectedVariant(); as variant) {
               <p>SKU: {{ variant.sku }}</p>
             }

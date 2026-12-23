@@ -7,7 +7,7 @@ import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { formatPhone } from '../../shared/phone-number';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-import { REFUND_STATUS_LABELS, wasPaid } from './order-status';
+import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status';
 
 /** One order on one sheet of paper. The browser prints it or saves it as a PDF. */
 @Component({
@@ -83,6 +83,9 @@ import { REFUND_STATUS_LABELS, wasPaid } from './order-status';
                     {{ item.productName }}
                     <span class="block text-xs text-ink-muted">
                       {{ item.optionLabel }} {{ price(item.unitPrice) }} / ชิ้น
+                      @if (returned(order, item); as quantity) {
+                        · คืนแล้ว {{ quantity }} ชิ้น
+                      }
                     </span>
                   </td>
                   <td class="py-2 text-right">{{ item.quantity }}</td>
@@ -109,8 +112,11 @@ import { REFUND_STATUS_LABELS, wasPaid } from './order-status';
           </dl>
           @if (order.refundStatus; as refund) {
             <p class="font-semibold" data-testid="receipt-refund">
-              {{ order.status === 'RETURNED' ? 'คืนสินค้าแล้ว' : 'คำสั่งซื้อนี้ถูกยกเลิก' }}:
-              {{ refundLabels[refund] }}
+              @if (order.returnRequest; as request) {
+                คืนสินค้าแล้ว: {{ refundLabels[refund] }} {{ price(request.refundAmount) }}
+              } @else {
+                คำสั่งซื้อนี้ถูกยกเลิก: {{ refundLabels[refund] }}
+              }
             </p>
           }
           <p class="text-xs text-ink-muted">
@@ -135,6 +141,7 @@ export class ReceiptPageComponent {
   );
 
   readonly paid = wasPaid;
+  readonly returned = returnedQuantity;
   readonly refundLabels = REFUND_STATUS_LABELS;
   readonly message = problemMessage;
   readonly dateTime = formatDateTime;

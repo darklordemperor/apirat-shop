@@ -13,7 +13,9 @@ export class NotificationStore {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly count = httpResource<{ readonly unread: number }>(() =>
-    this.isBrowser && this.auth.isCustomer() ? '/api/v1/notifications/unread-count' : undefined,
+    this.isBrowser && this.auth.isAuthenticated()
+      ? '/api/v1/notifications/unread-count'
+      : undefined,
   );
   readonly unread = computed(() => (this.count.hasValue() ? this.count.value().unread : 0));
 

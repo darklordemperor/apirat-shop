@@ -13,6 +13,7 @@ import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.application.port.DownstreamUnavailableException;
 import com.apirat.shop.order.domain.model.MemberTier;
 import com.apirat.shop.order.domain.model.Membership;
+import com.apirat.shop.support.web.RequestContextInterceptor;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

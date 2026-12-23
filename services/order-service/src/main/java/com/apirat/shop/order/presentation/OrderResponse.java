@@ -5,6 +5,7 @@ import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.order.domain.model.ReturnItem;
 import com.apirat.shop.order.domain.model.ReturnRequest;
 import com.apirat.shop.order.domain.model.Shipment;
 import java.math.BigDecimal;
@@ -37,12 +38,24 @@ public record OrderResponse(
                 order.productDiscount(), order.shippingDiscount(), order.total(), order.createdAt(), order.items());
     }
 
-    /** {@code refusal} is the answer of the seller, {@code decision} that of an admin; null until there is one. */
-    public record ReturnResponse(String reason, String refusal, String decision, Instant requestedAt) {
+    /**
+     * {@code refusal} is the answer of the seller, {@code decision} that of an admin; null until there is one.
+     * {@code refundAmount} is what the customer gets back when the return is accepted.
+     */
+    public record ReturnResponse(
+            String reason,
+            String refusal,
+            String decision,
+            Instant requestedAt,
+            List<ReturnItem> items,
+            BigDecimal refundAmount,
+            Instant restockedAt
+    ) {
 
         static ReturnResponse from(ReturnRequest request) {
             return request == null ? null : new ReturnResponse(
-                    request.reason(), request.refusal(), request.decision(), request.requestedAt());
+                    request.reason(), request.refusal(), request.decision(), request.requestedAt(), request.items(),
+                    request.refundAmount(), request.restockedAt());
         }
     }
 }

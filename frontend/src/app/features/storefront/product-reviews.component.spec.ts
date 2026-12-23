@@ -13,6 +13,8 @@ const REVIEW = {
   text: '<b>Good</b>',
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-02T00:00:00Z',
+  sellerReply: 'Thank <i>you</i>',
+  sellerRepliedAt: '2026-12-03T00:00:00Z',
 };
 
 describe('ProductReviewsComponent', () => {
@@ -47,6 +49,9 @@ describe('ProductReviewsComponent', () => {
     const review = page.querySelector('[data-testid="review"]')!;
     expect(review.textContent).toContain('<b>Good</b>');
     expect(review.textContent).toContain('(แก้ไขแล้ว)');
+    expect(review.querySelector('[data-testid="seller-reply"]')!.textContent).toContain(
+      'Thank <i>you</i>',
+    );
     expect(review.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('4 จาก 5 ดาว');
     expect(page.querySelector('form')).toBeNull();
     expect(page.textContent).not.toContain('ลบรีวิวนี้');

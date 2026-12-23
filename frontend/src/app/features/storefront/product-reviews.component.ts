@@ -15,7 +15,9 @@ import { problemMessage } from '../../core/api/problem';
 import { ownReviewUrl, ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { formatDateTime } from '../../shared/format-date-time';
+import { reviewerName } from '../../shared/reviewer-name';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { StarsComponent } from '../../shared/ui/stars.component';
 import { ReasonFormComponent } from '../admin/reason-form.component';
 
 const STARS = [1, 2, 3, 4, 5];
@@ -23,7 +25,7 @@ const STARS = [1, 2, 3, 4, 5];
 /** The reviews of a product, and the form of a customer who received it. */
 @Component({
   selector: 'app-product-reviews',
-  imports: [ReasonFormComponent, ShopButtonComponent],
+  imports: [ReasonFormComponent, ShopButtonComponent, StarsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -97,13 +99,8 @@ const STARS = [1, 2, 3, 4, 5];
         @for (review of reviews.value().items; track review.id) {
           <li class="py-3" data-testid="review">
             <p class="flex flex-wrap items-baseline gap-x-2">
-              <span role="img" [attr.aria-label]="review.stars + ' จาก 5 ดาว'">
-                <span class="text-brand-primary">{{ '★'.repeat(review.stars) }}</span><span
-                  class="text-border-subtle"
-                  >{{ '★'.repeat(5 - review.stars) }}</span
-                >
-              </span>
-              <span class="font-semibold">{{ review.reviewerName }}</span>
+              <app-stars [stars]="review.stars" />
+              <span class="font-semibold">{{ reviewerName(review.reviewerName) }}</span>
               <span class="text-xs text-ink-muted">
                 {{ dateTime(review.createdAt) }}
                 {{ review.updatedAt === review.createdAt ? '' : '(แก้ไขแล้ว)' }}
@@ -111,6 +108,15 @@ const STARS = [1, 2, 3, 4, 5];
             </p>
             @if (review.text) {
               <p class="mt-1 break-words whitespace-pre-line">{{ review.text }}</p>
+            }
+            @if (review.sellerReply && review.sellerRepliedAt) {
+              <div class="mt-2 rounded-xl bg-surface-canvas px-3 py-2" data-testid="seller-reply">
+                <p class="flex flex-wrap items-baseline gap-x-2">
+                  <span class="font-semibold">คำตอบจากร้าน</span>
+                  <span class="text-xs text-ink-muted">{{ dateTime(review.sellerRepliedAt) }}</span>
+                </p>
+                <p class="mt-1 break-words whitespace-pre-line">{{ review.sellerReply }}</p>
+              </div>
             }
             @if (auth.isAdmin()) {
               @if (deletingId() === review.id) {
@@ -187,6 +193,7 @@ export class ProductReviewsComponent {
   readonly error = signal('');
   readonly allStars = STARS;
   readonly dateTime = formatDateTime;
+  readonly reviewerName = reviewerName;
 
   async save(text: string): Promise<void> {
     if (this.stars() === 0) {

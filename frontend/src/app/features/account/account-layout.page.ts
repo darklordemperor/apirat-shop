@@ -30,6 +30,8 @@ export class AccountLayoutPageComponent {
     { path: '/membership', label: 'สมาชิก' },
     { path: '/wallet', label: 'กระเป๋าเงิน' },
     { path: '/wishlist', label: 'รายการโปรด' },
+    { path: '/messages', label: 'แชต' },
     { path: '/addresses', label: 'ที่อยู่จัดส่ง' },
+    { path: '/security', label: 'ความปลอดภัย' },
   ];
 }

@@ -61,6 +61,26 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
+    public List<Product> findByShop(UUID shopId) {
+        return jdbcClient.sql(SELECT_PRODUCT + " shop_id = :shopId ORDER BY created_at DESC, id")
+                .param("shopId", shopId)
+                .query(ProductRow::from)
+                .list()
+                .stream()
+                .map(this::loadAggregate)
+                .toList();
+    }
+
+    @Override
+    public Optional<UUID> findIdBySku(UUID shopId, String sku) {
+        return jdbcClient.sql("SELECT product_id FROM product_variants WHERE shop_id = :shopId AND sku = :sku AND active")
+                .param("shopId", shopId)
+                .param("sku", sku)
+                .query(UUID.class)
+                .optional();
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void insert(Product product) {
         jdbcClient.sql("""
@@ -154,7 +174,7 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
-    public int applyStartedAndEndedSales() {
+    public List<PriceChange> applyStartedAndEndedSales() {
         return jdbcClient.sql("""
                         UPDATE products p
                            SET sale_running = NOT p.sale_running,
@@ -163,20 +183,25 @@ public class JdbcProductRepository implements ProductRepository {
                                ) FROM product_variants v WHERE v.product_id = p.id AND v.active)
                          WHERE p.sale_ends_at IS NOT NULL AND p.deleted_at IS NULL
                            AND p.sale_running <> (p.sale_starts_at <= now() AND now() < p.sale_ends_at)
+                        RETURNING p.id AS product_id, new.min_price < old.min_price AS cheaper
                         """)
-                .update();
+                .query(PriceChange.class)
+                .list();
     }
 
     @Override
-    public void setInStock(UUID id, boolean inStock, Instant changedAt) {
-        jdbcClient.sql("""
+    public boolean setInStock(UUID id, boolean inStock, Instant changedAt) {
+        return jdbcClient.sql("""
                         UPDATE products SET in_stock = :inStock, stock_changed_at = :changedAt
                          WHERE id = :id AND (stock_changed_at IS NULL OR stock_changed_at < :changedAt)
+                        RETURNING new.in_stock AND NOT old.in_stock
                         """)
                 .param("inStock", inStock)
                 .param("changedAt", JdbcTimestamps.toUtc(changedAt))
                 .param("id", id)
-                .update();
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
     }
 
     @Override

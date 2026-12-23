@@ -9,6 +9,8 @@ function order(id: string, extra: Partial<Order>): Order {
   return {
     id,
     checkoutId: 'c1',
+    shopId: 'shop',
+
     shopName: id,
     status: 'PAID',
     cancelReason: null,
@@ -177,7 +179,20 @@ describe('OrdersPageComponent', () => {
 
   it('sends the reason of a return, and why the seller refused it is shown', async () => {
     await show(
-      order('shipped', { status: 'SHIPPED' }),
+      order('shipped', {
+        status: 'SHIPPED',
+        items: [
+          {
+            variantId: 'v1',
+            productSlug: 'mug',
+            productName: 'Mug',
+            optionLabel: '',
+            unitPrice: 10,
+            quantity: 1,
+            imageUrl: null,
+          },
+        ],
+      }),
       order('disputed', {
         status: 'RETURN_DISPUTED',
         returnRequest: {
@@ -185,6 +200,9 @@ describe('OrdersPageComponent', () => {
           refusal: 'It was fine',
           decision: null,
           requestedAt: '2026-12-22T00:00:00Z',
+          items: [],
+          refundAmount: 100,
+          restockedAt: null,
         },
       }),
     );
@@ -206,6 +224,7 @@ describe('OrdersPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(http.expectOne('/api/v1/orders/shipped/return').request.body).toEqual({
       reason: 'Broken',
+      items: [{ variantId: 'v1', quantity: 1 }],
       simulatedRefundOutcome: 'SUCCESS',
       refundToWallet: false,
     });

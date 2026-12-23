@@ -7,6 +7,7 @@ import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.order.domain.model.ReturnItem;
 import com.apirat.shop.order.domain.model.ReturnRequest;
 import com.apirat.shop.order.domain.model.Shipment;
 import com.apirat.shop.order.domain.model.ShippingAddress;
@@ -35,7 +36,7 @@ public class JdbcOrderRepository implements OrderRepository {
                    o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address,
                    o.carrier, o.tracking_number,
                    r.reason AS return_reason, r.refund_to_wallet, r.simulated_refund_outcome,
-                   r.refusal, r.decision, r.requested_at
+                   r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.restocked_at
             FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
             """;
     private static final String FOR_CUSTOMER = "WHERE o.customer_keycloak_sub = :sub ";
@@ -46,15 +47,29 @@ public class JdbcOrderRepository implements OrderRepository {
                   OR o.refund_status IS NOT NULL)
             """;
 
-    /** For a query on orders o: {@code c.by_shop} tells whether the shop bears the discounts of the order. */
-    static final String WHO_BEARS_DISCOUNTS = """
+    /**
+     * For a query on orders o: {@code c.by_shop} tells whether the shop bears the discounts of the order,
+     * {@code c.returned} is the price of what was returned, and {@code c.returned_discount} the discount on that.
+     */
+    static final String DISCOUNTS_AND_RETURNS = """
             CROSS JOIN LATERAL (
                 SELECT EXISTS (
                     SELECT 1 FROM checkout_coupons used JOIN coupons ON coupons.id = used.coupon_id
                     WHERE used.checkout_id = o.checkout_id AND coupons.issuer = 'SHOP'
-                ) AS by_shop
+                ) AS by_shop, coalesce(max(r.items_amount), 0) AS returned,
+                coalesce(max(r.items_amount - r.refund_amount), 0) AS returned_discount
+                FROM order_returns r
+                -- A return counts from the moment it is accepted
+                WHERE r.order_id = o.id AND o.refund_status IS NOT NULL
             ) c
             """;
+
+    /**
+     * Needs {@link #DISCOUNTS_AND_RETURNS}: what the shop sold the products for. Not for orders that were returned as a
+     * whole, whose refund includes the delivery.
+     */
+    static final String PRODUCTS_SOLD = """
+            (o.subtotal - c.returned - CASE WHEN c.by_shop THEN o.product_discount - c.returned_discount ELSE 0 END)""";
 
     private static final String NUMBER = "AND starts_with(CAST(o.id AS TEXT), :number) ";
     /** A phone number is longer than the first part of an id, so it never looks like the beginning of one. */
@@ -72,10 +87,11 @@ public class JdbcOrderRepository implements OrderRepository {
             FROM (
                 SELECT products, shipping, round(products * :rate, 2) AS commission
                 FROM (
-                    SELECT o.subtotal - CASE WHEN c.by_shop THEN o.product_discount ELSE 0 END AS products,
+                    SELECT """ + PRODUCTS_SOLD + """
+                           AS products,
                            o.shipping_fee - CASE WHEN c.by_shop THEN o.shipping_discount ELSE 0 END AS shipping
                     FROM orders o
-                    """ + WHO_BEARS_DISCOUNTS + """
+                    """ + DISCOUNTS_AND_RETURNS + """
                     WHERE %s
                 ) amounts
             ) with_commission
@@ -220,15 +236,26 @@ public class JdbcOrderRepository implements OrderRepository {
         }
         jdbcClient.sql("""
                         INSERT INTO order_returns
-                            (order_id, reason, refund_to_wallet, simulated_refund_outcome, requested_at)
-                        VALUES (:id, :reason, :refundToWallet, :outcome, :requestedAt)
+                            (order_id, reason, refund_to_wallet, simulated_refund_outcome, requested_at, items_amount,
+                             refund_amount)
+                        VALUES (:id, :reason, :refundToWallet, :outcome, :requestedAt, :itemsAmount, :refundAmount)
                         """)
                 .param("id", id)
                 .param("reason", request.reason())
                 .param("refundToWallet", request.refundToWallet())
                 .param("outcome", request.simulatedRefundOutcome())
                 .param("requestedAt", JdbcTimestamps.toUtc(request.requestedAt()))
+                .param("itemsAmount", request.itemsAmount())
+                .param("refundAmount", request.refundAmount())
                 .update();
+        request.items().forEach(item -> jdbcClient.sql("""
+                        INSERT INTO order_return_items (order_id, variant_id, quantity)
+                        VALUES (:id, :variantId, :quantity)
+                        """)
+                .param("id", id)
+                .param("variantId", item.variantId())
+                .param("quantity", item.quantity())
+                .update());
         return true;
     }
 
@@ -258,6 +285,25 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
+    public boolean restock(UUID id, Map<UUID, Integer> quantities, Instant now) {
+        if (jdbcClient.sql("UPDATE order_returns SET restocked_at = :now WHERE order_id = :id AND restocked_at IS NULL")
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", id)
+                .update() == 0) {
+            return false;
+        }
+        quantities.forEach((variantId, quantity) -> jdbcClient.sql("""
+                        UPDATE order_return_items SET restocked = :quantity
+                        WHERE order_id = :id AND variant_id = :variantId
+                        """)
+                .param("quantity", quantity)
+                .param("id", id)
+                .param("variantId", variantId)
+                .update());
+        return true;
+    }
+
+    @Override
     public void saveReturnDecision(UUID id, String decision) {
         jdbcClient.sql("UPDATE order_returns SET decision = :decision WHERE order_id = :id")
                 .param("decision", decision)
@@ -275,6 +321,15 @@ public class JdbcOrderRepository implements OrderRepository {
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", id)
                 .update() == 1;
+    }
+
+    @Override
+    public int countOpen(String customerKeycloakSub) {
+        return jdbcClient.sql("SELECT count(*) FROM orders o WHERE o.customer_keycloak_sub = :sub AND "
+                        + JdbcPersonalData.OPEN)
+                .param("sub", customerKeycloakSub)
+                .query(Integer.class)
+                .single();
     }
 
     @Override
@@ -313,7 +368,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 .list();
     }
 
-    /** Loads the items of all given orders with one query. */
+    /** Loads the items of all given orders with one query, and what was returned of them with another. */
     private List<Order> withItems(List<Order> orders) {
         if (orders.isEmpty()) {
             return orders;
@@ -339,8 +394,26 @@ public class JdbcOrderRepository implements OrderRepository {
                                     rs.getInt("quantity"),
                                     rs.getString("image_url")));
                 });
+        Map<UUID, List<ReturnItem>> returnsByOrder = new HashMap<>();
+        List<UUID> withReturn = orders.stream().filter(order -> order.returnRequest() != null).map(Order::id).toList();
+        if (!withReturn.isEmpty()) {
+            jdbcClient.sql("""
+                            SELECT order_id, variant_id, quantity, restocked FROM order_return_items
+                            WHERE order_id IN (:ids)
+                            """)
+                    .param("ids", withReturn)
+                    .query(rs -> {
+                        returnsByOrder.computeIfAbsent(rs.getObject("order_id", UUID.class), key -> new ArrayList<>())
+                                .add(new ReturnItem(
+                                        rs.getObject("variant_id", UUID.class),
+                                        rs.getInt("quantity"),
+                                        rs.getInt("restocked")));
+                    });
+        }
         return orders.stream()
-                .map(order -> order.withItems(itemsByOrder.getOrDefault(order.id(), List.of())))
+                .map(order -> order.withItems(
+                        itemsByOrder.getOrDefault(order.id(), List.of()),
+                        returnsByOrder.getOrDefault(order.id(), List.of())))
                 .toList();
     }
 
@@ -375,7 +448,11 @@ public class JdbcOrderRepository implements OrderRepository {
                         rs.getString("simulated_refund_outcome"),
                         rs.getString("refusal"),
                         rs.getString("decision"),
-                        JdbcTimestamps.instant(rs, "requested_at")),
+                        JdbcTimestamps.instant(rs, "requested_at"),
+                        List.of(),
+                        rs.getBigDecimal("items_amount"),
+                        rs.getBigDecimal("refund_amount"),
+                        rs.getObject("restocked_at") == null ? null : JdbcTimestamps.instant(rs, "restocked_at")),
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "status_changed_at"),
                 List.of());

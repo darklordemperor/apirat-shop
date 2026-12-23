@@ -50,8 +50,10 @@ for (const [account, paths] of Object.entries({
     '/membership',
     '/wallet',
     '/addresses',
+    '/security',
     '/wishlist',
     '/notifications',
+    '/messages',
   ],
   seller1: [
     '/seller',
@@ -59,7 +61,10 @@ for (const [account, paths] of Object.entries({
     '/seller/earnings',
     '/seller/coupons',
     '/seller/shop',
+    '/seller/reviews',
+    '/seller/messages',
     '/seller/products/new',
+    '/seller/products/csv',
   ],
   admin1: [
     '/admin/seller-applications',

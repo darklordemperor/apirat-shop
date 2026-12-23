@@ -1,0 +1,155 @@
+package com.apirat.shop.catalog.presentation;
+
+import com.apirat.shop.catalog.application.port.ConversationRepository.Summary;
+import com.apirat.shop.catalog.application.port.ConversationRepository.SummaryPage;
+import com.apirat.shop.catalog.application.usecase.ChatUseCase;
+import com.apirat.shop.catalog.application.usecase.ChatUseCase.Range;
+import com.apirat.shop.catalog.application.usecase.ChatUseCase.Thread;
+import com.apirat.shop.catalog.domain.model.ChatMessage;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The page asks again every few seconds for what came {@code after} the last message it has. */
+@RestController
+public class ChatController {
+
+    private static final String OF_CUSTOMER = "/api/v1/conversations";
+    private static final String OF_SHOP = "/api/v1/seller/conversations";
+
+    private final ChatUseCase chat;
+
+    public ChatController(ChatUseCase chat) {
+        this.chat = chat;
+    }
+
+    @GetMapping(OF_CUSTOMER)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ConversationPageResponse listOfCustomer(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ConversationPageResponse.from(chat.listOfCustomer(jwt.getSubject(), page, size));
+    }
+
+    @GetMapping(OF_CUSTOMER + "/{shopId}/messages")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ThreadResponse readAsCustomer(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID shopId,
+            @RequestParam(required = false) Long before,
+            @RequestParam(required = false) Long after
+    ) {
+        return ThreadResponse.from(chat.readAsCustomer(jwt.getSubject(), shopId, new Range(before, after)));
+    }
+
+    @PostMapping(OF_CUSTOMER + "/{shopId}/messages")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void writeAsCustomer(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, @Valid @RequestBody MessageRequest request) {
+        String username = jwt.getClaimAsString("preferred_username");
+        chat.writeAsCustomer(
+                jwt.getSubject(),
+                username == null || username.isBlank() ? jwt.getSubject() : username,
+                shopId,
+                request.text().strip(),
+                request.productId());
+    }
+
+    @PostMapping(OF_CUSTOMER + "/{shopId}/read")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markReadByCustomer(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, @Valid @RequestBody ReadRequest request) {
+        chat.markReadByCustomer(jwt.getSubject(), shopId, request.until());
+    }
+
+    @GetMapping(OF_SHOP)
+    @PreAuthorize("hasRole('SELLER')")
+    public ConversationPageResponse listOfShop(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ConversationPageResponse.from(chat.listOfShop(jwt.getSubject(), page, size));
+    }
+
+    @GetMapping(OF_SHOP + "/{id}/messages")
+    @PreAuthorize("hasRole('SELLER')")
+    public ThreadResponse readAsShop(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestParam(required = false) Long before,
+            @RequestParam(required = false) Long after
+    ) {
+        return ThreadResponse.from(chat.readAsShop(jwt.getSubject(), id, new Range(before, after)));
+    }
+
+    @PostMapping(OF_SHOP + "/{id}/messages")
+    @PreAuthorize("hasRole('SELLER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void writeAsShop(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody MessageRequest request) {
+        chat.writeAsShop(jwt.getSubject(), id, request.text().strip());
+    }
+
+    @PostMapping(OF_SHOP + "/{id}/read")
+    @PreAuthorize("hasRole('SELLER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markReadByShop(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReadRequest request) {
+        chat.markReadByShop(jwt.getSubject(), id, request.until());
+    }
+
+    /** {@code productId} only counts for customers. */
+    public record MessageRequest(@NotBlank @Size(max = 1000) String text, UUID productId) {
+    }
+
+    /** {@code until} is the id of the newest message that was seen. */
+    public record ReadRequest(@NotNull Long until) {
+    }
+
+    /** {@code open} is false when no more can be written. */
+    public record ThreadResponse(String name, boolean open, long otherReadId, List<ChatMessage> messages) {
+        static ThreadResponse from(Thread thread) {
+            return new ThreadResponse(thread.name(), thread.open(), thread.otherReadId(), thread.messages());
+        }
+    }
+
+    public record ConversationResponse(
+            UUID id, UUID shopId, String name, String lastText, boolean lastFromShop, Instant lastMessageAt, long unread) {
+        static ConversationResponse from(Summary summary) {
+            return new ConversationResponse(summary.id(), summary.shopId(), summary.name(), summary.lastText(),
+                    summary.lastFromShop(), summary.lastMessageAt(), summary.unread());
+        }
+    }
+
+    public record ConversationPageResponse(
+            List<ConversationResponse> items, int page, int size, long totalItems, long totalPages) {
+        static ConversationPageResponse from(SummaryPage page) {
+            return new ConversationPageResponse(
+                    page.items().stream().map(ConversationResponse::from).toList(),
+                    page.page(),
+                    page.size(),
+                    page.totalItems(),
+                    Math.ceilDiv(page.totalItems(), page.size()));
+        }
+    }
+}

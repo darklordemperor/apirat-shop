@@ -95,11 +95,12 @@ public class ReviewController {
     }
 
     public record ReviewResponse(
-            UUID id, String reviewerName, int stars, String text, Instant createdAt, Instant updatedAt) {
+            UUID id, String reviewerName, int stars, String text, Instant createdAt, Instant updatedAt,
+            String sellerReply, Instant sellerRepliedAt) {
 
         static ReviewResponse from(Review review) {
             return new ReviewResponse(review.id(), review.reviewerName(), review.stars(), review.text(),
-                    review.createdAt(), review.updatedAt());
+                    review.createdAt(), review.updatedAt(), review.sellerReply(), review.sellerRepliedAt());
         }
     }
 

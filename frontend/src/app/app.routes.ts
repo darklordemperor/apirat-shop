@@ -1,5 +1,23 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 import { requireRole } from './core/auth/role.guard';
+
+/** The list of conversations with the open one in it. */
+function chatRoute(side: 'customer' | 'shop'): Route {
+  return {
+    path: 'messages',
+    title: 'แชต',
+    data: { side },
+    loadComponent: () => import('./features/chat/chat.page').then((m) => m.ChatPageComponent),
+    children: [
+      {
+        path: ':id',
+        data: { side },
+        loadComponent: () =>
+          import('./features/chat/chat-thread.component').then((m) => m.ChatThreadComponent),
+      },
+    ],
+  };
+}
 
 export const routes: Routes = [
   {
@@ -67,18 +85,25 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/wishlist/wishlist.page').then((m) => m.WishlistPageComponent),
       },
+      chatRoute('customer'),
       {
         path: 'addresses',
         title: 'ที่อยู่จัดส่ง',
         loadComponent: () =>
           import('./features/account/addresses.page').then((m) => m.AddressesPageComponent),
       },
+      {
+        path: 'security',
+        title: 'ความปลอดภัยและข้อมูลของฉัน',
+        loadComponent: () =>
+          import('./features/account/security.page').then((m) => m.SecurityPageComponent),
+      },
     ],
   },
   {
     path: 'notifications',
     title: 'การแจ้งเตือน',
-    canActivate: [requireRole('CUSTOMER')],
+    canActivate: [requireRole('CUSTOMER', 'SELLER', 'ADMIN')],
     loadComponent: () =>
       import('./features/notifications/notifications.page').then(
         (m) => m.NotificationsPageComponent,
@@ -110,6 +135,13 @@ export const routes: Routes = [
           import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
       },
       {
+        path: 'reviews',
+        title: 'รีวิวของร้าน',
+        loadComponent: () =>
+          import('./features/seller/seller-reviews.page').then((m) => m.SellerReviewsPageComponent),
+      },
+      chatRoute('shop'),
+      {
         path: 'earnings',
         title: 'รายได้ของร้าน',
         loadComponent: () =>
@@ -135,6 +167,12 @@ export const routes: Routes = [
         title: 'เพิ่มสินค้า',
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
+      },
+      {
+        path: 'products/csv',
+        title: 'เพิ่มและแก้ไขสินค้าด้วยไฟล์',
+        loadComponent: () =>
+          import('./features/seller/product-csv.page').then((m) => m.ProductCsvPageComponent),
       },
       {
         path: 'products/:id',

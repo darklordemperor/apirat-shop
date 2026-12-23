@@ -1,6 +1,9 @@
 package com.apirat.shop.catalog.infrastructure.config;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
+import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
+import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
@@ -21,7 +24,11 @@ public class CatalogMessagingConfiguration {
     @Bean
     public KafkaAdmin.NewTopics catalogTopics() {
         return new KafkaAdmin.NewTopics(
+                topic(AccountDeletedEvent.TOPIC),
+                topic(AccountDeletedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(VariantCreatedEvent.TOPIC),
+                topic(ProductNewsEvent.TOPIC),
+                topic(ChatMessageSentEvent.TOPIC),
                 topic(SellerApprovedEvent.TOPIC),
                 topic(SellerApprovedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(UserBlockedEvent.TOPIC),

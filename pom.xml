@@ -35,6 +35,9 @@
         <spring-cloud.version>2026.0.1</spring-cloud.version>
         <springdoc.version>3.3.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <!-- JaCoCo adds its agent here -->
+        <argLine/>
         <!-- Newer than what kafka-clients asks for, because of known vulnerabilities -->
         <lz4.version>1.11.4</lz4.version>
         <snappy.version>1.1.10.9</snappy.version>
@@ -96,10 +99,33 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <configuration>
                         <!-- Cap JVM heap per service/test process per Handoff spec -->
-                        <argLine>-Xmx512m</argLine>
+                        <argLine>@{argLine} -Xmx512m</argLine>
                     </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
+        <plugins>
+            <!-- target/site/jacoco/jacoco.xml of every module; CI sends them to SonarQube Cloud -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>measure</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
 </project>

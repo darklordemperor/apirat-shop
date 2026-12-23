@@ -8,6 +8,8 @@ import { AdminReturnsPageComponent } from './admin-returns.page';
 const ORDER: Order = {
   id: 'o1',
   checkoutId: 'c1',
+  shopId: 'shop',
+
   shopName: 'Shop',
   status: 'RETURN_DISPUTED',
   cancelReason: null,
@@ -18,6 +20,9 @@ const ORDER: Order = {
     refusal: 'It was fine',
     decision: null,
     requestedAt: '2026-12-22T00:00:00Z',
+    items: [],
+    refundAmount: 10,
+    restockedAt: null,
   },
   subtotal: 10,
   shippingFee: 0,

@@ -1,6 +1,9 @@
 package com.apirat.shop.user;
 
 import com.apirat.shop.user.application.port.IdentityProvider;
+import com.apirat.shop.user.application.port.OpenBusiness;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,17 +39,65 @@ class UserServiceTestConfiguration {
         return new FakeIdentityProvider();
     }
 
+    @Bean
+    @Primary
+    FakeOpenBusiness fakeOpenBusiness() {
+        return new FakeOpenBusiness();
+    }
+
+    static class FakeOpenBusiness implements OpenBusiness {
+
+        volatile int openOrders;
+        volatile BigDecimal balance = BigDecimal.ZERO;
+
+        @Override
+        public int countOpenOrders() {
+            return openOrders;
+        }
+
+        @Override
+        public BigDecimal walletBalance() {
+            return balance;
+        }
+    }
+
     static class FakeIdentityProvider implements IdentityProvider {
 
         final Set<String> admins = ConcurrentHashMap.newKeySet();
         final Set<String> sellers = ConcurrentHashMap.newKeySet();
         final Map<String, Boolean> loginEnabled = new ConcurrentHashMap<>();
+        final Map<String, List<Authenticator>> authenticators = new ConcurrentHashMap<>();
+        final Set<String> deleted = ConcurrentHashMap.newKeySet();
         volatile boolean unavailable;
 
         @Override
         public boolean isAdmin(String keycloakSub) {
             failWhenUnavailable();
             return admins.contains(keycloakSub);
+        }
+
+        @Override
+        public boolean isSeller(String keycloakSub) {
+            failWhenUnavailable();
+            return sellers.contains(keycloakSub);
+        }
+
+        @Override
+        public List<Authenticator> findAuthenticators(String keycloakSub) {
+            failWhenUnavailable();
+            return authenticators.getOrDefault(keycloakSub, List.of());
+        }
+
+        @Override
+        public void removeAuthenticators(String keycloakSub) {
+            failWhenUnavailable();
+            authenticators.remove(keycloakSub);
+        }
+
+        @Override
+        public void deleteLogin(String keycloakSub) {
+            failWhenUnavailable();
+            deleted.add(keycloakSub);
         }
 
         @Override

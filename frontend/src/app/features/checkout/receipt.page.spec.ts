@@ -8,6 +8,8 @@ import { ReceiptPageComponent } from './receipt.page';
 const ORDER: Order = {
   id: 'a1b2c3d4-0000-4000-8000-000000000000',
   checkoutId: 'c1',
+  shopId: 'shop',
+
   shopName: 'Mugs',
   status: 'COMPLETED',
   cancelReason: null,
@@ -81,10 +83,23 @@ describe('ReceiptPageComponent', () => {
   });
 
   it('does not call a returned order cancelled', async () => {
-    const { element } = await show({ ...ORDER, status: 'RETURNED', refundStatus: 'SUCCEEDED' });
-    expect(element.querySelector('[data-testid=receipt-refund]')?.textContent).toContain(
-      'คืนสินค้าแล้ว',
-    );
+    const { element } = await show({
+      ...ORDER,
+      refundStatus: 'SUCCEEDED',
+      returnRequest: {
+        reason: 'Torn',
+        refusal: null,
+        decision: null,
+        requestedAt: '2026-12-22T00:00:00Z',
+        items: [{ variantId: 'v1', quantity: 1, restocked: 0 }],
+        refundAmount: 112.5,
+        restockedAt: null,
+      },
+    });
+    const refund = element.querySelector('[data-testid=receipt-refund]')?.textContent;
+    expect(refund).toContain('คืนสินค้าแล้ว');
+    expect(refund).toContain('฿112.50');
+    expect(element.textContent).toContain('คืนแล้ว 1 ชิ้น');
   });
 
   it('gives no receipt for an order that nobody paid', async () => {

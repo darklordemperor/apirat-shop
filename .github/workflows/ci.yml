@@ -34,6 +34,15 @@ jobs:
           JAVA_TOOL_OPTIONS: "-Xmx512m"
         run: ./mvnw -B verify
 
+      - name: Keep the coverage and the classes for SonarQube Cloud
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: |
+            **/target/classes
+            **/target/site/jacoco/jacoco.xml
+          retention-days: 1
+
   frontend:
     name: Frontend (Angular SSR + Vitest)
     runs-on: ubuntu-latest
@@ -55,10 +64,55 @@ jobs:
         run: npm ci
 
       - name: Run unit tests (Vitest)
-        run: npm test -- --watch=false
+        run: npm test -- --watch=false --coverage --coverage-reporters=lcovonly
+
+      # The report names files from this folder, SonarQube Cloud from the root of the repository
+      - name: Name the files in the coverage from the root
+        run: sed -i 's#^SF:#SF:frontend/#' coverage/frontend/lcov.info
+
+      - name: Keep the coverage for SonarQube Cloud
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/frontend/lcov.info
+          retention-days: 1
 
       - name: Build SSR production bundle
         run: npm run build
+
+  # Does nothing until the repository has the secret SONAR_TOKEN, see "Test coverage" in README.md
+  sonar:
+    name: SonarQube Cloud with coverage
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    permissions:
+      contents: read
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Checkout repository
+        if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v7
+        with:
+          # The whole history: it shows which lines are new
+          fetch-depth: 0
+
+      - name: Fetch the coverage of the backend
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-coverage
+
+      - name: Fetch the coverage of the frontend
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/frontend
+
+      - name: Analyse
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v9
 
   e2e:
     name: End to end (Docker Compose + Playwright)

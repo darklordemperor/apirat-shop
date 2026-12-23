@@ -30,7 +30,6 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
-import org.springframework.security.web.server.authentication.RedirectServerAuthenticationSuccessHandler;
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.server.util.matcher.PathPatternParserServerWebExchangeMatcher;
@@ -60,8 +59,8 @@ public class GatewaySecurityConfiguration {
 
         return http
                 .oauth2Login(oauth2 -> oauth2
-                        .authorizationRequestResolver(pkceResolver)
-                        .authenticationSuccessHandler(new RedirectServerAuthenticationSuccessHandler(frontendOrigin)))
+                        .authorizationRequestResolver(new AccountActionRequestResolver(pkceResolver))
+                        .authenticationSuccessHandler(AccountActionRequestResolver.returnTo(frontendOrigin)))
                 .logout(logout -> logout
                         .requiresLogout(new PathPatternParserServerWebExchangeMatcher("/api/v1/auth/logout", HttpMethod.POST))
                         .logoutSuccessHandler(logoutSuccessHandler))

@@ -8,14 +8,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
+import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
+import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,6 +102,57 @@ class NotificationIntegrationTest {
     }
 
     @Test
+    void adminsHearOfAReturnThatNeedsTheirDecision() throws Exception {
+        String admin = "admin-" + UUID.randomUUID();
+        String formerAdmin = "admin-" + UUID.randomUUID();
+        signIn(admin, "ADMIN");
+        signIn(formerAdmin, "ADMIN");
+        signIn(formerAdmin, "CUSTOMER");
+        publish(UUID.randomUUID(), Change.RETURN_REFUSED, null, 1);
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                mockMvc.perform(get(URL).with(as(admin, "ADMIN")))
+                        .andExpect(jsonPath("$.items[*].kind", contains("ADMIN_RETURN_DISPUTED")))
+                        .andExpect(jsonPath("$.items[0].orderId").value(order.toString())));
+        list(formerAdmin).andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    private void signIn(String sub, String role) throws Exception {
+        mockMvc.perform(get("/api/v1/users/me").with(jwt()
+                        .authorities(new SimpleGrantedAuthority("ROLE_" + role))
+                        .jwt(builder -> builder.subject(sub).claim("realm_access", Map.of("roles", List.of(role))))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void newsAboutAProductReachesEverybodyItIsMeantFor() throws Exception {
+        UUID repeated = UUID.randomUUID();
+        for (int i = 0; i < 2; i++) {
+            ProductNewsEvent event = new ProductNewsEvent(List.of(customer, seller), Kind.PRICE_DROPPED,
+                    UUID.randomUUID(), "mug-1", "Mug", "Shop", new BigDecimal("99.50"), START);
+            kafkaTemplate.send(ProductNewsEvent.TOPIC, "mug", jsonMapper.writeValueAsString(
+                    new EventEnvelope<>(repeated, ProductNewsEvent.TOPIC, 1, Instant.now(), null, event))).join();
+        }
+        awaitUnread(customer, 1);
+        awaitUnread(seller, 1);
+        list(customer)
+                .andExpect(jsonPath("$.items[0].kind").value("WISH_PRICE_DROPPED"))
+                .andExpect(jsonPath("$.items[0].productSlug").value("mug-1"))
+                .andExpect(jsonPath("$.items[0].price").value(99.5));
+    }
+
+    @Test
+    void anUnreadChatMessageIsNews() throws Exception {
+        for (boolean fromShop : new boolean[]{true, false}) {
+            String recipient = fromShop ? customer : seller;
+            kafkaTemplate.send(ChatMessageSentEvent.TOPIC, "chat", jsonMapper.writeValueAsString(
+                    new EventEnvelope<>(UUID.randomUUID(), ChatMessageSentEvent.TOPIC, 1, Instant.now(), null,
+                            new ChatMessageSentEvent(recipient, fromShop, UUID.randomUUID(), "Shop", START)))).join();
+            awaitUnread(recipient, 1);
+        }
+        list(customer).andExpect(jsonPath("$.items[0].kind").value("CHAT_FROM_SHOP"));
+    }
+
+    @Test
     void readingLeavesTheOnesThatArrivedMeanwhile() throws Exception {
         publish(UUID.randomUUID(), Change.SHIPPED, null, 1);
         publish(UUID.randomUUID(), Change.REFUNDED, null, 2);
@@ -109,7 +165,6 @@ class NotificationIntegrationTest {
         mockMvc.perform(post(URL + "/read").with(as(customer, "CUSTOMER")).contentType(MediaType.APPLICATION_JSON)
                 .content("{}")).andExpect(status().isBadRequest());
         mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
-        mockMvc.perform(get(URL).with(as("admin", "ADMIN"))).andExpect(status().isForbidden());
     }
 
     @Test

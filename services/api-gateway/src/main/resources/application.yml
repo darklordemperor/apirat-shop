@@ -75,11 +75,18 @@ spring:
             - id: user-service
               uri: ${USER_SERVICE_URI:http://localhost:8081}
               predicates:
-                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/notifications/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**
+                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/notifications/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**,/api/v1/my-data/user-service
+            # Before the next one, which matches it too: a file can have thousands of products
+            - id: catalog-service-csv
+              uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/seller/products/csv
+              metadata:
+                response-timeout: 60000
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/wishlist/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/reviews/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/wishlist/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/seller/reviews/**,/api/v1/conversations/**,/api/v1/seller/conversations/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/reviews/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**,/api/v1/my-data/catalog-service
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URI:http://localhost:8083}
               predicates:
@@ -87,11 +94,11 @@ spring:
             - id: order-service
               uri: ${ORDER_SERVICE_URI:http://localhost:8084}
               predicates:
-                - Path=/api/v1/cart/**,/api/v1/coupons/**,/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller/orders/**,/api/v1/seller/coupons/**,/api/v1/admin/coupons/**,/api/v1/admin/orders/**,/api/v1/admin/returns/**,/api/v1/admin/dead-letters/order-service/**,/api/v1/admin/actions/order-service/**
+                - Path=/api/v1/cart/**,/api/v1/coupons/**,/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller/orders/**,/api/v1/seller/coupons/**,/api/v1/admin/coupons/**,/api/v1/admin/orders/**,/api/v1/admin/returns/**,/api/v1/admin/dead-letters/order-service/**,/api/v1/admin/actions/order-service/**,/api/v1/my-data/order-service
             - id: mock-payment-service
               uri: ${PAYMENT_SERVICE_URI:http://localhost:8085}
               predicates:
-                - Path=/api/v1/payments/**,/api/v1/wallet/**,/api/v1/seller/wallet/**,/api/v1/admin/dead-letters/mock-payment-service/**
+                - Path=/api/v1/payments/**,/api/v1/wallet/**,/api/v1/seller/wallet/**,/api/v1/admin/dead-letters/mock-payment-service/**,/api/v1/my-data/mock-payment-service
 
 management:
   endpoints:

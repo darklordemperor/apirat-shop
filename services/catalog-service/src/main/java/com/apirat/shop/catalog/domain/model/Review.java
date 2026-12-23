@@ -3,7 +3,10 @@ package com.apirat.shop.catalog.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
-/** What a customer thinks of a product they bought. There is one per customer and product. */
+/**
+ * What a customer thinks of a product they bought. There is one per customer and product.
+ * {@code sellerReply} and its time are null until the shop answers.
+ */
 public record Review(
         UUID id,
         UUID productId,
@@ -12,7 +15,9 @@ public record Review(
         int stars,
         String text,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String sellerReply,
+        Instant sellerRepliedAt
 ) {
 
     /** Shows that it is a person without telling who: usernames can be real names or email addresses. */

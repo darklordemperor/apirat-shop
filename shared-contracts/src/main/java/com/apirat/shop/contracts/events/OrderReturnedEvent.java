@@ -6,8 +6,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * The return of a shipped order was accepted: its amount is refunded and the seller earns nothing from it.
- * Unlike after an {@link OrderCancelledEvent}, its units do not go back on sale: nobody knows in what state they are.
+ * The return of a shipped order, or of a part of it, was accepted: {@code refundAmount} is paid back. The seller earns
+ * nothing from what was returned; for the rest an {@link OrderCompletedEvent} follows.
+ * Unlike after an {@link OrderCancelledEvent}, the units do not go back on sale before the seller has looked at them,
+ * see {@link ReturnRestockedEvent}.
  */
 public record OrderReturnedEvent(
         UUID orderId,

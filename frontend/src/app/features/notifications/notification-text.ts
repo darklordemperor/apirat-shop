@@ -1,9 +1,11 @@
 import { AppNotification, NotificationKind } from '../../core/api/api.models';
+import { formatPrice } from '../../shared/format-price';
 
 interface Text {
   readonly title: string;
-  readonly body: (shop: string, products: string) => string;
-  readonly link: string;
+  readonly body: (shop: string, products: string, price: string) => string;
+  /** Without one it leads to the product. */
+  readonly link?: string;
 }
 
 const TEXTS: Record<NotificationKind, Text> = {
@@ -87,6 +89,38 @@ const TEXTS: Record<NotificationKind, Text> = {
     body: (shop) => `ดูเหตุผลของร้าน ${shop} แล้วสมัครใหม่ได้`,
     link: '/sell',
   },
+  PRODUCT_REVIEWED: {
+    title: 'มีรีวิวใหม่',
+    body: (_, products) => `ลูกค้ารีวิว ${products} อ่านและตอบกลับได้เลย`,
+    link: '/seller/reviews',
+  },
+  REVIEW_REPLIED: {
+    title: 'ร้านตอบรีวิวของคุณแล้ว',
+    body: (shop, products) => `อ่านคำตอบของร้าน ${shop} ได้ที่หน้า ${products}`,
+  },
+  WISH_BACK_IN_STOCK: {
+    title: 'ของในรายการโปรดกลับมาแล้ว',
+    body: (shop, products) => `${products} จากร้าน ${shop} มีของอีกครั้ง`,
+  },
+  WISH_PRICE_DROPPED: {
+    title: 'ของในรายการโปรดลดราคา',
+    body: (shop, products, price) => `${products} จากร้าน ${shop} เหลือเริ่มต้น ${price}`,
+  },
+  ADMIN_RETURN_DISPUTED: {
+    title: 'คำขอคืนสินค้ารอคุณตัดสิน',
+    body: (shop, products) => `ร้าน ${shop} ไม่รับคืน ${products} อ่านเหตุผลของทั้งสองฝ่ายแล้วตัดสิน`,
+    link: '/admin/returns',
+  },
+  CHAT_FROM_SHOP: {
+    title: 'ร้านส่งข้อความถึงคุณ',
+    body: (shop) => `อ่านและตอบร้าน ${shop} ได้ในแชต`,
+    link: '/messages',
+  },
+  CHAT_FROM_CUSTOMER: {
+    title: 'ลูกค้าส่งข้อความถึงร้าน',
+    body: () => 'อ่านและตอบได้ในแชตของร้าน',
+    link: '/seller/messages',
+  },
 };
 
 export function notificationText(item: AppNotification): {
@@ -98,5 +132,9 @@ export function notificationText(item: AppNotification): {
   const products =
     (item.productName ?? '') +
     (item.otherProducts > 0 ? ` และอีก ${item.otherProducts} รายการ` : '');
-  return { title, body: body(item.shopName, products), link };
+  return {
+    title,
+    body: body(item.shopName, products, formatPrice(item.price ?? 0)),
+    link: link ?? `/products/${item.productSlug}`,
+  };
 }

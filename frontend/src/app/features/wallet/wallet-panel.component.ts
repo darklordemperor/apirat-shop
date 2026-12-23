@@ -10,6 +10,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
   TOP_UP: 'เติมเงิน',
+  FORFEITED: 'สละเงินเมื่อลบบัญชี',
   PAYMENT: 'ชำระเงิน',
   REFUND: 'เงินคืน',
   SALE: 'รายได้จากคำสั่งซื้อ',

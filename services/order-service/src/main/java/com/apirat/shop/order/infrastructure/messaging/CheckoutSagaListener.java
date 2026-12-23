@@ -1,5 +1,6 @@
 package com.apirat.shop.order.infrastructure.messaging;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
@@ -7,6 +8,7 @@ import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.support.messaging.PersonalDataEraser;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.slf4j.MDC;
@@ -28,14 +30,23 @@ public class CheckoutSagaListener {
             };
     private static final TypeReference<EventEnvelope<UserBlockedEvent>> USER_BLOCKED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
+    };
 
     private final CheckoutUseCase checkouts;
     private final OrderLifecycleUseCase orders;
+    private final PersonalDataEraser eraser;
     private final JsonMapper jsonMapper;
 
-    public CheckoutSagaListener(CheckoutUseCase checkouts, OrderLifecycleUseCase orders, JsonMapper jsonMapper) {
+    public CheckoutSagaListener(
+            CheckoutUseCase checkouts,
+            OrderLifecycleUseCase orders,
+            PersonalDataEraser eraser,
+            JsonMapper jsonMapper
+    ) {
         this.checkouts = checkouts;
         this.orders = orders;
+        this.eraser = eraser;
         this.jsonMapper = jsonMapper;
     }
 
@@ -57,6 +68,12 @@ public class CheckoutSagaListener {
     @KafkaListener(topics = UserBlockedEvent.TOPIC)
     public void onUserBlocked(String message) {
         handle(message, USER_BLOCKED, orders::onUserBlocked);
+    }
+
+    @KafkaListener(topics = AccountDeletedEvent.TOPIC)
+    public void onAccountDeleted(String message) {
+        handle(message, ACCOUNT_DELETED,
+                (eventId, event) -> eraser.erase(eventId, AccountDeletedEvent.TOPIC, event.keycloakSub()));
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

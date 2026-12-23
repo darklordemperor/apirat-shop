@@ -54,6 +54,7 @@ describe('seller pages', () => {
     const fixture = TestBed.createComponent(SellerDashboardPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/v1/seller/shop').flush({}, { status: 404, statusText: 'Not Found' });
+    http.expectOne('/api/v1/users/me/authenticators').flush([]);
     http
       .expectOne((request) => request.url === '/api/v1/seller/products')
       .flush({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
@@ -176,5 +177,35 @@ describe('seller pages', () => {
     await shipping;
     expect(page.error()).not.toBe('');
     expect(page.busy()).toBe(false);
+  });
+
+  it('puts only units that came back on sale again', async () => {
+    const page = TestBed.createComponent(SellerOrdersPageComponent).componentInstance;
+    const row = {
+      order: {
+        id: 'o1',
+        refundStatus: 'SUCCEEDED',
+        returnRequest: { items: [{ variantId: 'v1', quantity: 2, restocked: 1 }] },
+        items: [
+          { variantId: 'v1', quantity: 3 },
+          { variantId: 'v2', quantity: 1 },
+        ],
+      },
+    } as unknown as SellerOrder;
+    expect(page.returnedItems(row).map((item) => [item.variantId, item.quantity])).toEqual([
+      ['v1', 2],
+    ]);
+    expect(page.restocked(row)).toBe(1);
+    page.startRestocking(row);
+    expect(page.units()).toEqual([{ variantId: 'v1', quantity: 2 }]);
+    page.units.set([{ variantId: 'v1', quantity: 1 }]);
+    const restocking = page.restock(row);
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    await new Promise((resolve) => setTimeout(resolve));
+    const request = http.expectOne('/api/v1/seller/orders/o1/return/restock');
+    expect(request.request.body).toEqual({ items: [{ variantId: 'v1', quantity: 1 }] });
+    request.flush({});
+    await restocking;
+    expect(page.restockingId()).toBe('');
   });
 });

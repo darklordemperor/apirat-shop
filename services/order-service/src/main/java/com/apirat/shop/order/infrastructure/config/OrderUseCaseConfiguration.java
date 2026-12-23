@@ -17,7 +17,7 @@ import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
-import com.apirat.shop.order.infrastructure.client.RequestContextInterceptor;
+import com.apirat.shop.support.web.RequestContextInterceptor;
 import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
 import com.apirat.shop.order.infrastructure.client.RestInventoryClient;
 import com.apirat.shop.order.infrastructure.client.RestMembershipClient;

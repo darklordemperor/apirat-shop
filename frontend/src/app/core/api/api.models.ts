@@ -67,12 +67,36 @@ export interface Review {
   readonly text: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** What the shop answered, if it did. */
+  readonly sellerReply: string | null;
+  readonly sellerRepliedAt: string | null;
+}
+
+export interface ShopReview {
+  readonly review: Review;
+  readonly productName: string;
+  readonly productSlug: string;
 }
 
 export interface OwnReview {
   /** This customer received the product, so they may write or change a review. */
   readonly allowed: boolean;
   readonly review: Review | null;
+}
+
+export interface ProductImport {
+  readonly created: number;
+  readonly updated: number;
+  readonly unchanged: number;
+  readonly errors: readonly ProductImportError[];
+}
+
+/** `code` is one of those in problem.ts. `field` is only there for `field-invalid`. */
+export interface ProductImportError {
+  readonly line: number;
+  readonly product: string;
+  readonly code: string;
+  readonly field: string | null;
 }
 
 export interface ManagedProduct {
@@ -208,9 +232,18 @@ export interface ManagedCategory extends Category {
   readonly products: number;
 }
 
+/** An app that gives the code of a two-step login. */
+export interface Authenticator {
+  readonly id: string;
+  /** What the user called the device. */
+  readonly label: string | null;
+  readonly addedAt: string;
+}
+
 export type AdminActionKind =
   | 'USER_BLOCKED'
   | 'USER_UNBLOCKED'
+  | 'AUTHENTICATOR_REMOVED'
   | 'SELLER_APPROVED'
   | 'SELLER_REJECTED'
   | 'PRODUCT_BLOCKED'
@@ -445,6 +478,23 @@ export interface ReturnRequest {
   /** What an admin said when they decided. */
   readonly decision: string | null;
   readonly requestedAt: string;
+  readonly items: readonly ReturnedItem[];
+  /** What the customer gets back when the return is accepted. */
+  readonly refundAmount: number;
+  /** When the seller said how many units can be sold again. */
+  readonly restockedAt: string | null;
+}
+
+export interface ReturnedItem {
+  readonly variantId: string;
+  readonly quantity: number;
+  readonly restocked: number;
+}
+
+/** Some units of a variant of an order. */
+export interface Units {
+  readonly variantId: string;
+  readonly quantity: number;
 }
 
 export type CancelReason =
@@ -479,10 +529,11 @@ export interface Shipment {
 export interface Order {
   readonly id: string;
   readonly checkoutId: string;
+  readonly shopId: string;
   readonly shopName: string;
   readonly status: OrderStatus;
   readonly cancelReason: CancelReason | null;
-  /** Only set when the order was cancelled after payment, or returned. */
+  /** Only set when the order was cancelled after payment, or at least a part of it returned. */
   readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
   /** Null until it was shipped. */
   readonly shipment: Shipment | null;
@@ -547,7 +598,7 @@ export interface Wallet {
 }
 
 export interface WalletEntry {
-  readonly kind: 'TOP_UP' | 'PAYMENT' | 'REFUND' | 'SALE' | 'WITHDRAWAL';
+  readonly kind: 'TOP_UP' | 'PAYMENT' | 'REFUND' | 'SALE' | 'WITHDRAWAL' | 'FORFEITED';
   /** Negative for money that went out. */
   readonly amount: number;
   readonly balanceAfter: number;
@@ -573,7 +624,43 @@ export type NotificationKind =
   | 'SALE_RETURN_REQUESTED'
   | 'SALE_RETURNED'
   | 'SHOP_APPROVED'
-  | 'SHOP_REJECTED';
+  | 'SHOP_REJECTED'
+  | 'PRODUCT_REVIEWED'
+  | 'REVIEW_REPLIED'
+  | 'WISH_BACK_IN_STOCK'
+  | 'WISH_PRICE_DROPPED'
+  | 'ADMIN_RETURN_DISPUTED'
+  | 'CHAT_FROM_SHOP'
+  | 'CHAT_FROM_CUSTOMER';
+
+/** `name` is the one of the other side. */
+export interface Conversation {
+  readonly id: string;
+  readonly shopId: string;
+  readonly name: string;
+  readonly lastText: string;
+  readonly lastFromShop: boolean;
+  readonly lastMessageAt: string;
+  readonly unread: number;
+}
+
+/** The product is what the customer was looking at. Ids rise in the order of the messages. */
+export interface ChatMessage {
+  readonly id: number;
+  readonly fromShop: boolean;
+  readonly text: string;
+  readonly productName: string | null;
+  readonly productSlug: string | null;
+  readonly sentAt: string;
+}
+
+/** The other side has read the messages up to `otherReadId`. `open` is false when no more can be written. */
+export interface ChatThread {
+  readonly name: string;
+  readonly open: boolean;
+  readonly otherReadId: number;
+  readonly messages: readonly ChatMessage[];
+}
 
 export interface AppNotification {
   readonly id: string;
@@ -582,6 +669,10 @@ export interface AppNotification {
   readonly shopName: string;
   readonly productName: string | null;
   readonly otherProducts: number;
+  /** For news about a product. */
+  readonly productSlug: string | null;
+  /** When the product became cheaper. */
+  readonly price: number | null;
   readonly createdAt: string;
   readonly read: boolean;
 }

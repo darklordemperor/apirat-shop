@@ -1,5 +1,6 @@
 package com.apirat.shop.payment.infrastructure.messaging;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
@@ -31,6 +32,8 @@ public class CheckoutEventsListener {
     private static final TypeReference<EventEnvelope<OrderReturnedEvent>> ORDER_RETURNED = new TypeReference<>() {
     };
     private static final TypeReference<EventEnvelope<OrderCompletedEvent>> ORDER_COMPLETED = new TypeReference<>() {
+    };
+    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
     };
 
     private final ProcessPaymentUseCase processPayment;
@@ -73,6 +76,11 @@ public class CheckoutEventsListener {
     @KafkaListener(topics = OrderCompletedEvent.TOPIC)
     public void onOrderCompleted(String message) {
         handle(message, ORDER_COMPLETED, wallets::onOrderCompleted);
+    }
+
+    @KafkaListener(topics = AccountDeletedEvent.TOPIC)
+    public void onAccountDeleted(String message) {
+        handle(message, ACCOUNT_DELETED, wallets::onAccountDeleted);
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

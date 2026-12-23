@@ -392,6 +392,21 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - New migrations: user V9, catalog V13-V14, order V13-V14. They come before V20-V23 of the section above; continue after the highest number of a service.
 - **Tests**, together with the section above: backend `185/185`, Vitest `121/121`, SSR build passes, Playwright `50` passed and `7` skipped on purpose, against a separate Compose stack. `accessibility.spec.ts` covers the new pages too. The load test still meets its limits with the rate limit switched on, at 81 requests per second (p95: pages 233 ms, API 75 ms).
 
+### Ten tasks after that: chat, products by file, two-step login and others (`2026-12-23`)
+- **Test coverage**: JaCoCo and V8 measure it, and the job `sonar` in `ci.yml` sends it. It does nothing until the secret `SONAR_TOKEN` exists, see `README.md`.
+- **Answers to reviews**: `/seller/reviews`. Customers hear of the first answer only.
+- **Returning a part of an order**: rules in `HANDOFF.md`. `order_return_items` says what; returns from before count as whole orders. Earnings and sales figures leave returned units out.
+- **Back into stock**: the seller decides after a return was accepted. `order.return-restocked.v1` is new.
+- **Disputes**: every admin gets a notification. `user-service` knows who is one from the last login, so an admin has to sign in once after this change.
+- **Wishlist news**: `catalog.product-news.v1` is new. A sale that starts by the clock counts as well.
+- **Two-step login**: `/security`. The gateway sends people to Keycloak with `kc_action` (`AccountActionRequestResolver`), which asks for the password again after 5 minutes. The realm needs no new setting.
+- **My data**: `/security` downloads one JSON file, put together in the browser from `GET /api/v1/my-data/<service>`. **A new table with personal data belongs into `JdbcPersonalData` of its service**, for the export and for the deletion.
+- **Deleting an account**: `user.account-deleted.v1` is new; every service erases its own part. The log of admin actions keeps old names.
+- **Products by file**: `presentation/csv` in `catalog-service`, columns in `README.md`. `VariantCreatedEvent` has an optional `openingStock`. No pictures in the file.
+- **Chat**: `/messages` and `/seller/messages` in `catalog-service`. The page asks for new messages every 4 seconds while it is visible; there is no push. Not included: pictures, and a way for admins to read or report messages. `catalog.chat-message-sent.v1` is new and does not carry the text.
+- New migrations: user V10-V11, catalog V24-V25, order V21, payment V10.
+- **Tests**: backend `211/211`, Vitest `133/133`, SSR build passes, Playwright `59` passed and `7` skipped on purpose, against a separate Compose stack. One test sets up the second step like a real app, signs in with it and deletes the account. The load test meets its limits three times (p95: pages 484-730 ms, API 160-180 ms). That is slower than above, but other Docker systems kept the PC busy: side by side, the old and the new frontend server took equally long.
+
 ---
 
 ## Next Steps

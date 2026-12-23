@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.reactive.server.SecurityMock
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +73,9 @@ class GatewaySecurityAndRoutingTest {
         assertThat(matchingRouteIds("/api/v1/admin/orders")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/wallet")).containsExactly("mock-payment-service");
         assertThat(matchingRouteIds("/api/v1/seller/wallet/withdrawals")).containsExactly("mock-payment-service");
+        for (String service : List.of("user-service", "catalog-service", "order-service", "mock-payment-service")) {
+            assertThat(matchingRouteIds("/api/v1/my-data/" + service)).containsExactly(service);
+        }
         assertThat(matchingRouteIds("/internal/v1/variants")).isEmpty();
     }
 
@@ -118,6 +122,28 @@ class GatewaySecurityAndRoutingTest {
                 .jsonPath("$.user.username").isEqualTo("seller1")
                 .jsonPath("$.user.roles").isArray()
                 .jsonPath("$.accessToken").doesNotExist();
+    }
+
+    @Test
+    void aLoginCanAskKeycloakToChangeTheAuthenticatorButNothingElse() {
+        assertThat(loginLocation("")).doesNotContain("kc_action", "max_age");
+        assertThat(loginLocation("?action=add-authenticator"))
+                .contains("kc_action=CONFIGURE_TOTP", "max_age=300", "code_challenge=");
+        UUID credential = UUID.randomUUID();
+        assertThat(loginLocation("?action=remove-authenticator&credential=" + credential))
+                .contains("kc_action=delete_credential:" + credential);
+        for (String query : List.of("?action=UPDATE_PASSWORD", "?action=remove-authenticator",
+                "?action=remove-authenticator&credential=x")) {
+            webTestClient.get().uri("/oauth2/authorization/keycloak" + query)
+                    .exchange().expectStatus().isBadRequest();
+        }
+    }
+
+    private String loginLocation(String query) {
+        return webTestClient.get().uri("/oauth2/authorization/keycloak" + query)
+                .exchange()
+                .expectStatus().is3xxRedirection()
+                .returnResult(Void.class).getResponseHeaders().getFirst("Location");
     }
 
     @Test

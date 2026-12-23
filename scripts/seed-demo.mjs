@@ -286,15 +286,21 @@ const CHECKOUTS = [
   ['customer4', 1, 'seller2:PAID', 'MALL15'],
   ['customer1', 0, 'seller1:PAID seller2:PAID'],
 ];
-/** Of completed orders, in turns: the stars and the text, or null for customers who write nothing. */
+/** Of completed orders, in turns: stars, text and answer of the shop, or null for customers who write nothing. */
 const REVIEWS = [
   [5, 'ของตรงปก แพ็กมาดีมาก ส่งไวด้วย'],
-  [4, 'คุณภาพดีเกินราคา แต่สีเข้มกว่าในรูปนิดหน่อย'],
+  [4, 'คุณภาพดีเกินราคา แต่สีเข้มกว่าในรูปนิดหน่อย', 'ขอบคุณค่ะ ร้านจะถ่ายรูปใหม่ให้สีตรงกว่าเดิมนะคะ'],
   null,
   [5, 'ซื้อซ้ำรอบที่สองแล้ว ร้านตอบแชตเร็ว'],
   [3, 'ใช้ได้ตามราคา กล่องบุบมาเล็กน้อย'],
   [5, ''],
-  [2, 'ใช้ไปสองสัปดาห์เริ่มมีปัญหา'],
+  [2, 'ใช้ไปสองสัปดาห์เริ่มมีปัญหา', 'ขออภัยด้วยค่ะ ทักแชตมาที่ร้านได้เลย ร้านดูแลให้นะคะ'],
+];
+/** Customer, seller, days ago, and what they write in turns. The customer starts, about the first product of the shop. */
+const CHATS = [
+  ['customer1', 'seller1', 2, 'สินค้าตัวนี้มีประกันไหมครับ', 'มีประกันร้าน 1 ปีค่ะ', 'ขอบคุณครับ เดี๋ยวสั่งเลย'],
+  ['customer2', 'seller1', 1, 'สั่งวันนี้ส่งวันไหนคะ', 'ถ้าชำระเงินก่อนบ่ายสอง ส่งวันนี้เลยค่ะ'],
+  ['customer1', 'seller2', 0, 'มีส่วนลดถ้าซื้อหลายชิ้นไหมครับ'],
 ];
 const CART = { customer: 'customer1', products: ['wireless-earbuds', 'ceramic-mug', 'arabica-coffee'] };
 
@@ -326,9 +332,9 @@ function importUsers() {
 function requireTables() {
   for (const [database, table] of [
     ['user_db', 'subscription_terms'],
-    ['catalog_db', 'reviews'],
+    ['catalog_db', 'conversations'],
     ['inventory_db', 'stock_items'],
-    ['order_db', 'order_returns'],
+    ['order_db', 'order_return_items'],
     ['payment_db', 'refunds'],
   ]) {
     if (!query(database, `SELECT to_regclass('public.${table}') IS NOT NULL AS found`)[0].found) {
@@ -608,7 +614,7 @@ function reviewSql(checkouts, subs) {
   const reviews = purchases.flatMap(({ customer, product, completedAt }, index) => {
     const review = REVIEWS[index % REVIEWS.length];
     const at = new Date(Math.min(completedAt.getTime() + DAY, NOW));
-    return review ? [{ customer, product, stars: review[0], text: review[1], at }] : [];
+    return review ? [{ customer, product, stars: review[0], text: review[1], reply: review[2] ?? null, at }] : [];
   });
   return (
     insert(
@@ -621,13 +627,15 @@ function reviewSql(checkouts, subs) {
     ) +
     insert(
       'reviews',
-      reviews.map(({ customer, product, stars, text, at }) => ({
+      reviews.map(({ customer, product, stars, text, reply, at }) => ({
         id: id(`review:${customer}:${product.id}`),
         product_id: product.id,
         customer_keycloak_sub: subs.get(customer),
         reviewer_name: `${customer.at(0)}***${customer.at(-1)}`,
         stars,
         text,
+        seller_reply: reply,
+        seller_replied_at: reply && at,
         created_at: at,
         updated_at: at,
       })),
@@ -635,6 +643,48 @@ function reviewSql(checkouts, subs) {
     `UPDATE products SET rating_count = r.count, rating_sum = r.sum
      FROM (SELECT product_id, count(*) AS count, sum(stars) AS sum FROM reviews GROUP BY product_id) r
      WHERE r.product_id = products.id;\n`
+  );
+}
+
+function chatSql(shops, subs) {
+  const existing = new Set(query('catalog_db', 'SELECT id FROM conversations').map((row) => row.id));
+  const chats = CHATS.map(([customer, seller, days, ...texts]) => ({
+    id: id(`conversation:${customer}:${seller}`),
+    customer,
+    shop: shops.find((shop) => shop.seller === seller),
+    messages: texts.map((text, index) => ({ text, fromShop: index % 2 === 1, at: ago(days, index * 9 - 60) })),
+  })).filter((chat) => !existing.has(chat.id));
+  return (
+    insert(
+      'conversations',
+      chats.map(({ id: chatId, customer, shop, messages }) => ({
+        id: chatId,
+        shop_id: shop.id,
+        customer_keycloak_sub: subs.get(customer),
+        customer_name: customer,
+        last_message_at: messages.at(-1).at,
+      })),
+    ) +
+    // The customer may have started a conversation with this shop already
+    chats
+      .flatMap(({ id: chatId, shop, messages }) =>
+        messages.map(({ text, fromShop, at }, index) => {
+          const product = index === 0 ? shop.products[0].id : null;
+          return `INSERT INTO chat_messages (conversation_id, from_shop, text, product_id, sent_at)
+            SELECT id, ${literal(fromShop)}, ${literal(text)}, ${literal(product)}, ${literal(at)}
+            FROM conversations WHERE id = ${literal(chatId)};\n`;
+        }),
+      )
+      .join('') +
+    // Whoever wrote has read everything before
+    chats
+      .map(
+        ({ id: chatId }) => `UPDATE conversations c SET
+            customer_read_id = (SELECT coalesce(max(id), 0) FROM chat_messages WHERE conversation_id = c.id AND NOT from_shop),
+            shop_read_id = (SELECT coalesce(max(id), 0) FROM chat_messages WHERE conversation_id = c.id AND from_shop)
+          WHERE id = ${literal(chatId)};\n`,
+      )
+      .join('')
   );
 }
 
@@ -864,12 +914,22 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
         .filter(({ order }) => firstRun && order.status.startsWith('RETURN_'))
         .map(({ order }) => ({
           order_id: order.id,
+          items_amount: baht(order.subtotal),
+          refund_amount: baht(order.total),
           reason: 'สินค้าไม่ตรงกับที่สั่ง ขอคืนครับ',
           refund_to_wallet: false,
           simulated_refund_outcome: 'SUCCESS',
           refusal: order.status === 'RETURN_DISPUTED' ? 'ตรวจก่อนส่งแล้ว สินค้าตรงตามที่สั่งทุกชิ้น' : null,
           requested_at: order.changedAt,
         })),
+    ) +
+    insert(
+      'order_return_items',
+      orders
+        .filter(({ order }) => firstRun && order.status.startsWith('RETURN_'))
+        .flatMap(({ order }) =>
+          order.items.map(({ variant, quantity }) => ({ order_id: order.id, variant_id: variant.id, quantity })),
+        ),
     ) +
     insert(
       'checkout_coupons',
@@ -1009,6 +1069,7 @@ function main() {
   const firstRun = query('order_db', `SELECT 1 FROM checkouts WHERE id = ${literal(id('checkout:1'))}`).length === 0;
   sql('catalog_db', catalogSql(shops, userIds, subs, categories, existing));
   sql('catalog_db', reviewSql(checkouts, subs));
+  sql('catalog_db', chatSql(shops, subs));
   sql('inventory_db', inventorySql(shops, checkouts));
   sql('order_db', orderSql(shops, coupons, checkouts, subs, terms, firstRun));
   sql('payment_db', paymentSql(checkouts, subs));
@@ -1019,7 +1080,7 @@ function main() {
   console.log('Rows in the databases now:');
   for (const [database, tables] of [
     ['user_db', ['users', 'seller_applications', 'subscription_terms']],
-    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews']],
+    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews', 'chat_messages']],
     ['inventory_db', ['stock_items']],
     ['order_db', ['coupons', 'checkouts', 'orders', 'order_items', 'cart_items']],
     ['payment_db', ['payments', 'refunds']],
