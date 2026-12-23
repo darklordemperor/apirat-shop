@@ -1,0 +1,74 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, Page, test } from '@playwright/test';
+import { signIn } from './sign-in';
+
+// Finds what a program can find of WCAG 2.2 A and AA, such as missing names and weak contrast. It does not replace
+// trying the pages with a keyboard and a screen reader.
+
+/** The rules look at the page, not at the browser: one wide and one narrow screen are enough. */
+test.skip(({ browserName }) => browserName === 'firefox', 'Covered by the other browsers');
+
+async function expectNoViolations(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByRole('heading').first()).toBeVisible();
+  await expect(page.getByText('กำลังโหลด')).toHaveCount(0);
+  // A button that is just being switched on has a weaker colour for a moment
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  const found = violations.flatMap(({ id, nodes }) =>
+    nodes.map((node) => `${path}: ${id}: ${node.target.join(' ')}: ${node.failureSummary}`),
+  );
+  expect.soft(found).toEqual([]);
+}
+
+test('pages for everybody are accessible', async ({ page }) => {
+  await expectNoViolations(page, '/');
+  const product = page.getByTestId('product-grid').getByRole('link').first();
+  await expectNoViolations(page, (await product.getAttribute('href'))!);
+  const shop = page.locator('a[href^="/shops/"]').first();
+  await expectNoViolations(page, (await shop.getAttribute('href'))!);
+  await expectNoViolations(page, '/no-such-page');
+});
+
+test('a receipt is accessible', async ({ browser }) => {
+  const page = await signIn(browser, 'customer1');
+  await page.goto('/orders');
+  const receipt = page.getByRole('link', { name: 'ใบเสร็จ' }).first();
+  await expectNoViolations(page, (await receipt.getAttribute('href'))!);
+  await expect(page.getByRole('heading', { name: 'ใบเสร็จรับเงิน' })).toBeVisible();
+});
+
+for (const [account, paths] of Object.entries({
+  customer1: ['/cart', '/orders', '/membership', '/wallet', '/addresses'],
+  seller1: [
+    '/seller',
+    '/seller/orders',
+    '/seller/earnings',
+    '/seller/coupons',
+    '/seller/shop',
+    '/seller/products/new',
+  ],
+  admin1: [
+    '/admin/seller-applications',
+    '/admin/mall',
+    '/admin/users',
+    '/admin/products',
+    '/admin/orders',
+    '/admin/coupons',
+    '/admin/actions',
+    '/admin/dead-letters',
+  ],
+})) {
+  test(`pages of ${account} are accessible`, async ({ browser }) => {
+    test.slow();
+    const page = await signIn(browser, account);
+    for (const path of paths) {
+      await expectNoViolations(page, path);
+    }
+  });
+}

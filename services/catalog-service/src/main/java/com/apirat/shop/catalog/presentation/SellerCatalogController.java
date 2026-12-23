@@ -5,6 +5,7 @@ import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductDraft.VariantDraft;
+import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ManagedProductResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.SellerProductResponse;
@@ -20,6 +21,7 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -57,7 +59,8 @@ public class SellerCatalogController {
 
     @PatchMapping("/shop")
     public ShopResponse updateShop(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateShopRequest request) {
-        return ShopResponse.from(sellerCatalog.updateShippingFee(jwt.getSubject(), request.shippingFee()));
+        return ShopResponse.from(sellerCatalog.updateShipping(
+                jwt.getSubject(), request.shippingFee(), request.freeShippingFrom()));
     }
 
     @PutMapping("/shop/profile")
@@ -101,6 +104,13 @@ public class SellerCatalogController {
                 jwt.getSubject(), id, request.version(), request.product().toDraft()));
     }
 
+    @PutMapping("/products/{id}/hidden")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setHidden(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody HiddenRequest request) {
+        sellerCatalog.setHidden(jwt.getSubject(), id, request.hidden());
+    }
+
     /** The body is the file itself. Reads one byte more than allowed at most, so a huge body never fills the memory. */
     @PutMapping(path = "/products/{id}/picture",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
@@ -139,6 +149,27 @@ public class SellerCatalogController {
         sellerCatalog.removeOptionPicture(jwt.getSubject(), id, value);
     }
 
+    /** One more picture, shown after the others. */
+    @PostMapping(path = "/products/{id}/pictures",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
+    @ResponseStatus(HttpStatus.CREATED)
+    public PictureResponse addPicture(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            InputStream body
+    ) throws IOException {
+        byte[] content = body.readNBytes(PictureFile.MAX_BYTES + 1);
+        return new PictureResponse(sellerCatalog.addPicture(jwt.getSubject(), id, content));
+    }
+
+    /** {@code pictureId} is the last part of the address of the picture. */
+    @DeleteMapping("/products/{id}/pictures/{pictureId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeAddedPicture(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID pictureId) {
+        sellerCatalog.removeAddedPicture(jwt.getSubject(), id, pictureId);
+    }
+
     @DeleteMapping("/products/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
@@ -148,8 +179,13 @@ public class SellerCatalogController {
     public record PictureResponse(String imageUrl) {
     }
 
+    public record HiddenRequest(@NotNull Boolean hidden) {
+    }
+
+    /** Both together: without {@code freeShippingFrom} the shop never sends for free. */
     public record UpdateShopRequest(
-            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal shippingFee
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal shippingFee,
+            @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal freeShippingFrom
     ) {
     }
 
@@ -168,7 +204,8 @@ public class SellerCatalogController {
             @NotBlank @Size(max = 5000) String description,
             @NotNull UUID categoryId,
             @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS) List<@NotNull @Valid OptionGroupRequest> optionGroups,
-            @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants
+            @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants,
+            @Valid SaleRequest sale
     ) {
         ProductDraft toDraft() {
             return new ProductDraft(
@@ -177,9 +214,15 @@ public class SellerCatalogController {
                     categoryId,
                     optionGroups.stream().map(group -> new OptionGroup(group.name(), group.values())).toList(),
                     variants.stream()
-                            .map(variant -> new VariantDraft(variant.sku(), variant.price(), variant.optionValues()))
-                            .toList());
+                            .map(variant -> new VariantDraft(
+                                    variant.sku(), variant.price(), variant.salePrice(), variant.optionValues()))
+                            .toList(),
+                    sale == null ? null : new Sale(sale.startsAt(), sale.endsAt()));
         }
+    }
+
+    /** When the sale prices of the variants count. Null, like all sale prices, when there is no sale. */
+    public record SaleRequest(@NotNull Instant startsAt, @NotNull Instant endsAt) {
     }
 
     public record OptionGroupRequest(
@@ -192,6 +235,7 @@ public class SellerCatalogController {
     public record VariantRequest(
             @NotBlank @Size(max = 64) String sku,
             @NotNull @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal price,
+            @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal salePrice,
             @NotNull List<@NotBlank String> optionValues
     ) {
     }

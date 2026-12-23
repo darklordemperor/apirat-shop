@@ -26,6 +26,12 @@ public interface OrderRepository {
     /** Only orders that were paid at some point. */
     OrderPage findForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size);
 
+    /**
+     * Orders of everybody, newest first. {@code numberOrPhone} is the beginning of the order id or the whole phone number
+     * of the recipient; null when it does not matter.
+     */
+    OrderPage findAll(Set<OrderStatus> statuses, String numberOrPhone, int page, int size);
+
     /** Returns false when the order already left the expected state. */
     boolean transition(UUID id, OrderStatus from, OrderStatus to, Instant now);
 

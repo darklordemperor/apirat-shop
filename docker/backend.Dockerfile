@@ -11,6 +11,8 @@ COPY services services
 RUN chmod +x mvnw && ./mvnw -B -T 1C -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
+# Fixes that are newer than the base image
+RUN apk upgrade --no-cache
 WORKDIR /app
 ARG SERVICE_MODULE
 ENV JAVA_TOOL_OPTIONS="-Xmx512m"

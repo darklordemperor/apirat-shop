@@ -37,6 +37,13 @@ export const routes: Routes = [
       import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
   },
   {
+    path: 'orders/:id/receipt',
+    title: 'ใบเสร็จรับเงิน',
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/checkout/receipt.page').then((m) => m.ReceiptPageComponent),
+  },
+  {
     path: '',
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
@@ -155,6 +162,12 @@ export const routes: Routes = [
         title: 'สินค้า',
         loadComponent: () =>
           import('./features/admin/admin-products.page').then((m) => m.AdminProductsPageComponent),
+      },
+      {
+        path: 'orders',
+        title: 'คำสั่งซื้อทั้งหมด',
+        loadComponent: () =>
+          import('./features/admin/admin-orders.page').then((m) => m.AdminOrdersPageComponent),
       },
       {
         path: 'mall',

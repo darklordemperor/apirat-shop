@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -36,6 +37,12 @@ public class JdbcOrderRepository implements OrderRepository {
     private static final String FOR_SELLER = """
             WHERE o.seller_keycloak_sub = :sub
               AND (o.status IN ('PAID', 'SHIPPED', 'COMPLETED') OR o.refund_status IS NOT NULL)
+            """;
+
+    private static final String NUMBER = "AND starts_with(CAST(o.id AS TEXT), :number) ";
+    /** A phone number is longer than the first part of an id, so it never looks like the beginning of one. */
+    private static final String FOR_ADMIN = """
+            WHERE (starts_with(CAST(o.id AS TEXT), :text) OR c.recipient_phone = :text)
             """;
 
     /**
@@ -83,27 +90,37 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public OrderPage findForCustomer(String customerKeycloakSub, OrderFilter filter, int page, int size) {
-        return findPage(FOR_CUSTOMER, customerKeycloakSub, filter, page, size);
+        return findPage(FOR_CUSTOMER + NUMBER, params(customerKeycloakSub, filter), filter.statuses(), page, size);
     }
 
     @Override
     public OrderPage findForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size) {
-        return findPage(FOR_SELLER, sellerKeycloakSub, filter, page, size);
+        return findPage(FOR_SELLER + NUMBER, params(sellerKeycloakSub, filter), filter.statuses(), page, size);
     }
 
-    private OrderPage findPage(String owned, String keycloakSub, OrderFilter filter, int page, int size) {
+    @Override
+    public OrderPage findAll(Set<OrderStatus> statuses, String numberOrPhone, int page, int size) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("text", numberOrPhone == null ? "" : numberOrPhone);
+        return findPage(FOR_ADMIN, params, statuses, page, size);
+    }
+
+    private static Map<String, Object> params(String keycloakSub, OrderFilter filter) {
         Map<String, Object> params = new HashMap<>();
         params.put("sub", keycloakSub);
-        String where = owned;
-        if (!filter.statuses().isEmpty()) {
+        params.put("number", filter.number() == null ? "" : filter.number());
+        return params;
+    }
+
+    /** Only fixed SQL fragments are concatenated; every user value is a bound parameter. */
+    private OrderPage findPage(
+            String condition, Map<String, Object> params, Set<OrderStatus> statuses, int page, int size) {
+        String where = condition;
+        if (!statuses.isEmpty()) {
             where += "AND o.status IN (:statuses) ";
-            params.put("statuses", filter.statuses().stream().map(OrderStatus::name).toList());
+            params.put("statuses", statuses.stream().map(OrderStatus::name).toList());
         }
-        if (filter.number() != null) {
-            where += "AND starts_with(CAST(o.id AS TEXT), :number) ";
-            params.put("number", filter.number());
-        }
-        long total = jdbcClient.sql("SELECT count(*) FROM orders o " + where)
+        long total = jdbcClient.sql("SELECT count(*) FROM orders o JOIN checkouts c ON c.id = o.checkout_id " + where)
                 .params(params)
                 .query(Long.class)
                 .single();

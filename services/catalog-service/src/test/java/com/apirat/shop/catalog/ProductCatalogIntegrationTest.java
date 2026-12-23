@@ -15,11 +15,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -27,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -41,6 +47,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
@@ -64,6 +71,8 @@ class ProductCatalogIntegrationTest {
     private KafkaContainer kafka;
     @Autowired
     private JsonMapper jsonMapper;
+    @Autowired
+    private ProductRepository products;
 
     private record Seller(UUID userId, String sub, UUID shopId) {
     }
@@ -326,8 +335,186 @@ class ProductCatalogIntegrationTest {
     }
 
     private String pictureUrl(ResultActions upload) throws Exception {
-        return jsonMapper.readTree(upload.andExpect(status().isOk())
+        return pictureUrl(upload, status().isOk());
+    }
+
+    private String pictureUrl(ResultActions upload, ResultMatcher expected) throws Exception {
+        return jsonMapper.readTree(upload.andExpect(expected)
                 .andReturn().getResponse().getContentAsByteArray()).path("imageUrl").asString();
+    }
+
+    @Test
+    void aProductHasMorePicturesInTheOrderInWhichTheyWereAdded() throws Exception {
+        Seller seller = approvedSeller();
+        String id = create(seller, keyboard("Gallery", 0)).path("id").asString();
+        byte[] picture = picture(1000, 900);
+        String first = null;
+        String last = null;
+        for (int i = 0; i < 8; i++) {
+            last = pictureUrl(addPicture(seller, id, picture), status().isCreated());
+            first = first == null ? last : first;
+        }
+        addPicture(seller, id, picture).andExpect(status().isConflict());
+        addPicture(approvedSeller(), id, picture).andExpect(status().isNotFound());
+        addPicture(seller, id, "<svg/>".getBytes()).andExpect(status().isBadRequest());
+
+        // Never deleted to make room for new main pictures
+        for (int i = 0; i < 6; i++) {
+            uploadPicture(seller, id, picture).andExpect(status().isOk());
+        }
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.moreImageUrls.length()").value(8))
+                .andExpect(jsonPath("$.moreImageUrls[0]").value(first))
+                .andExpect(jsonPath("$.moreImageUrls[7]").value(last));
+
+        String address = "/api/v1/seller/products/%s/pictures/%s".formatted(
+                id, first.substring(first.lastIndexOf('/') + 1));
+        mockMvc.perform(delete(address).with(asSeller(approvedSeller()))).andExpect(status().isNotFound());
+        mockMvc.perform(delete(address).with(asSeller(seller))).andExpect(status().isNoContent());
+        mockMvc.perform(delete(address).with(asSeller(seller))).andExpect(status().isNotFound());
+        mockMvc.perform(get(first)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/seller/products/{id}", id).with(asSeller(seller)))
+                .andExpect(jsonPath("$.moreImageUrls.length()").value(7));
+    }
+
+    @Test
+    void listsGetASmallCopyOfAPicture() throws Exception {
+        Seller seller = approvedSeller();
+        String id = create(seller, keyboard("Small", 0)).path("id").asString();
+
+        String url = pictureUrl(uploadPicture(seller, id, picture(1000, 900)));
+        BufferedImage small = ImageIO.read(new ByteArrayInputStream(mockMvc.perform(get(url).param("size", "small"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg"))
+                .andReturn().getResponse().getContentAsByteArray()));
+        assertThat(small.getHeight()).isEqualTo(400);
+        assertThat(small.getWidth()).isEqualTo(444);
+        mockMvc.perform(get(url)).andExpect(header().string("Content-Type", "image/png"));
+
+        // Without a copy the original is sent
+        byte[] broken = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
+        for (byte[] original : List.of(broken, picture(300, 300))) {
+            mockMvc.perform(get(pictureUrl(uploadPicture(seller, id, original))).param("size", "small"))
+                    .andExpect(status().isOk()).andExpect(content().bytes(original));
+        }
+    }
+
+    private static byte[] picture(int width, int height) throws IOException {
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", file);
+        return file.toByteArray();
+    }
+
+    private ResultActions addPicture(Seller seller, String id, byte[] content) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/v1/seller/products/{id}/pictures", id).with(asSeller(seller))
+                .contentType(MediaType.IMAGE_PNG).content(content));
+    }
+
+    @Test
+    void sellerHidesAProductForAWhile() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode created = create(seller, keyboard("Seasonal", 0));
+        String id = created.path("id").asString();
+        String variantId = created.path("variants").get(0).path("id").asString();
+        String picture = pictureUrl(uploadPicture(seller, id, picture(10, 10)));
+
+        hide(approvedSeller(), id, "true").andExpect(status().isNotFound());
+        hide(seller, id, "null").andExpect(status().isBadRequest());
+        hide(seller, id, "true").andExpect(status().isNoContent());
+        assertPublicCount(seller, 0);
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/products/sitemap"))
+                .andExpect(jsonPath("$.products[*].slug").value(not(hasItem(created.path("slug").asString()))));
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].sellable").value(false));
+        // Orders still show it, and the seller still works on it
+        mockMvc.perform(get(picture)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/seller/products").with(asSeller(seller)))
+                .andExpect(jsonPath("$.items[0].hidden").value(true))
+                .andExpect(jsonPath("$.items[0].blocked").value(false));
+        update(seller, id, "{\"version\":0,\"product\":" + keyboard("Seasonal", 0) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hidden").value(true));
+
+        // Only an admin takes back a block of an admin
+        blockProduct(id, true);
+        hide(seller, id, "false").andExpect(status().isNoContent());
+        assertPublicCount(seller, 0);
+        blockProduct(id, false);
+        assertPublicCount(seller, 1);
+    }
+
+    private ResultActions hide(Seller seller, String id, String hidden) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/products/{id}/hidden", id).with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":%s}".formatted(hidden)));
+    }
+
+    @Test
+    void salePricesCountEverywhereWhileTheSaleRuns() throws Exception {
+        Seller seller = approvedSeller();
+        create(seller, keyboard("Regular", 1));
+        Instant now = Instant.now();
+        JsonNode created = create(seller, onSale(2, "1500", now.minusSeconds(60), now.plusSeconds(3600)));
+        String id = created.path("id").asString();
+        String black = created.path("variants").get(0).path("id").asString();
+
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.variants[0].price").value(1500.0))
+                .andExpect(jsonPath("$.variants[0].regularPrice").value(1990.0))
+                .andExpect(jsonPath("$.variants[1].price").value(2490.0))
+                .andExpect(jsonPath("$.variants[1].regularPrice").isEmpty())
+                .andExpect(jsonPath("$.saleEndsAt").isNotEmpty());
+        expectVariantPrice(black, 1500.0, 1990.0);
+        list(seller, "PRICE_ASC", 0).andExpect(jsonPath("$.items[0].id").value(id))
+                .andExpect(jsonPath("$.items[0].onSale").value(true))
+                .andExpect(jsonPath("$.items[0].minPrice").value(1500.0))
+                .andExpect(jsonPath("$.items[0].regularMinPrice").value(1990.0));
+        list(seller, "PRICE_ASC", 1).andExpect(jsonPath("$.items[0].onSale").value(false));
+        assertMatches(seller, 1, "maxPrice", "1500");
+        assertMatches(seller, 1, "minPrice", "1400", "maxPrice", "1600");
+        // The seller edits what was entered
+        mockMvc.perform(get("/api/v1/seller/products/{id}", id).with(asSeller(seller)))
+                .andExpect(jsonPath("$.variants[0].price").value(1990.0))
+                .andExpect(jsonPath("$.variants[0].salePrice").value(1500.0))
+                .andExpect(jsonPath("$.sale.startsAt").isNotEmpty());
+
+        moveSale(id, "-2 hours", "-1 minute");
+        expectVariantPrice(black, 1990.0, null);
+        mockMvc.perform(get("/api/v1/products/{id}", id)).andExpect(jsonPath("$.saleEndsAt").isEmpty());
+        products.applyStartedAndEndedSales();
+        assertMatches(seller, 0, "maxPrice", "1500");
+        moveSale(id, "-1 minute", "1 hour");
+        products.applyStartedAndEndedSales();
+        assertMatches(seller, 1, "maxPrice", "1500");
+        expectVariantPrice(black, 1500.0, 1990.0);
+
+        // An edit without a sale ends it
+        update(seller, id, "{\"version\":0,\"product\":%s}".formatted(keyboard("On sale", 2))).andExpect(status().isOk());
+        expectVariantPrice(black, 1990.0, null);
+        assertMatches(seller, 0, "maxPrice", "1500");
+        post(seller, onSale(3, "1990", now, now.plusSeconds(60))).andExpect(status().isBadRequest());
+        post(seller, onSale(3, "1500", now, now)).andExpect(status().isBadRequest());
+    }
+
+    private static String onSale(int skuSuffix, String salePrice, Instant from, Instant to) {
+        return keyboard("On sale", skuSuffix)
+                .replace("\"price\":1990,", "\"price\":1990,\"salePrice\":%s,".formatted(salePrice))
+                .replaceFirst("\\{", "{\"sale\":{\"startsAt\":\"%s\",\"endsAt\":\"%s\"},".formatted(from, to));
+    }
+
+    private void moveSale(String id, String start, String end) {
+        jdbcClient.sql("""
+                        UPDATE products SET sale_starts_at = now() + CAST(:start AS INTERVAL),
+                                            sale_ends_at = now() + CAST(:end AS INTERVAL)
+                        WHERE id = CAST(:id AS UUID)
+                        """)
+                .param("start", start).param("end", end).param("id", id).update();
+    }
+
+    private void expectVariantPrice(String variantId, Double price, Double regularPrice) throws Exception {
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].price").value(price))
+                .andExpect(jsonPath("$[0].regularPrice").value(regularPrice));
     }
 
     @Test
@@ -366,10 +553,21 @@ class ProductCatalogIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"shippingFee\":45.50}"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/shops/{id}", seller.shopId()))
-                .andExpect(jsonPath("$.shippingFee").value(45.5));
+                .andExpect(jsonPath("$.shippingFee").value(45.5))
+                .andExpect(jsonPath("$.freeShippingFrom").isEmpty());
         mockMvc.perform(patch("/api/v1/seller/shop").with(asSeller(seller))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"shippingFee\":-1}"))
-                .andExpect(status().isBadRequest());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shippingFee\":45.50,\"freeShippingFrom\":500}"))
+                .andExpect(jsonPath("$.freeShippingFrom").value(500.0));
+        String variantId = create(seller, keyboard("Free", 0)).path("variants").get(0).path("id").asString();
+        mockMvc.perform(get("/internal/v1/variants").param("ids", variantId).with(jwt()))
+                .andExpect(jsonPath("$[0].shippingFee").value(45.5))
+                .andExpect(jsonPath("$[0].freeShippingFrom").value(500.0));
+        for (String wrong : List.of("{\"shippingFee\":-1}", "{\"shippingFee\":1,\"freeShippingFrom\":0}")) {
+            mockMvc.perform(patch("/api/v1/seller/shop").with(asSeller(seller))
+                            .contentType(MediaType.APPLICATION_JSON).content(wrong))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test

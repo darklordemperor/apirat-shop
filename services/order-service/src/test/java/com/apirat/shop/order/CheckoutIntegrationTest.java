@@ -150,6 +150,63 @@ class CheckoutIntegrationTest {
     }
 
     @Test
+    void shippingIsFreeForAShopFromItsAmount() throws Exception {
+        UUID shop = UUID.randomUUID();
+        VariantSnapshot shirt = variant(shop, "80.00", "100.00", "40.00", "240.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "300.00", "15.00");
+        addToCart(shirt, 2);
+        addToCart(mug, 1);
+        mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.shops[?(@.shopId == '%s')].shippingFee".formatted(shop)).value(40.0))
+                .andExpect(jsonPath("$.shops[?(@.shopId == '%s')].freeShippingFrom".formatted(shop)).value(240.0))
+                .andExpect(jsonPath("$.shops[*].items[?(@.unitPrice == 80.0)].regularPrice").value(100.0));
+
+        // 160 of this shop is not enough, however much is bought from another one
+        checkout("key-00001", "475.00", shirt, mug).andExpect(status().isConflict());
+        checkout("key-00001", "515.00", shirt, mug).andExpect(status().isAccepted());
+
+        addToCart(shirt, 1);
+        checkout("key-00002", "240.00", shirt)
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.shippingTotal").value(0.0))
+                .andExpect(jsonPath("$.orders[0].shippingFee").value(0.0))
+                .andExpect(jsonPath("$.orders[0].items[0].unitPrice").value(80.0));
+    }
+
+    @Test
+    void customerReadsOneOrderAndAdminsFindTheOrdersOfEverybody() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
+        UUID order = paidOrder(shirt, "key-00001");
+        String phone = "09" + "%08d".formatted(Math.floorMod(order.hashCode(), 100_000_000));
+        jdbcClient.sql("UPDATE checkouts SET recipient_phone = :phone WHERE customer_keycloak_sub = :sub")
+                .param("phone", phone).param("sub", customer).update();
+
+        mockMvc.perform(get("/api/v1/orders/{id}", order).with(asCustomer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.order.id").value(order.toString()))
+                .andExpect(jsonPath("$.shipTo.phone").value(phone));
+        mockMvc.perform(get("/api/v1/orders/{id}", order).with(asCustomer("someone-else")))
+                .andExpect(status().isNotFound());
+
+        String number = order.toString().substring(0, 8).toUpperCase();
+        for (String text : List.of(" " + number, phone)) {
+            mockMvc.perform(get("/api/v1/admin/orders").param("q", text).with(asAdmin()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].order.id").value(contains(order.toString())))
+                    .andExpect(jsonPath("$.items[0].shipTo.recipientName").value("Test"));
+        }
+        mockMvc.perform(get("/api/v1/admin/orders").param("q", phone).param("status", "SHIPPED").with(asAdmin()))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mockMvc.perform(get("/api/v1/admin/orders").param("q", phone.substring(0, 6)).with(asAdmin()))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mockMvc.perform(get("/api/v1/admin/orders").with(asAdmin()))
+                .andExpect(jsonPath("$.items").isNotEmpty());
+        for (RequestPostProcessor user : List.of(asCustomer(customer), asSeller("seller-" + shirt.shopId()))) {
+            mockMvc.perform(get("/api/v1/admin/orders").with(user)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void sameIdempotencyKeyPlacesOneCheckoutEvenConcurrently() throws Exception {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
         addToCart(shirt, 1);
@@ -186,8 +243,8 @@ class CheckoutIntegrationTest {
         }
 
         downstream.variants.put(shirt.variantId(), new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug",
-                "Shirt", "", "SKU", shirt.price(), shirt.shopId(), "Shop", shirt.shippingFee(), "seller", false,
-                false, null));
+                "Shirt", "", "SKU", shirt.price(), null, shirt.shopId(), "Shop", shirt.shippingFee(), null, "seller",
+                false, false, null));
         checkout("key-00001", "15.00", shirt).andExpect(status().isConflict());
         assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Long.class).single()).isZero();
@@ -592,12 +649,21 @@ class CheckoutIntegrationTest {
     }
 
     private VariantSnapshot variant(UUID shopId, String price, String shippingFee) {
+        return variant(shopId, price, null, shippingFee, null);
+    }
+
+    private VariantSnapshot variant(
+            UUID shopId, String price, String regularPrice, String shippingFee, String freeShippingFrom) {
         UUID id = UUID.randomUUID();
         VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "Size: M", "SKU",
-                new BigDecimal(price), shopId, "Shop " + shopId, new BigDecimal(shippingFee), "seller-" + shopId, true,
-                false, "/pictures/" + id);
+                new BigDecimal(price), decimal(regularPrice), shopId, "Shop " + shopId, new BigDecimal(shippingFee),
+                decimal(freeShippingFrom), "seller-" + shopId, true, false, "/pictures/" + id);
         downstream.variants.put(id, variant);
         return variant;
+    }
+
+    private static BigDecimal decimal(String number) {
+        return number == null ? null : new BigDecimal(number);
     }
 
     private void addToCart(VariantSnapshot variant, int quantity) throws Exception {
@@ -667,6 +733,10 @@ class CheckoutIntegrationTest {
 
     private static RequestPostProcessor asSeller(String sub) {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_SELLER")).jwt(builder -> builder.subject(sub));
+    }
+
+    private static RequestPostProcessor asAdmin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
     private static RequestPostProcessor asCustomer(String sub) {

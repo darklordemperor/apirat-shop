@@ -13,7 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Page, ProductCard, Shop } from '../../core/api/api.models';
 import { PageMeta } from '../../core/page-meta';
-import { formatPrice } from '../../shared/format-price';
+import { formatShipping } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ProductGridComponent } from './product-grid.component';
@@ -39,7 +39,7 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
             }
           </h1>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ current.description }}</p>
-          <p class="mt-2 text-sm text-ink-muted">ค่าจัดส่ง {{ price(current.shippingFee) }}</p>
+          <p class="mt-2 text-sm text-ink-muted">{{ shipping(current) }}</p>
         </header>
 
         <div class="flex items-center justify-between gap-2">
@@ -109,7 +109,7 @@ export class ShopPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   readonly page = computed(() => pageNumber(this.query().get('page')));
-  readonly price = formatPrice;
+  readonly shipping = formatShipping;
 
   readonly shop = httpResource<Shop>(() => `/api/v1/shops/${encodeURIComponent(this.shopId())}`);
   /** 400 is an address that is not a shop id at all. */

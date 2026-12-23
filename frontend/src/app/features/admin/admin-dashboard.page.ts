@@ -33,6 +33,7 @@ export class AdminDashboardPageComponent {
     { path: '/admin/mall', label: 'Apirat Mall' },
     { path: '/admin/users', label: 'ผู้ใช้' },
     { path: '/admin/products', label: 'สินค้า' },
+    { path: '/admin/orders', label: 'คำสั่งซื้อ' },
     { path: '/admin/coupons', label: 'คูปอง' },
     { path: '/admin/actions', label: 'ประวัติการจัดการ' },
     { path: '/admin/dead-letters', label: 'เหตุการณ์ล้มเหลว' },

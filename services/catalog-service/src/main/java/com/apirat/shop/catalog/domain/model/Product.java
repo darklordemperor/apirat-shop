@@ -16,7 +16,8 @@ import java.util.stream.Collectors;
 /**
  * Product aggregate: details, option groups and active variants. {@code version} guards concurrent edits.
  * {@code imageUrl} is null for a product without a picture. {@code optionImageUrls} has the pictures of the values
- * of the first option group that have their own.
+ * of the first option group that have their own; {@code moreImageUrls} are further pictures of the product.
+ * The seller can take a product off the shop ({@code hidden}), an admin can block it. {@code sale} is null without one.
  */
 public record Product(
         UUID id,
@@ -27,17 +28,22 @@ public record Product(
         String description,
         String imageUrl,
         Map<String, String> optionImageUrls,
+        List<String> moreImageUrls,
         boolean blocked,
+        boolean hidden,
         long version,
+        Sale sale,
         List<OptionGroup> optionGroups,
         List<ProductVariant> variants,
         Instant createdAt,
         Instant updatedAt
 ) {
+    public static final int MAX_MORE_PICTURES = 8;
     private static final int MAX_SLUG_BASE_LENGTH = 80;
 
     public Product {
         optionImageUrls = Map.copyOf(optionImageUrls);
+        moreImageUrls = List.copyOf(moreImageUrls);
         optionGroups = List.copyOf(optionGroups);
         variants = List.copyOf(variants);
     }
@@ -53,8 +59,11 @@ public record Product(
                 draft.description(),
                 null,
                 Map.of(),
+                List.of(),
+                false,
                 false,
                 0,
+                draft.sale(),
                 draft.optionGroups(),
                 draft.variants().stream().map(variant -> toVariant(UUID.randomUUID(), variant)).toList(),
                 now,
@@ -62,8 +71,25 @@ public record Product(
         );
     }
 
-    public BigDecimal lowestPrice() {
-        return variants.stream().map(ProductVariant::price).min(Comparator.naturalOrder()).orElseThrow();
+    /** Whether customers see this product at all, as far as the product itself decides it. */
+    public boolean offered() {
+        return !blocked && !hidden;
+    }
+
+    public boolean onSaleAt(Instant moment) {
+        return sale != null && sale.runsAt(moment);
+    }
+
+    /** What a customer pays for a variant of this product. */
+    public BigDecimal priceAt(ProductVariant variant, Instant moment) {
+        return variant.salePrice() != null && onSaleAt(moment) ? variant.salePrice() : variant.price();
+    }
+
+    public BigDecimal lowestPriceAt(Instant moment) {
+        return variants.stream()
+                .map(variant -> priceAt(variant, moment))
+                .min(Comparator.naturalOrder())
+                .orElseThrow();
     }
 
     /**
@@ -84,8 +110,11 @@ public record Product(
                 optionImageUrls.entrySet().stream()
                         .filter(image -> picturedValues(draft.optionGroups()).contains(image.getKey()))
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
+                moreImageUrls,
                 blocked,
+                hidden,
                 version + 1,
+                draft.sale(),
                 draft.optionGroups(),
                 draft.variants().stream()
                         .map(variant -> {
@@ -116,8 +145,12 @@ public record Product(
     }
 
     private static ProductVariant toVariant(UUID id, VariantDraft draft) {
-        BigDecimal price = draft.price().setScale(2, RoundingMode.UNNECESSARY);
-        return new ProductVariant(id, draft.sku(), price, draft.optionValues());
+        return new ProductVariant(
+                id, draft.sku(), inSatang(draft.price()), inSatang(draft.salePrice()), draft.optionValues());
+    }
+
+    private static BigDecimal inSatang(BigDecimal price) {
+        return price == null ? null : price.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     /** ASCII slug plus an id suffix; names without Latin characters (Thai) fall back to "product". */

@@ -41,6 +41,12 @@ public class OrderController {
                 OrderResponse::from);
     }
 
+    /** With the address, for the receipt. */
+    @GetMapping("/{id}")
+    public OrderDetailResponse getOrder(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return OrderDetailResponse.from(orders.getForCustomer(jwt.getSubject(), id));
+    }
+
     @PostMapping("/{id}/complete")
     public OrderResponse confirmReceived(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return OrderResponse.from(orders.confirmReceived(jwt.getSubject(), id));

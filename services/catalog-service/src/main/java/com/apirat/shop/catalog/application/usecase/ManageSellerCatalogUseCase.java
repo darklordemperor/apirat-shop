@@ -66,8 +66,8 @@ public class ManageSellerCatalogUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
     }
 
-    public Shop updateShippingFee(String sellerSub, BigDecimal shippingFee) {
-        return shops.updateShippingFee(requireActiveShop(sellerSub).id(), shippingFee, Instant.now(clock));
+    public Shop updateShipping(String sellerSub, BigDecimal shippingFee, BigDecimal freeFrom) {
+        return shops.updateShipping(requireActiveShop(sellerSub).id(), shippingFee, freeFrom, Instant.now(clock));
     }
 
     /**
@@ -121,6 +121,12 @@ public class ManageSellerCatalogUseCase {
         });
     }
 
+    /** Hidden products cannot be found or bought. Orders that exist already go on. */
+    public void setHidden(String sellerSub, UUID productId, boolean hidden) {
+        requireOwnedProduct(requireActiveShop(sellerSub), productId);
+        products.setHidden(productId, hidden, Instant.now(clock));
+    }
+
     /** Returns the address of the new picture. */
     public String replacePicture(String sellerSub, UUID productId, byte[] content) {
         PictureFile file = PictureFile.check(content);
@@ -157,6 +163,30 @@ public class ManageSellerCatalogUseCase {
         transactions.inTransaction(() -> {
             requireOwnedProduct(requireActiveShop(sellerSub), productId);
             pictures.removeForOption(productId, optionValue, Instant.now(clock));
+            return null;
+        });
+    }
+
+    /** Adds a picture after the others. Returns its address. */
+    public String addPicture(String sellerSub, UUID productId, byte[] content) {
+        PictureFile file = PictureFile.check(content);
+        return transactions.inTransaction(() -> {
+            requireOwnedProduct(requireActiveShop(sellerSub), productId);
+            UUID pictureId = UUID.randomUUID();
+            if (!pictures.addToGallery(productId, pictureId, file, Product.MAX_MORE_PICTURES, Instant.now(clock))) {
+                throw new BusinessConflictException("pictures-full",
+                        "A product can have at most %d more pictures".formatted(Product.MAX_MORE_PICTURES));
+            }
+            return PICTURE_PATH + pictureId;
+        });
+    }
+
+    public void removeAddedPicture(String sellerSub, UUID productId, UUID pictureId) {
+        transactions.inTransaction(() -> {
+            requireOwnedProduct(requireActiveShop(sellerSub), productId);
+            if (!pictures.removeFromGallery(productId, pictureId, Instant.now(clock))) {
+                throw new ResourceNotFoundException("Picture not found");
+            }
             return null;
         });
     }

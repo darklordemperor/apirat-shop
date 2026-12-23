@@ -17,6 +17,8 @@ export interface Shop {
   readonly name: string;
   readonly description: string;
   readonly shippingFee: number;
+  /** An order of this amount or more is sent for free. Null when the shop never does that. */
+  readonly freeShippingFrom: number | null;
   readonly mall: boolean;
 }
 
@@ -45,8 +47,12 @@ export interface ProductCard {
   readonly shopId: string;
   readonly shopName: string;
   readonly mall: boolean;
+  /** What a customer pays now. */
   readonly minPrice: number;
   readonly maxPrice: number;
+  /** The lowest price without the sale. */
+  readonly regularMinPrice: number;
+  readonly onSale: boolean;
   readonly variantCount: number;
 }
 
@@ -58,8 +64,11 @@ export interface ManagedProduct {
   readonly shopName: string;
   readonly minPrice: number;
   readonly maxPrice: number;
+  readonly onSale: boolean;
   readonly variantCount: number;
   readonly blocked: boolean;
+  /** By the seller, for a while. */
+  readonly hidden: boolean;
   readonly sellerBlocked: boolean;
 }
 
@@ -77,7 +86,10 @@ export interface OptionGroup {
 export interface ProductVariant {
   readonly id: string;
   readonly sku: string;
+  /** What a customer pays now. */
   readonly price: number;
+  /** Null when no sale makes the price lower. */
+  readonly regularPrice: number | null;
   /** One value per option group, in group order. Empty for the default variant. */
   readonly optionValues: readonly string[];
 }
@@ -90,10 +102,27 @@ export interface ProductDetail {
   readonly imageUrl: string | null;
   /** Pictures of values of the first option group. Only values that have their own are in it. */
   readonly optionImageUrls: Readonly<Record<string, string>>;
+  readonly moreImageUrls: readonly string[];
   readonly category: Category;
   readonly shop: Shop;
   readonly optionGroups: readonly OptionGroup[];
   readonly variants: readonly ProductVariant[];
+  /** Null when no sale runs now. */
+  readonly saleEndsAt: string | null;
+}
+
+/** As the seller entered it, whether or not the sale runs now. */
+export interface SellerVariant {
+  readonly id: string;
+  readonly sku: string;
+  readonly price: number;
+  readonly salePrice: number | null;
+  readonly optionValues: readonly string[];
+}
+
+export interface Sale {
+  readonly startsAt: string;
+  readonly endsAt: string;
 }
 
 export interface SellerProduct {
@@ -102,11 +131,14 @@ export interface SellerProduct {
   readonly description: string;
   readonly imageUrl: string | null;
   readonly optionImageUrls: Readonly<Record<string, string>>;
+  readonly moreImageUrls: readonly string[];
   readonly categoryId: string;
   readonly blocked: boolean;
+  readonly hidden: boolean;
   readonly version: number;
   readonly optionGroups: readonly OptionGroup[];
-  readonly variants: readonly ProductVariant[];
+  readonly variants: readonly SellerVariant[];
+  readonly sale: Sale | null;
 }
 
 export interface ProductRequest {
@@ -114,7 +146,9 @@ export interface ProductRequest {
   readonly description: string;
   readonly categoryId: string;
   readonly optionGroups: readonly OptionGroup[];
-  readonly variants: readonly Omit<ProductVariant, 'id'>[];
+  readonly variants: readonly Omit<SellerVariant, 'id'>[];
+  /** Null without a sale; then no variant has a sale price either. */
+  readonly sale: Sale | null;
 }
 
 export type SellerApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -195,6 +229,8 @@ export interface CartItem {
   readonly productName: string;
   readonly optionLabel: string;
   readonly unitPrice: number;
+  /** Null when no sale makes the price lower. */
+  readonly regularPrice: number | null;
   readonly quantity: number;
   readonly lineTotal: number;
   readonly sellable: boolean;
@@ -207,6 +243,8 @@ export interface CartShop {
   readonly shopName: string;
   readonly mall: boolean;
   readonly shippingFee: number;
+  /** See {@link Shop.freeShippingFrom}. */
+  readonly freeShippingFrom: number | null;
   readonly items: readonly CartItem[];
 }
 
@@ -395,6 +433,12 @@ export interface Order {
   readonly total: number;
   readonly createdAt: string;
   readonly items: readonly OrderItem[];
+}
+
+/** For the customer and for admins. */
+export interface OrderDetail {
+  readonly order: Order;
+  readonly shipTo: DeliveryAddress;
 }
 
 export interface Checkout {

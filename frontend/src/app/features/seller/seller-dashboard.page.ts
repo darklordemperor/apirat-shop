@@ -49,8 +49,8 @@ import { MallApplicationComponent } from './mall-application.component';
             <p class="text-sm text-ink-muted">{{ shop.value().description }}</p>
           </div>
           <form
-            class="flex items-end gap-2"
-            (submit)="$event.preventDefault(); saveFee(fee.valueAsNumber)"
+            class="flex flex-wrap items-end gap-2"
+            (submit)="$event.preventDefault(); saveShipping(fee.valueAsNumber, free.valueAsNumber)"
           >
             <label class="text-sm font-medium">
               ค่าจัดส่งต่อคำสั่งซื้อ (บาท)
@@ -64,6 +64,20 @@ import { MallApplicationComponent } from './mall-application.component';
                 step="0.01"
                 required
                 [value]="shop.value().shippingFee"
+              />
+            </label>
+            <label class="text-sm font-medium">
+              ส่งฟรีเมื่อซื้อครบ (บาท)
+              <input
+                #free
+                appOnly="decimal"
+                class="field-input mt-1"
+                type="number"
+                min="0.01"
+                max="999999999.99"
+                step="0.01"
+                placeholder="ไม่มี"
+                [value]="shop.value().freeShippingFrom ?? ''"
               />
             </label>
             <app-shop-button type="submit" variant="secondary">บันทึก</app-shop-button>
@@ -125,12 +139,18 @@ import { MallApplicationComponent } from './mall-application.component';
                       stock.text
                     }}</span>
                   }
+                  @if (item.onSale) {
+                    · กำลังลดราคา
+                  }
+                  @if (item.hidden) {
+                    <span class="font-semibold text-ink-primary">· ซ่อนอยู่</span>
+                  }
                   @if (item.blocked) {
                     <span class="font-semibold text-danger">· ถูกผู้ดูแลระบบระงับ</span>
                   }
                 </p>
               </div>
-              <div class="flex items-center gap-4 text-sm font-medium">
+              <div class="flex flex-wrap items-center gap-4 text-sm font-medium">
                 <a
                   [routerLink]="['/seller/products', item.id, 'stock']"
                   class="text-brand-primary hover:underline"
@@ -143,6 +163,14 @@ import { MallApplicationComponent } from './mall-application.component';
                 >
                   แก้ไข
                 </a>
+                <button
+                  type="button"
+                  class="text-brand-primary hover:underline"
+                  [attr.aria-label]="(item.hidden ? 'แสดง ' : 'ซ่อน ') + item.name"
+                  (click)="setHidden(item, !item.hidden)"
+                >
+                  {{ item.hidden ? 'แสดง' : 'ซ่อน' }}
+                </button>
                 <button
                   type="button"
                   class="border-l border-border-subtle pl-4 text-danger hover:underline"
@@ -229,9 +257,18 @@ export class SellerDashboardPageComponent {
     this.page.set(0);
   }
 
-  async saveFee(fee: number): Promise<void> {
+  /** An empty field is NaN: never for free. */
+  async saveShipping(fee: number, freeFrom: number): Promise<void> {
     await this.run('บันทึกค่าจัดส่งแล้ว', async () => {
-      this.shop.set(await this.api.updateShippingFee(fee));
+      this.shop.set(await this.api.updateShipping(fee, Number.isNaN(freeFrom) ? null : freeFrom));
+    });
+  }
+
+  async setHidden(item: ManagedProduct, hidden: boolean): Promise<void> {
+    const notice = hidden ? 'ซ่อนสินค้าแล้ว ลูกค้าจะไม่เห็นและซื้อไม่ได้' : 'แสดงสินค้าแล้ว';
+    await this.run(notice, async () => {
+      await this.api.setProductHidden(item.id, hidden);
+      this.products.reload();
     });
   }
 

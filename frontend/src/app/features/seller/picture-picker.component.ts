@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 
-const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
+export const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
 
 /** Shows a picture with buttons to choose another one or to take it away. */
 @Component({

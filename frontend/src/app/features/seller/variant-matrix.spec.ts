@@ -29,7 +29,9 @@ describe('variant matrix', () => {
   });
 
   it('keeps what was typed when the options change', () => {
-    const edits = { [variantKey(['White', 'M'])]: { sku: 'W-M', price: '99', enabled: true } };
+    const edits = {
+      [variantKey(['White', 'M'])]: { sku: 'W-M', price: '99', salePrice: '', enabled: true },
+    };
     const reordered = parseGroups([
       { name: 'Color', valuesText: 'White, Red' },
       { name: 'Size', valuesText: 'M' },
@@ -39,17 +41,21 @@ describe('variant matrix', () => {
 
   it('switches off combinations a saved product does not sell', () => {
     const edits = editsFromProduct(groups, [
-      { id: '1', sku: 'B-S', price: 10.5, optionValues: ['Black', 'S'] },
+      { id: '1', sku: 'B-S', price: 10.5, salePrice: 8.25, optionValues: ['Black', 'S'] },
     ]);
     const rows = buildRows(groups, edits);
     expect(rows.map((row) => row.enabled)).toEqual([true, false, false, false]);
-    expect(rows[0].price).toBe('10.5');
+    expect([rows[0].price, rows[0].salePrice]).toEqual(['10.5', '8.25']);
   });
 
   it('fills only blank cells', () => {
-    const edits = { [variantKey(['Black', 'M'])]: { sku: 'KEEP', price: '50', enabled: true } };
+    const edits = {
+      [variantKey(['Black', 'M'])]: { sku: 'KEEP', price: '50', salePrice: '45', enabled: true },
+    };
     const filled = buildRows(groups, fillBlanks(buildRows(groups, edits), 'KB'));
     expect(filled.map((row) => row.sku)).toEqual(['KB-1', 'KEEP', 'KB-3', 'KB-4']);
     expect(filled.every((row) => row.price === '50')).toBe(true);
+    // Which variants are cheaper in a sale is a decision of the seller
+    expect(filled.map((row) => row.salePrice)).toEqual(['', '45', '', '']);
   });
 });

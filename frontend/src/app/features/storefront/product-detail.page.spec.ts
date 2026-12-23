@@ -2,9 +2,11 @@ import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { ProductDetail } from '../../core/api/api.models';
+import { ShopApi } from '../../core/api/shop-api';
+import { AuthStore } from '../../core/auth/auth.store';
 import { ProductDetailPageComponent } from './product-detail.page';
 
 const PRODUCT: ProductDetail = {
@@ -14,17 +16,26 @@ const PRODUCT: ProductDetail = {
   description: 'Soft',
   imageUrl: '/product-images/tee.webp',
   optionImageUrls: { White: '/white.webp' },
+  moreImageUrls: ['/back.webp'],
   category: { id: 'c1', slug: 'fashion', name: 'Fashion' },
-  shop: { id: 's1', name: 'Shop', description: '', shippingFee: 40, mall: false },
+  shop: {
+    id: 's1',
+    name: 'Shop',
+    description: '',
+    shippingFee: 40,
+    freeShippingFrom: null,
+    mall: false,
+  },
   optionGroups: [
     { name: 'Color', values: ['Black', 'White'] },
     { name: 'Size', values: ['S', 'M'] },
   ],
   variants: [
-    { id: 'v1', sku: 'B-S', price: 100, optionValues: ['Black', 'S'] },
-    { id: 'v2', sku: 'W-S', price: 120, optionValues: ['White', 'S'] },
-    { id: 'v3', sku: 'W-M', price: 1500, optionValues: ['White', 'M'] },
+    { id: 'v1', sku: 'B-S', price: 100, regularPrice: null, optionValues: ['Black', 'S'] },
+    { id: 'v2', sku: 'W-S', price: 120, regularPrice: 150, optionValues: ['White', 'S'] },
+    { id: 'v3', sku: 'W-M', price: 1500, regularPrice: null, optionValues: ['White', 'M'] },
   ],
+  saleEndsAt: '2026-12-31T00:00:00Z',
 };
 
 describe('ProductDetailPageComponent', () => {
@@ -78,6 +89,56 @@ describe('ProductDetailPageComponent', () => {
     expect(price()).toBe('฿1,500.00');
     expect(text()).toContain('W-M');
     expect(text()).toContain('เหลือ 2 ชิ้น');
+  });
+
+  it('shows the picture that was chosen, until another option is', async () => {
+    http.expectOne('/api/v1/products/tee').flush(PRODUCT);
+    await vi.waitFor(() =>
+      http.expectOne((r) => r.url === '/api/v1/inventory/availability').flush([]),
+    );
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+    const thumbnails: HTMLButtonElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[data-testid=gallery] button'),
+    ];
+    expect(thumbnails.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'ดูรูปที่ 1',
+      'ดูรูปที่ 2',
+    ]);
+    thumbnails[1].click();
+    await fixture.whenStable();
+    expect(page.pictureUrl()).toBe('/back.webp');
+    expect(thumbnails[1].getAttribute('aria-pressed')).toBe('true');
+
+    await pick('White');
+    expect(page.pictureUrl()).toBe('/white.webp');
+    // Only this one is cheaper now
+    expect(price()).toContain('฿120.00');
+    expect(price()).toContain('ราคาปกติ ฿150.00');
+    expect(text()).toContain('ลดราคา');
+    await pick('Black');
+    expect(text()).not.toContain('ลดราคา');
+  });
+
+  it('buys exactly the chosen quantity, and only this item', async () => {
+    http.expectOne('/api/v1/products/tee').flush(PRODUCT);
+    await vi.waitFor(() =>
+      http
+        .expectOne((request) => request.url === '/api/v1/inventory/availability')
+        .flush([{ variantId: 'v1', available: 5 }]),
+    );
+    await fixture.whenStable();
+    vi.spyOn(TestBed.inject(AuthStore), 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(AuthStore), 'hasRole').mockReturnValue(true);
+    const api = TestBed.inject(ShopApi);
+    const add = vi.spyOn(api, 'addToCart').mockResolvedValue({ shops: [] });
+    const set = vi.spyOn(api, 'setCartQuantity').mockResolvedValue({ shops: [] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await fixture.componentInstance.buyNow(2);
+    expect(add).toHaveBeenCalledWith('v1', 2);
+    expect(set).toHaveBeenCalledWith('v1', 2);
+    expect(navigate).toHaveBeenCalledWith(['/cart'], { queryParams: { only: 'v1' } });
   });
 
   it('shows a not-found message for a missing product', async () => {

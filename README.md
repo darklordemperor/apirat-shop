@@ -70,7 +70,7 @@ npm.cmd start
 
 End-to-end tests need the whole system with the demo data. `E2E_BASE_URL` points them to a running one, such as the Compose stack below; without it they start the dev server:
 ```powershell
-npx.cmd playwright install --only-shell chromium webkit
+npx.cmd playwright install --only-shell chromium firefox webkit
 $env:E2E_BASE_URL = "http://localhost:4200"; npm.cmd run e2e
 ```
 
@@ -92,6 +92,27 @@ $env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile moni
 Services started by hand send their traces and logs too when `OBSERVABILITY_ENABLED` is set for them.
 
 Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.
+
+#### Back up and restore the databases
+```powershell
+docker compose --profile app stop frontend api-gateway user-service catalog-service inventory-service order-service mock-payment-service keycloak
+```
+```powershell
+node scripts/database.mjs backup
+```
+```powershell
+node scripts/database.mjs restore backups/<time> --replace
+```
+A backup is a folder in `backups/` with one file per database, logins of Keycloak included. Services that run by hand must be stopped as well: a restore refuses to start while something is connected. It reads all files into new databases first, so a broken file changes nothing. Backups hold personal data and stay out of Git. Events that still wait in Kafka are not in them.
+
+#### Look for known vulnerabilities
+```powershell
+node scripts/scan.mjs packages
+```
+```powershell
+docker compose --profile app build; node scripts/scan.mjs images
+```
+Both fail when there is a serious one that a newer version fixes. GitHub runs them for every pull request and once a week (`security.yml`), and Dependabot proposes new versions every week. Exceptions go into `.trivyignore`.
 
 #### Load test
 With the whole system running and the demo data loaded:

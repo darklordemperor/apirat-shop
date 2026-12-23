@@ -82,29 +82,36 @@ public class CartController {
         }
     }
 
+    /**
+     * {@code shippingFee} is the regular one. Customers can buy a part of the cart, so whether that part reaches
+     * {@code freeShippingFrom} (null when the shop never sends for free) is only known at checkout.
+     */
     public record CartShopResponse(
             UUID shopId,
             String shopName,
             boolean mall,
             BigDecimal shippingFee,
+            BigDecimal freeShippingFrom,
             List<CartItemResponse> items
     ) {
         static CartShopResponse from(ShopLines shop, CartView view) {
             return new CartShopResponse(
-                    shop.shopId(), shop.shopName(), shop.mall(), shop.shippingFee(), shop.lines().stream()
+                    shop.shopId(), shop.shopName(), shop.mall(), shop.regularShippingFee(), shop.freeShippingFrom(),
+                    shop.lines().stream()
                             .map(line -> CartItemResponse.from(
                                     line, view.availability().getOrDefault(line.variant().variantId(), 0)))
                             .toList());
         }
     }
 
-    /** {@code sellable} is false when the product was removed or blocked; {@code available} is current stock. */
+    /** {@code sellable} is false when the product was removed, hidden or blocked; {@code available} is current stock. */
     public record CartItemResponse(
             UUID variantId,
             String productSlug,
             String productName,
             String optionLabel,
             BigDecimal unitPrice,
+            BigDecimal regularPrice,
             int quantity,
             BigDecimal lineTotal,
             boolean sellable,
@@ -118,6 +125,7 @@ public class CartController {
                     line.variant().productName(),
                     line.variant().optionLabel(),
                     line.variant().price(),
+                    line.variant().regularPrice(),
                     line.quantity(),
                     line.total(),
                     line.variant().sellable(),

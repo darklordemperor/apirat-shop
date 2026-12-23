@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Order } from '../../core/api/api.models';
 import { OrdersPageComponent } from './orders.page';
 
@@ -58,7 +58,24 @@ describe('OrdersPageComponent', () => {
         refundStatus: 'FAILED',
       }),
     );
-    expect(actions).toEqual(['ยกเลิกและขอคืนเงิน', 'ได้รับสินค้าแล้ว', '', '', '', 'ขอคืนเงินอีกครั้ง']);
+    expect(actions).toEqual([
+      'ยกเลิกและขอคืนเงิน',
+      'ได้รับสินค้าแล้ว',
+      'ซื้ออีกครั้ง',
+      'ซื้ออีกครั้ง',
+      'ซื้ออีกครั้ง',
+      'ขอคืนเงินอีกครั้ง',
+    ]);
+    const receipts: HTMLAnchorElement[] = [
+      ...fixture.nativeElement.querySelectorAll('a[href$="/receipt"]'),
+    ];
+    expect(receipts.map((link) => link.getAttribute('href')?.split('/')[2])).toEqual([
+      'paid',
+      'shipped',
+      'done',
+      'refunded',
+      'owed',
+    ]);
     expect(fixture.nativeElement.textContent).toContain('ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด');
   });
 
@@ -89,6 +106,53 @@ describe('OrdersPageComponent', () => {
       simulatedRefundOutcome: 'SUCCESS',
       refundToWallet: true,
     });
+  });
+
+  it('buys an order again, as far as it is still sold', async () => {
+    const item = (variantId: string) => ({
+      variantId,
+      productSlug: variantId,
+      productName: `Name ${variantId}`,
+      optionLabel: '',
+      unitPrice: 10,
+      quantity: 2,
+      imageUrl: null,
+    });
+    const bought = order('done', { status: 'COMPLETED', items: [item('v1'), item('v2')] });
+    await show(bought);
+    const http = TestBed.inject(HttpTestingController);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const again = async (...statuses: number[]): Promise<void> => {
+      const buying = fixture.componentInstance.buyAgain(bought);
+      for (const status of statuses) {
+        http.expectOne('/api/v1/auth/csrf').flush({});
+        const request = http.expectOne('/api/v1/cart/items');
+        expect(request.request.body.quantity).toBe(2);
+        request.flush({}, { status, statusText: 'x' });
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      await buying;
+      fixture.detectChanges();
+      http
+        .match((request) => request.url === '/api/v1/orders')
+        .forEach((request) =>
+          request.flush({ items: [bought], page: 0, size: 20, totalItems: 1, totalPages: 1 }),
+        );
+      await fixture.whenStable();
+    };
+
+    await again(200, 404);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('ไม่ได้ขายแล้ว: Name v2');
+    expect(fixture.nativeElement.querySelector('a[href="/cart?only=v1"]')).not.toBeNull();
+
+    // Something else went wrong: that is not the same as "not sold any more"
+    await again(503);
+    expect(fixture.componentInstance.reordered()).toBeNull();
+    expect(fixture.componentInstance.error()).not.toBe('');
+
+    await again(200, 200);
+    expect(navigate).toHaveBeenCalledWith(['/cart'], { queryParams: { only: 'v1,v2' } });
   });
 
   it('needs no choice for an order that the wallet paid', async () => {

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { SellerOrder, StockItem } from '../../core/api/api.models';
+import { ManagedProduct, SellerOrder, StockItem } from '../../core/api/api.models';
 import { ApplySellerPageComponent } from './apply-seller.page';
 import { ProductStockPageComponent } from './product-stock.page';
 import { SellerDashboardPageComponent } from './seller-dashboard.page';
@@ -83,6 +83,34 @@ describe('seller pages', () => {
     page.page.set(2);
     page.search('  mug ');
     expect([page.query(), page.page()]).toEqual(['mug', 0]);
+  });
+
+  it('saves the shipping fee together with the amount for free shipping', async () => {
+    const page = TestBed.createComponent(SellerDashboardPageComponent).componentInstance;
+    for (const [amount, sent] of [
+      [500, 500],
+      [NaN, null],
+    ]) {
+      const saving = page.saveShipping(40, amount!);
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      const request = http.expectOne({ method: 'PATCH', url: '/api/v1/seller/shop' });
+      expect(request.request.body).toEqual({ shippingFee: 40, freeShippingFrom: sent });
+      request.flush({});
+      await saving;
+    }
+  });
+
+  it('hides a product and shows it again', async () => {
+    const page = TestBed.createComponent(SellerDashboardPageComponent).componentInstance;
+    for (const hidden of [true, false]) {
+      const saving = page.setHidden({ id: 'p1' } as ManagedProduct, hidden);
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      const request = http.expectOne('/api/v1/seller/products/p1/hidden');
+      expect(request.request.body).toEqual({ hidden });
+      request.flush(null);
+      await saving;
+      expect(page.notice()).toContain(hidden ? 'ซ่อนสินค้าแล้ว' : 'แสดงสินค้าแล้ว');
+    }
   });
 
   it('sends the stock that the seller saw, so a change in between is not overwritten', async () => {

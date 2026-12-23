@@ -1,4 +1,4 @@
-import { OptionGroup, ProductVariant } from '../../core/api/api.models';
+import { OptionGroup, SellerVariant } from '../../core/api/api.models';
 
 export const MAX_VARIANTS = 100;
 
@@ -12,6 +12,8 @@ export interface OptionGroupDraft {
 export interface VariantEdit {
   readonly sku: string;
   readonly price: string;
+  /** Empty for a variant that takes no part in the sale. */
+  readonly salePrice: string;
   readonly enabled: boolean;
 }
 
@@ -22,7 +24,7 @@ export interface VariantRow extends VariantEdit {
 
 export type VariantEdits = Readonly<Record<string, VariantEdit>>;
 
-const EMPTY_EDIT: VariantEdit = { sku: '', price: '', enabled: true };
+const EMPTY_EDIT: VariantEdit = { sku: '', price: '', salePrice: '', enabled: true };
 
 export function variantKey(optionValues: readonly string[]): string {
   return JSON.stringify(optionValues);
@@ -63,13 +65,14 @@ export function buildRows(groups: readonly OptionGroup[], edits: VariantEdits): 
 /** Edits for a saved product: combinations the seller does not sell start switched off. */
 export function editsFromProduct(
   groups: readonly OptionGroup[],
-  variants: readonly ProductVariant[],
+  variants: readonly SellerVariant[],
 ): VariantEdits {
   const saved: Record<string, VariantEdit> = {};
   for (const variant of variants) {
     saved[variantKey(variant.optionValues)] = {
       sku: variant.sku,
       price: String(variant.price),
+      salePrice: String(variant.salePrice ?? ''),
       enabled: true,
     };
   }
@@ -90,6 +93,7 @@ export function fillBlanks(rows: readonly VariantRow[], skuPrefix: string): Vari
       {
         sku: row.sku || `${skuPrefix}-${index + 1}`,
         price: row.price || price,
+        salePrice: row.salePrice,
         enabled: row.enabled,
       },
     ]),

@@ -25,6 +25,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -79,6 +81,15 @@ public class OrderLifecycleUseCase {
 
     public OrderPage listForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size) {
         return orders.findForSeller(sellerKeycloakSub, filter, Math.max(0, page), Math.clamp(size, 1, 50));
+    }
+
+    public OrderPage listForAdmin(Set<OrderStatus> statuses, String numberOrPhone, int page, int size) {
+        String text = numberOrPhone == null ? null : numberOrPhone.strip().toLowerCase(Locale.ROOT);
+        return orders.findAll(statuses, text, Math.max(0, page), Math.clamp(size, 1, 50));
+    }
+
+    public Order getForCustomer(String customerKeycloakSub, UUID orderId) {
+        return requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
     }
 
     public Order ship(String sellerKeycloakSub, UUID orderId) {
@@ -206,8 +217,8 @@ public class OrderLifecycleUseCase {
         });
     }
 
-    private void requireOwned(UUID orderId, Function<Order, String> owner, String keycloakSub) {
-        orders.findById(orderId)
+    private Order requireOwned(UUID orderId, Function<Order, String> owner, String keycloakSub) {
+        return orders.findById(orderId)
                 .filter(order -> owner.apply(order).equals(keycloakSub))
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }

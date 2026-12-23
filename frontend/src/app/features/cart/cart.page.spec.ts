@@ -26,6 +26,7 @@ describe('CartPageComponent coupons', () => {
           shopName: 'Shop',
           mall: true,
           shippingFee: 40,
+          freeShippingFrom: 150,
           items: [
             {
               variantId: 'v1',
@@ -33,6 +34,7 @@ describe('CartPageComponent coupons', () => {
               productName: 'Shirt',
               optionLabel: '',
               unitPrice: 100,
+              regularPrice: 125,
               quantity: 1,
               lineTotal: 100,
               sellable: true,
@@ -60,6 +62,8 @@ describe('CartPageComponent coupons', () => {
     const page = fixture.componentInstance;
     expect(text('[data-testid=cart-total]')).toBe('฿140.00');
     expect(text('[data-testid=mall-badge]')).toBe('Mall');
+    expect(text('[data-testid=cart-shipping]')).toContain('ซื้อเพิ่มอีก ฿50.00 ส่งฟรี');
+    expect(text('app-regular-price')).toBe('ราคาปกติ ฿125.00');
     expect(text('[data-testid=member-quota]')).toContain('สมาชิก Gold · ใช้คูปองสมาชิกแล้ว 3 / 8');
 
     page.applyCoupon(' shop10 ');

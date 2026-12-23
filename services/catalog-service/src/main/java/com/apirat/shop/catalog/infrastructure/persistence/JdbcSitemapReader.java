@@ -22,7 +22,7 @@ public class JdbcSitemapReader implements SitemapReader {
                         SELECT p.slug, p.updated_at
                         FROM products p
                         JOIN shops s ON s.id = p.shop_id
-                        WHERE p.deleted_at IS NULL AND NOT p.blocked AND NOT s.seller_blocked
+                        WHERE p.deleted_at IS NULL AND NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked
                         ORDER BY p.updated_at DESC, p.id
                         LIMIT :limit
                         """)

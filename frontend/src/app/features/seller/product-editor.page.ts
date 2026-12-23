@@ -13,8 +13,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Category, ProductRequest, SellerProduct } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { toDateTimeInput } from '../../shared/format-date-time';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { MorePicturesComponent } from './more-pictures.component';
 import { PicturePickerComponent } from './picture-picker.component';
 import { squarePicture } from './square-picture';
 import {
@@ -38,9 +40,21 @@ interface NewPicture {
   readonly url: string;
 }
 
+/** One of the pictures after the main one; without a file it is saved already. */
+interface MorePicture {
+  readonly file?: Blob;
+  readonly url: string;
+}
+
 @Component({
   selector: 'app-product-editor-page',
-  imports: [OnlyCharactersDirective, PicturePickerComponent, RouterLink, ShopButtonComponent],
+  imports: [
+    MorePicturesComponent,
+    OnlyCharactersDirective,
+    PicturePickerComponent,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
@@ -112,6 +126,13 @@ interface NewPicture {
         >
           <p class="text-xs text-ink-muted">JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ</p>
         </app-picture-picker>
+
+        <app-more-pictures
+          class="panel"
+          [urls]="moreUrls()"
+          (added)="addPictures($event)"
+          (removed)="removePicture($event)"
+        />
 
         <div class="panel space-y-3">
           <div class="flex items-center justify-between gap-3">
@@ -198,10 +219,50 @@ interface NewPicture {
               มีได้ไม่เกิน {{ maxVariants }} แบบต่อสินค้า กรุณาลดจำนวนค่า
             </p>
           }
+          <label class="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              class="accent-brand-primary"
+              [checked]="onSale()"
+              (change)="onSale.set($any($event.target).checked)"
+            />
+            ลดราคาตามช่วงเวลา
+          </label>
+          @if (onSale()) {
+            <div class="grid gap-2 sm:grid-cols-2">
+              <label class="text-sm font-medium">
+                เริ่มลดราคา
+                <input
+                  class="field-input mt-1"
+                  type="datetime-local"
+                  required
+                  [value]="saleStartsAt()"
+                  (input)="saleStartsAt.set($any($event.target).value)"
+                />
+              </label>
+              <label class="text-sm font-medium">
+                สิ้นสุด
+                <input
+                  class="field-input mt-1"
+                  type="datetime-local"
+                  required
+                  [min]="saleStartsAt()"
+                  [value]="saleEndsAt()"
+                  (input)="saleEndsAt.set($any($event.target).value)"
+                />
+              </label>
+            </div>
+            <p class="text-xs text-ink-muted">
+              ใส่ราคาลดเฉพาะแบบที่ต้องการลด หน้าร้านจะกลับเป็นราคาปกติเองเมื่อสิ้นสุด
+            </p>
+          }
           @for (row of rows(); track row.key) {
             <div
               data-testid="variant-row"
-              class="grid grid-cols-2 items-center gap-2 border-t border-border-subtle pt-3 first-of-type:border-0 sm:grid-cols-[1.5fr_2fr_1fr]"
+              class="grid grid-cols-2 items-center gap-2 border-t border-border-subtle pt-3 first-of-type:border-0"
+              [class]="
+                onSale() ? 'sm:grid-cols-[1.5fr_2fr_1fr_1fr]' : 'sm:grid-cols-[1.5fr_2fr_1fr]'
+              "
             >
               <label class="col-span-2 flex items-center gap-2 text-sm font-medium sm:col-span-1">
                 @if (row.optionValues.length > 0) {
@@ -241,6 +302,21 @@ interface NewPicture {
                 [value]="row.price"
                 (input)="updateRow(row, { price: $any($event.target).value })"
               />
+              @if (onSale()) {
+                <input
+                  appOnly="decimal"
+                  class="field-input col-start-2 sm:col-start-auto"
+                  type="number"
+                  min="0.01"
+                  max="999999999.99"
+                  step="0.01"
+                  placeholder="ราคาลด (บาท)"
+                  [attr.aria-label]="'ราคาลด ' + row.optionValues.join(' / ')"
+                  [disabled]="!row.enabled"
+                  [value]="row.salePrice"
+                  (input)="updateRow(row, { salePrice: $any($event.target).value })"
+                />
+              }
             </div>
           }
         </div>
@@ -282,6 +358,13 @@ export class ProductEditorPageComponent {
   /** Not saved yet, by option value. Null for a picture to take away. */
   private readonly optionPictureEdits = signal<Readonly<Record<string, NewPicture | null>>>({});
   private readonly savedOptionPictures = signal<Readonly<Record<string, string>>>({});
+  private readonly morePictures = signal<readonly MorePicture[]>([]);
+  readonly moreUrls = computed(() => this.morePictures().map((picture) => picture.url));
+  /** Saved ones to delete. */
+  private removedPictures: readonly string[] = [];
+  readonly onSale = signal(false);
+  readonly saleStartsAt = signal('');
+  readonly saleEndsAt = signal('');
   /** Also set after creating a product, so a failed picture upload does not create it again. */
   private saved: { readonly id: string; readonly version: number } | null = null;
   readonly saving = signal(false);
@@ -297,6 +380,7 @@ export class ProductEditorPageComponent {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.releasePreview();
+      this.morePictures().forEach(release);
       Object.values(this.optionPictureEdits()).forEach(release);
     });
     effect(() => {
@@ -322,11 +406,11 @@ export class ProductEditorPageComponent {
   }
 
   updateRow(row: VariantRow, change: Partial<VariantEdit>): void {
-    const { sku, price, enabled } = row;
+    const { sku, price, salePrice, enabled } = row;
     // The row may be older than the latest edit, when two fields change before the page is drawn again
     this.edits.update((edits) => ({
       ...edits,
-      [row.key]: { ...(edits[row.key] ?? { sku, price, enabled }), ...change },
+      [row.key]: { ...(edits[row.key] ?? { sku, price, salePrice, enabled }), ...change },
     }));
   }
 
@@ -341,6 +425,25 @@ export class ProductEditorPageComponent {
       this.releasePreview();
       this.newPicture.set(picture);
     }
+  }
+
+  async addPictures(files: readonly File[]): Promise<void> {
+    for (const file of files) {
+      const picture = await this.open(file);
+      if (!picture) {
+        return;
+      }
+      this.morePictures.update((pictures) => [...pictures, picture]);
+    }
+  }
+
+  removePicture(index: number): void {
+    const picture = this.morePictures()[index];
+    if (!picture.file) {
+      this.removedPictures = [...this.removedPictures, picture.url];
+    }
+    release(picture);
+    this.morePictures.update((pictures) => pictures.filter((_, i) => i !== index));
   }
 
   async chooseOptionPicture(value: string, file: File | undefined): Promise<void> {
@@ -377,11 +480,18 @@ export class ProductEditorPageComponent {
       description: this.description(),
       categoryId: this.categoryId(),
       optionGroups: this.groups(),
-      variants: variants.map(({ sku, price, optionValues }) => ({
+      variants: variants.map(({ sku, price, salePrice, optionValues }) => ({
         sku,
         price: Number(price),
+        salePrice: this.onSale() && salePrice !== '' ? Number(salePrice) : null,
         optionValues,
       })),
+      sale: this.onSale()
+        ? {
+            startsAt: new Date(this.saleStartsAt()).toISOString(),
+            endsAt: new Date(this.saleEndsAt()).toISOString(),
+          }
+        : null,
     };
 
     this.saving.set(true);
@@ -394,6 +504,7 @@ export class ProductEditorPageComponent {
       if (picture || this.pictureRemoved) {
         await this.api.setProductPicture(this.saved.id, picture?.file ?? null);
       }
+      await this.saveMorePictures(this.saved.id);
       for (const [value, edit] of Object.entries(this.optionPictureEdits())) {
         // The picture of a value that is gone is gone too
         if (this.picturedValues().includes(value) && (edit || this.savedOptionPictures()[value])) {
@@ -405,6 +516,23 @@ export class ProductEditorPageComponent {
       this.error.set(problemMessage(error));
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  /** Remembers every finished step, so saving again after an error goes on where it stopped. */
+  private async saveMorePictures(productId: string): Promise<void> {
+    for (const url of this.removedPictures) {
+      await this.api.removeProductPicture(productId, url);
+      this.removedPictures = this.removedPictures.filter((other) => other !== url);
+    }
+    for (const picture of this.morePictures()) {
+      if (picture.file) {
+        const { imageUrl } = await this.api.addProductPicture(productId, picture.file);
+        release(picture);
+        this.morePictures.update((pictures) =>
+          pictures.map((other) => (other === picture ? { url: imageUrl } : other)),
+        );
+      }
     }
   }
 
@@ -437,6 +565,10 @@ export class ProductEditorPageComponent {
     this.saved = product;
     this.savedPictureUrl.set(product.imageUrl);
     this.savedOptionPictures.set(product.optionImageUrls);
+    this.morePictures.set(product.moreImageUrls.map((url) => ({ url })));
+    this.onSale.set(product.sale !== null);
+    this.saleStartsAt.set(product.sale ? toDateTimeInput(product.sale.startsAt) : '');
+    this.saleEndsAt.set(product.sale ? toDateTimeInput(product.sale.endsAt) : '');
     this.name.set(product.name);
     this.description.set(product.description);
     this.categoryId.set(product.categoryId);
@@ -450,8 +582,9 @@ export class ProductEditorPageComponent {
   }
 }
 
-function release(picture: NewPicture | null | undefined): void {
-  if (picture) {
+/** Only chosen files have an address that takes memory. */
+function release(picture: MorePicture | null | undefined): void {
+  if (picture?.file) {
     URL.revokeObjectURL(picture.url);
   }
 }

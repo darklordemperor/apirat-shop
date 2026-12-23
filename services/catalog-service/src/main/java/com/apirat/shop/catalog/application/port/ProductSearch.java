@@ -19,8 +19,8 @@ public interface ProductSearch {
     }
 
     /**
-     * Null filters are ignored. {@code publicOnly} hides blocked products and products of blocked sellers, and
-     * lists sold-out products last.
+     * Null filters are ignored. {@code publicOnly} hides hidden and blocked products and those of blocked
+     * sellers, and lists sold-out products last.
      * The price filter finds products with at least one variant in that range.
      */
     record Criteria(
@@ -57,6 +57,10 @@ public interface ProductSearch {
         public static final PriceRange ANY = new PriceRange(null, null);
     }
 
+    /**
+     * The prices are what customers pay now. {@code regularMinPrice} is the lowest price without the sale; during a sale
+     * it can be the same, when only dearer variants take part.
+     */
     record Summary(
             UUID id,
             String slug,
@@ -67,8 +71,11 @@ public interface ProductSearch {
             boolean mall,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            BigDecimal regularMinPrice,
+            boolean onSale,
             int variantCount,
             boolean blocked,
+            boolean hidden,
             boolean sellerBlocked,
             Instant createdAt
     ) {

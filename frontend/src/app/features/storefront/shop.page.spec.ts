@@ -6,7 +6,14 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ShopPageComponent } from './shop.page';
 
-const SHOP = { id: 's1', name: 'Tech Hub', description: 'Gadgets', shippingFee: 40, mall: true };
+const SHOP = {
+  id: 's1',
+  name: 'Tech Hub',
+  description: 'Gadgets',
+  shippingFee: 40,
+  freeShippingFrom: 500,
+  mall: true,
+};
 const CARD = {
   id: 'p1',
   slug: 'mouse',
@@ -17,6 +24,8 @@ const CARD = {
   mall: true,
   minPrice: 100,
   maxPrice: 100,
+  regularMinPrice: 100,
+  onSale: false,
   variantCount: 1,
 };
 
@@ -63,6 +72,7 @@ describe('ShopPageComponent', () => {
     await fixture.whenStable();
 
     expect(element().querySelector('h1')?.textContent).toContain('Tech Hub');
+    expect(element().textContent).toContain('ค่าจัดส่ง ฿40.00 · ซื้อครบ ฿500.00 ส่งฟรี');
     expect(element().querySelectorAll('[data-testid="mall-badge"]')).toHaveLength(1);
     expect(element().querySelector('article a')?.getAttribute('href')).toBe('/products/mouse');
     expect(element().querySelector('article a[href^="/shops"]')).toBeNull();

@@ -34,7 +34,7 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 |---|---:|---|---|
 | `api-gateway` | `8080` | *(none; logins in Redis)* | OIDC login + PKCE, session cookie, CSRF, routing, token relay |
 | `user-service` | `8081` | `user_db` (`user_svc`) | profile, seller application, admin user block, subscription |
-| `catalog-service` | `8082` | `catalog_db` (`catalog_svc`) | products, variants, categories, shop shipping fee, block |
+| `catalog-service` | `8082` | `catalog_db` (`catalog_svc`) | products, variants, sales, pictures, categories, shop shipping fee, block |
 | `order-service` | `8084` | `order_db` (`order_svc`) | cart, coupons, checkout saga, orders |
 | `inventory-service` | `8083` | `inventory_db` (`inventory_svc`) | stock per variant, reservations |
 | `mock-payment-service` | `8085` | `payment_db` (`payment_svc`) | simulated charge and refund, wallets |
@@ -58,8 +58,9 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 
 ## Domain specifications (Phases 2–7)
 - **Roles**: `CUSTOMER` (default on registration), `SELLER` (customer applies with shop name, description, phone, pickup address -> admin approves; keeps customer abilities; manages own products/stock/shop coupons), `ADMIN` (seeded only; blocks/soft-deletes products and non-admin users, approves sellers, manages platform coupons).
-- **Products**: Option groups (e.g., color, size) and variants (each has own price & stock). Product without options has one default variant. `order_items` snapshot name, options and unit price at checkout.
-- **Cart & checkout**: Multi-shop cart. One checkout = one payment, split into one order per shop. Flat shipping fee per shop. All-or-nothing stock reservation. Server computes all prices (`BigDecimal` / `NUMERIC(19,2)`). `Idempotency-Key` on checkout, payment and refund.
+- **Products**: Option groups (e.g., color, size) and variants (each has own price & stock). Product without options has one default variant. `order_items` snapshot name, options and unit price at checkout. A seller can hide a product for a while; that is separate from the block of an admin.
+- **Sale**: One period per product, with a lower price for at least one variant. Customers pay the sale price from `startsAt` until just before `endsAt`; the price of the moment of the checkout counts. Coupons apply on top of it.
+- **Cart & checkout**: Multi-shop cart. One checkout = one payment, split into one order per shop. Flat shipping fee per shop, waived from an amount the shop may set; products count at their current price, before coupons. All-or-nothing stock reservation. Server computes all prices (`BigDecimal` / `NUMERIC(19,2)`). `Idempotency-Key` on checkout, payment and refund.
 - **Coupons**: `type`: `PRODUCT` | `SHIPPING`. Fixed or percent, min spend, max discount, optional start, expiry, usage limit, optional limit per customer. `issuer`: `PLATFORM` | `SHOP`. `scope`: `ALL` | `SHOP` | `MALL` (include `scope` in schema from start). `min_tier`: none | `BRONZE` | `SILVER` | `GOLD` (platform only). Max 1 `PRODUCT` + 1 `SHIPPING` per checkout, same issuer. `SHOP` coupons only for single-shop checkout matching owner. `POST /api/v1/checkout/preview`. Proportional allocation across orders, last order takes rounding remainder. Usage limits hold under concurrency.
 - **Order lifecycle**: `PENDING_STOCK` -> `PENDING_PAYMENT` -> `PAID` -> `SHIPPED` -> `COMPLETED`, or `CANCELLED`. Seller marks `SHIPPED`, customer confirms `COMPLETED`. Manual cancel is customer-only before `SHIPPED`. Conditional SQL updates on current status. Cancel releases/restores stock and refunds paid amount. Blocking a seller cancels and refunds everything not shipped yet. Coupons returned only when every order in checkout is cancelled and coupon not expired.
 - **Subscription**: Bronze (59/mo, 590/yr, Bronze tier, 2/mo), Silver (129/mo, 1,290/yr, Bronze+Silver, 4/mo), Gold (249/mo, 2,490/yr, all tiers, 8/mo). Configurable prices/quotas, 1 calendar month or 1 year, no auto-renew in v1, monthly quota reset without rollover.

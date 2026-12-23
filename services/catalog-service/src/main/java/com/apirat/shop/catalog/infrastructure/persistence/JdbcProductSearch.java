@@ -1,5 +1,7 @@
 package com.apirat.shop.catalog.infrastructure.persistence;
 
+import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CURRENT_PRICE;
+
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.util.HashMap;
@@ -37,17 +39,25 @@ public class JdbcProductSearch implements ProductSearch {
         params.put("offset", (long) criteria.page() * criteria.size());
         // The page is cut first, so variants are read only for the products on it
         List<Summary> items = jdbcClient.sql("""
-                        SELECT p.*, variants.max_price, variants.variant_count
+                        SELECT p.*, variants.*
                         FROM (
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
-                                   p.blocked, s.seller_blocked, p.created_at, p.min_price, p.in_stock
+                                   p.blocked, p.hidden, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
+                                   p.sale_starts_at, p.sale_ends_at
                         """ + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
                         ) p
                         CROSS JOIN LATERAL (
-                            SELECT max(v.price) AS max_price, count(*) AS variant_count
-                            FROM product_variants v
-                            WHERE v.product_id = p.id AND v.active
+                            SELECT min(prices.current) AS lowest_price, max(prices.current) AS highest_price,
+                                   min(prices.regular) AS regular_lowest_price,
+                                   bool_or(prices.current < prices.regular) AS on_sale, count(*) AS variant_count
+                            FROM (
+                                SELECT v.price AS regular,
+                        """ + CURRENT_PRICE + """
+                                 AS current
+                                FROM product_variants v
+                                WHERE v.product_id = p.id AND v.active
+                            ) prices
                         ) variants
                         ORDER BY\s""" + orderBy)
                 .params(params)
@@ -59,10 +69,13 @@ public class JdbcProductSearch implements ProductSearch {
                         rs.getObject("shop_id", UUID.class),
                         rs.getString("shop_name"),
                         rs.getBoolean("is_mall"),
-                        rs.getBigDecimal("min_price"),
-                        rs.getBigDecimal("max_price"),
+                        rs.getBigDecimal("lowest_price"),
+                        rs.getBigDecimal("highest_price"),
+                        rs.getBigDecimal("regular_lowest_price"),
+                        rs.getBoolean("on_sale"),
                         rs.getInt("variant_count"),
                         rs.getBoolean("blocked"),
+                        rs.getBoolean("hidden"),
                         rs.getBoolean("seller_blocked"),
                         JdbcTimestamps.instant(rs, "created_at")))
                 .list();
@@ -78,7 +91,7 @@ public class JdbcProductSearch implements ProductSearch {
                  WHERE p.deleted_at IS NULL
                 """);
         if (criteria.publicOnly()) {
-            sql.append(" AND NOT p.blocked AND NOT s.seller_blocked");
+            sql.append(" AND NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked");
         }
         if (criteria.blocked() != null) {
             sql.append(" AND p.blocked = :blocked");
@@ -114,9 +127,12 @@ public class JdbcProductSearch implements ProductSearch {
         if (price.min() != null) {
             sql.append("""
                      AND EXISTS (SELECT 1 FROM product_variants v
-                                 WHERE v.product_id = p.id AND v.active AND v.price >= :minPrice
-                    """);
-            sql.append(price.max() == null ? ")" : " AND v.price <= :maxPrice)");
+                                 WHERE v.product_id = p.id AND v.active AND
+                    """).append(CURRENT_PRICE).append(" >= :minPrice");
+            if (price.max() != null) {
+                sql.append(" AND ").append(CURRENT_PRICE).append(" <= :maxPrice");
+            }
+            sql.append(")");
             params.put("minPrice", price.min());
         }
     }

@@ -24,6 +24,11 @@ export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
   CANCELLED: CLOSED,
 };
 
+/** Only an order that was paid at some point has a receipt. */
+export function wasPaid(order: Order): boolean {
+  return ['PAID', 'SHIPPED', 'COMPLETED'].includes(order.status) || order.refundStatus !== null;
+}
+
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   OUT_OF_STOCK: 'สินค้าไม่พอ',
   STOCK_TIMEOUT: 'จองสินค้าไม่สำเร็จ',

@@ -18,9 +18,18 @@ public interface ProductPictures {
     /** The option value shows the picture of the product afterwards. */
     void removeForOption(UUID productId, String optionValue, Instant now);
 
+    /** Adds it to the further pictures of the product. Returns false when there are {@code max} already. */
+    boolean addToGallery(UUID productId, UUID pictureId, PictureFile file, int max, Instant now);
+
+    /** Returns false when it is not one of the further pictures of the product. */
+    boolean removeFromGallery(UUID productId, UUID pictureId, Instant now);
+
     /** The product has no picture afterwards. */
     void remove(UUID productId, Instant now);
 
-    /** Empty for unknown pictures and when an admin blocked the product or the seller. */
-    Optional<PictureFile> findVisible(UUID pictureId);
+    /**
+     * Empty for unknown pictures and when an admin blocked the product or the seller. {@code small} asks for the copy
+     * for lists, and gets the original when there is none.
+     */
+    Optional<PictureFile> findVisible(UUID pictureId, boolean small);
 }

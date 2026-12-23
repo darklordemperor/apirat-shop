@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   Cart,
   CartItem,
@@ -24,14 +24,19 @@ import { formatPhone } from '../../shared/phone-number';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { AddressFieldsComponent, addressForm } from '../account/address-fields.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
 import { TIER_NAMES } from '../membership/membership-text';
-import { buyableIds, isBuyable, selectedTotals } from './cart-selection';
+import { buyableIds, isBuyable, selectedTotals, shopShipping } from './cart-selection';
 
 const EMPTY_CART: Cart = { shops: [] };
 const MAX_REQUESTED_COUPONS = 5;
+
+function asSet(ids: string | null): ReadonlySet<string> | null {
+  return ids === null ? null : new Set(ids.split(','));
+}
 
 @Component({
   selector: 'app-cart-page',
@@ -41,6 +46,7 @@ const MAX_REQUESTED_COUPONS = 5;
     OnlyCharactersDirective,
     ProductImageComponent,
     ReactiveFormsModule,
+    RegularPriceComponent,
     RouterLink,
     ShopButtonComponent,
   ],
@@ -78,7 +84,19 @@ const MAX_REQUESTED_COUPONS = 5;
                   <app-mall-badge class="ml-1" />
                 }
               </h2>
-              <p class="text-xs text-ink-muted">ค่าจัดส่ง {{ price(shop.shippingFee) }}</p>
+              @let delivery = shipping(shop, selected());
+              <p class="text-xs text-ink-muted" data-testid="cart-shipping">
+                @if (delivery.missing !== null) {
+                  ค่าจัดส่ง {{ price(delivery.fee) }} ·
+                  <span class="font-medium text-brand-primary"
+                    >ซื้อเพิ่มอีก {{ price(delivery.missing) }} ส่งฟรี</span
+                  >
+                } @else if (delivery.fee === 0) {
+                  ส่งฟรี
+                } @else {
+                  ค่าจัดส่ง {{ price(delivery.fee) }}
+                }
+              </p>
               <ul>
                 @for (item of shop.items; track item.variantId) {
                   <li
@@ -109,7 +127,12 @@ const MAX_REQUESTED_COUPONS = 5;
                       @if (item.optionLabel) {
                         <p class="text-xs text-ink-muted">{{ item.optionLabel }}</p>
                       }
-                      <p class="text-xs text-ink-muted">{{ price(item.unitPrice) }} / ชิ้น</p>
+                      <p class="text-xs text-ink-muted">
+                        {{ price(item.unitPrice) }} / ชิ้น
+                        @if (item.regularPrice; as regular) {
+                          <app-regular-price [amount]="regular" />
+                        }
+                      </p>
                       @if (!item.sellable) {
                         <p class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
                       } @else if (item.available === 0) {
@@ -355,12 +378,14 @@ export class CartPageComponent {
   private readonly router = inject(Router);
 
   readonly cart = httpResource<Cart>(() => '/api/v1/cart');
-  private readonly deselected = signal<ReadonlySet<string>>(new Set());
+  /** The items that the customer wants to buy right now; null for the whole cart. */
+  private readonly only = asSet(inject(ActivatedRoute).snapshot.queryParamMap.get('only'));
+  private readonly toggled = signal<ReadonlySet<string>>(new Set());
   private readonly currentCart = computed(() =>
     this.cart.hasValue() ? this.cart.value() : EMPTY_CART,
   );
   readonly selected = computed<ReadonlySet<string>>(
-    () => new Set(buyableIds(this.currentCart(), this.deselected())),
+    () => new Set(buyableIds(this.currentCart(), this.toggled(), this.only)),
   );
   readonly totals = computed(() => selectedTotals(this.currentCart(), this.selected()));
 
@@ -399,6 +424,7 @@ export class CartPageComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly price = formatPrice;
+  readonly shipping = shopShipping;
   readonly buyable = isBuyable;
   readonly message = problemMessage;
   readonly phone = formatPhone;
@@ -431,7 +457,7 @@ export class CartPageComponent {
   private attempt = { request: '', key: '' };
 
   toggle(variantId: string): void {
-    this.deselected.update((current) => {
+    this.toggled.update((current) => {
       const next = new Set(current);
       if (!next.delete(variantId)) {
         next.add(variantId);

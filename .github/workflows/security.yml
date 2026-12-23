@@ -1,0 +1,37 @@
+name: Security scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # New vulnerabilities become known without any change here
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Known vulnerabilities (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build the images
+        run: docker compose --profile app build
+
+      # Fails only for serious vulnerabilities that a newer version fixes. Exceptions: .trivyignore
+      - name: Scan the libraries of the frontend
+        run: node scripts/scan.mjs packages
+
+      - name: Scan the images
+        if: success() || failure()
+        run: node scripts/scan.mjs images

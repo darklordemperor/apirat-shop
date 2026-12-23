@@ -3,6 +3,7 @@ package com.apirat.shop.catalog.infrastructure.persistence;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,10 +29,10 @@ public class JdbcProductPictures implements ProductPictures {
     public void replace(UUID productId, UUID pictureId, String url, PictureFile file, Instant now) {
         // Also locks the product, so uploads for the same product run one after the other
         setUrl(productId, url, now);
-        insert(productId, pictureId, file, false, now);
+        insert(productId, pictureId, file, Use.PRODUCT, now);
         jdbcClient.sql("""
                         DELETE FROM product_pictures WHERE id IN (
-                            SELECT id FROM product_pictures WHERE product_id = :productId AND NOT for_option
+                            SELECT id FROM product_pictures WHERE product_id = :productId AND NOT for_option AND NOT in_gallery
                             ORDER BY created_at DESC, id OFFSET :kept)
                         """)
                 .param("productId", productId)
@@ -44,7 +45,7 @@ public class JdbcProductPictures implements ProductPictures {
     public void replaceForOption(
             UUID productId, String optionValue, UUID pictureId, String url, PictureFile file, Instant now) {
         touch(productId, now);
-        insert(productId, pictureId, file, true, now);
+        insert(productId, pictureId, file, Use.OPTION, now);
         jdbcClient.sql("""
                         INSERT INTO product_option_pictures (product_id, option_value, image_url)
                         VALUES (:productId, :optionValue, :url)
@@ -79,35 +80,69 @@ public class JdbcProductPictures implements ProductPictures {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean addToGallery(UUID productId, UUID pictureId, PictureFile file, int max, Instant now) {
+        touch(productId, now);
+        long existing = jdbcClient.sql("SELECT count(*) FROM product_pictures WHERE product_id = :id AND in_gallery")
+                .param("id", productId)
+                .query(Long.class)
+                .single();
+        if (existing >= max) {
+            return false;
+        }
+        insert(productId, pictureId, file, Use.GALLERY, now);
+        return true;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean removeFromGallery(UUID productId, UUID pictureId, Instant now) {
+        touch(productId, now);
+        return jdbcClient.sql("DELETE FROM product_pictures WHERE id = :id AND product_id = :productId AND in_gallery")
+                .param("id", pictureId)
+                .param("productId", productId)
+                .update() == 1;
+    }
+
+    @Override
     public void remove(UUID productId, Instant now) {
         setUrl(productId, null, now);
     }
 
     @Override
-    public Optional<PictureFile> findVisible(UUID pictureId) {
-        // Deleted products stay visible: orders still show them
+    public Optional<PictureFile> findVisible(UUID pictureId, boolean small) {
+        // Deleted and hidden products stay visible: orders still show them
         return jdbcClient.sql("""
-                        SELECT i.content_type, i.content
+                        SELECT CASE WHEN chosen.small THEN :smallType ELSE i.content_type END AS content_type,
+                               CASE WHEN chosen.small THEN i.small_content ELSE i.content END AS content
                         FROM product_pictures i
+                        CROSS JOIN LATERAL (SELECT :small AND i.small_content IS NOT NULL AS small) chosen
                         JOIN products p ON p.id = i.product_id
                         JOIN shops s ON s.id = p.shop_id
                         WHERE i.id = :id AND NOT p.blocked AND NOT s.seller_blocked
                         """)
                 .param("id", pictureId)
+                .param("small", small)
+                .param("smallType", SmallPicture.CONTENT_TYPE)
                 .query((rs, rowNum) -> PictureFile.stored(rs.getString("content_type"), rs.getBytes("content")))
                 .optional();
     }
 
-    private void insert(UUID productId, UUID pictureId, PictureFile file, boolean forOption, Instant now) {
+    private enum Use { PRODUCT, OPTION, GALLERY }
+
+    private void insert(UUID productId, UUID pictureId, PictureFile file, Use use, Instant now) {
         jdbcClient.sql("""
-                        INSERT INTO product_pictures (id, product_id, content_type, content, for_option, created_at)
-                        VALUES (:id, :productId, :contentType, :content, :forOption, :now)
+                        INSERT INTO product_pictures
+                            (id, product_id, content_type, content, small_content, for_option, in_gallery, created_at)
+                        VALUES (:id, :productId, :contentType, :content, :small, :forOption, :inGallery, :now)
                         """)
                 .param("id", pictureId)
                 .param("productId", productId)
                 .param("contentType", file.contentType())
                 .param("content", file.content())
-                .param("forOption", forOption)
+                .param("small", SmallPicture.of(file).orElse(null), Types.BINARY)
+                .param("forOption", use == Use.OPTION)
+                .param("inGallery", use == Use.GALLERY)
                 .param("now", JdbcTimestamps.toUtc(now))
                 .update();
     }

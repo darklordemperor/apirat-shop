@@ -1,4 +1,4 @@
-import { httpResource } from '@angular/common/http';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,15 +7,24 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Order, OrderStatus, Page, Payment, PaymentOutcome } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from './order-card.component';
 import { orderNumber } from './order-number';
+import { wasPaid } from './order-status';
 
 const REFUND_POLL_MS = 1500;
+
+/** An order that was put into the cart again, but not completely. */
+interface Reordered {
+  readonly orderId: string;
+  readonly added: readonly string[];
+  /** Names of what is not sold any more. */
+  readonly gone: readonly string[];
+}
 
 interface OrderTab {
   readonly label: string;
@@ -161,6 +170,39 @@ const TABS: readonly OrderTab[] = [
                 }
               }
             }
+            @if (order.status !== 'PENDING_STOCK' && order.status !== 'PENDING_PAYMENT') {
+              <div class="mt-3 flex flex-wrap items-center gap-4">
+                <app-shop-button
+                  variant="secondary"
+                  [disabled]="busy()"
+                  (pressed)="buyAgain(order)"
+                >
+                  ซื้ออีกครั้ง
+                </app-shop-button>
+                @if (paid(order)) {
+                  <a
+                    [routerLink]="['/orders', order.id, 'receipt']"
+                    class="font-medium text-brand-primary hover:underline"
+                    >ใบเสร็จ</a
+                  >
+                }
+              </div>
+            }
+            @if (reordered(); as result) {
+              @if (result.orderId === order.id) {
+                <div class="mt-3 text-sm" role="status">
+                  <p>ไม่ได้ขายแล้ว: {{ result.gone.join(', ') }}</p>
+                  @if (result.added.length > 0) {
+                    <a
+                      routerLink="/cart"
+                      [queryParams]="{ only: result.added.join() }"
+                      class="font-medium text-brand-primary hover:underline"
+                      >เพิ่มรายการที่เหลือลงตะกร้าแล้ว ไปที่ตะกร้า →</a
+                    >
+                  }
+                </div>
+              }
+            }
           </app-order-card>
         } @empty {
           <p class="panel text-center text-sm text-ink-muted">
@@ -194,6 +236,7 @@ const TABS: readonly OrderTab[] = [
 })
 export class OrdersPageComponent {
   private readonly api = inject(ShopApi);
+  private readonly router = inject(Router);
 
   readonly tabs = TABS;
   readonly selected = signal<OrderTab>(TABS[0]);
@@ -218,6 +261,8 @@ export class OrdersPageComponent {
   );
   readonly refundToWallet = signal(false);
   readonly refundOutcome = signal<PaymentOutcome>('SUCCESS');
+  readonly paid = wasPaid;
+  readonly reordered = signal<Reordered | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
@@ -271,6 +316,31 @@ export class OrdersPageComponent {
 
   async confirmReceived(order: Order): Promise<void> {
     await this.run(() => this.api.confirmReceived(order.id));
+  }
+
+  /** Puts the same items into the cart, with the prices of today. */
+  async buyAgain(order: Order): Promise<void> {
+    const added: string[] = [];
+    const gone: string[] = [];
+    this.reordered.set(null);
+    await this.run(async () => {
+      for (const item of order.items) {
+        try {
+          await this.api.addToCart(item.variantId, item.quantity);
+          added.push(item.variantId);
+        } catch (error) {
+          if (!(error instanceof HttpErrorResponse && error.status === 404)) {
+            throw error;
+          }
+          gone.push(item.productName);
+        }
+      }
+      if (gone.length > 0) {
+        this.reordered.set({ orderId: order.id, added, gone });
+      } else {
+        await this.router.navigate(['/cart'], { queryParams: { only: added.join() } });
+      }
+    });
   }
 
   async retryRefund(order: Order): Promise<void> {

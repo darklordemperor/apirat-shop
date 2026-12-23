@@ -9,20 +9,22 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Everything a seller can edit on a product, normalized and validated as a whole.
+ * Everything a seller can edit on a product, normalized and validated as a whole. {@code sale} is null without a sale.
  */
 public record ProductDraft(
         String name,
         String description,
         UUID categoryId,
         List<OptionGroup> optionGroups,
-        List<VariantDraft> variants
+        List<VariantDraft> variants,
+        Sale sale
 ) {
     public static final int MAX_OPTION_GROUPS = 3;
     public static final int MAX_VALUES_PER_GROUP = 20;
     public static final int MAX_VARIANTS = 100;
 
-    public record VariantDraft(String sku, BigDecimal price, List<String> optionValues) {
+    /** {@code salePrice} is null for a variant that takes no part in the sale. */
+    public record VariantDraft(String sku, BigDecimal price, BigDecimal salePrice, List<String> optionValues) {
     }
 
     public ProductDraft {
@@ -36,10 +38,12 @@ public record ProductDraft(
                 .map(variant -> new VariantDraft(
                         variant.sku().strip(),
                         variant.price(),
+                        variant.salePrice(),
                         variant.optionValues().stream().map(String::strip).toList()))
                 .toList();
         validateOptionGroups(optionGroups);
         validateVariants(optionGroups, variants);
+        validateSale(sale, variants);
     }
 
     private static void validateOptionGroups(List<OptionGroup> groups) {
@@ -70,9 +74,7 @@ public record ProductDraft(
         Set<List<String>> combinations = new HashSet<>();
         for (VariantDraft variant : variants) {
             require(!variant.sku().isEmpty(), "product-invalid", "Variant SKU must not be blank");
-            require(variant.price().signum() > 0, "price-invalid", "Variant price must be greater than zero");
-            require(variant.price().stripTrailingZeros().scale() <= 2,
-                    "price-invalid", "Variant price can have at most two decimal places");
+            validatePrice(variant.price());
             require(variant.optionValues().size() == groups.size(),
                     "product-invalid", "Variant '" + variant.sku() + "' must choose one value for every option group");
             for (int i = 0; i < groups.size(); i++) {
@@ -82,6 +84,25 @@ public record ProductDraft(
             }
             require(combinations.add(variant.optionValues()),
                     "options-duplicate", "Two variants use the same option combination");
+        }
+    }
+
+    private static void validatePrice(BigDecimal price) {
+        require(price.signum() > 0, "price-invalid", "Variant price must be greater than zero");
+        require(price.stripTrailingZeros().scale() <= 2,
+                "price-invalid", "Variant price can have at most two decimal places");
+    }
+
+    private static void validateSale(Sale sale, List<VariantDraft> variants) {
+        List<VariantDraft> reduced = variants.stream().filter(variant -> variant.salePrice() != null).toList();
+        require((sale == null) == reduced.isEmpty(),
+                "sale-invalid", "A sale needs a period and at least one variant with a sale price");
+        require(sale == null || sale.startsAt().isBefore(sale.endsAt()),
+                "sale-invalid", "A sale must end after it starts");
+        for (VariantDraft variant : reduced) {
+            validatePrice(variant.salePrice());
+            require(variant.salePrice().compareTo(variant.price()) < 0,
+                    "sale-invalid", "The sale price of '" + variant.sku() + "' must be lower than its price");
         }
     }
 

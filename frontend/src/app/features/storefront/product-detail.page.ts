@@ -13,17 +13,19 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { ProductDetail, VariantAvailability } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PageMeta } from '../../core/page-meta';
-import { formatPrice } from '../../shared/format-price';
+import { formatDateTime } from '../../shared/format-date-time';
+import { formatPrice, formatShipping } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 @Component({
@@ -32,6 +34,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     MallBadgeComponent,
     OnlyCharactersDirective,
     ProductImageComponent,
+    RegularPriceComponent,
     RouterLink,
     ShopButtonComponent,
   ],
@@ -44,15 +47,48 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
     @if (product.hasValue()) {
       @let item = product.value();
       <article class="panel mt-3 grid gap-6 md:grid-cols-2">
-        <app-product-image class="text-7xl" [name]="item.name" [url]="pictureUrl()" />
+        <div class="space-y-3">
+          <app-product-image class="text-7xl" [name]="item.name" [url]="pictureUrl()" />
+          @if (pictures().length > 1) {
+            <ul class="flex flex-wrap gap-2" data-testid="gallery">
+              @for (url of pictures(); track url) {
+                <li>
+                  <button
+                    type="button"
+                    class="block rounded-xl border-2 p-0.5"
+                    [class]="url === pictureUrl() ? 'border-brand-primary' : 'border-transparent'"
+                    [attr.aria-label]="'ดูรูปที่ ' + ($index + 1)"
+                    [attr.aria-pressed]="url === pictureUrl()"
+                    (click)="shownPicture.set(url)"
+                  >
+                    <app-product-image class="w-14" name="" [url]="url" [lazy]="true" />
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
 
         <div class="space-y-5">
           <div>
             <p class="text-xs font-medium text-ink-muted">{{ item.category.name }}</p>
             <h1 class="mt-1 text-xl font-bold text-ink-primary">{{ item.name }}</h1>
             <p data-testid="product-price" class="mt-2 text-2xl font-bold text-brand-primary">
-              {{ selectedVariant() ? price(selectedVariant()!.price) : 'ไม่มีตัวเลือกนี้' }}
+              @if (selectedVariant(); as variant) {
+                {{ price(variant.price) }}
+                @if (variant.regularPrice; as regular) {
+                  <app-regular-price class="ml-1 text-base" [amount]="regular" />
+                }
+              } @else {
+                ไม่มีตัวเลือกนี้
+              }
             </p>
+            @if (selectedVariant()?.regularPrice && item.saleEndsAt; as end) {
+              <p class="mt-1 text-sm">
+                <span class="discount font-semibold">ลดราคา</span>
+                ถึง {{ dateTime(end) }}
+              </p>
+            }
           </div>
 
           @for (group of item.optionGroups; track group.name; let groupIndex = $index) {
@@ -89,7 +125,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 <app-mall-badge class="ml-1" />
               }
             </p>
-            <p>ค่าจัดส่งต่อร้าน {{ price(item.shop.shippingFee) }}</p>
+            <p>{{ shipping(item.shop) }}</p>
             @if (selectedVariant(); as variant) {
               <p>SKU: {{ variant.sku }}</p>
             }
@@ -102,7 +138,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               } @else if (available() !== undefined) {
                 <p class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
               }
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <input
                   #quantity
                   appOnly="digits"
@@ -118,6 +154,13 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                   (pressed)="addToCart(quantity.valueAsNumber)"
                 >
                   เพิ่มลงตะกร้า
+                </app-shop-button>
+                <app-shop-button
+                  variant="secondary"
+                  [disabled]="adding() || !available()"
+                  (pressed)="buyNow(quantity.valueAsNumber)"
+                >
+                  ซื้อเลย
                 </app-shop-button>
               </div>
               @if (added()) {
@@ -161,6 +204,7 @@ export class ProductDetailPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ShopApi);
   private readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly slug = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('slug') ?? '')),
@@ -186,10 +230,25 @@ export class ProductDetailPageComponent {
     this.product.value();
     return '';
   });
-  readonly pictureUrl = computed(() => {
+  readonly pictures = computed(() => {
     const product = this.product.value();
-    return product?.optionImageUrls[this.pictured()] ?? product?.imageUrl ?? null;
+    return product
+      ? [product.imageUrl, ...product.moreImageUrls].filter((url) => url !== null)
+      : [];
   });
+  /** Chosen below the big picture. Choosing an option value shows the picture of that value again. */
+  readonly shownPicture = linkedSignal<string | null>(() => {
+    this.product.value();
+    this.pictured();
+    return null;
+  });
+  readonly pictureUrl = computed(
+    () =>
+      this.shownPicture() ??
+      this.product.value()?.optionImageUrls[this.pictured()] ??
+      this.pictures()[0] ??
+      null,
+  );
 
   /** Stock changes all the time, so it is read in the browser and never becomes part of the SSR page. */
   private readonly stock = httpResource<readonly VariantAvailability[]>(() =>
@@ -213,6 +272,8 @@ export class ProductDetailPageComponent {
   readonly cartError = signal('');
 
   readonly price = formatPrice;
+  readonly shipping = formatShipping;
+  readonly dateTime = formatDateTime;
 
   constructor() {
     const title = inject(Title);
@@ -237,6 +298,25 @@ export class ProductDetailPageComponent {
   }
 
   async addToCart(quantity: number): Promise<void> {
+    await this.order(quantity, async (variantId) => {
+      await this.api.addToCart(variantId, quantity);
+      this.added.set(true);
+    });
+  }
+
+  /** Goes to the cart with only this item chosen, in exactly this quantity. The rest of the cart stays. */
+  async buyNow(quantity: number): Promise<void> {
+    await this.order(quantity, async (variantId) => {
+      await this.api.addToCart(variantId, quantity);
+      await this.api.setCartQuantity(variantId, quantity);
+      await this.router.navigate(['/cart'], { queryParams: { only: variantId } });
+    });
+  }
+
+  private async order(
+    quantity: number,
+    action: (variantId: string) => Promise<void>,
+  ): Promise<void> {
     const variant = this.selectedVariant();
     if (!this.auth.isAuthenticated()) {
       this.auth.loginWithKeycloak();
@@ -250,8 +330,7 @@ export class ProductDetailPageComponent {
     }
     this.adding.set(true);
     try {
-      await this.api.addToCart(variant.id, quantity);
-      this.added.set(true);
+      await action(variant.id);
     } catch (error) {
       this.cartError.set(problemMessage(error));
     } finally {
@@ -263,6 +342,7 @@ export class ProductDetailPageComponent {
     this.added.set(false);
     if (groupIndex === 0) {
       this.pictured.set(value);
+      this.shownPicture.set(null);
     }
     this.selection.update((current) => replaceAt(current, groupIndex, value));
   }

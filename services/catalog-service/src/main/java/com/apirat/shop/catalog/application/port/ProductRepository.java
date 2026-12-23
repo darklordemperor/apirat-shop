@@ -25,6 +25,11 @@ public interface ProductRepository {
 
     boolean setBlocked(UUID id, boolean blocked, Instant updatedAt);
 
+    boolean setHidden(UUID id, boolean hidden, Instant updatedAt);
+
+    /** Brings the stored prices up to date for sales that started or ended. Returns for how many products. */
+    int applyStartedAndEndedSales();
+
     /** Ignores news that is older than what is already known. */
     void setInStock(UUID id, boolean inStock, Instant changedAt);
 

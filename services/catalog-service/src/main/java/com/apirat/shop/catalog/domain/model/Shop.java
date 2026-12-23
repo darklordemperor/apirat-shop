@@ -6,6 +6,7 @@ import java.util.UUID;
 
 /**
  * Shop as catalog-service needs it. Seller phone and pickup address stay in user-service on purpose.
+ * {@code freeShippingFrom} is the amount from which an order is sent for free; null when it never is.
  */
 public record Shop(
         UUID id,
@@ -14,6 +15,7 @@ public record Shop(
         String name,
         String description,
         BigDecimal shippingFee,
+        BigDecimal freeShippingFrom,
         boolean mall,
         boolean sellerBlocked,
         Instant createdAt

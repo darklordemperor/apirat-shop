@@ -4,8 +4,8 @@
     data-testid="top-header"
     [class]="
       isWorkspaceSidebarMode()
-        ? 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs md:hidden'
-        : 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs'
+        ? 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs md:hidden print:hidden'
+        : 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs print:hidden'
     "
   >
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
@@ -137,7 +137,7 @@
   <nav
     data-testid="mobile-bottom-nav"
     aria-label="Mobile navigation"
-    class="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
   >
     <div class="grid auto-cols-fr grid-flow-col text-center text-xs font-medium text-ink-muted">
       @for (link of mobileLinks(); track link.path) {

@@ -6,6 +6,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM node:24-alpine
+# Fixes that are newer than the base image. The server needs no npm, which brings vulnerable packages of its own.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4200

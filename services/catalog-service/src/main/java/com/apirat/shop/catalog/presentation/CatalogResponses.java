@@ -6,6 +6,7 @@ import com.apirat.shop.catalog.domain.model.Category;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
+import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.catalog.domain.model.Shop;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -46,12 +47,14 @@ final class CatalogResponses {
             String name,
             String description,
             BigDecimal shippingFee,
+            BigDecimal freeShippingFrom,
             boolean mall,
             Instant createdAt
     ) {
         static ShopResponse from(Shop shop) {
             return new ShopResponse(
-                    shop.id(), shop.name(), shop.description(), shop.shippingFee(), shop.mall(), shop.createdAt());
+                    shop.id(), shop.name(), shop.description(), shop.shippingFee(), shop.freeShippingFrom(),
+                    shop.mall(), shop.createdAt());
         }
     }
 
@@ -65,13 +68,15 @@ final class CatalogResponses {
             boolean mall,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            BigDecimal regularMinPrice,
+            boolean onSale,
             int variantCount
     ) {
         static ProductCardResponse from(ProductSearch.Summary summary) {
             return new ProductCardResponse(
                     summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
                     summary.shopName(), summary.mall(), summary.minPrice(), summary.maxPrice(),
-                    summary.variantCount());
+                    summary.regularMinPrice(), summary.onSale(), summary.variantCount());
         }
     }
 
@@ -85,16 +90,18 @@ final class CatalogResponses {
             String shopName,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            boolean onSale,
             int variantCount,
             boolean blocked,
+            boolean hidden,
             boolean sellerBlocked,
             Instant createdAt
     ) {
         static ManagedProductResponse from(ProductSearch.Summary summary) {
             return new ManagedProductResponse(
                     summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
-                    summary.shopName(), summary.minPrice(), summary.maxPrice(), summary.variantCount(),
-                    summary.blocked(), summary.sellerBlocked(), summary.createdAt());
+                    summary.shopName(), summary.minPrice(), summary.maxPrice(), summary.onSale(),
+                    summary.variantCount(), summary.blocked(), summary.hidden(), summary.sellerBlocked(), summary.createdAt());
         }
     }
 
@@ -105,13 +112,27 @@ final class CatalogResponses {
         }
     }
 
-    record VariantResponse(UUID id, String sku, BigDecimal price, List<String> optionValues) {
+    /** {@code price} is what a customer pays now. {@code regularPrice} is null when that is the regular price. */
+    record VariantResponse(UUID id, String sku, BigDecimal price, BigDecimal regularPrice, List<String> optionValues) {
 
-        static VariantResponse from(ProductVariant variant) {
-            return new VariantResponse(variant.id(), variant.sku(), variant.price(), variant.optionValues());
+        static VariantResponse from(Product product, ProductVariant variant, Instant now) {
+            BigDecimal price = product.priceAt(variant, now);
+            return new VariantResponse(variant.id(), variant.sku(), price,
+                    price.compareTo(variant.price()) < 0 ? variant.price() : null, variant.optionValues());
         }
     }
 
+    /** As the seller entered it, whether or not the sale runs now. */
+    record SellerVariantResponse(
+            UUID id, String sku, BigDecimal price, BigDecimal salePrice, List<String> optionValues) {
+
+        static SellerVariantResponse from(ProductVariant variant) {
+            return new SellerVariantResponse(
+                    variant.id(), variant.sku(), variant.price(), variant.salePrice(), variant.optionValues());
+        }
+    }
+
+    /** {@code saleEndsAt} is null when no sale runs now. */
     record ProductDetailResponse(
             UUID id,
             String slug,
@@ -119,10 +140,12 @@ final class CatalogResponses {
             String description,
             String imageUrl,
             Map<String, String> optionImageUrls,
+            List<String> moreImageUrls,
             CategoryResponse category,
             ShopResponse shop,
             List<OptionGroupResponse> optionGroups,
-            List<VariantResponse> variants
+            List<VariantResponse> variants,
+            Instant saleEndsAt
     ) {
         static ProductDetailResponse from(ProductDetail detail) {
             Product product = detail.product();
@@ -133,10 +156,14 @@ final class CatalogResponses {
                     product.description(),
                     product.imageUrl(),
                     product.optionImageUrls(),
+                    product.moreImageUrls(),
                     CategoryResponse.from(detail.category()),
                     ShopResponse.from(detail.shop()),
                     product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
-                    product.variants().stream().map(VariantResponse::from).toList());
+                    product.variants().stream()
+                            .map(variant -> VariantResponse.from(product, variant, detail.readAt()))
+                            .toList(),
+                    product.onSaleAt(detail.readAt()) ? product.sale().endsAt() : null);
         }
     }
 
@@ -147,11 +174,14 @@ final class CatalogResponses {
             String description,
             String imageUrl,
             Map<String, String> optionImageUrls,
+            List<String> moreImageUrls,
             UUID categoryId,
             boolean blocked,
+            boolean hidden,
             long version,
             List<OptionGroupResponse> optionGroups,
-            List<VariantResponse> variants
+            List<SellerVariantResponse> variants,
+            Sale sale
     ) {
         static SellerProductResponse from(Product product) {
             return new SellerProductResponse(
@@ -161,11 +191,14 @@ final class CatalogResponses {
                     product.description(),
                     product.imageUrl(),
                     product.optionImageUrls(),
+                    product.moreImageUrls(),
                     product.categoryId(),
                     product.blocked(),
+                    product.hidden(),
                     product.version(),
                     product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
-                    product.variants().stream().map(VariantResponse::from).toList());
+                    product.variants().stream().map(SellerVariantResponse::from).toList(),
+                    product.sale());
         }
     }
 }

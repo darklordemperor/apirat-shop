@@ -359,7 +359,24 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - New migrations: user V8, catalog V11-V12, inventory V7, payment V8-V9.
 - **Load test** (`load-test/shop.js`, see `README.md`), whole system on one Windows PC with Docker: 40 visitors and 7 customers for 55 seconds, 85 requests per second, none failed. p95: pages 92 ms, API 36 ms, order ready to pay 2.1 s, paid 1.9 s (the outbox is polled every second). Every wallet matched its ledger afterwards. This is not the limit of the system; nobody looked for it.
 - **Tests**: backend `154/154`, Vitest `87/87`, SSR build passes, Playwright `18/18` (Chromium and mobile Safari) against a separate Compose stack. The shopping test now pays by wallet and checks the seller's earnings.
-- **Not checked**: Firefox.
+- **Not checked**: Firefox (done later, see below).
+
+### Sales, pictures, receipts and seven more tasks (`2026-12-23`)
+- **Sale**: `sale` (`startsAt`, `endsAt`) on a product and `salePrice` on its variants. `SalePriceSql.CURRENT_PRICE` decides in SQL and `Product.priceAt` in Java, always by the clock, so nobody pays a wrong price.
+  - `products.min_price` stays the copy for sorting and filtering. `SalePriceJob` (`app.sale.poll-interval-ms`, 15 seconds) updates it when a sale starts or ends: until then a list may be sorted by the old price, but shows the right one.
+  - An edit through the API without `sale` ends the sale.
+- **Free shipping**: `shops.free_shipping_from`, set together with the fee (`PATCH /api/v1/seller/shop`; without `freeShippingFrom` it is switched off).
+- **Hide a product**: `products.hidden`, `PUT /api/v1/seller/products/{id}/hidden`. Hidden products are gone for customers and cannot be bought; paid orders go on.
+- **Further pictures**: up to 8 per product. They stay until the seller removes them, unlike old main pictures.
+- **Small pictures**: `?size=small` gives a JPEG of 400 px, made at the upload (`SmallPicture`). Older pictures, small ones and WebP files sent straight to the API have none; then the original is sent. The seller form always sends JPEG.
+- **Buy now, buy again**: both use the cart and open it with `?only=<variant ids>`; the rest of the cart stays, unselected. Buying again uses the prices of today.
+- **Receipt**: `/orders/:id/receipt` for orders that were paid, made for printing. It is not a tax invoice.
+- **Admin orders**: `/admin/orders` finds an order by the beginning of its number or the phone of the recipient. Read-only.
+- **Backup and restore**: `scripts/database.mjs`, see `README.md`.
+- **Vulnerabilities**: `scripts/scan.mjs`, `security.yml` and Dependabot, see `README.md`. The first scan found 3 serious ones in `lz4` and `snappy` (from `kafka-clients`, now set in `pom.xml`), several in Alpine packages (upgraded during the build) and in `npm` (removed from the frontend image, which does not need it).
+- **Browser tests** also run in Firefox, and `accessibility.spec.ts` checks the main pages of every role with axe (WCAG 2.2 AA). It cannot find everything: nobody tried a screen reader.
+- New migrations: catalog V20-V23, order V20. V13-V19 are free for work that was started at the same time and **must reach a database first**: Flyway refuses a lower number afterwards.
+- **Tests**: backend `162/162`, Vitest `103/103`, SSR build passes, Playwright `41` passed and `7` skipped on purpose (Chromium, mobile Safari, Firefox) against a separate Compose stack. Backup and restore were tried there too: after a restore every table that was counted had its rows back, and a broken file changed nothing. Image scan: nothing serious left.
 
 ---
 

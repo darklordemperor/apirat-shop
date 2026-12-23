@@ -31,7 +31,10 @@ describe('ProductEditorPageComponent', () => {
 
     const first = page.save();
     const creation = await answer('/api/v1/seller/products', 'POST', { id: 'p1', version: 0 });
-    expect(creation.body.variants).toEqual([{ sku: 'MUG', price: 100, optionValues: [] }]);
+    expect(creation.body.variants).toEqual([
+      { sku: 'MUG', price: 100, salePrice: null, optionValues: [] },
+    ]);
+    expect(creation.body.sale).toBeNull();
     const upload = await answer('/api/v1/seller/products/p1/picture', 'PUT', {}, 503);
     expect(upload.body).toBe(picture);
     expect(upload.headers.get('Content-Type')).toBe('image/jpeg');
@@ -76,6 +79,77 @@ describe('ProductEditorPageComponent', () => {
     upload.flush({});
     await saving;
     http.expectNone((request) => request.url.endsWith('/option-picture'));
+  });
+
+  it('sends the sale with its time zone, and no sale prices without a sale', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
+    page.updateRow(page.rows()[0], { price: '100' });
+    page.updateRow(page.rows()[0], { salePrice: '79.5' });
+    page.saleStartsAt.set('2026-12-24T09:00');
+    page.saleEndsAt.set('2026-12-25T09:00');
+    const saved = async (onSale: boolean, method: string, url: string) => {
+      page.onSale.set(onSale);
+      const saving = page.save();
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      const request = http.expectOne({ method, url });
+      request.flush({ id: 'p1', version: 0 });
+      await saving;
+      const product = request.request.body.product ?? request.request.body;
+      return [product.sale, product.variants[0].salePrice];
+    };
+
+    expect(await saved(true, 'POST', '/api/v1/seller/products')).toEqual([
+      {
+        startsAt: new Date('2026-12-24T09:00').toISOString(),
+        endsAt: new Date('2026-12-25T09:00').toISOString(),
+      },
+      79.5,
+    ]);
+    expect(await saved(false, 'PUT', '/api/v1/seller/products/p1')).toEqual([null, null]);
+  });
+
+  it('goes on with the further pictures where an error stopped it', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
+    const answer = async (method: string, url: string, body: object, status = 200) => {
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      http.expectOne({ method, url }).flush(body, { status, statusText: 'x' });
+      await tick();
+    };
+    const product = '/api/v1/seller/products/p1';
+    const file = new Blob(['jpeg'], { type: 'image/jpeg' });
+    page['saved'] = { id: 'p1', version: 0 } as never;
+    page['morePictures'].set([
+      { url: '/api/v1/products/pictures/old' },
+      { file, url: 'blob:1' },
+      { file, url: 'blob:2' },
+    ]);
+    page.removePicture(0);
+
+    const first = page.save();
+    await answer('PUT', product, { id: 'p1', version: 1 });
+    await answer('DELETE', `${product}/pictures/old`, {});
+    await answer('POST', `${product}/pictures`, { imageUrl: '/new1' });
+    await answer('POST', `${product}/pictures`, {}, 503);
+    await first;
+    expect(page.error()).not.toBe('');
+    expect(page.moreUrls()).toEqual(['/new1', 'blob:2']);
+
+    const second = page.save();
+    await answer('PUT', product, { id: 'p1', version: 2 });
+    await answer('POST', `${product}/pictures`, { imageUrl: '/new2' });
+    await second;
+    expect(page.moreUrls()).toEqual(['/new1', '/new2']);
+    expect(navigate).toHaveBeenCalledOnce();
   });
 
   it('refuses a file that is not a picture', async () => {

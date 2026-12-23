@@ -13,12 +13,19 @@ import { Page, ProductCard } from '../../core/api/api.models';
 import { formatPriceRange } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 /** One page of product cards with its paging buttons. */
 @Component({
   selector: 'app-product-grid',
-  imports: [MallBadgeComponent, ProductImageComponent, RouterLink, ShopButtonComponent],
+  imports: [
+    MallBadgeComponent,
+    ProductImageComponent,
+    RegularPriceComponent,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block space-y-6' },
   template: `
@@ -47,11 +54,17 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 data-testid="sold-out"
                 >สินค้าหมด</span
               >
+            } @else if (item.onSale) {
+              <span
+                class="absolute bottom-2 left-2 rounded-lg bg-brand-accent px-2 py-1 text-xs font-semibold text-brand-primary"
+                data-testid="on-sale"
+                >ลดราคา</span
+              >
             }
           </div>
           <a
             [routerLink]="['/products', item.slug]"
-            class="mt-2.5 line-clamp-2 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
+            class="mt-2.5 line-clamp-2 min-h-6 text-sm font-semibold text-ink-primary after:absolute after:inset-0 hover:underline"
           >
             {{ item.name }}
           </a>
@@ -72,7 +85,12 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               {{ item.variantCount }} ตัวเลือก
             }
           </p>
-          <p class="mt-auto pt-2 text-sm font-bold text-brand-primary">{{ priceRange(item) }}</p>
+          <p class="mt-auto pt-2 text-sm font-bold text-brand-primary">
+            {{ priceRange(item) }}
+            @if (item.regularMinPrice > item.minPrice) {
+              <app-regular-price class="text-xs" [amount]="item.regularMinPrice" />
+            }
+          </p>
         </article>
       } @empty {
         <p class="panel col-span-full text-center text-sm text-ink-muted">{{ emptyText() }}</p>

@@ -53,15 +53,54 @@ class ProductTest {
         assertInvalid(List.of(COLOR, new OptionGroup("color", List.of("X"))), variant("A", "1", "Black", "X"));
     }
 
+    @Test
+    void salePricesCountOnlyDuringTheSale() {
+        Sale sale = new Sale(NOW, NOW.plusSeconds(60));
+        Product product = Product.create(UUID.randomUUID(), saleDraft(sale,
+                reduced("B", "100", "79.5", "Black"), variant("W", "90", "White")), NOW);
+        ProductVariant black = product.variants().getFirst();
+
+        assertThat(product.priceAt(black, NOW.minusMillis(1))).isEqualByComparingTo("100");
+        assertThat(product.priceAt(black, NOW)).isEqualByComparingTo("79.50");
+        assertThat(product.lowestPriceAt(NOW)).isEqualByComparingTo("79.50");
+        assertThat(product.priceAt(product.variants().getLast(), NOW)).isEqualByComparingTo("90");
+        assertThat(product.priceAt(black, NOW.plusSeconds(60))).isEqualByComparingTo("100");
+        assertThat(product.lowestPriceAt(NOW.plusSeconds(60))).isEqualByComparingTo("90");
+    }
+
+    @Test
+    void rejectsSalesThatMakeNoSense() {
+        Sale sale = new Sale(NOW, NOW.plusSeconds(60));
+        assertInvalidSale(sale, variant("A", "100"));
+        assertInvalidSale(null, reduced("A", "100", "90"));
+        assertInvalidSale(sale, reduced("A", "100", "100"));
+        assertInvalidSale(sale, reduced("A", "100", "0"));
+        assertInvalidSale(sale, reduced("A", "100", "9.999"));
+        assertInvalidSale(new Sale(NOW, NOW), reduced("A", "100", "90"));
+    }
+
+    private static void assertInvalidSale(Sale sale, VariantDraft variant) {
+        assertThatThrownBy(() -> new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale))
+                .isInstanceOf(InvalidProductException.class);
+    }
+
+    private static ProductDraft saleDraft(Sale sale, VariantDraft... variants) {
+        return new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(COLOR), List.of(variants), sale);
+    }
+
+    private static VariantDraft reduced(String sku, String price, String salePrice, String... optionValues) {
+        return new VariantDraft(sku, new BigDecimal(price), new BigDecimal(salePrice), List.of(optionValues));
+    }
+
     private static void assertInvalid(List<OptionGroup> groups, VariantDraft... variants) {
         assertThatThrownBy(() -> draft("Name", groups, variants)).isInstanceOf(InvalidProductException.class);
     }
 
     private static ProductDraft draft(String name, List<OptionGroup> groups, VariantDraft... variants) {
-        return new ProductDraft(name, "Description", UUID.randomUUID(), groups, List.of(variants));
+        return new ProductDraft(name, "Description", UUID.randomUUID(), groups, List.of(variants), null);
     }
 
     private static VariantDraft variant(String sku, String price, String... optionValues) {
-        return new VariantDraft(sku, new BigDecimal(price), List.of(optionValues));
+        return new VariantDraft(sku, new BigDecimal(price), null, List.of(optionValues));
     }
 }

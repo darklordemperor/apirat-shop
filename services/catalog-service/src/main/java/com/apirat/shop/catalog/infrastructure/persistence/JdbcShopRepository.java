@@ -16,7 +16,8 @@ import org.springframework.stereotype.Repository;
 public class JdbcShopRepository implements ShopRepository {
 
     private static final String COLUMNS = """
-            id, owner_user_id, owner_keycloak_sub, name, description, shipping_fee, is_mall, seller_blocked, created_at
+            id, owner_user_id, owner_keycloak_sub, name, description, shipping_fee, free_shipping_from,
+            is_mall, seller_blocked, created_at
             """;
 
     private final JdbcClient jdbcClient;
@@ -42,14 +43,15 @@ public class JdbcShopRepository implements ShopRepository {
     }
 
     @Override
-    public Shop updateShippingFee(UUID id, BigDecimal shippingFee, Instant updatedAt) {
+    public Shop updateShipping(UUID id, BigDecimal shippingFee, BigDecimal freeFrom, Instant updatedAt) {
         return jdbcClient.sql("""
                         UPDATE shops
-                           SET shipping_fee = :shippingFee, updated_at = :updatedAt
+                           SET shipping_fee = :shippingFee, free_shipping_from = :freeFrom, updated_at = :updatedAt
                          WHERE id = :id
                         RETURNING
                         """ + COLUMNS)
                 .param("shippingFee", shippingFee)
+                .param("freeFrom", freeFrom)
                 .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", id)
                 .query(this::mapRow)
@@ -157,6 +159,7 @@ public class JdbcShopRepository implements ShopRepository {
                 rs.getString("name"),
                 rs.getString("description"),
                 rs.getBigDecimal("shipping_fee"),
+                rs.getBigDecimal("free_shipping_from"),
                 rs.getBoolean("is_mall"),
                 rs.getBoolean("seller_blocked"),
                 JdbcTimestamps.instant(rs, "created_at")

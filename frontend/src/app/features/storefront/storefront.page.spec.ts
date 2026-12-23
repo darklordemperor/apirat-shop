@@ -14,6 +14,8 @@ const card = (id: string) => ({
   mall: false,
   minPrice: 100,
   maxPrice: 250,
+  regularMinPrice: 120,
+  onSale: true,
   variantCount: 3,
 });
 
@@ -51,6 +53,11 @@ describe('StorefrontPageComponent', () => {
       '/shops/s1',
     ]);
     expect(element.textContent).toContain('3 ตัวเลือก');
+    expect(element.querySelector('article app-regular-price')?.textContent).toContain('฿120.00');
+    // Nobody needs to know about a sale of something that is sold out
+    const onSale = element.querySelectorAll('[data-testid="on-sale"]');
+    expect(onSale).toHaveLength(1);
+    expect(onSale[0].closest('article')?.textContent).toContain('Product 1');
 
     const next = [...element.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('ถัดไป'),

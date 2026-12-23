@@ -44,6 +44,9 @@ import { ReasonFormComponent } from './reason-form.component';
               @if (item.blocked) {
                 <p class="text-xs font-semibold text-danger">สินค้าถูกระงับ</p>
               }
+              @if (item.hidden) {
+                <p class="text-xs text-ink-muted">ผู้ขายซ่อนไว้</p>
+              }
               @if (item.sellerBlocked) {
                 <p class="text-xs font-semibold text-danger">ผู้ขายถูกระงับ</p>
               }

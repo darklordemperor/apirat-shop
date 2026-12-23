@@ -12,7 +12,8 @@ public interface ShopRepository {
 
     Optional<Shop> findByOwner(String ownerKeycloakSub);
 
-    Shop updateShippingFee(UUID id, BigDecimal shippingFee, Instant updatedAt);
+    /** {@code freeFrom} is null when the shop never sends for free. */
+    Shop updateShipping(UUID id, BigDecimal shippingFee, BigDecimal freeFrom, Instant updatedAt);
 
     Shop updateProfile(UUID id, String name, String description, Instant updatedAt);
 

@@ -76,9 +76,10 @@ public class PublicCatalogController {
         return ok(ProductDetailResponse.from(catalog.getProduct(idOrSlug)));
     }
 
+    /** {@code size=small} is for lists. */
     @GetMapping(ManageSellerCatalogUseCase.PICTURE_PATH + "{id}")
-    public ResponseEntity<byte[]> getPicture(@PathVariable UUID id) {
-        PictureFile picture = catalog.getPicture(id);
+    public ResponseEntity<byte[]> getPicture(@PathVariable UUID id, @RequestParam(required = false) String size) {
+        PictureFile picture = catalog.getPicture(id, "small".equals(size));
         return ResponseEntity.ok()
                 .cacheControl(PICTURE_CACHE)
                 .contentType(MediaType.parseMediaType(picture.contentType()))

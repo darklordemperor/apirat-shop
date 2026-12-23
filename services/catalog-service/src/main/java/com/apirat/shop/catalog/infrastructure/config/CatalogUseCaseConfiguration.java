@@ -31,9 +31,10 @@ public class CatalogUseCaseConfiguration {
             ProductPictures pictures,
             ShopRepository shops,
             CategoryRepository categories,
-            SitemapReader sitemap
+            SitemapReader sitemap,
+            Clock clock
     ) {
-        return new BrowseCatalogUseCase(productSearch, products, pictures, shops, categories, sitemap);
+        return new BrowseCatalogUseCase(productSearch, products, pictures, shops, categories, sitemap, clock);
     }
 
     @Bean

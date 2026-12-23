@@ -11,13 +11,15 @@ import com.apirat.shop.catalog.domain.model.Category;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.Shop;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Public storefront reads. Blocked products and everything of a blocked seller look like they do not exist.
+ * Public storefront reads. Hidden and blocked products and everything of a blocked seller look like they do not exist.
  */
 public class BrowseCatalogUseCase {
 
@@ -34,6 +36,7 @@ public class BrowseCatalogUseCase {
     private final ShopRepository shops;
     private final CategoryRepository categories;
     private final SitemapReader sitemap;
+    private final Clock clock;
 
     public BrowseCatalogUseCase(
             ProductSearch productSearch,
@@ -41,7 +44,8 @@ public class BrowseCatalogUseCase {
             ProductPictures pictures,
             ShopRepository shops,
             CategoryRepository categories,
-            SitemapReader sitemap
+            SitemapReader sitemap,
+            Clock clock
     ) {
         this.productSearch = productSearch;
         this.products = products;
@@ -49,9 +53,11 @@ public class BrowseCatalogUseCase {
         this.shops = shops;
         this.categories = categories;
         this.sitemap = sitemap;
+        this.clock = clock;
     }
 
-    public record ProductDetail(Product product, Shop shop, Category category) {
+    /** {@code readAt} decides which prices count. */
+    public record ProductDetail(Product product, Shop shop, Category category, Instant readAt) {
     }
 
     public List<Category> listCategories() {
@@ -71,17 +77,17 @@ public class BrowseCatalogUseCase {
                 ? products.findById(UUID.fromString(idOrSlug))
                 : products.findBySlug(idOrSlug);
         Product product = found
-                .filter(candidate -> !candidate.blocked())
+                .filter(Product::offered)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Shop shop = shops.findById(product.shopId())
                 .filter(candidate -> !candidate.sellerBlocked())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Category category = categories.findById(product.categoryId()).orElseThrow();
-        return new ProductDetail(product, shop, category);
+        return new ProductDetail(product, shop, category, Instant.now(clock));
     }
 
-    public PictureFile getPicture(UUID id) {
-        return pictures.findVisible(id).orElseThrow(() -> new ResourceNotFoundException("Picture not found"));
+    public PictureFile getPicture(UUID id, boolean small) {
+        return pictures.findVisible(id, small).orElseThrow(() -> new ResourceNotFoundException("Picture not found"));
     }
 
     public Shop getShop(UUID id) {

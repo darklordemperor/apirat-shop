@@ -446,8 +446,8 @@ class CouponIntegrationTest {
     private VariantSnapshot variant(UUID shopId, String price, String shippingFee) {
         UUID id = UUID.randomUUID();
         VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "", "SKU",
-                new BigDecimal(price), shopId, "Shop", new BigDecimal(shippingFee), "seller-" + shopId, true, false,
-                null);
+                new BigDecimal(price), null, shopId, "Shop", new BigDecimal(shippingFee), null, "seller-" + shopId,
+                true, false, null);
         downstream.variants.put(id, variant);
         return variant;
     }

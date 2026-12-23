@@ -1,28 +1,11 @@
-import { Browser, expect, Page, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { expect, Page, test } from '@playwright/test';
 import { join } from 'node:path';
+import { signIn } from './sign-in';
 
 // Needs the whole system with the demo data of scripts/seed-demo.mjs. Every run adds its own product, so browsers
 // can run at the same time and tests can be repeated.
 
-const REALM = JSON.parse(
-  readFileSync(join(__dirname, '../../docker/keycloak/realm-export.json'), 'utf8'),
-) as { users: { username: string; credentials?: { value: string }[] }[] };
 const PICTURE = join(__dirname, '../public/product-images/ceramic-mug.webp');
-
-async function signIn(browser: Browser, username: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto('/');
-  await page.getByTestId('top-header').getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
-  await page.locator('#username').fill(username);
-  const password = REALM.users.find((user) => user.username === username)?.credentials?.[0].value;
-  await page.locator('#password').fill(password ?? '');
-  await page.locator('#kc-login').click();
-  await expect(
-    page.getByTestId('top-header').getByRole('button', { name: 'ออกจากระบบ' }),
-  ).toBeVisible();
-  return page;
-}
 
 test('a product goes from the seller to the customer', async ({ browser }, testInfo) => {
   test.slow();

@@ -90,8 +90,11 @@ export class ShopApi {
     return this.send(() => this.http.delete(`/api/v1/admin/products/${id}`, { body: { reason } }));
   }
 
-  updateShippingFee(shippingFee: number): Promise<Shop> {
-    return this.send(() => this.http.patch<Shop>('/api/v1/seller/shop', { shippingFee }));
+  /** Null when the shop never sends for free. */
+  updateShipping(shippingFee: number, freeShippingFrom: number | null): Promise<Shop> {
+    return this.send(() =>
+      this.http.patch<Shop>('/api/v1/seller/shop', { shippingFee, freeShippingFrom }),
+    );
   }
 
   /** Orders that exist already keep the old name. */
@@ -119,6 +122,27 @@ export class ShopApi {
   /** For one value of the first option group. */
   setOptionPicture(id: string, value: string, picture: Blob | null): Promise<unknown> {
     return this.setPicture(`/api/v1/seller/products/${id}/option-picture`, picture, { value });
+  }
+
+  /** Shown after the other pictures of the product. */
+  addProductPicture(id: string, picture: Blob): Promise<{ readonly imageUrl: string }> {
+    return this.send(() =>
+      this.http.post<{ readonly imageUrl: string }>(
+        `/api/v1/seller/products/${id}/pictures`,
+        picture,
+        { headers: { 'Content-Type': picture.type } },
+      ),
+    );
+  }
+
+  /** For a picture of {@link addProductPicture}. */
+  removeProductPicture(id: string, imageUrl: string): Promise<unknown> {
+    const pictureId = imageUrl.split('/').at(-1);
+    return this.send(() => this.http.delete(`/api/v1/seller/products/${id}/pictures/${pictureId}`));
+  }
+
+  setProductHidden(id: string, hidden: boolean): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/seller/products/${id}/hidden`, { hidden }));
   }
 
   deleteProduct(id: string): Promise<unknown> {
