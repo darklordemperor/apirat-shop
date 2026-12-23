@@ -18,7 +18,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcReactiveOAuth2UserService;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
-import org.springframework.security.oauth2.client.oidc.web.server.logout.OidcClientInitiatedServerLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.ReactiveOAuth2UserService;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
@@ -30,6 +29,9 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
+import org.springframework.security.web.server.authentication.logout.DelegatingServerLogoutHandler;
+import org.springframework.security.web.server.authentication.logout.HttpStatusReturningServerLogoutSuccessHandler;
+import org.springframework.security.web.server.authentication.logout.SecurityContextServerLogoutHandler;
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.server.util.matcher.PathPatternParserServerWebExchangeMatcher;
@@ -44,14 +46,12 @@ public class GatewaySecurityConfiguration {
     public SecurityWebFilterChain securityWebFilterChain(
             ServerHttpSecurity http,
             ReactiveClientRegistrationRepository clientRegistrationRepository,
-            @Value("${app.frontend-origin:http://localhost:4200}") String frontendOrigin
+            ServerOAuth2AuthorizedClientRepository authorizedClientRepository,
+            @Value("${app.frontend-origin:http://localhost:4200}") String frontendOrigin,
+            @Value("${app.keycloak-logout-uri}") String keycloakLogoutUri
     ) {
         ServerOAuth2AuthorizationRequestResolver pkceResolver =
                 buildPkceAuthorizationRequestResolver(clientRegistrationRepository);
-
-        OidcClientInitiatedServerLogoutSuccessHandler logoutSuccessHandler =
-                new OidcClientInitiatedServerLogoutSuccessHandler(clientRegistrationRepository);
-        logoutSuccessHandler.setPostLogoutRedirectUri(frontendOrigin);
 
         CookieServerCsrfTokenRepository csrfTokenRepository = CookieServerCsrfTokenRepository.withHttpOnlyFalse();
         csrfTokenRepository.setCookiePath("/");
@@ -63,7 +63,10 @@ public class GatewaySecurityConfiguration {
                         .authenticationSuccessHandler(AccountActionRequestResolver.returnTo(frontendOrigin)))
                 .logout(logout -> logout
                         .requiresLogout(new PathPatternParserServerWebExchangeMatcher("/api/v1/auth/logout", HttpMethod.POST))
-                        .logoutSuccessHandler(logoutSuccessHandler))
+                        .logoutHandler(new DelegatingServerLogoutHandler(
+                                new KeycloakLogoutHandler(authorizedClientRepository, keycloakLogoutUri),
+                                new SecurityContextServerLogoutHandler()))
+                        .logoutSuccessHandler(new HttpStatusReturningServerLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(csrfHandler))
@@ -91,7 +94,7 @@ public class GatewaySecurityConfiguration {
                                 "/api/v1/inventory/in-stock"
                         ).permitAll()
                         .pathMatchers("/api/v1/admin/**").hasRole(ShopRole.ADMIN.name())
-                        .pathMatchers("/api/v1/seller/**").hasRole(ShopRole.SELLER.name())
+                        // Also below /api/v1/seller/**: the services know who works for a shop, the login does not
                         .anyExchange().authenticated())
                 .build();
     }

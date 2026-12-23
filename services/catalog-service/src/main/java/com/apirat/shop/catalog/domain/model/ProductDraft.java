@@ -10,6 +10,7 @@ import java.util.UUID;
 
 /**
  * Everything a seller can edit on a product, normalized and validated as a whole. {@code sale} is null without a sale.
+ * {@code weightGrams} is null to leave it as it is.
  */
 public record ProductDraft(
         String name,
@@ -17,8 +18,10 @@ public record ProductDraft(
         UUID categoryId,
         List<OptionGroup> optionGroups,
         List<VariantDraft> variants,
-        Sale sale
+        Sale sale,
+        Integer weightGrams
 ) {
+    public static final int MAX_WEIGHT_GRAMS = 100_000;
     public static final int MAX_OPTION_GROUPS = 3;
     public static final int MAX_VALUES_PER_GROUP = 20;
     public static final int MAX_VARIANTS = 100;
@@ -99,11 +102,17 @@ public record ProductDraft(
                 "sale-invalid", "A sale needs a period and at least one variant with a sale price");
         require(sale == null || sale.startsAt().isBefore(sale.endsAt()),
                 "sale-invalid", "A sale must end after it starts");
+        require(sale == null || isLimit(sale.quantity()) && isLimit(sale.perCustomer()),
+                "sale-invalid", "The limits of a sale must be greater than zero");
         for (VariantDraft variant : reduced) {
             validatePrice(variant.salePrice());
             require(variant.salePrice().compareTo(variant.price()) < 0,
                     "sale-invalid", "The sale price of '" + variant.sku() + "' must be lower than its price");
         }
+    }
+
+    private static boolean isLimit(Integer units) {
+        return units == null || units > 0;
     }
 
     private static boolean allDistinct(List<String> values) {

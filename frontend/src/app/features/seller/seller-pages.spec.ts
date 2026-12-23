@@ -2,10 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { ManagedProduct, SellerOrder, Shipment, StockItem } from '../../core/api/api.models';
+import { ManagedProduct, SellerOrder, NewShipment, StockItem } from '../../core/api/api.models';
+import { ShopRole, StaffMembership } from '../../core/auth/auth.models';
+import { AuthStore } from '../../core/auth/auth.store';
 import { ApplySellerPageComponent } from './apply-seller.page';
 import { ProductStockPageComponent } from './product-stock.page';
 import { SellerDashboardPageComponent } from './seller-dashboard.page';
+import { ShippingSettingsPageComponent } from './shipping-settings.page';
+import { ShopStaffPageComponent } from './shop-staff.page';
 import { SellerOrdersPageComponent } from './seller-orders.page';
 import { ShipmentFormComponent } from './shipment-form.component';
 
@@ -25,6 +29,49 @@ describe('seller pages', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    signIn(['CUSTOMER', 'SELLER']);
+  });
+
+  function signIn(roles: ShopRole[], membership: StaffMembership | null = null): void {
+    const user = { id: 'u', username: 'u', email: null, displayName: 'U', roles };
+    TestBed.inject(AuthStore).setSessionForTest({ authenticated: true, user }, membership);
+  }
+
+  it('shows staff only the part of the shop they take care of', async () => {
+    signIn(['CUSTOMER'], {
+      id: 'm1',
+      shopName: 'Mugs',
+      ownerName: 'Nicha',
+      permissions: ['ORDERS'],
+      accepted: true,
+    });
+    const fixture = TestBed.createComponent(SellerDashboardPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/seller/shop').flush({ id: 's1', name: 'Mugs', shippingOptions: [] });
+    http.expectOne('/api/v1/users/me/authenticators').flush([]);
+    await fixture.whenStable();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('คุณเป็นพนักงานของร้านนี้');
+    expect(text).toContain('คำสั่งซื้อของร้าน');
+    expect(text).not.toContain('สินค้าของฉัน');
+    expect(text).not.toContain('ตั้งค่าการจัดส่ง');
+    http.verify();
+  });
+
+  it('invites staff only with a name and a permission', async () => {
+    const page = TestBed.createComponent(ShopStaffPageComponent).componentInstance;
+    page.username.set(' helper ');
+    await page.invite();
+    expect(page.error()).toContain('สิทธิ์');
+    page.permissions.set(['CHAT']);
+    const sending = page.invite();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne({ method: 'POST', url: '/api/v1/seller/staff' });
+    expect(request.request.body).toEqual({ username: 'helper', permissions: ['CHAT'] });
+    request.flush(null);
+    await sending;
+    expect(page.notice()).toContain('helper');
+    expect(page.permissions()).toEqual([]);
   });
 
   it('sends an application only when the form is complete', async () => {
@@ -87,17 +134,29 @@ describe('seller pages', () => {
     expect([page.query(), page.page()]).toEqual(['mug', 0]);
   });
 
-  it('saves the shipping fee together with the amount for free shipping', async () => {
-    const page = TestBed.createComponent(SellerDashboardPageComponent).componentInstance;
+  it('saves the ways to send together with the amount for free shipping', async () => {
+    const page = TestBed.createComponent(ShippingSettingsPageComponent).componentInstance;
+    const post = { baseFee: 40, upcountryExtra: 10, remoteExtra: 50, extraKgFee: 15 };
+    page.options.set([{ carrier: 'THAILAND_POST', ...post }]);
+    page.add();
+    page.edit(1, { baseFee: 60 });
+    page.makeUsual(1);
+    const [usual, other] = page.options();
+    expect(usual).toEqual({ ...post, carrier: 'FLASH_EXPRESS', baseFee: 60 });
+    expect(other.carrier).toBe('THAILAND_POST');
+    expect(page.unused()).not.toContain('FLASH_EXPRESS');
     for (const [amount, sent] of [
       [500, 500],
       [NaN, null],
     ]) {
-      const saving = page.saveShipping(40, amount!);
+      const saving = page.save(amount!);
       http.expectOne('/api/v1/auth/csrf').flush({});
       const request = http.expectOne({ method: 'PATCH', url: '/api/v1/seller/shop' });
-      expect(request.request.body).toEqual({ shippingFee: 40, freeShippingFrom: sent });
-      request.flush({});
+      expect(request.request.body).toEqual({
+        shippingOptions: [usual, other],
+        freeShippingFrom: sent,
+      });
+      request.flush({ shippingOptions: [usual, other], freeShippingFrom: sent });
       await saving;
     }
   });
@@ -134,7 +193,7 @@ describe('seller pages', () => {
 
   it('asks for a tracking number unless the shop delivers itself', () => {
     const fixture = TestBed.createComponent(ShipmentFormComponent);
-    const sent: Shipment[] = [];
+    const sent: NewShipment[] = [];
     fixture.componentInstance.confirmed.subscribe((shipment) => sent.push(shipment));
     fixture.detectChanges();
     const form = (fixture.nativeElement as HTMLElement).querySelector('form')!;

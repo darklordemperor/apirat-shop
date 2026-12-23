@@ -7,6 +7,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
 import { orderNumber } from '../checkout/order-number';
 import { ORDER_STATUS_LABELS } from '../checkout/order-status';
+import { LOCALE } from '../../core/language';
 
 /** For helping customers and sellers. There is nothing to change here on purpose. */
 @Component({
@@ -25,15 +26,18 @@ import { ORDER_STATUS_LABELS } from '../checkout/order-status';
         class="field-input min-w-0 flex-1"
         maxlength="40"
         aria-label="เลขที่คำสั่งซื้อ หรือเบอร์โทรผู้รับ"
+        i18n-aria-label
         placeholder="เลขที่คำสั่งซื้อ หรือเบอร์โทรผู้รับ"
+        i18n-placeholder
       />
-      <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+      <app-shop-button i18n type="submit" variant="secondary">ค้นหา</app-shop-button>
       <select
         aria-label="สถานะคำสั่งซื้อ"
+        i18n-aria-label
         class="field-select sm:w-44"
         (change)="filter($any($event.target).value)"
       >
-        <option value="">ทุกสถานะ</option>
+        <option i18n value="">ทุกสถานะ</option>
         @for (option of statuses; track option.value) {
           <option [value]="option.value">{{ option.label }}</option>
         }
@@ -42,8 +46,8 @@ import { ORDER_STATUS_LABELS } from '../checkout/order-status';
     @if (orders.error()) {
       <p class="panel text-sm text-danger" role="alert">{{ message(orders.error()) }}</p>
     } @else if (orders.hasValue()) {
-      <p class="mb-2 text-xs text-ink-muted" role="status">
-        พบ {{ orders.value().totalItems.toLocaleString('th-TH') }} คำสั่งซื้อ
+      <p i18n class="mb-2 text-xs text-ink-muted" role="status">
+        พบ {{ orders.value().totalItems.toLocaleString(locale) }} คำสั่งซื้อ
       </p>
       <div class="grid items-start gap-3 lg:grid-cols-2">
         @for (item of orders.value().items; track item.order.id) {
@@ -57,17 +61,18 @@ import { ORDER_STATUS_LABELS } from '../checkout/order-status';
                   {{ item.shipTo.address }}
                 </p>
               } @else {
-                <p class="text-ink-muted">ลูกค้าลบบัญชีแล้ว</p>
+                <p i18n class="text-ink-muted">ลูกค้าลบบัญชีแล้ว</p>
               }
             </div>
           </app-order-card>
         } @empty {
-          <p class="panel text-center text-sm text-ink-muted lg:col-span-2">ไม่พบคำสั่งซื้อ</p>
+          <p i18n class="panel text-center text-sm text-ink-muted lg:col-span-2">ไม่พบคำสั่งซื้อ</p>
         }
       </div>
       @if (orders.value().totalPages > 1 || page() > 0) {
         <div class="mt-3 flex items-center justify-center gap-3 text-sm">
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() === 0"
             (pressed)="page.set(page() - 1)"
@@ -76,6 +81,7 @@ import { ORDER_STATUS_LABELS } from '../checkout/order-status';
           </app-shop-button>
           <span>{{ page() + 1 }} / {{ orders.value().totalPages }}</span>
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() + 1 >= orders.value().totalPages"
             (pressed)="page.set(page() + 1)"
@@ -85,11 +91,12 @@ import { ORDER_STATUS_LABELS } from '../checkout/order-status';
         </div>
       }
     } @else {
-      <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     }
   `,
 })
 export class AdminOrdersPageComponent {
+  readonly locale = LOCALE;
   readonly statuses = Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => ({
     value,
     label,

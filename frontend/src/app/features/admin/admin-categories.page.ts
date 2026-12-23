@@ -18,11 +18,18 @@ import { ReasonFormComponent } from './reason-form.component';
         (submit)="$event.preventDefault(); create(name.value, slug.value, form)"
       >
         <label class="min-w-0 flex-1 basis-48 text-xs font-medium">
-          ชื่อหมวดหมู่ใหม่
-          <input #name class="field-input mt-1" required maxlength="60" placeholder="เช่น สัตว์เลี้ยง" />
+          <ng-container i18n>ชื่อหมวดหมู่ใหม่ </ng-container>
+          <input
+            #name
+            class="field-input mt-1"
+            required
+            maxlength="60"
+            placeholder="เช่น สัตว์เลี้ยง"
+            i18n-placeholder
+          />
         </label>
         <label class="min-w-0 flex-1 basis-48 text-xs font-medium">
-          ชื่อในลิงก์ (เปลี่ยนภายหลังไม่ได้)
+          <ng-container i18n>ชื่อในลิงก์ (เปลี่ยนภายหลังไม่ได้) </ng-container>
           <input
             #slug
             class="field-input mt-1 font-mono"
@@ -30,11 +37,13 @@ import { ReasonFormComponent } from './reason-form.component';
             maxlength="80"
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
             title="ตัวพิมพ์เล็ก a-z และตัวเลข คั่นด้วย -"
+            i18n-title
             autocapitalize="none"
             placeholder="เช่น pets"
+            i18n-placeholder
           />
         </label>
-        <app-shop-button type="submit" [disabled]="busy()">เพิ่มหมวดหมู่</app-shop-button>
+        <app-shop-button i18n type="submit" [disabled]="busy()">เพิ่มหมวดหมู่</app-shop-button>
       </form>
       @if (error()) {
         <p class="text-sm text-danger" role="alert">{{ error() }}</p>
@@ -48,7 +57,7 @@ import { ReasonFormComponent } from './reason-form.component';
               <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div class="min-w-0 flex-1 basis-40">
                   <p class="font-semibold">{{ category.name }}</p>
-                  <p class="text-xs text-ink-muted">
+                  <p i18n class="text-xs text-ink-muted">
                     <span class="font-mono">{{ category.slug }}</span> · สินค้า
                     {{ category.products }} รายการ
                   </p>
@@ -58,7 +67,8 @@ import { ReasonFormComponent } from './reason-form.component';
                     type="button"
                     class="size-8 disabled:opacity-40"
                     [disabled]="busy() || i === 0"
-                    [attr.aria-label]="'เลื่อน ' + category.name + ' ขึ้น'"
+                    ariaLabel="เลื่อน {{ category.name }} ขึ้น"
+                    i18n-ariaLabel
                     (click)="move(i, i - 1)"
                   >
                     ↑
@@ -67,16 +77,23 @@ import { ReasonFormComponent } from './reason-form.component';
                     type="button"
                     class="size-8 disabled:opacity-40"
                     [disabled]="busy() || i === categories.value().length - 1"
-                    [attr.aria-label]="'เลื่อน ' + category.name + ' ลง'"
+                    ariaLabel="เลื่อน {{ category.name }} ลง"
+                    i18n-ariaLabel
                     (click)="move(i, i + 1)"
                   >
                     ↓
                   </button>
-                  <button type="button" class="hover:underline" (click)="open('rename', category)">
+                  <button
+                    i18n
+                    type="button"
+                    class="hover:underline"
+                    (click)="open('rename', category)"
+                  >
                     เปลี่ยนชื่อ
                   </button>
                   @if (categories.value().length > 1) {
                     <button
+                      i18n
                       type="button"
                       class="text-danger hover:underline"
                       (click)="open('delete', category)"
@@ -98,14 +115,17 @@ import { ReasonFormComponent } from './reason-form.component';
                       required
                       maxlength="60"
                       aria-label="ชื่อใหม่"
+                      i18n-aria-label
                       [value]="category.name"
                     />
-                    <app-shop-button type="submit" [disabled]="busy()">บันทึก</app-shop-button>
-                    <app-shop-button variant="secondary" (pressed)="close()">ยกเลิก</app-shop-button>
+                    <app-shop-button i18n type="submit" [disabled]="busy()">บันทึก</app-shop-button>
+                    <app-shop-button i18n variant="secondary" (pressed)="close()"
+                      >ยกเลิก</app-shop-button
+                    >
                   </form>
                 } @else {
                   <label class="block text-xs font-medium">
-                    ย้ายสินค้าไปที่
+                    <ng-container i18n>ย้ายสินค้าไปที่ </ng-container>
                     <select #target class="field-select mt-1 sm:w-64">
                       @for (other of categories.value(); track other.id) {
                         @if (other.id !== category.id) {
@@ -116,7 +136,9 @@ import { ReasonFormComponent } from './reason-form.component';
                   </label>
                   <app-reason-form
                     warning="หมวดหมู่จะหายไปจากหน้าร้าน และลิงก์เดิมของหมวดนี้จะไม่พบสินค้า"
+                    i18n-warning
                     confirmLabel="ยืนยันลบหมวดหมู่"
+                    i18n-confirmLabel
                     [busy]="busy()"
                     (confirmed)="remove(category, target.value, $event)"
                     (cancelled)="close()"
@@ -127,7 +149,7 @@ import { ReasonFormComponent } from './reason-form.component';
           }
         </ol>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </div>
   `,

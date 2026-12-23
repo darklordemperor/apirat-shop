@@ -4,9 +4,11 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
+import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
+import com.apirat.shop.support.staff.ShopStaffDirectory;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.slf4j.MDC;
@@ -18,6 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class InventoryEventsListener {
 
+    private static final TypeReference<EventEnvelope<ShopStaffChangedEvent>> SHOP_STAFF_CHANGED =
+            new TypeReference<>() {
+            };
     private static final TypeReference<EventEnvelope<VariantCreatedEvent>> VARIANT_CREATED = new TypeReference<>() {
     };
     private static final TypeReference<EventEnvelope<CheckoutStatusChangedEvent>> CHECKOUT_CHANGED =
@@ -30,15 +35,18 @@ public class InventoryEventsListener {
 
     private final ManageStockUseCase manageStock;
     private final ReserveStockUseCase reserveStock;
+    private final ShopStaffDirectory shopStaff;
     private final JsonMapper jsonMapper;
 
     public InventoryEventsListener(
             ManageStockUseCase manageStock,
             ReserveStockUseCase reserveStock,
+            ShopStaffDirectory shopStaff,
             JsonMapper jsonMapper
     ) {
         this.manageStock = manageStock;
         this.reserveStock = reserveStock;
+        this.shopStaff = shopStaff;
         this.jsonMapper = jsonMapper;
     }
 
@@ -60,6 +68,12 @@ public class InventoryEventsListener {
     @KafkaListener(topics = ReturnRestockedEvent.TOPIC)
     public void onReturnRestocked(String message) {
         handle(message, RETURN_RESTOCKED, manageStock::onReturnRestocked);
+    }
+
+    @KafkaListener(topics = ShopStaffChangedEvent.TOPIC)
+    public void onShopStaffChanged(String message) {
+        handle(message, SHOP_STAFF_CHANGED, (eventId, event) -> shopStaff.change(
+                event.staffKeycloakSub(), event.ownerKeycloakSub(), event.permissions(), event.changedAt()));
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

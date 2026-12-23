@@ -4,7 +4,12 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,7 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Relays committed outbox rows to Kafka in creation order, at least once. Consumers deduplicate by eventId.
  */
-public class OutboxPublisher {
+public class OutboxPublisher implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
     private static final int BATCH_SIZE = 50;
@@ -32,6 +37,10 @@ public class OutboxPublisher {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
     private final EventTraces traces;
+    private final Lock publishing = new ReentrantLock();
+    private final AtomicBoolean waiting = new AtomicBoolean();
+    private final ExecutorService worker =
+            Executors.newSingleThreadExecutor(Thread.ofPlatform().name("outbox").daemon().factory());
 
     public OutboxPublisher(
             JdbcClient jdbcClient,
@@ -47,12 +56,40 @@ public class OutboxPublisher {
         this.traces = traces;
     }
 
+    /**
+     * Publishes at once instead of waiting for the next poll. Asked for again while it waits, it runs only once. The
+     * poll remains for what could not be sent.
+     */
+    public void publishSoon() {
+        if (waiting.compareAndSet(false, true)) {
+            worker.execute(() -> {
+                waiting.set(false);
+                try {
+                    publishPending();
+                } catch (RuntimeException ex) {
+                    log.warn("The outbox waits for the next poll: {}", ex.toString());
+                }
+            });
+        }
+    }
+
+    @Override
+    public void close() {
+        worker.shutdown();
+    }
+
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval-ms:1000}")
     public void publishPending() {
-        Integer published;
-        do {
-            published = transactionTemplate.execute(status -> publishBatch());
-        } while (published != null && published == BATCH_SIZE);
+        // One thread at a time: the second would not get the lock of the database and leave its events behind
+        publishing.lock();
+        try {
+            Integer published;
+            do {
+                published = transactionTemplate.execute(status -> publishBatch());
+            } while (published != null && published == BATCH_SIZE);
+        } finally {
+            publishing.unlock();
+        }
     }
 
     private int publishBatch() {

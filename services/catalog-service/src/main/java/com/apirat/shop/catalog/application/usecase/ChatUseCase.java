@@ -1,14 +1,19 @@
 package com.apirat.shop.catalog.application.usecase;
 
+import com.apirat.shop.catalog.application.port.ConversationRepository.NewMessage;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository.SummaryPage;
+import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.ChatMessage;
 import com.apirat.shop.catalog.domain.model.Conversation;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.catalog.domain.model.StoredPicture;
+import com.apirat.shop.contracts.events.ChatChangedEvent;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -32,6 +37,7 @@ public class ChatUseCase {
     private final ShopRepository shops;
     private final ProductRepository products;
     private final ManageSellerCatalogUseCase sellerCatalog;
+    private final PictureStorage storage;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -41,6 +47,7 @@ public class ChatUseCase {
             ShopRepository shops,
             ProductRepository products,
             ManageSellerCatalogUseCase sellerCatalog,
+            PictureStorage storage,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
@@ -49,6 +56,7 @@ public class ChatUseCase {
         this.shops = shops;
         this.products = products;
         this.sellerCatalog = sellerCatalog;
+        this.storage = storage;
         this.outbox = outbox;
         this.transactions = transactions;
         this.clock = clock;
@@ -92,56 +100,121 @@ public class ChatUseCase {
 
     /** {@code productId} is what the customer was looking at, or null. */
     public void writeAsCustomer(String customerSub, String customerName, UUID shopId, String text, UUID productId) {
+        sendAsCustomer(customerSub, customerName, shopId, new NewMessage(text, null, productId));
+    }
+
+    public void sendPictureAsCustomer(String customerSub, String customerName, UUID shopId, byte[] content) {
+        PictureFile file = PictureFile.check(content);
+        requireWritable(customerSub, shopId);
+        conversations.find(shopId, customerSub).ifPresent(conversation -> countUnread(conversation, false));
+        StoredPicture picture = storage.save(file, false);
+        sendAsCustomer(customerSub, customerName, shopId, new NewMessage("", picture.id(), null));
+    }
+
+    public void writeAsShop(String sellerSub, UUID conversationId, String text) {
+        sendAsShop(sellerSub, conversationId, new NewMessage(text, null, null));
+    }
+
+    public void sendPictureAsShop(String sellerSub, UUID conversationId, byte[] content) {
+        PictureFile file = PictureFile.check(content);
+        countUnread(requireOwn(
+                sellerCatalog.requireActiveShop(sellerSub), conversations.findById(conversationId)), true);
+        StoredPicture picture = storage.save(file, false);
+        sendAsShop(sellerSub, conversationId, new NewMessage("", picture.id(), null));
+    }
+
+    public PictureFile pictureForCustomer(String customerSub, UUID shopId, UUID pictureId) {
+        return picture(conversations.find(shopId, customerSub), pictureId);
+    }
+
+    public PictureFile pictureForShop(String sellerSub, UUID conversationId, UUID pictureId) {
+        return picture(Optional.of(
+                requireOwn(sellerCatalog.getShop(sellerSub), conversations.findById(conversationId))), pictureId);
+    }
+
+    public void markReadByCustomer(String customerSub, UUID shopId, long until) {
+        conversations.find(shopId, customerSub)
+                .ifPresent(conversation -> markRead(conversation, requireShop(shopId), false, until));
+    }
+
+    public void markReadByShop(String sellerSub, UUID conversationId, long until) {
+        Shop shop = sellerCatalog.getShop(sellerSub);
+        markRead(requireOwn(shop, conversations.findById(conversationId)), shop, true, until);
+    }
+
+    private void sendAsCustomer(String customerSub, String customerName, UUID shopId, NewMessage message) {
         transactions.inTransaction(() -> {
-            Shop shop = requireShop(shopId);
-            if (shop.sellerBlocked()) {
-                throw new BusinessConflictException("shop-closed", "The shop is closed");
-            }
-            if (shop.ownerKeycloakSub().equals(customerSub)) {
-                throw new BusinessConflictException("own-shop", "This is your own shop");
-            }
+            Shop shop = requireWritable(customerSub, shopId);
+            UUID productId = message.productId();
             if (productId != null
                     && products.findById(productId).filter(product -> product.shopId().equals(shopId)).isEmpty()) {
                 throw new ResourceNotFoundException("Product not found");
             }
             Instant now = Instant.now(clock);
             Conversation conversation = conversations.openAndLock(shopId, customerSub, customerName, now);
-            write(conversation, shop, false, text, productId, now);
+            send(conversation, shop, false, message, now);
             return null;
         });
     }
 
-    public void writeAsShop(String sellerSub, UUID conversationId, String text) {
+    private void sendAsShop(String sellerSub, UUID conversationId, NewMessage message) {
         transactions.inTransaction(() -> {
             Shop shop = sellerCatalog.requireActiveShop(sellerSub);
-            write(requireOwn(shop, conversations.lock(conversationId)), shop, true, text, null, Instant.now(clock));
+            send(requireOwn(shop, conversations.lock(conversationId)), shop, true, message, Instant.now(clock));
             return null;
         });
     }
 
-    public void markReadByCustomer(String customerSub, UUID shopId, long until) {
-        conversations.find(shopId, customerSub)
-                .ifPresent(conversation -> conversations.markRead(conversation.id(), false, until));
-    }
-
-    public void markReadByShop(String sellerSub, UUID conversationId, long until) {
-        requireOwn(sellerCatalog.getShop(sellerSub), conversations.findById(conversationId));
-        conversations.markRead(conversationId, true, until);
-    }
-
-    private void write(
-            Conversation conversation, Shop shop, boolean fromShop, String text, UUID productId, Instant now) {
-        long unread = conversations.countUnread(conversation, fromShop);
-        if (unread >= MAX_UNREAD) {
-            throw new BusinessConflictException("chat-unread", "The other side has to read first");
-        }
-        conversations.add(conversation.id(), fromShop, text, productId, now);
+    private void send(Conversation conversation, Shop shop, boolean fromShop, NewMessage message, Instant now) {
+        long unread = countUnread(conversation, fromShop);
+        conversations.add(conversation.id(), fromShop, message, now);
+        tellOpenPages(conversation, shop, now);
         if (unread == 0) {
             outbox.append(ChatMessageSentEvent.TOPIC, "conversation", conversation.id().toString(), now,
                     new ChatMessageSentEvent(
                             fromShop ? conversation.customerKeycloakSub() : shop.ownerKeycloakSub(),
                             fromShop, shop.id(), shop.name(), now));
         }
+    }
+
+    private void markRead(Conversation conversation, Shop shop, boolean byShop, long until) {
+        transactions.inTransaction(() -> {
+            if (conversations.markRead(conversation.id(), byShop, until)) {
+                tellOpenPages(conversation, shop, Instant.now(clock));
+            }
+            return null;
+        });
+    }
+
+    private void tellOpenPages(Conversation conversation, Shop shop, Instant now) {
+        outbox.append(ChatChangedEvent.TOPIC, "conversation", conversation.id().toString(), now, new ChatChangedEvent(
+                conversation.customerKeycloakSub(), shop.ownerKeycloakSub(), shop.id(), conversation.id()));
+    }
+
+    private long countUnread(Conversation conversation, boolean fromShop) {
+        long unread = conversations.countUnread(conversation, fromShop);
+        if (unread >= MAX_UNREAD) {
+            throw new BusinessConflictException("chat-unread", "The other side has to read first");
+        }
+        return unread;
+    }
+
+    private PictureFile picture(Optional<Conversation> conversation, UUID pictureId) {
+        return conversation
+                .filter(found -> conversations.hasPicture(found.id(), pictureId))
+                .flatMap(found -> storage.read(pictureId, false))
+                .orElseThrow(() -> new ResourceNotFoundException("Picture not found"));
+    }
+
+    private Shop requireWritable(String customerSub, UUID shopId) {
+        Shop shop = requireShop(shopId);
+        if (shop.sellerBlocked()) {
+            throw new BusinessConflictException("shop-closed", "The shop is closed");
+        }
+        if (shop.ownerKeycloakSub().equals(customerSub)) {
+            throw new BusinessConflictException("own-shop", "This is your own shop");
+        }
+        return shop;
     }
 
     private List<ChatMessage> read(UUID conversationId, Range range) {

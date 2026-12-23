@@ -64,6 +64,8 @@ public interface OrderRepository {
      */
     boolean restock(UUID id, Map<UUID, Integer> quantities, Instant now);
 
+    void saveReturnShipment(UUID id, Shipment shipment);
+
     void saveReturnDecision(UUID id, String decision);
 
     /** A refund that succeeded never changes again; then this returns false. */

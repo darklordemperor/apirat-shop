@@ -21,16 +21,19 @@ public class JdbcConversationRepository implements ConversationRepository {
     private static final String COLUMNS =
             "id, shop_id, customer_keycloak_sub, customer_name, customer_read_id, shop_read_id";
     private static final String SELECT_MESSAGES = """
-            SELECT m.id, m.from_shop, m.text, p.name AS product_name, p.slug AS product_slug, m.sent_at
+            SELECT m.id, m.from_shop, m.text, p.name AS product_name, p.slug AS product_slug,
+                   m.picture_id, m.sent_at
             FROM chat_messages m
             LEFT JOIN products p ON p.id = m.product_id AND p.deleted_at IS NULL
             WHERE m.conversation_id = :id
             """;
 
     private final JdbcClient jdbcClient;
+    private final UnusedPictures files;
 
-    public JdbcConversationRepository(JdbcClient jdbcClient) {
+    public JdbcConversationRepository(JdbcClient jdbcClient, UnusedPictures files) {
         this.jdbcClient = jdbcClient;
+        this.files = files;
     }
 
     @Override
@@ -81,16 +84,20 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void add(UUID conversationId, boolean fromShop, String text, UUID productId, Instant now) {
+    public void add(UUID conversationId, boolean fromShop, NewMessage message, Instant now) {
+        if (message.pictureId() != null) {
+            files.use(message.pictureId());
+        }
         long id = jdbcClient.sql("""
-                        INSERT INTO chat_messages (conversation_id, from_shop, text, product_id, sent_at)
-                        VALUES (:conversationId, :fromShop, :text, :productId, :now)
+                        INSERT INTO chat_messages (conversation_id, from_shop, text, product_id, picture_id, sent_at)
+                        VALUES (:conversationId, :fromShop, :text, :productId, :pictureId, :now)
                         RETURNING id
                         """)
                 .param("conversationId", conversationId)
                 .param("fromShop", fromShop)
-                .param("text", text)
-                .param("productId", productId)
+                .param("text", message.text())
+                .param("productId", message.productId())
+                .param("pictureId", message.pictureId())
                 .param("now", JdbcTimestamps.toUtc(now))
                 .query(Long.class)
                 .single();
@@ -136,17 +143,29 @@ public class JdbcConversationRepository implements ConversationRepository {
     }
 
     @Override
-    public void markRead(UUID conversationId, boolean byShop, long until) {
+    public boolean hasPicture(UUID conversationId, UUID pictureId) {
+        return jdbcClient.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM chat_messages WHERE conversation_id = :id AND picture_id = :pictureId)
+                        """)
+                .param("id", conversationId)
+                .param("pictureId", pictureId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    @Override
+    public boolean markRead(UUID conversationId, boolean byShop, long until) {
         String column = byShop ? "shop_read_id" : "customer_read_id";
         // Never past the newest message: what is not written yet cannot be read
-        jdbcClient.sql("""
-                        UPDATE conversations SET %1$s = greatest(%1$s, least(:until,
-                            (SELECT max(id) FROM chat_messages WHERE conversation_id = :id)))
-                        WHERE id = :id
+        return jdbcClient.sql("""
+                        UPDATE conversations c SET %1$s = newest.id
+                        FROM (SELECT least(:until, max(id)) AS id FROM chat_messages WHERE conversation_id = :id) newest
+                        WHERE c.id = :id AND c.%1$s < newest.id
                         """.formatted(column))
                 .param("until", until)
                 .param("id", conversationId)
-                .update();
+                .update() == 1;
     }
 
     @Override
@@ -205,6 +224,7 @@ public class JdbcConversationRepository implements ConversationRepository {
                 rs.getString("text"),
                 rs.getString("product_name"),
                 rs.getString("product_slug"),
+                rs.getObject("picture_id", UUID.class),
                 JdbcTimestamps.instant(rs, "sent_at"));
     }
 }

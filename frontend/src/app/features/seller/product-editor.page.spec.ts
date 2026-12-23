@@ -92,6 +92,7 @@ describe('ProductEditorPageComponent', () => {
     page.updateRow(page.rows()[0], { salePrice: '79.5' });
     page.saleStartsAt.set('2026-12-24T09:00');
     page.saleEndsAt.set('2026-12-25T09:00');
+    page.saleQuantity.set('50');
     const saved = async (onSale: boolean, method: string, url: string) => {
       page.onSale.set(onSale);
       const saving = page.save();
@@ -107,6 +108,8 @@ describe('ProductEditorPageComponent', () => {
       {
         startsAt: new Date('2026-12-24T09:00').toISOString(),
         endsAt: new Date('2026-12-25T09:00').toISOString(),
+        quantity: 50,
+        perCustomer: null,
       },
       79.5,
     ]);

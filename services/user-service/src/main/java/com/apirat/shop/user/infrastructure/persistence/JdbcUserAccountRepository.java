@@ -43,6 +43,20 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
     }
 
     @Override
+    public Optional<UserAccount> findActiveByUsername(String username) {
+        return jdbcClient.sql("""
+                        SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
+                        FROM users
+                        WHERE lower(username) = lower(:username) AND NOT blocked AND deleted_at IS NULL
+                        ORDER BY created_at DESC
+                        LIMIT 1
+                        """)
+                .param("username", username)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    @Override
     public Optional<UserAccount> findByIdForUpdate(UUID id) {
         return jdbcClient.sql("""
                         SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at

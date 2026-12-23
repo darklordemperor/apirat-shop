@@ -30,5 +30,11 @@ describe('PageMeta', () => {
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
       'https://shop.test/shops/1',
     );
+    const languages = [...document.head.querySelectorAll('link[rel="alternate"]')];
+    expect(languages.map((link) => link.getAttribute('href'))).toEqual([
+      'https://shop.test/shops/1',
+      'https://shop.test/en/shops/1',
+      'https://shop.test/shops/1',
+    ]);
   });
 });

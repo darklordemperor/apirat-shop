@@ -1,12 +1,14 @@
 import { DOCUMENT, inject, Injectable, REQUEST_CONTEXT } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 
+import { LANGUAGE, LOCALE, pathIn } from './language';
+
 const MAX_DESCRIPTION = 160;
 
 export interface PageDescription {
   readonly title: string;
   readonly description: string;
-  /** Starts with a slash; search engines use it in place of the same page with other parameters. */
+  /** Starts with a slash and has no language; search engines use it in place of the same page with other parameters. */
   readonly path: string;
   readonly imageUrl?: string | null;
   readonly type?: 'website' | 'product';
@@ -23,14 +25,14 @@ export class PageMeta {
       ?.publicOrigin ?? this.document.location.origin;
 
   describe(page: PageDescription): void {
-    const url = this.origin + page.path;
+    const url = this.origin + pathIn(LANGUAGE, page.path);
     const text = page.description.replace(/\s+/g, ' ').trim();
     const description =
       text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
 
     this.meta.updateTag({ name: 'description', content: description });
     this.meta.updateTag({ property: 'og:site_name', content: 'Apirat Shop' });
-    this.meta.updateTag({ property: 'og:locale', content: 'th_TH' });
+    this.meta.updateTag({ property: 'og:locale', content: LOCALE.replace('-', '_') });
     this.meta.updateTag({ property: 'og:type', content: page.type ?? 'website' });
     this.meta.updateTag({ property: 'og:title', content: page.title });
     this.meta.updateTag({ property: 'og:description', content: description });
@@ -47,16 +49,26 @@ export class PageMeta {
       name: 'twitter:card',
       content: page.imageUrl ? 'summary_large_image' : 'summary',
     });
-    this.setCanonical(url);
+    this.setLink('link[rel="canonical"]', { rel: 'canonical', href: url });
+    for (const [hreflang, language] of [
+      ['th', 'th'],
+      ['en', 'en'],
+      ['x-default', 'th'],
+    ] as const) {
+      this.setLink(`link[hreflang="${hreflang}"]`, {
+        rel: 'alternate',
+        hreflang,
+        href: this.origin + pathIn(language, page.path),
+      });
+    }
   }
 
-  private setCanonical(url: string): void {
-    let link = this.document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  private setLink(selector: string, attributes: Partial<HTMLLinkElement>): void {
+    let link = this.document.head.querySelector<HTMLLinkElement>(selector);
     if (!link) {
       link = this.document.createElement('link');
-      link.rel = 'canonical';
       this.document.head.appendChild(link);
     }
-    link.href = url;
+    Object.assign(link, attributes);
   }
 }

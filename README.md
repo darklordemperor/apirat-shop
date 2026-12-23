@@ -16,6 +16,7 @@ docker compose up -d
 - **Keycloak 26.8.4**: `http://localhost:8180` (realm `apirat-shop` auto-imported from `docker/keycloak/realm-export.json`)
 - **Redis**: `localhost:6390`, holds the logins of the gateway, which does not start without it. It keeps nothing on disk: restarting it signs everybody out.
 
+- **Object storage** (SeaweedFS, speaks S3): `localhost:8333`, holds the uploaded pictures.
 - **Mailpit**: `http://localhost:8025`, the mailbox that receives every email of the system: confirming an email address, a forgotten password, and the alerts. Nothing is really sent.
 
 Keycloak imports the realm only into an empty database. After a change to `realm-export.json`, give a running one the new settings (accounts and clients stay as they are):
@@ -52,7 +53,7 @@ It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 cou
 
 Product pictures: [scripts/product-images.md](scripts/product-images.md) lists the 48 files to create. The script connects those it finds in `frontend/public/product-images`; the frontend must be built again to serve them.
 
-Orders keep moving: after 7 days a paid order is cancelled and refunded, a shipped one is completed, and a return without an answer is accepted. Memberships of `customer2` and `customer3` end about 18 days after seeding.
+A simulated carrier moves every parcel one step further each minute (`PARCEL_STEP` of `order-service`). Orders keep moving too: after 7 days a paid order is cancelled and refunded, a shipped one is completed, and a return without an answer is accepted. Memberships of `customer2` and `customer3` end about 18 days after seeding.
 
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
 ```powershell
@@ -85,6 +86,13 @@ $env:E2E_BASE_URL = "http://localhost:4200"; npm.cmd run e2e
 ```
 They read emails from Mailpit; `MAILPIT_URL` changes its address.
 
+#### Two languages
+The shop is in Thai at `/` and in English at `/en/`. After changing a text, bring the English file up to date and translate what it lists; otherwise the build fails:
+```powershell
+npm.cmd run i18n
+```
+`npm start` shows Thai only. For both, build and run `node dist/frontend/server/server.mjs`.
+
 ### 5. Optional: Run Full Stack in Docker Compose
 ```powershell
 docker compose --profile app up -d --build --wait
@@ -116,7 +124,7 @@ node scripts/database.mjs backup
 ```powershell
 node scripts/database.mjs restore backups/<time> --replace
 ```
-A backup is a folder in `backups/` with one file per database, logins of Keycloak included. Services that run by hand must be stopped as well: a restore refuses to start while something is connected. It reads all files into new databases first, so a broken file changes nothing. Backups hold personal data and stay out of Git. Events that still wait in Kafka are not in them.
+A backup is a folder in `backups/` with one file per database, logins of Keycloak included, and one with the uploaded pictures. Services that run by hand must be stopped as well: a restore refuses to start while something is connected. It reads all files into new databases first, so a broken file changes nothing. Backups hold personal data and stay out of Git. Events that still wait in Kafka are not in them.
 
 #### Look for known vulnerabilities
 ```powershell
@@ -163,3 +171,6 @@ coverage of new code, so a pull request that was green before can turn red.
 
 To look at the numbers on this computer: `./mvnw verify` writes `target/site/jacoco/index.html` into every module, and
 `npm test -- --watch=false --coverage` (in `frontend/`) prints them.
+
+### 6. Run it on a public server
+See [DEPLOY.md](DEPLOY.md). Everything is prepared, but no server exists yet.

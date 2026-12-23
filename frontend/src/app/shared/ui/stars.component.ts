@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'app-stars',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span role="img" [attr.aria-label]="stars() + ' จาก 5 ดาว'">
+    <span role="img" ariaLabel="{{ stars() }} จาก 5 ดาว" i18n-ariaLabel>
       <span class="text-brand-primary">{{ '★'.repeat(stars()) }}</span><span
         class="text-border-subtle"
         >{{ '★'.repeat(5 - stars()) }}</span

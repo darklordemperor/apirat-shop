@@ -1,8 +1,11 @@
 export const PRODUCT_SORT_OPTIONS = [
-  { value: 'NEWEST', label: 'มาใหม่' },
-  { value: 'PRICE_ASC', label: 'ราคาต่ำ → สูง' },
-  { value: 'PRICE_DESC', label: 'ราคาสูง → ต่ำ' },
+  { value: 'NEWEST', label: $localize`มาใหม่` },
+  { value: 'PRICE_ASC', label: $localize`ราคาต่ำ → สูง` },
+  { value: 'PRICE_DESC', label: $localize`ราคาสูง → ต่ำ` },
 ] as const;
+
+/** Only for a search. It is what the backend does without a sort. */
+export const BEST_MATCH = { value: '', label: $localize`ตรงที่สุด` } as const;
 
 export const PRODUCT_PAGE_SIZE = 20;
 

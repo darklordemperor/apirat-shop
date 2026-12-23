@@ -37,7 +37,7 @@ describe('RefundFormComponent', () => {
       field.dispatchEvent(new Event('input'));
     };
     const submit = () => element.querySelector('form')!.dispatchEvent(new Event('submit'));
-    return { element, choices, type, submit };
+    return { fixture, element, choices, type, submit };
   }
 
   it('returns everything unless the customer says less, but never nothing', async () => {
@@ -58,6 +58,16 @@ describe('RefundFormComponent', () => {
       ],
       [{ variantId: 'v1', quantity: 1 }],
     ]);
+  });
+
+  it('keeps the chosen number when the orders are loaded again', async () => {
+    const { fixture, element, choices, type, submit } = await show([SHIRT]);
+    type(element.querySelector('textarea')!, 'Torn');
+    type(element.querySelector('input[type=number]')!, '1');
+    fixture.componentRef.setInput('returnable', [{ ...SHIRT }]);
+    await fixture.whenStable();
+    submit();
+    expect(choices[0].units).toEqual([{ variantId: 'v1', quantity: 1 }]);
   });
 
   it('does not ask how many of a single unit, nor anything about units when cancelling', async () => {

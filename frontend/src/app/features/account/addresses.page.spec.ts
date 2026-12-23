@@ -9,6 +9,7 @@ const HOME: SavedAddress = {
   recipientName: 'สมชาย',
   phone: '0812345678',
   address: '1 ถนนหลัก',
+  postalCode: '10110',
   isDefault: true,
 };
 
@@ -39,6 +40,7 @@ describe('AddressesPageComponent', () => {
         recipientName: 'สมชาย',
         phone: '021234567',
         address: '1 ถนนหลัก',
+        postalCode: '10110',
       });
       request.flush({}, { status, statusText: 'Status' });
       await saving;

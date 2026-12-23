@@ -83,20 +83,19 @@ public class CartController {
     }
 
     /**
-     * {@code shippingFee} is the regular one. Customers can buy a part of the cart, so whether that part reaches
-     * {@code freeShippingFrom} (null when the shop never sends for free) is only known at checkout.
+     * {@code freeShippingFrom} is null when the shop never sends for free. Customers can buy a part of the cart, so the
+     * preview of the checkout tells the shipping fee.
      */
     public record CartShopResponse(
             UUID shopId,
             String shopName,
             boolean mall,
-            BigDecimal shippingFee,
             BigDecimal freeShippingFrom,
             List<CartItemResponse> items
     ) {
         static CartShopResponse from(ShopLines shop, CartView view) {
             return new CartShopResponse(
-                    shop.shopId(), shop.shopName(), shop.mall(), shop.regularShippingFee(), shop.freeShippingFrom(),
+                    shop.shopId(), shop.shopName(), shop.mall(), shop.freeShippingFrom(),
                     shop.lines().stream()
                             .map(line -> CartItemResponse.from(
                                     line, view.availability().getOrDefault(line.variant().variantId(), 0)))

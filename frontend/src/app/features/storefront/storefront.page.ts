@@ -2,28 +2,46 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Category, Page, ProductCard } from '../../core/api/api.models';
+import { Category, ProductPage } from '../../core/api/api.models';
 import { PageMeta } from '../../core/page-meta';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { FlashSaleComponent } from './flash-sale.component';
 import { knownPrice, priceRange } from './price-filter';
 import { ProductGridComponent } from './product-grid.component';
-import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
+import {
+  BEST_MATCH,
+  knownSort,
+  pageNumber,
+  PRODUCT_PAGE_SIZE,
+  PRODUCT_SORT_OPTIONS,
+} from './product-sort';
+import { RecommendationsComponent } from './recommendations.component';
+import { SearchBoxComponent } from './search-box.component';
 
-const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as const;
+const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort'] as const;
 
 @Component({
   selector: 'app-storefront-page',
-  imports: [OnlyCharactersDirective, ProductGridComponent, ShopButtonComponent],
+  imports: [
+    FlashSaleComponent,
+    OnlyCharactersDirective,
+    ProductGridComponent,
+    RecommendationsComponent,
+    SearchBoxComponent,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
       <!-- Brand fill #2: Promotional Hero Banner -->
       <div class="rounded-2xl bg-brand-primary p-6 text-white shadow-sm md:p-8">
-        <h1 class="text-2xl font-bold tracking-tight md:text-3xl">
+        <h1 i18n class="text-2xl font-bold tracking-tight md:text-3xl">
           ช้อปหลายร้านในที่เดียวกับ Apirat Shop
         </h1>
-        <p class="mt-2 text-sm text-white/90 md:text-base">เลือกสินค้าจากร้านค้าที่ผ่านการอนุมัติแล้วทุกร้าน</p>
+        <p i18n class="mt-2 text-sm text-white/90 md:text-base">
+          เลือกสินค้าจากร้านค้าที่ผ่านการอนุมัติแล้วทุกร้าน
+        </p>
       </div>
 
       <form
@@ -31,34 +49,35 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as con
         class="flex flex-wrap gap-2"
         (submit)="
           $event.preventDefault();
-          navigate({ q: search.value || null, ...priceRange(minPrice.value, maxPrice.value) })
+          navigate({
+            q: search.text() || null,
+            sort: null,
+            ...priceRange(minPrice.value, maxPrice.value),
+          })
         "
         #filters
       >
-        <input
+        <app-search-box
           #search
-          type="search"
-          name="q"
-          aria-label="ค้นหาสินค้าหรือร้านค้า"
-          placeholder="ค้นหาสินค้าหรือร้านค้า"
-          class="field-input min-w-0 flex-1"
           [value]="query().get('q') ?? ''"
+          (categoryPicked)="navigate({ q: null, category: $event })"
         />
-        <app-shop-button type="submit">ค้นหา</app-shop-button>
+        <app-shop-button i18n type="submit">ค้นหา</app-shop-button>
         <select
           aria-label="เรียงลำดับ"
+          i18n-aria-label
           class="field-select sm:w-44"
           (change)="navigate({ sort: sort.value })"
           #sort
         >
-          @for (option of sortOptions; track option.value) {
+          @for (option of sortOptions(); track option.value) {
             <option [value]="option.value" [selected]="option.value === query().get('sort')">
               {{ option.label }}
             </option>
           }
         </select>
         <div class="flex w-full flex-wrap items-center gap-2 text-sm">
-          <span class="text-ink-muted">ราคา</span>
+          <span i18n class="text-ink-muted">ราคา</span>
           <input
             #minPrice
             type="number"
@@ -66,7 +85,9 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as con
             min="0"
             step="0.01"
             aria-label="ราคาต่ำสุด"
+            i18n-aria-label
             placeholder="ต่ำสุด"
+            i18n-placeholder
             class="field-input w-24"
             [value]="query().get('minPrice') ?? ''"
           />
@@ -78,11 +99,13 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as con
             min="0"
             step="0.01"
             aria-label="ราคาสูงสุด"
+            i18n-aria-label
             placeholder="สูงสุด"
+            i18n-placeholder
             class="field-input w-24"
             [value]="query().get('maxPrice') ?? ''"
           />
-          <app-shop-button type="submit" variant="secondary">ใช้ช่วงราคา</app-shop-button>
+          <app-shop-button i18n type="submit" variant="secondary">ใช้ช่วงราคา</app-shop-button>
           <label class="flex items-center gap-2 px-1 py-2 font-medium">
             <input
               #mall
@@ -91,10 +114,11 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as con
               [checked]="mallOnly()"
               (change)="navigate({ mall: mall.checked ? 'true' : null })"
             />
-            เฉพาะ Apirat Mall
+            <ng-container i18n>เฉพาะ Apirat Mall</ng-container>
           </label>
           @if (filtered()) {
             <button
+              i18n
               type="button"
               class="px-1 py-2 font-medium text-brand-primary hover:underline"
               (click)="filters.reset(); clearFilters()"
@@ -107,9 +131,10 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as con
 
       <nav
         aria-label="หมวดหมู่สินค้า"
+        i18n-aria-label
         class="-mx-4 flex gap-2 scroll-row px-4 text-sm sm:mx-0 sm:flex-wrap sm:px-0"
       >
-        <button type="button" [class]="chipClass(null)" (click)="navigate({ category: null })">
+        <button i18n type="button" [class]="chipClass(null)" (click)="navigate({ category: null })">
           ทั้งหมด
         </button>
         @if (categories.hasValue()) {
@@ -125,23 +150,35 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'sort'] as con
         }
       </nav>
 
+      @if (!filtered() && page() === 0) {
+        <app-flash-sale />
+        <app-recommendations />
+      } @else if (flashOnly()) {
+        <h2 i18n class="text-lg font-bold text-brand-primary">Flash Sale ที่กำลังลดราคา</h2>
+      }
+
       @if (products.error()) {
         <div class="panel text-center text-sm text-ink-muted" role="alert">
-          <p>โหลดสินค้าไม่สำเร็จ</p>
+          <p i18n>โหลดสินค้าไม่สำเร็จ</p>
           <div class="mt-3">
-            <app-shop-button variant="secondary" (pressed)="products.reload()">
+            <app-shop-button i18n variant="secondary" (pressed)="products.reload()">
               ลองใหม่
             </app-shop-button>
           </div>
         </div>
       } @else if (products.hasValue()) {
+        @if (products.value().approximate) {
+          <p i18n class="panel text-sm" role="status">
+            ไม่พบ “{{ query().get('q') }}” แสดงสินค้าที่ชื่อใกล้เคียงแทน
+          </p>
+        }
         <app-product-grid
           [products]="products.value()"
           [page]="page()"
           (pageChange)="goToPage($event)"
         />
       } @else {
-        <p class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+        <p i18n class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
       }
     </section>
   `,
@@ -150,19 +187,21 @@ export class StorefrontPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly sortOptions = PRODUCT_SORT_OPTIONS;
-
   // Filters live in the URL so results can be shared, bookmarked and rendered on the server
   readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
+  readonly sortOptions = computed(() =>
+    this.query().get('q') ? [BEST_MATCH, ...PRODUCT_SORT_OPTIONS] : PRODUCT_SORT_OPTIONS,
+  );
   readonly page = computed(() => pageNumber(this.query().get('page')));
   readonly mallOnly = computed(() => this.query().get('mall') === 'true');
+  readonly flashOnly = computed(() => this.query().get('flash') === 'true');
   readonly filtered = computed(() => FILTERS.some((key) => this.query().has(key)));
   readonly priceRange = priceRange;
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
-  readonly products = httpResource<Page<ProductCard>>(() => {
+  readonly products = httpResource<ProductPage>(() => {
     const params: Record<string, string | number> = { page: this.page(), size: PRODUCT_PAGE_SIZE };
     for (const key of ['q', 'category'] as const) {
       const value = this.query().get(key);
@@ -179,6 +218,9 @@ export class StorefrontPageComponent {
     if (this.mallOnly()) {
       params['mall'] = 'true';
     }
+    if (this.flashOnly()) {
+      params['flash'] = 'true';
+    }
     const sort = knownSort(this.query().get('sort'));
     if (sort) {
       params['sort'] = sort;
@@ -192,7 +234,7 @@ export class StorefrontPageComponent {
       const category = this.query().get('category');
       meta.describe({
         title: 'Apirat Shop',
-        description: 'ช้อปสินค้าจากร้านค้าที่ผ่านการอนุมัติหลายร้านในที่เดียว',
+        description: $localize`ช้อปสินค้าจากร้านค้าที่ผ่านการอนุมัติหลายร้านในที่เดียว`,
         path: category ? `/?category=${encodeURIComponent(category)}` : '/',
       });
     });

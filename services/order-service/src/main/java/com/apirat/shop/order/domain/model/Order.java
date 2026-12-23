@@ -10,7 +10,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * The part of a checkout that one shop fulfils. {@code shipment} is null until it is shipped, and for orders that were
+ * The part of a checkout that one shop fulfils. {@code delivery} is null for orders from before customers could choose.
+ * {@code shipment} is null until it is shipped, and for orders that were
  * shipped before sellers had to tell how. {@code returnRequest} is null unless the customer asked for a return.
  */
 public record Order(
@@ -29,6 +30,7 @@ public record Order(
         BigDecimal shippingDiscount,
         BigDecimal total,
         ShippingAddress shippingAddress,
+        Delivery delivery,
         Shipment shipment,
         ReturnRequest returnRequest,
         Instant createdAt,
@@ -66,7 +68,7 @@ public record Order(
                         .filter(item -> returned.containsKey(item.variantId()))
                         .map(item -> new ReturnItem(item.variantId(), returned.get(item.variantId()), 0))
                         .toList(),
-                itemsAmount, refund, null);
+                itemsAmount, refund, null, null);
     }
 
     /** True from the moment the seller, an admin or the clock agreed to the return. */
@@ -88,7 +90,8 @@ public record Order(
 
     public Order withItems(List<OrderItem> newItems, List<ReturnItem> returnedItems) {
         return new Order(id, checkoutId, customerKeycloakSub, shopId, shopName, sellerKeycloakSub, status, cancelReason,
-                refundStatus, subtotal, shippingFee, productDiscount, shippingDiscount, total, shippingAddress, shipment,
+                refundStatus, subtotal, shippingFee, productDiscount, shippingDiscount, total, shippingAddress, delivery,
+                shipment,
                 returnRequest == null ? null : returnRequest.withItems(returnedItems), createdAt, statusChangedAt,
                 newItems);
     }

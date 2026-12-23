@@ -1,5 +1,5 @@
 import { Cart, CartItem } from '../../core/api/api.models';
-import { buyableIds, selectedTotals, shopShipping } from './cart-selection';
+import { buyableIds, missingForFree, selectedMerchandise } from './cart-selection';
 
 function item(variantId: string, lineTotal: number, extra: Partial<CartItem> = {}): CartItem {
   return {
@@ -24,7 +24,6 @@ const CART: Cart = {
       shopId: 's1',
       shopName: 'A',
       mall: false,
-      shippingFee: 40,
       freeShippingFrom: null,
       items: [item('a', 0.1), item('b', 0.2)],
     },
@@ -32,7 +31,6 @@ const CART: Cart = {
       shopId: 's2',
       shopName: 'B',
       mall: false,
-      shippingFee: 15.5,
       freeShippingFrom: null,
       items: [
         item('c', 10),
@@ -54,23 +52,17 @@ describe('cart selection', () => {
     expect(buyableIds(CART, new Set(['a', 'b']), new Set(['b']))).toEqual(['a']);
   });
 
-  it('sends for free from the amount of the shop, counting only the selected lines', () => {
+  it('tells how much is missing for free shipping, counting only the selected lines', () => {
     const [shop] = CART.shops;
     const free = { ...shop, freeShippingFrom: 0.3 };
-    expect(shopShipping(free, new Set(['a']))).toEqual({ fee: 40, missing: 0.2 });
-    expect(shopShipping(free, new Set(['a', 'b']))).toEqual({ fee: 0, missing: null });
-    expect(shopShipping(shop, new Set(['a', 'b']))).toEqual({ fee: 40, missing: null });
-    const cart = { shops: [free, CART.shops[1]] };
-    expect(selectedTotals(cart, new Set(['a', 'b', 'c'])).shipping).toBe(15.5);
+    expect(missingForFree(free, new Set(['a']))).toBe(0.2);
+    expect(missingForFree(free, new Set(['a', 'b']))).toBeNull();
+    expect(missingForFree(shop, new Set(['a']))).toBeNull();
   });
 
-  it('counts each selected shop fee once and avoids floating point drift', () => {
-    expect(selectedTotals(CART, new Set(['a', 'b']))).toEqual({
-      merchandise: 0.3,
-      shipping: 40,
-      grand: 40.3,
-    });
-    expect(selectedTotals(CART, new Set(['a', 'c'])).shipping).toBe(55.5);
-    expect(selectedTotals(CART, new Set()).grand).toBe(0);
+  it('avoids floating point drift', () => {
+    expect(selectedMerchandise(CART, new Set(['a', 'b']))).toBe(0.3);
+    expect(selectedMerchandise(CART, new Set(['a', 'c']))).toBe(10.1);
+    expect(selectedMerchandise(CART, new Set())).toBe(0);
   });
 });

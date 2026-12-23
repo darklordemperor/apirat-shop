@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 'rxjs';
+import { ShopPermission } from '../auth/auth.models';
 import {
   BillingPeriod,
   ChatThread,
@@ -8,7 +9,9 @@ import {
   CheckoutPreview,
   CheckoutRequest,
   CouponRequest,
-  DeliveryAddress,
+  AddressRequest,
+  PreviewRequest,
+  ShippingOption,
   MallApplication,
   MemberTier,
   Order,
@@ -21,7 +24,7 @@ import {
   SellerApplication,
   SellerApplicationRequest,
   SellerProduct,
-  Shipment,
+  NewShipment,
   Shop,
   StockItem,
   SubscriptionPurchase,
@@ -51,6 +54,27 @@ export class ShopApi {
     return this.send(() =>
       this.http.post(`/api/v1/admin/seller-applications/${id}/reject`, { reason }),
     );
+  }
+
+  inviteStaff(username: string, permissions: readonly ShopPermission[]): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/seller/staff', { username, permissions }));
+  }
+
+  changeStaff(id: string, permissions: readonly ShopPermission[]): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/seller/staff/${id}`, { permissions }));
+  }
+
+  removeStaff(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/seller/staff/${id}`));
+  }
+
+  acceptStaffInvitation(id: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/staff-memberships/${id}/accept`, {}));
+  }
+
+  /** Declines the invitation or stops working there. */
+  leaveShop(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/staff-memberships/${id}`));
   }
 
   applyToMall(statement: string): Promise<MallApplication> {
@@ -136,9 +160,12 @@ export class ShopApi {
   }
 
   /** Null when the shop never sends for free. */
-  updateShipping(shippingFee: number, freeShippingFrom: number | null): Promise<Shop> {
+  updateShipping(
+    shippingOptions: readonly ShippingOption[],
+    freeShippingFrom: number | null,
+  ): Promise<Shop> {
     return this.send(() =>
-      this.http.patch<Shop>('/api/v1/seller/shop', { shippingFee, freeShippingFrom }),
+      this.http.patch<Shop>('/api/v1/seller/shop', { shippingOptions, freeShippingFrom }),
     );
   }
 
@@ -198,6 +225,12 @@ export class ShopApi {
     return this.send(() => this.http.post(`${chat}/messages`, { text, productId }));
   }
 
+  sendChatPicture(chat: string, picture: Blob): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`${chat}/pictures`, picture, { headers: { 'Content-Type': picture.type } }),
+    );
+  }
+
   markChatRead(chat: string, until: number): Promise<unknown> {
     return this.send(() => this.http.post(`${chat}/read`, { until }));
   }
@@ -225,9 +258,12 @@ export class ShopApi {
     );
   }
 
+  /** As it is now: until a page is quiet, Angular would answer with the copy that came with the page. */
   getProduct(slug: string): Promise<ProductDetail> {
     return firstValueFrom(
-      this.http.get<ProductDetail>(`/api/v1/products/${encodeURIComponent(slug)}`),
+      this.http.get<ProductDetail>(`/api/v1/products/${encodeURIComponent(slug)}`, {
+        transferCache: false,
+      }),
     );
   }
 
@@ -259,6 +295,11 @@ export class ShopApi {
     return this.send(() => (wished ? this.http.put(url, {}) : this.http.delete(url)));
   }
 
+  setFollowed(shopId: string, followed: boolean): Promise<unknown> {
+    const url = `/api/v1/followed-shops/${shopId}`;
+    return this.send(() => (followed ? this.http.put(url, {}) : this.http.delete(url)));
+  }
+
   addToCart(variantId: string, quantity: number): Promise<unknown> {
     return this.send(() => this.http.post('/api/v1/cart/items', { variantId, quantity }));
   }
@@ -272,7 +313,7 @@ export class ShopApi {
   }
 
   /** Adds an address, or changes the one with this id. */
-  saveAddress(address: DeliveryAddress, id?: string): Promise<unknown> {
+  saveAddress(address: AddressRequest, id?: string): Promise<unknown> {
     const url = '/api/v1/users/me/addresses';
     return this.send(() =>
       id ? this.http.put(`${url}/${id}`, address) : this.http.post(url, address),
@@ -287,13 +328,8 @@ export class ShopApi {
     return this.send(() => this.http.delete(`/api/v1/users/me/addresses/${id}`));
   }
 
-  previewCheckout(
-    variantIds: readonly string[],
-    couponCodes: readonly string[],
-  ): Promise<CheckoutPreview> {
-    return this.send(() =>
-      this.http.post<CheckoutPreview>('/api/v1/checkout/preview', { variantIds, couponCodes }),
-    );
+  previewCheckout(request: PreviewRequest): Promise<CheckoutPreview> {
+    return this.send(() => this.http.post<CheckoutPreview>('/api/v1/checkout/preview', request));
   }
 
   createPlatformCoupon(
@@ -409,6 +445,11 @@ export class ShopApi {
     );
   }
 
+  /** Only after the return was accepted. */
+  sendBack(orderId: string, shipment: NewShipment): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/orders/${orderId}/return/shipment`, shipment));
+  }
+
   acceptReturn(orderId: string): Promise<unknown> {
     return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/return/accept`, {}));
   }
@@ -442,11 +483,11 @@ export class ShopApi {
     );
   }
 
-  shipOrder(orderId: string, shipment: Shipment): Promise<unknown> {
+  shipOrder(orderId: string, shipment: NewShipment): Promise<unknown> {
     return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, shipment));
   }
 
-  correctShipment(orderId: string, shipment: Shipment): Promise<unknown> {
+  correctShipment(orderId: string, shipment: NewShipment): Promise<unknown> {
     return this.send(() => this.http.put(`/api/v1/seller/orders/${orderId}/shipment`, shipment));
   }
 

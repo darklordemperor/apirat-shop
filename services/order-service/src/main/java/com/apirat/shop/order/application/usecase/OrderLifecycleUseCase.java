@@ -13,9 +13,11 @@ import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.OrderRepository.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
+import com.apirat.shop.order.application.port.ParcelRepository;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.CancelReason;
+import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -53,6 +55,8 @@ public class OrderLifecycleUseCase {
     private final OrderRepository orders;
     private final BlockedSellers blockedSellers;
     private final CouponRepository coupons;
+    private final SaleClaims saleClaims;
+    private final ParcelRepository parcels;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -64,6 +68,8 @@ public class OrderLifecycleUseCase {
             OrderRepository orders,
             BlockedSellers blockedSellers,
             CouponRepository coupons,
+            SaleClaims saleClaims,
+            ParcelRepository parcels,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -74,6 +80,8 @@ public class OrderLifecycleUseCase {
         this.orders = orders;
         this.blockedSellers = blockedSellers;
         this.coupons = coupons;
+        this.saleClaims = saleClaims;
+        this.parcels = parcels;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -100,17 +108,37 @@ public class OrderLifecycleUseCase {
     }
 
     public Order ship(String sellerKeycloakSub, UUID orderId, Shipment shipment) {
-        requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
+        requireChosenCarrier(requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub), shipment);
         return change(orderId, OrderStatus.SHIPPED, () -> ship(orderId, shipment));
     }
 
     /** For a mistyped tracking number. It does not move the deadline of the order. */
     public Order correctShipment(String sellerKeycloakSub, UUID orderId, Shipment shipment) {
-        requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
-        if (!orders.correctShipment(orderId, shipment, Instant.now(clock))) {
-            throw new BusinessConflictException("order-status-changed", "Only a shipped order has a tracking number");
+        requireChosenCarrier(requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub), shipment);
+        return change(orderId, order -> false, () -> {
+            Instant now = Instant.now(clock);
+            boolean corrected = orders.correctShipment(orderId, shipment, now);
+            if (corrected) {
+                follow(orderId, shipment, now);
+            }
+            return corrected;
+        });
+    }
+
+    /** Nobody tells where a parcel is that the shop brings itself. */
+    private void follow(UUID orderId, Shipment shipment, Instant now) {
+        if (shipment.carrier() == Carrier.SHOP) {
+            parcels.stop(orderId, false);
+        } else {
+            parcels.start(orderId, false, now);
         }
-        return orders.findById(orderId).orElseThrow();
+    }
+
+    /** The customer paid for the carrier they chose. */
+    private static void requireChosenCarrier(Order order, Shipment shipment) {
+        if (order.delivery() != null && !order.delivery().allows(shipment.carrier())) {
+            throw new BusinessConflictException("carrier-differs", "The customer chose another carrier");
+        }
     }
 
     /** Also takes back a return request that is not decided yet. */
@@ -188,6 +216,7 @@ public class OrderLifecycleUseCase {
         Instant now = Instant.now(clock);
         boolean shipped = orders.ship(orderId, shipment, now);
         if (shipped) {
+            follow(orderId, shipment, now);
             log.info("Order {} is SHIPPED by {}", orderId, shipment.carrier());
             OrderNews.publish(outbox, orders.findById(orderId).orElseThrow(), Change.SHIPPED, null, now);
         }
@@ -217,6 +246,7 @@ public class OrderLifecycleUseCase {
         }
         log.info("Order {} is CANCELLED: {}", orderId, reason);
         Order order = orders.findById(orderId).orElseThrow();
+        saleClaims.giveBack(List.of(orderId), now);
         coupons.returnUses(order.checkoutId(), now);
         OrderNews.publish(outbox, order, Change.CANCELLED,
                 reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()), now);

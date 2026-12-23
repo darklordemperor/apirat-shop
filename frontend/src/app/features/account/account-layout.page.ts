@@ -9,6 +9,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   template: `
     <nav
       aria-label="เมนูบัญชี"
+      i18n-aria-label
       class="mb-5 flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap"
     >
       @for (tab of tabs; track tab.path) {
@@ -27,11 +28,12 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 })
 export class AccountLayoutPageComponent {
   readonly tabs = [
-    { path: '/membership', label: 'สมาชิก' },
-    { path: '/wallet', label: 'กระเป๋าเงิน' },
-    { path: '/wishlist', label: 'รายการโปรด' },
-    { path: '/messages', label: 'แชต' },
-    { path: '/addresses', label: 'ที่อยู่จัดส่ง' },
-    { path: '/security', label: 'ความปลอดภัย' },
+    { path: '/membership', label: $localize`สมาชิก` },
+    { path: '/wallet', label: $localize`กระเป๋าเงิน` },
+    { path: '/wishlist', label: $localize`รายการโปรด` },
+    { path: '/following', label: $localize`ร้านที่ติดตาม` },
+    { path: '/messages', label: $localize`แชต` },
+    { path: '/addresses', label: $localize`ที่อยู่จัดส่ง` },
+    { path: '/security', label: $localize`ความปลอดภัย` },
   ];
 }

@@ -8,9 +8,10 @@ import { WishlistStore } from '../../core/wishlist.store';
     <button
       type="button"
       class="grid size-9 place-items-center rounded-full border border-border-subtle bg-surface-card text-brand-primary shadow-xs hover:border-brand-primary"
-      [attr.aria-label]="'รายการโปรด: ' + name()"
+      ariaLabel="รายการโปรด: {{ name() }}"
+      i18n-ariaLabel
       [attr.aria-pressed]="wished()"
-      [title]="wished() ? 'นำออกจากรายการโปรด' : 'เพิ่มในรายการโปรด'"
+      [title]="title()"
       (click)="wishlist.toggle(productId())"
     >
       <svg
@@ -31,4 +32,7 @@ export class WishButtonComponent {
   readonly name = input.required<string>();
   protected readonly wishlist = inject(WishlistStore);
   readonly wished = computed(() => this.wishlist.has(this.productId()));
+  readonly title = computed(() =>
+    this.wished() ? $localize`นำออกจากรายการโปรด` : $localize`เพิ่มในรายการโปรด`,
+  );
 }

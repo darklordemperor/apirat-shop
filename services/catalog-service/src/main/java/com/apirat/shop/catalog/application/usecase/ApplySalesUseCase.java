@@ -8,7 +8,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
-/** Brings the prices in lists up to date when a sale starts or ends, and tells who waits for a lower price. */
+/** Brings the prices in lists up to date when a sale starts or ends, and tells who waits for a lower price or
+ * follows the shop. */
 public class ApplySalesUseCase {
 
     private final ProductRepository products;
@@ -31,7 +32,10 @@ public class ApplySalesUseCase {
             Instant now = Instant.now(clock);
             changes.stream()
                     .filter(PriceChange::cheaper)
-                    .forEach(change -> news.tellWishlists(change.productId(), Kind.PRICE_DROPPED, now));
+                    .forEach(change -> {
+                        news.tellWishlists(change.productId(), Kind.PRICE_DROPPED, now);
+                        news.tellOfFlashSale(change.productId(), now);
+                    });
             return changes.size();
         });
     }

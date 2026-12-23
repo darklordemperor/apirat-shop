@@ -4,9 +4,10 @@
 //   docker compose up -d
 //   node scripts/update-realm.mjs
 //
-// Only the settings of the realm itself are changed: accounts, roles and clients stay as they are.
+// Only the settings of the realm itself are changed: accounts, roles and clients stay as they are. A public server
+// (DEPLOY.md) keeps its mail server too.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DOCKER } from "./docker.mjs";
 
@@ -17,6 +18,10 @@ const { realm, roles, defaultRoles, clients, users, ...settings } = JSON.parse(
     "utf8",
   ),
 );
+
+if (existsSync(new URL("../production/realm.json", import.meta.url))) {
+  delete settings.smtpServer;
+}
 
 const KCADM = `
 kcadm=/opt/keycloak/bin/kcadm.sh

@@ -2,9 +2,13 @@ server:
   port: 8080
   address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
+  netty:
+    # A page may ask about 100 ids at once, which is more than the default of 4 KB
+    max-initial-line-length: 8KB
 
 app:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+  keycloak-logout-uri: ${KEYCLOAK_INTERNAL_BASE_URL:http://localhost:8180}/realms/apirat-shop/protocol/openid-connect/logout
   session:
     cookie-secure: true
   # Requests of one user or one address to one service. Generous, because a page can show many uploaded pictures and
@@ -75,7 +79,14 @@ spring:
             - id: user-service
               uri: ${USER_SERVICE_URI:http://localhost:8081}
               predicates:
-                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/subscriptions/**,/api/v1/notifications/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**,/api/v1/my-data/user-service
+                - Path=/api/v1/users/**,/api/v1/seller-applications/**,/api/v1/seller/staff/**,/api/v1/staff-memberships/**,/api/v1/subscriptions/**,/api/v1/notifications/**,/api/v1/admin/users/**,/api/v1/admin/seller-applications/**,/api/v1/admin/dead-letters/user-service/**,/api/v1/admin/actions/user-service/**,/api/v1/my-data/user-service
+            # Stays open and sends events; user-service ends it after 10 minutes
+            - id: user-service-live
+              uri: ${USER_SERVICE_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/live
+              metadata:
+                response-timeout: -1
             # Before the next one, which matches it too: a file can have thousands of products
             - id: catalog-service-csv
               uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
@@ -86,7 +97,7 @@ spring:
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URI:http://localhost:8082}
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/wishlist/**,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/seller/reviews/**,/api/v1/conversations/**,/api/v1/seller/conversations/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/reviews/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**,/api/v1/my-data/catalog-service
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/shops/**,/api/v1/wishlist/**,/api/v1/followed-shops/**,/api/v1/recommendations,/api/v1/seller/shop/**,/api/v1/seller/products/**,/api/v1/seller/reviews/**,/api/v1/conversations/**,/api/v1/seller/conversations/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/reviews/**,/api/v1/admin/mall-applications/**,/api/v1/admin/dead-letters/catalog-service/**,/api/v1/admin/actions/catalog-service/**,/api/v1/my-data/catalog-service
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URI:http://localhost:8083}
               predicates:

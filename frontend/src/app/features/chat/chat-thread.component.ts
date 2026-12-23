@@ -18,16 +18,20 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChatMessage, ProductDetail } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { LiveUpdates } from '../../core/live-updates';
 import { NotificationStore } from '../../core/notification.store';
 import { formatDateTime } from '../../shared/format-date-time';
+import { shrinkPicture } from '../../shared/shrink-picture';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { every } from './every';
 
 const REFRESH_EVERY_MS = 4_000;
 /** As many as the backend sends at once. */
 const MESSAGES_AT_ONCE = 50;
+/** Of a picture, in pixels: enough to read a label, and always below the limit of 1 MB. */
+const LONGEST_SIDE = 1280;
 
-/** One conversation. New messages appear within a few seconds, because it keeps asking for them. */
+/** One conversation. New messages appear at once, or within a few seconds without live updates. */
 @Component({
   selector: 'app-chat-thread',
   host: { class: 'block' },
@@ -37,6 +41,7 @@ const MESSAGES_AT_ONCE = 50;
     <section class="panel flex h-[calc(100dvh-20rem)] min-h-96 flex-col p-0 text-sm">
       <header class="flex items-center gap-3 border-b border-border-subtle px-4 py-3">
         <a
+          i18n
           [routerLink]="isShop ? '/seller/messages' : '/messages'"
           class="font-semibold text-brand-primary hover:underline md:hidden"
         >
@@ -57,9 +62,11 @@ const MESSAGES_AT_ONCE = 50;
         role="log"
         tabindex="0"
         aria-label="ข้อความ"
+        i18n-aria-label
       >
         @if (hasOlder()) {
           <button
+            i18n
             type="button"
             class="mx-auto block py-1 font-medium text-brand-primary hover:underline"
             (click)="loadOlder()"
@@ -82,19 +89,39 @@ const MESSAGES_AT_ONCE = 50;
                     >{{ item.productName }}</a
                   >
                 }
-                <span class="sr-only">{{ mine ? 'คุณ: ' : name() + ': ' }}</span>{{ item.text }}
+                <span class="sr-only">
+                  @if (mine) {
+                    <ng-container i18n>คุณ:&ngsp;</ng-container>
+                  } @else {
+                    {{ name() + ': ' }}
+                  }</span
+                >{{ item.text }}
+                @if (item.pictureId) {
+                  <a [href]="pictureUrl(item.pictureId)" target="_blank" class="block">
+                    <img
+                      [src]="pictureUrl(item.pictureId)"
+                      alt="รูปภาพ เปิดดูขนาดเต็ม"
+                      i18n-alt
+                      class="h-48 max-w-full rounded-lg object-contain"
+                    />
+                  </a>
+                }
               </div>
               <p class="mt-0.5 text-xs text-ink-muted" [class.text-right]="mine">
                 {{ dateTime(item.sentAt) }}
                 @if (item.id === lastReadByOther()) {
-                  · อ่านแล้ว
+                  <ng-container i18n>· อ่านแล้ว</ng-container>
                 }
               </p>
             </div>
           </div>
         } @empty {
           <p class="text-center text-ink-muted" role="status">
-            {{ loaded() ? 'ยังไม่มีข้อความ เริ่มทักได้เลย' : error() ? '' : 'กำลังโหลด…' }}
+            @if (loaded()) {
+              <ng-container i18n>ยังไม่มีข้อความ เริ่มทักได้เลย</ng-container>
+            } @else if (!error()) {
+              <ng-container i18n>กำลังโหลด…</ng-container>
+            }
           </p>
         }
       </div>
@@ -104,12 +131,13 @@ const MESSAGES_AT_ONCE = 50;
           <p class="mb-2 text-danger" role="alert">{{ error() }}</p>
         }
         @if (loaded() && !open()) {
-          <p class="text-ink-muted">ร้านนี้ปิดให้บริการแล้ว ส่งข้อความไม่ได้</p>
+          <p i18n class="text-ink-muted">ร้านนี้ปิดให้บริการแล้ว ส่งข้อความไม่ได้</p>
         } @else {
           @if (product.hasValue()) {
             <p class="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
-              <span class="min-w-0 truncate">ถามเกี่ยวกับ: {{ product.value().name }}</span>
+              <span i18n class="min-w-0 truncate">ถามเกี่ยวกับ: {{ product.value().name }}</span>
               <button
+                i18n
                 type="button"
                 class="shrink-0 px-1 py-1 font-medium text-danger hover:underline"
                 (click)="forgetProduct()"
@@ -125,11 +153,29 @@ const MESSAGES_AT_ONCE = 50;
               maxlength="1000"
               required
               class="field-input min-w-0 flex-1 resize-none"
-              aria-label="ข้อความถึง{{ isShop ? 'ลูกค้า' : 'ร้าน' }}"
+              [attr.aria-label]="fieldLabel"
               placeholder="พิมพ์ข้อความ"
+              i18n-placeholder
               (keydown.enter)="sendOnEnter($event, text)"
             ></textarea>
-            <app-shop-button type="submit" [disabled]="sending() || !loaded()">ส่ง</app-shop-button>
+            <label
+              class="cursor-pointer rounded-xl border border-border-subtle bg-surface-card px-3 py-2 font-medium focus-within:outline-2 focus-within:outline-brand-primary hover:border-brand-primary"
+            >
+              <ng-container i18n>รูป </ng-container>
+              <input
+                #picture
+                type="file"
+                accept="image/*"
+                class="sr-only"
+                aria-label="ส่งรูปภาพ"
+                i18n-aria-label
+                [disabled]="sending() || !loaded()"
+                (change)="sendPicture(picture)"
+              />
+            </label>
+            <app-shop-button i18n type="submit" [disabled]="sending() || !loaded()"
+              >ส่ง</app-shop-button
+            >
           </form>
         }
       </div>
@@ -139,6 +185,7 @@ const MESSAGES_AT_ONCE = 50;
 export class ChatThreadComponent {
   private readonly api = inject(ShopApi);
   private readonly notifications = inject(NotificationStore);
+  private readonly live = inject(LiveUpdates);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -151,6 +198,7 @@ export class ChatThreadComponent {
   });
 
   readonly isShop = this.route.snapshot.data['side'] === 'shop';
+  readonly fieldLabel = this.isShop ? $localize`ข้อความถึงลูกค้า` : $localize`ข้อความถึงร้าน`;
   /** Messages were written or read, so the list of conversations is out of date. */
   readonly changed = output();
 
@@ -174,6 +222,7 @@ export class ChatThreadComponent {
   readonly dateTime = formatDateTime;
   private readonly otherReadId = signal(0);
   private asking = false;
+  private askAgain = false;
 
   /** Below the newest own message that was read, as one mark says it for all before. */
   readonly lastReadByOther = computed(
@@ -188,7 +237,19 @@ export class ChatThreadComponent {
       this.chat();
       untracked(() => void this.start());
     });
-    every(REFRESH_EVERY_MS, () => void this.refresh());
+    every(REFRESH_EVERY_MS, () => {
+      if (!this.live.connected()) {
+        void this.refresh();
+      }
+    });
+    this.live.listen((event) => {
+      if (
+        event === null ||
+        (event.kind === 'chat' && this.id() === (this.isShop ? event.conversationId : event.shopId))
+      ) {
+        void this.refresh();
+      }
+    });
   }
 
   sendOnEnter(event: Event, text: HTMLTextAreaElement): void {
@@ -204,20 +265,31 @@ export class ChatThreadComponent {
     if (!text || this.sending()) {
       return;
     }
-    const chat = this.chat();
-    this.sending.set(true);
-    this.error.set('');
-    try {
+    await this.sendNow(async (chat) => {
       await this.api.sendChatMessage(chat, text, this.product.value()?.id ?? null);
       input.value = '';
       this.forgetProduct();
-      await this.load(chat);
-      this.changed.emit();
-    } catch (error) {
-      this.error.set(problemMessage(error));
-    } finally {
-      this.sending.set(false);
+    });
+  }
+
+  async sendPicture(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
     }
+    let picture: Blob;
+    try {
+      picture = await shrinkPicture(file, LONGEST_SIDE);
+    } catch {
+      this.error.set($localize`เปิดไฟล์นี้ไม่ได้ กรุณาเลือกรูปอื่น`);
+      return;
+    }
+    await this.sendNow((chat) => this.api.sendChatPicture(chat, picture));
+  }
+
+  pictureUrl(id: string): string {
+    return `${this.chat()}/pictures/${id}`;
   }
 
   async loadOlder(): Promise<void> {
@@ -260,14 +332,33 @@ export class ChatThreadComponent {
     }
   }
 
+  private async sendNow(request: (chat: string) => Promise<unknown>): Promise<void> {
+    const chat = this.chat();
+    this.sending.set(true);
+    this.error.set('');
+    try {
+      await request(chat);
+      await this.load(chat);
+      this.changed.emit();
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.sending.set(false);
+    }
+  }
+
   /** Failures are not shown: it tries again in a moment. */
   private async refresh(): Promise<void> {
     if (this.asking) {
+      this.askAgain = true;
       return;
     }
     this.asking = true;
     try {
-      await this.load(this.chat());
+      do {
+        this.askAgain = false;
+        await this.load(this.chat());
+      } while (this.askAgain);
     } catch {
       // See above
     } finally {

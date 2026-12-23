@@ -7,7 +7,7 @@ import { formatPrice } from '../format-price';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <s class="font-normal text-ink-muted"
-      ><span class="sr-only">ราคาปกติ </span>{{ price(amount()) }}</s
+      ><span i18n class="sr-only">ราคาปกติ </span>{{ price(amount()) }}</s
     >
   `,
 })

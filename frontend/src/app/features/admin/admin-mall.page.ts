@@ -19,6 +19,7 @@ const PAGE_SIZE = 20;
     <div class="space-y-3">
       <select
         aria-label="สถานะใบสมัคร Mall"
+        i18n-aria-label
         class="field-select sm:w-56"
         (change)="filter($any($event.target).value)"
       >
@@ -40,9 +41,9 @@ const PAGE_SIZE = 20;
           <article class="panel space-y-2 text-sm" data-testid="mall-request">
             <h2 class="text-base font-bold">{{ row.shopName }}</h2>
             <p class="whitespace-pre-line text-ink-muted">{{ row.shopDescription }}</p>
-            <p class="whitespace-pre-line">เหตุผลที่สมัคร: {{ row.application.statement }}</p>
+            <p i18n class="whitespace-pre-line">เหตุผลที่สมัคร: {{ row.application.statement }}</p>
             @if (row.application.decisionReason) {
-              <p class="text-danger">เหตุผลของผู้ดูแลระบบ: {{ row.application.decisionReason }}</p>
+              <p i18n class="text-danger">เหตุผลของผู้ดูแลระบบ: {{ row.application.decisionReason }}</p>
             }
             @if (refusingId() === row.application.id) {
               <form
@@ -55,21 +56,28 @@ const PAGE_SIZE = 20;
                   required
                   maxlength="500"
                   aria-label="เหตุผล"
+                  i18n-aria-label
                   placeholder="เหตุผล (ผู้ขายจะเห็นข้อความนี้)"
+                  i18n-placeholder
                 />
                 <app-shop-button type="submit" [disabled]="busy()">
-                  {{ row.application.status === 'PENDING' ? 'ยืนยันปฏิเสธ' : 'ยืนยันถอนร้าน' }}
+                  @if (row.application.status === 'PENDING') {
+                    <ng-container i18n>ยืนยันปฏิเสธ</ng-container>
+                  } @else {
+                    <ng-container i18n>ยืนยันถอนร้าน</ng-container>
+                  }
                 </app-shop-button>
-                <app-shop-button variant="secondary" (pressed)="refusingId.set('')">
+                <app-shop-button i18n variant="secondary" (pressed)="refusingId.set('')">
                   ยกเลิก
                 </app-shop-button>
               </form>
             } @else if (row.application.status === 'PENDING') {
               <div class="flex gap-2 pt-1">
-                <app-shop-button [disabled]="busy()" (pressed)="approve(row.application.id)">
+                <app-shop-button i18n [disabled]="busy()" (pressed)="approve(row.application.id)">
                   อนุมัติ
                 </app-shop-button>
                 <app-shop-button
+                  i18n
                   variant="secondary"
                   [disabled]="busy()"
                   (pressed)="refusingId.set(row.application.id)"
@@ -79,6 +87,7 @@ const PAGE_SIZE = 20;
               </div>
             } @else if (row.application.status === 'APPROVED') {
               <app-shop-button
+                i18n
                 variant="secondary"
                 [disabled]="busy()"
                 (pressed)="refusingId.set(row.application.id)"
@@ -88,22 +97,22 @@ const PAGE_SIZE = 20;
             }
           </article>
         } @empty {
-          <p class="panel text-center text-sm text-ink-muted">ไม่มีใบสมัครในสถานะนี้</p>
+          <p i18n class="panel text-center text-sm text-ink-muted">ไม่มีใบสมัครในสถานะนี้</p>
         }
         <div class="flex justify-center gap-3">
           @if (offset() > 0) {
-            <app-shop-button variant="secondary" (pressed)="offset.set(offset() - pageSize)">
+            <app-shop-button i18n variant="secondary" (pressed)="offset.set(offset() - pageSize)">
               ก่อนหน้า
             </app-shop-button>
           }
           @if (applications.value().length === pageSize) {
-            <app-shop-button variant="secondary" (pressed)="offset.set(offset() + pageSize)">
+            <app-shop-button i18n variant="secondary" (pressed)="offset.set(offset() + pageSize)">
               ถัดไป
             </app-shop-button>
           }
         </div>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </div>
   `,
@@ -112,10 +121,10 @@ export class AdminMallPageComponent {
   private readonly api = inject(ShopApi);
 
   readonly statuses: readonly { value: MallApplicationStatus; label: string }[] = [
-    { value: 'PENDING', label: 'รอตรวจสอบ' },
-    { value: 'APPROVED', label: 'อยู่ใน Mall' },
-    { value: 'REJECTED', label: 'ปฏิเสธแล้ว' },
-    { value: 'REVOKED', label: 'ถูกถอนแล้ว' },
+    { value: 'PENDING', label: $localize`รอตรวจสอบ` },
+    { value: 'APPROVED', label: $localize`อยู่ใน Mall` },
+    { value: 'REJECTED', label: $localize`ปฏิเสธแล้ว` },
+    { value: 'REVOKED', label: $localize`ถูกถอนแล้ว` },
   ];
   readonly pageSize = PAGE_SIZE;
   readonly status = signal<MallApplicationStatus>('PENDING');

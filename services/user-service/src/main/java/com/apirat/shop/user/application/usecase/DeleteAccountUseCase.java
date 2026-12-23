@@ -22,6 +22,7 @@ public class DeleteAccountUseCase {
     private final UserAccountRepository users;
     private final IdentityProvider identityProvider;
     private final OpenBusiness openBusiness;
+    private final ShopStaffUseCase staff;
     private final PersonalData personalData;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -31,6 +32,7 @@ public class DeleteAccountUseCase {
             UserAccountRepository users,
             IdentityProvider identityProvider,
             OpenBusiness openBusiness,
+            ShopStaffUseCase staff,
             PersonalData personalData,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -39,6 +41,7 @@ public class DeleteAccountUseCase {
         this.users = users;
         this.identityProvider = identityProvider;
         this.openBusiness = openBusiness;
+        this.staff = staff;
         this.personalData = personalData;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -63,6 +66,7 @@ public class DeleteAccountUseCase {
                 throw new BusinessConflictException("account-has-duties", "Sellers and admins cannot delete an account");
             }
             Instant now = Instant.now(clock);
+            staff.leaveAll(account.keycloakSub(), now);
             personalData.erase(account.keycloakSub());
             outbox.append(AccountDeletedEvent.TOPIC, "user", account.id().toString(), now,
                     new AccountDeletedEvent(account.id(), account.keycloakSub(), now));

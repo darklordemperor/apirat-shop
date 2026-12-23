@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.application.usecase;
 
 import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.WishlistRepository;
 import com.apirat.shop.catalog.domain.model.Product;
@@ -18,19 +19,26 @@ import java.util.UUID;
 public class ProductNews {
 
     /** Stock and prices can go up and down all day; nobody wants to read that every time. */
-    private static final Duration WISHLIST_PAUSE = Duration.ofDays(1);
+    private static final Duration PAUSE = Duration.ofDays(1);
     private static final int MAX_RECIPIENTS_PER_EVENT = 500;
 
     private final ProductRepository products;
     private final ShopRepository shops;
     private final WishlistRepository wishlist;
+    private final ShopFollowerRepository followers;
     private final EventOutbox outbox;
 
     public ProductNews(
-            ProductRepository products, ShopRepository shops, WishlistRepository wishlist, EventOutbox outbox) {
+            ProductRepository products,
+            ShopRepository shops,
+            WishlistRepository wishlist,
+            ShopFollowerRepository followers,
+            EventOutbox outbox
+    ) {
         this.products = products;
         this.shops = shops;
         this.wishlist = wishlist;
+        this.followers = followers;
         this.outbox = outbox;
     }
 
@@ -47,10 +55,35 @@ public class ProductNews {
         Shop shop = shops.findById(product.shopId()).orElseThrow();
         List<String> customers = wishlist.findCustomers(productId);
         if (shop.sellerBlocked() || customers.isEmpty()
-                || !wishlist.claimNews(productId, kind.name(), now, now.minus(WISHLIST_PAUSE))) {
+                || !wishlist.claimNews(productId, kind.name(), now, now.minus(PAUSE))) {
             return;
         }
         BigDecimal price = kind == Kind.PRICE_DROPPED ? product.lowestPriceAt(now) : null;
+        sendToAll(customers, kind, product, shop, price, now);
+    }
+
+    /** Tells who follows the shop, but only of the first such product on a day. */
+    void tellFollowers(Product product, Kind kind, Instant now) {
+        if (product.hidden() || product.blocked()) {
+            return;
+        }
+        Shop shop = shops.findById(product.shopId()).orElseThrow();
+        if (shop.sellerBlocked() || shop.followers() == 0
+                || !followers.claimNews(shop.id(), kind.name(), now, now.minus(PAUSE))) {
+            return;
+        }
+        sendToAll(followers.findFollowers(shop.id()), kind, product, shop, product.lowestPriceAt(now), now);
+    }
+
+    /** Tells the followers when a sale with a limited number of units has just started. */
+    void tellOfFlashSale(UUID productId, Instant now) {
+        products.findById(productId)
+                .filter(product -> product.onSaleAt(now) && product.sale().quantity() != null)
+                .ifPresent(product -> tellFollowers(product, Kind.SALE_STARTED, now));
+    }
+
+    private void sendToAll(
+            List<String> customers, Kind kind, Product product, Shop shop, BigDecimal price, Instant now) {
         for (int from = 0; from < customers.size(); from += MAX_RECIPIENTS_PER_EVENT) {
             int to = Math.min(customers.size(), from + MAX_RECIPIENTS_PER_EVENT);
             send(customers.subList(from, to), kind, product, shop, price, now);

@@ -1,12 +1,13 @@
 package com.apirat.shop.order.domain.model;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * Current catalog data of one variant, as returned by catalog-service. {@code imageUrl} is null without a picture,
  * {@code regularPrice} when {@code price} is not reduced, and {@code freeShippingFrom} when the shop never sends for
- * free.
+ * free. {@code saleLimit} is null unless {@code price} is that of a limited sale.
  */
 public record VariantSnapshot(
         UUID variantId,
@@ -19,11 +20,13 @@ public record VariantSnapshot(
         BigDecimal regularPrice,
         UUID shopId,
         String shopName,
-        BigDecimal shippingFee,
+        int weightGrams,
+        List<ShippingOption> shippingOptions,
         BigDecimal freeShippingFrom,
         String sellerKeycloakSub,
         boolean sellable,
         boolean mall,
-        String imageUrl
+        String imageUrl,
+        SaleLimit saleLimit
 ) {
 }

@@ -4,12 +4,18 @@ import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
+import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.Shipment;
+import com.apirat.shop.order.presentation.SellerOrderController.ShipmentRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +25,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -86,6 +93,26 @@ public class OrderController {
                 request.reason().strip(),
                 Objects.requireNonNullElse(request.simulatedRefundOutcome(), RefundOutcome.SUCCESS),
                 Boolean.TRUE.equals(request.refundToWallet())));
+    }
+
+    /** After the return was accepted, so the seller can follow the parcel. */
+    @PutMapping("/{id}/return/shipment")
+    public OrderResponse sendBack(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReturnShipmentRequest request) {
+        return OrderResponse.from(returns.sendBack(jwt.getSubject(), id,
+                new Shipment(request.carrier(), request.trackingNumber().toUpperCase(Locale.ROOT))));
+    }
+
+    public record ReturnShipmentRequest(
+            @NotNull Carrier carrier,
+            @NotNull
+            @Pattern(regexp = ShipmentRequest.TRACKING_NUMBER, message = ShipmentRequest.TRACKING_NUMBER_MESSAGE)
+            String trackingNumber
+    ) {
+        @AssertTrue(message = "must be a carrier")
+        boolean isSentByACarrier() {
+            return carrier != Carrier.SHOP;
+        }
     }
 
     /**

@@ -1,8 +1,10 @@
 package com.apirat.shop.catalog.application.port;
 
+import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,7 +15,7 @@ public interface ShopRepository {
     Optional<Shop> findByOwner(String ownerKeycloakSub);
 
     /** {@code freeFrom} is null when the shop never sends for free. */
-    Shop updateShipping(UUID id, BigDecimal shippingFee, BigDecimal freeFrom, Instant updatedAt);
+    Shop updateShipping(UUID id, List<ShippingOption> options, BigDecimal freeFrom, Instant updatedAt);
 
     Shop updateProfile(UUID id, String name, String description, Instant updatedAt);
 

@@ -21,7 +21,9 @@ const isProductionServer = isMainModule(import.meta.url) || !!process.env['pm_id
 const keycloakOrigin = new URL(process.env['KEYCLOAK_PUBLIC_BASE_URL'] ?? 'http://localhost:8180')
   .origin;
 /** The address customers use; search engines and link previews need full addresses. */
-const publicOrigin = new URL(process.env['PUBLIC_BASE_URL'] ?? 'http://localhost:4200').origin;
+const { origin: publicOrigin, protocol: publicProtocol } = new URL(
+  process.env['PUBLIC_BASE_URL'] ?? 'http://localhost:4200',
+);
 
 app.disable('x-powered-by');
 /** How many proxies of our own stand between customers and this server; each adds to X-Forwarded-For. */
@@ -49,6 +51,9 @@ app.use((req, res, next) => {
     ...Object.fromEntries(
       Object.entries(req.headers).filter(([name]) => !/^(x-)?forwarded/.test(name)),
     ),
+    // The proxy in front of this server ends HTTPS, and the login returns to the address with it
+    'x-forwarded-proto': publicProtocol.slice(0, -1),
+    'x-forwarded-host': req.headers.host ?? '',
     'x-forwarded-for': (req.ip ?? '').replace(/^::ffff:/, ''),
   };
   const upstream = httpRequest(
@@ -116,6 +121,38 @@ app.use(
     redirect: false,
   }),
 );
+
+/** The link to the other language. Remembering the choice here works before the page is ready to react to clicks. */
+app.use((req, res, next) => {
+  const url = new URL(req.path.replace(/^\/+/, '/') + req.url.slice(req.path.length), publicOrigin);
+  const language = url.searchParams.get('lang');
+  if (req.method !== 'GET' || (language !== 'th' && language !== 'en')) {
+    next();
+    return;
+  }
+  url.searchParams.delete('lang');
+  res
+    .cookie('lang', language, { maxAge: 31_536_000_000, sameSite: 'lax' })
+    .set('Cache-Control', 'no-store')
+    .redirect(302, url.pathname + url.search);
+});
+
+/**
+ * Thai pages have no language in their address. Whoever chose English gets the same page below /en/, wherever the link
+ * or the login that led here came from. The dev server has only one language.
+ */
+app.use((req, res, next) => {
+  if (
+    !isProductionServer ||
+    req.method !== 'GET' ||
+    /^\/en(\/|$)/.test(req.path) ||
+    !/(^|;\s*)lang=en(;|$)/.test(req.headers.cookie ?? '')
+  ) {
+    next();
+    return;
+  }
+  res.set('Cache-Control', 'no-store').redirect(302, `/en${req.url}`);
+});
 
 /**
  * Handle all other requests by rendering the Angular application.

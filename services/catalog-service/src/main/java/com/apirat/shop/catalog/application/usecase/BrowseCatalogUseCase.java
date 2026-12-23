@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.application.usecase;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
@@ -16,6 +17,7 @@ import com.apirat.shop.catalog.domain.model.Shop;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -32,9 +34,13 @@ public class BrowseCatalogUseCase {
     private static final int MAX_SITEMAP_PRODUCTS = 40_000;
     private static final int MAX_SITEMAP_SHOPS = 9_000;
 
+    private static final int MAX_SUGGESTED_PRODUCTS = 6;
+    private static final int MAX_OTHER_SUGGESTIONS = 3;
+
     private final ProductSearch productSearch;
     private final ProductRepository products;
     private final ProductPictures pictures;
+    private final PictureStorage storage;
     private final ShopRepository shops;
     private final CategoryRepository categories;
     private final ReviewRepository reviews;
@@ -45,6 +51,7 @@ public class BrowseCatalogUseCase {
             ProductSearch productSearch,
             ProductRepository products,
             ProductPictures pictures,
+            PictureStorage storage,
             ShopRepository shops,
             CategoryRepository categories,
             ReviewRepository reviews,
@@ -54,6 +61,7 @@ public class BrowseCatalogUseCase {
         this.productSearch = productSearch;
         this.products = products;
         this.pictures = pictures;
+        this.storage = storage;
         this.shops = shops;
         this.categories = categories;
         this.reviews = reviews;
@@ -65,12 +73,31 @@ public class BrowseCatalogUseCase {
     public record ProductDetail(Product product, Shop shop, Category category, Rating rating, Instant readAt) {
     }
 
+    public record Suggestions(
+            List<ProductSearch.Summary> products, List<Category> categories, List<ProductSearch.ShopName> shops) {
+    }
+
     public List<Category> listCategories() {
         return categories.findAll();
     }
 
     public ProductSearch.Page search(ProductSearch.Criteria criteria) {
         return productSearch.search(criteria);
+    }
+
+    /** For somebody who is still typing. */
+    public Suggestions suggest(String text) {
+        String typed = text.strip();
+        List<Category> matching = categories.findAll().stream()
+                .filter(category -> category.name().toLowerCase(Locale.ROOT).contains(typed.toLowerCase(Locale.ROOT)))
+                .limit(MAX_OTHER_SUGGESTIONS)
+                .toList();
+        return new Suggestions(
+                productSearch.search(new ProductSearch.Criteria(
+                        true, null, null, typed, null, null, null, ProductSearch.PriceRange.ANY, false, false, null, 0,
+                        MAX_SUGGESTED_PRODUCTS)).items(),
+                matching,
+                productSearch.findShops(typed, MAX_OTHER_SUGGESTIONS));
     }
 
     public SitemapReader.Sitemap getSitemap() {
@@ -93,7 +120,9 @@ public class BrowseCatalogUseCase {
     }
 
     public PictureFile getPicture(UUID id, boolean small) {
-        return pictures.findVisible(id, small).orElseThrow(() -> new ResourceNotFoundException("Picture not found"));
+        return pictures.findVisible(id)
+                .flatMap(picture -> storage.read(id, small && picture.hasSmall()))
+                .orElseThrow(() -> new ResourceNotFoundException("Picture not found"));
     }
 
     public Shop getShop(UUID id) {

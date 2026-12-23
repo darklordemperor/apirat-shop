@@ -14,6 +14,8 @@ export class PageTitleStrategy extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const page = this.buildTitle(snapshot);
-    this.title.setTitle(page ? `${page} — ${SITE_NAME}` : `${SITE_NAME} — ช้อปหลายร้านในที่เดียว`);
+    this.title.setTitle(
+      page ? `${page} — ${SITE_NAME}` : $localize`${SITE_NAME} — ช้อปหลายร้านในที่เดียว`,
+    );
   }
 }

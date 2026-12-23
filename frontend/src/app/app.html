@@ -14,14 +14,14 @@
       </a>
 
       <nav class="hidden items-center gap-5 text-sm font-medium md:flex">
-        <a routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
+        <a i18n routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
         @if (auth.isCustomer()) {
-          <a routerLink="/orders" class="text-white/90 hover:text-white">คำสั่งซื้อ</a>
+          <a i18n routerLink="/orders" class="text-white/90 hover:text-white">คำสั่งซื้อ</a>
         }
-        @if (auth.isSeller()) {
+        @if (auth.worksForShop()) {
           <a routerLink="/seller" class="text-white/90 hover:text-white">Seller Center</a>
         } @else {
-          <a routerLink="/sell" class="text-white/90 hover:text-white">เปิดร้านกับเรา</a>
+          <a i18n routerLink="/sell" class="text-white/90 hover:text-white">เปิดร้านกับเรา</a>
         }
         @if (auth.isAdmin()) {
           <a routerLink="/admin" class="text-white/90 hover:text-white">Admin Console</a>
@@ -29,23 +29,30 @@
       </nav>
 
       <div class="flex items-center gap-2.5">
+        <a
+          [href]="otherLanguageUrl()"
+          [attr.hreflang]="otherLanguage"
+          [attr.lang]="otherLanguage"
+          [title]="otherLanguage === 'en' ? 'English' : 'ภาษาไทย'"
+          class="text-sm font-medium text-white/90 hover:text-white"
+        >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a>
         @if (auth.isAuthenticated()) {
           <app-notification-bell />
         }
         @if (auth.isCustomer()) {
-          <a routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">บัญชี</a>
+          <a i18n routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">บัญชี</a>
           <!-- Phones have it in the bottom navigation -->
-          <a routerLink="/cart" class="hidden text-sm font-medium text-white/90 hover:text-white md:inline">ตะกร้า</a>
+          <a i18n routerLink="/cart" class="hidden text-sm font-medium text-white/90 hover:text-white md:inline">ตะกร้า</a>
         }
         @if (auth.isAuthenticated()) {
           <span class="hidden text-xs text-white/90 sm:inline">
             {{ auth.currentUser()?.displayName }}
           </span>
-          <app-shop-button variant="headerGhost" (pressed)="auth.logout()">
+          <app-shop-button i18n variant="headerGhost" (pressed)="auth.logout()">
             ออกจากระบบ
           </app-shop-button>
         } @else {
-          <app-shop-button variant="headerGhost" (pressed)="auth.loginWithKeycloak()">
+          <app-shop-button i18n variant="headerGhost" (pressed)="auth.loginWithKeycloak()">
             เข้าสู่ระบบ
           </app-shop-button>
         }
@@ -67,8 +74,8 @@
           </div>
 
           <nav class="flex flex-col gap-1.5 text-sm font-medium">
-            @if (auth.isSeller()) {
-              @for (link of sellerLinks; track link.path) {
+            @if (auth.worksForShop()) {
+              @for (link of sellerLinks(); track link.path) {
                 <a
                   [routerLink]="link.path"
                   routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
@@ -80,7 +87,7 @@
               }
             }
             @if (auth.isAdmin()) {
-              <a
+              <a i18n
                 routerLink="/admin"
                 routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
                 class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
@@ -88,7 +95,7 @@
                 จัดการแพลตฟอร์ม
               </a>
             }
-            <a
+            <a i18n
               routerLink="/"
               class="rounded-xl px-3 py-2 text-ink-muted hover:bg-surface-canvas hover:text-ink-primary"
             >
@@ -102,7 +109,14 @@
             <p class="truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
             <app-notification-bell class="text-brand-primary" />
           </div>
-          <button
+          <a
+            [href]="otherLanguageUrl()"
+            [attr.hreflang]="otherLanguage"
+            [attr.lang]="otherLanguage"
+            [title]="otherLanguage === 'en' ? 'English' : 'ภาษาไทย'"
+            class="mt-2 mr-4 inline-block font-medium text-brand-primary hover:underline"
+          >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a>
+          <button i18n
             type="button"
             (click)="auth.logout()"
             class="mt-2 font-medium text-brand-primary hover:underline"
@@ -119,10 +133,10 @@
       @if (isSellerWorkspace()) {
         <nav
           data-testid="seller-tabs"
-          aria-label="เมนูร้านค้า"
+          aria-label="เมนูร้านค้า" i18n-aria-label
           class="mb-5 flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap md:hidden"
         >
-          @for (link of sellerLinks; track link.path) {
+          @for (link of sellerLinks(); track link.path) {
             <a
               [routerLink]="link.path"
               routerLinkActive="font-semibold"

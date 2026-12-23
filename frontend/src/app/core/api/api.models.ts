@@ -1,3 +1,5 @@
+import { ShopPermission } from '../auth/auth.models';
+
 export interface Page<T> {
   readonly items: readonly T[];
   readonly page: number;
@@ -6,19 +8,52 @@ export interface Page<T> {
   readonly totalPages: number;
 }
 
+/** `approximate` means that nothing fits the text, and these only look like it. */
+export interface ProductPage extends Page<ProductCard> {
+  readonly approximate?: boolean;
+}
+
+export interface SearchSuggestions {
+  readonly products: readonly {
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly imageUrl: string | null;
+  }[];
+  readonly categories: readonly Category[];
+  readonly shops: readonly { readonly id: string; readonly name: string }[];
+}
+
 export interface Category {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
 }
 
+/** `baseFee` is for the first kilogram in and around Bangkok. */
+export interface ShippingOption {
+  readonly carrier: Carrier;
+  readonly baseFee: number;
+  readonly upcountryExtra: number;
+  readonly remoteExtra: number;
+  readonly extraKgFee: number;
+}
+
 export interface Shop {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly shippingFee: number;
-  /** An order of this amount or more is sent for free. Null when the shop never does that. */
+  /** The usual one first. */
+  readonly shippingOptions: readonly ShippingOption[];
+  /** An order of this amount or more is sent the usual way for free. Null when the shop never does that. */
   readonly freeShippingFrom: number | null;
+  readonly mall: boolean;
+  readonly followers: number;
+}
+
+export interface FollowedShop {
+  readonly id: string;
+  readonly name: string;
   readonly mall: boolean;
 }
 
@@ -38,6 +73,14 @@ export interface AdminMallApplication {
   readonly application: MallApplication;
 }
 
+/** Null instead of a number means that there is no such limit. */
+export interface RunningSale {
+  readonly endsAt: string;
+  readonly quantity: number | null;
+  readonly left: number | null;
+  readonly perCustomer: number | null;
+}
+
 export interface ProductCard {
   readonly id: string;
   readonly slug: string;
@@ -53,6 +96,8 @@ export interface ProductCard {
   /** The lowest price without the sale. */
   readonly regularMinPrice: number;
   readonly onSale: boolean;
+  /** Null when no sale runs now. */
+  readonly sale: RunningSale | null;
   readonly variantCount: number;
   /** From 1 to 5; null without reviews. */
   readonly ratingAverage: number | null;
@@ -153,7 +198,7 @@ export interface ProductDetail {
   readonly optionGroups: readonly OptionGroup[];
   readonly variants: readonly ProductVariant[];
   /** Null when no sale runs now. */
-  readonly saleEndsAt: string | null;
+  readonly sale: RunningSale | null;
 }
 
 /** As the seller entered it, whether or not the sale runs now. */
@@ -168,6 +213,9 @@ export interface SellerVariant {
 export interface Sale {
   readonly startsAt: string;
   readonly endsAt: string;
+  /** How many units there are at this price, together and per customer. Null means no limit. */
+  readonly quantity: number | null;
+  readonly perCustomer: number | null;
 }
 
 export interface SellerProduct {
@@ -183,7 +231,9 @@ export interface SellerProduct {
   readonly version: number;
   readonly optionGroups: readonly OptionGroup[];
   readonly variants: readonly SellerVariant[];
-  readonly sale: Sale | null;
+  /** `claimed` units are ordered. */
+  readonly sale: (Sale & { readonly claimed: number }) | null;
+  readonly weightGrams: number;
 }
 
 export interface ProductRequest {
@@ -194,6 +244,8 @@ export interface ProductRequest {
   readonly variants: readonly Omit<SellerVariant, 'id'>[];
   /** Null without a sale; then no variant has a sale price either. */
   readonly sale: Sale | null;
+  /** One unit with its packaging. */
+  readonly weightGrams: number;
 }
 
 export type SellerApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -307,7 +359,6 @@ export interface CartShop {
   readonly shopId: string;
   readonly shopName: string;
   readonly mall: boolean;
-  readonly shippingFee: number;
   /** See {@link Shop.freeShippingFrom}. */
   readonly freeShippingFrom: number | null;
   readonly items: readonly CartItem[];
@@ -429,12 +480,33 @@ export interface AppliedCoupon {
   readonly replacement: boolean;
 }
 
+/** By shop. A shop without a choice uses its usual carrier. */
+export type ChosenCarriers = Readonly<Record<string, Carrier>>;
+
+export interface PreviewRequest {
+  readonly variantIds: readonly string[];
+  readonly couponCodes: readonly string[];
+  /** Without it the fees are those for Bangkok. */
+  readonly postalCode?: string;
+  readonly carriers: ChosenCarriers;
+}
+
+export interface ShopPreview {
+  readonly shopId: string;
+  readonly shippingFee: number;
+  readonly weightGrams: number;
+  readonly carrier: Carrier;
+  /** What the order of this shop would cost with each carrier. */
+  readonly carriers: readonly { readonly carrier: Carrier; readonly fee: number }[];
+}
+
 export interface CheckoutPreview {
   readonly merchandiseTotal: number;
   readonly shippingTotal: number;
   readonly productDiscount: number;
   readonly shippingDiscount: number;
   readonly grandTotal: number;
+  readonly shops: readonly ShopPreview[];
   readonly appliedCoupons: readonly AppliedCoupon[];
   readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
 }
@@ -447,6 +519,8 @@ export interface DeliveryAddress {
 
 /** One address of a customer who has any is the default. */
 export interface SavedAddress extends DeliveryAddress {
+  /** Null in an old address that did not end with one. */
+  readonly postalCode: string | null;
   readonly id: string;
   readonly isDefault: boolean;
 }
@@ -454,7 +528,12 @@ export interface SavedAddress extends DeliveryAddress {
 /** As in user-service. */
 export const MAX_ADDRESSES = 10;
 
-export interface CheckoutRequest extends DeliveryAddress {
+export interface AddressRequest extends DeliveryAddress {
+  readonly postalCode: string;
+}
+
+export interface CheckoutRequest extends AddressRequest {
+  readonly carriers: ChosenCarriers;
   readonly variantIds: readonly string[];
   readonly couponCodes: readonly string[];
   readonly expectedTotal: number;
@@ -483,6 +562,8 @@ export interface ReturnRequest {
   readonly refundAmount: number;
   /** When the seller said how many units can be sold again. */
   readonly restockedAt: string | null;
+  /** Null until the customer says how the units go back. */
+  readonly shipment: Shipment | null;
 }
 
 export interface ReturnedItem {
@@ -520,11 +601,18 @@ export interface OrderItem {
 export type Carrier =
   'THAILAND_POST' | 'FLASH_EXPRESS' | 'J_AND_T' | 'KEX' | 'SPX' | 'OTHER' | 'SHOP';
 
+/** In this order. */
+export type ParcelStep = 'PICKED_UP' | 'SORTED' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+
 export interface Shipment {
   readonly carrier: Carrier;
   /** Null only when the shop delivers itself. */
   readonly trackingNumber: string | null;
+  /** Null when nobody follows the parcel, empty until the carrier picks it up. */
+  readonly progress: readonly { readonly step: ParcelStep; readonly at: string }[] | null;
 }
+
+export type NewShipment = Omit<Shipment, 'progress'>;
 
 export interface Order {
   readonly id: string;
@@ -535,6 +623,8 @@ export interface Order {
   readonly cancelReason: CancelReason | null;
   /** Only set when the order was cancelled after payment, or at least a part of it returned. */
   readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
+  /** What the customer chose. Null in orders from before there was a choice. */
+  readonly delivery: { readonly carrier: Carrier; readonly weightGrams: number } | null;
   /** Null until it was shipped. */
   readonly shipment: Shipment | null;
   readonly returnRequest: ReturnRequest | null;
@@ -610,6 +700,7 @@ export interface WalletEntry {
 
 export type NotificationKind =
   | 'ORDER_SHIPPED'
+  | 'ORDER_DELIVERED'
   | 'ORDER_NOT_SHIPPED'
   | 'ORDER_SELLER_BLOCKED'
   | 'ORDER_AUTO_COMPLETED'
@@ -623,12 +714,16 @@ export type NotificationKind =
   | 'SALE_COMPLETED'
   | 'SALE_RETURN_REQUESTED'
   | 'SALE_RETURNED'
+  | 'SALE_RETURN_DELIVERED'
   | 'SHOP_APPROVED'
   | 'SHOP_REJECTED'
+  | 'STAFF_INVITED'
   | 'PRODUCT_REVIEWED'
   | 'REVIEW_REPLIED'
   | 'WISH_BACK_IN_STOCK'
   | 'WISH_PRICE_DROPPED'
+  | 'FOLLOWED_NEW_PRODUCT'
+  | 'FOLLOWED_SALE_STARTED'
   | 'ADMIN_RETURN_DISPUTED'
   | 'CHAT_FROM_SHOP'
   | 'CHAT_FROM_CUSTOMER';
@@ -651,6 +746,8 @@ export interface ChatMessage {
   readonly text: string;
   readonly productName: string | null;
   readonly productSlug: string | null;
+  /** The text is empty then. */
+  readonly pictureId: string | null;
   readonly sentAt: string;
 }
 
@@ -704,4 +801,13 @@ export interface VariantName {
 export interface PendingEarnings {
   readonly sellerAmount: number;
   readonly commission: number;
+}
+
+export interface ShopStaff {
+  readonly id: string;
+  readonly username: string;
+  readonly displayName: string;
+  readonly permissions: readonly ShopPermission[];
+  /** False while the invitation is not answered. */
+  readonly accepted: boolean;
 }

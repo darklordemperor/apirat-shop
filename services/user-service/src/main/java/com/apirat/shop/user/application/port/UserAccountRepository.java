@@ -10,6 +10,9 @@ public interface UserAccountRepository {
 
     Optional<UserAccount> findByKeycloakSub(String keycloakSub);
 
+    /** In any case. Empty when the account is blocked or deleted. */
+    Optional<UserAccount> findActiveByUsername(String username);
+
     /** Locks the row until the current transaction ends, serializing block and approval decisions. */
     Optional<UserAccount> findByIdForUpdate(UUID id);
 

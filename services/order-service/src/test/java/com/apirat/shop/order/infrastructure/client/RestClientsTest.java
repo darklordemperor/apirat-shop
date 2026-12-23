@@ -61,7 +61,7 @@ class RestClientsTest {
                 .andExpect(header("Authorization", "Bearer user-token"))
                 .andExpect(header(HttpHeaderNames.X_REQUEST_ID, "req-12345678"))
                 .andRespond(withSuccess("""
-                        [{"variantId":"%s","productName":"Shirt","price":10.50,"sellable":true,"mall":true}]
+                        [{"variantId":"%s","productName":"Shirt","price":10.50,"weightGrams":500,"sellable":true,"mall":true}]
                         """.formatted(FIRST), MediaType.APPLICATION_JSON));
 
         var variants = new RestCatalogClient(restClient).findVariants(List.of(FIRST, SECOND));

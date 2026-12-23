@@ -10,7 +10,7 @@ import { ProductGridComponent } from '../storefront/product-grid.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">รายการโปรด</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">รายการโปรด</h1>
       @if (products.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(products.error()) }}</p>
       } @else if (products.hasValue()) {
@@ -18,10 +18,11 @@ import { ProductGridComponent } from '../storefront/product-grid.component';
           [products]="products.value()"
           [page]="page()"
           emptyText="ยังไม่มีสินค้าในรายการโปรด กดรูปหัวใจที่สินค้าเพื่อเก็บไว้ดูทีหลัง"
+          i18n-emptyText
           (pageChange)="page.set($event)"
         />
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,

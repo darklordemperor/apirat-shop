@@ -22,9 +22,12 @@ const PRODUCT: ProductDetail = {
     id: 's1',
     name: 'Shop',
     description: '',
-    shippingFee: 40,
+    shippingOptions: [
+      { carrier: 'OTHER', baseFee: 40, upcountryExtra: 0, remoteExtra: 0, extraKgFee: 0 },
+    ],
     freeShippingFrom: null,
     mall: false,
+    followers: 0,
   },
   ratingAverage: 4.5,
   ratingCount: 2,
@@ -37,7 +40,7 @@ const PRODUCT: ProductDetail = {
     { id: 'v2', sku: 'W-S', price: 120, regularPrice: 150, optionValues: ['White', 'S'] },
     { id: 'v3', sku: 'W-M', price: 1500, regularPrice: null, optionValues: ['White', 'M'] },
   ],
-  saleEndsAt: '2026-12-31T00:00:00Z',
+  sale: { endsAt: '2026-12-31T00:00:00Z', quantity: 50, left: 20, perCustomer: 2 },
 };
 
 describe('ProductDetailPageComponent', () => {
@@ -59,10 +62,12 @@ describe('ProductDetailPageComponent', () => {
     fixture.detectChanges();
   });
 
-  const noReviews = (): void =>
+  const noReviews = (): void => {
     http
       .expectOne('/api/v1/products/p1/reviews?page=0')
       .flush({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 });
+    http.expectOne('/api/v1/products/p1/recommendations').flush([]);
+  };
   const text = (): string => fixture.nativeElement.textContent;
   const price = (): string =>
     fixture.nativeElement.querySelector('[data-testid="product-price"]').textContent.trim();
@@ -123,9 +128,9 @@ describe('ProductDetailPageComponent', () => {
     // Only this one is cheaper now
     expect(price()).toContain('฿120.00');
     expect(price()).toContain('ราคาปกติ ฿150.00');
-    expect(text()).toContain('ลดราคา');
+    expect(text()).toContain('เหลือ 20 จาก 50 ชิ้น');
     await pick('Black');
-    expect(text()).not.toContain('ลดราคา');
+    expect(text()).not.toContain('Flash Sale');
   });
 
   it('buys exactly the chosen quantity, and only this item', async () => {
@@ -137,6 +142,7 @@ describe('ProductDetailPageComponent', () => {
     );
     noReviews();
     await fixture.whenStable();
+    vi.spyOn(TestBed.inject(AuthStore), 'ensureLoaded').mockResolvedValue(undefined as never);
     vi.spyOn(TestBed.inject(AuthStore), 'isAuthenticated').mockReturnValue(true);
     vi.spyOn(TestBed.inject(AuthStore), 'hasRole').mockReturnValue(true);
     const api = TestBed.inject(ShopApi);

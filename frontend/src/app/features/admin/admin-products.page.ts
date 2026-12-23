@@ -19,9 +19,11 @@ import { ReasonFormComponent } from './reason-form.component';
         type="search"
         class="field-input min-w-0 flex-1"
         aria-label="ค้นหาสินค้าหรือร้านค้า"
+        i18n-aria-label
         placeholder="ค้นหาสินค้าหรือร้านค้า"
+        i18n-placeholder
       />
-      <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+      <app-shop-button i18n type="submit" variant="secondary">ค้นหา</app-shop-button>
     </form>
     @if (error()) {
       <p class="mb-3 text-sm text-danger" role="alert">{{ error() }}</p>
@@ -42,13 +44,13 @@ import { ReasonFormComponent } from './reason-form.component';
               <p class="truncate font-semibold">{{ item.name }}</p>
               <p class="text-xs text-ink-muted">{{ item.shopName }} · {{ priceRange(item) }}</p>
               @if (item.blocked) {
-                <p class="text-xs font-semibold text-danger">สินค้าถูกระงับ</p>
+                <p i18n class="text-xs font-semibold text-danger">สินค้าถูกระงับ</p>
               }
               @if (item.hidden) {
-                <p class="text-xs text-ink-muted">ผู้ขายซ่อนไว้</p>
+                <p i18n class="text-xs text-ink-muted">ผู้ขายซ่อนไว้</p>
               }
               @if (item.sellerBlocked) {
-                <p class="text-xs font-semibold text-danger">ผู้ขายถูกระงับ</p>
+                <p i18n class="text-xs font-semibold text-danger">ผู้ขายถูกระงับ</p>
               }
             </div>
             <div class="flex items-center gap-4">
@@ -57,9 +59,14 @@ import { ReasonFormComponent } from './reason-form.component';
                 [disabled]="busy()"
                 (pressed)="item.blocked ? unblock(item) : ask(item, 'block')"
               >
-                {{ item.blocked ? 'ยกเลิกระงับ' : 'ระงับ' }}
+                @if (item.blocked) {
+                  <ng-container i18n>ยกเลิกระงับ</ng-container>
+                } @else {
+                  <ng-container i18n>ระงับ</ng-container>
+                }
               </app-shop-button>
               <button
+                i18n
                 type="button"
                 class="font-medium text-danger hover:underline disabled:opacity-50"
                 [disabled]="busy()"
@@ -70,12 +77,8 @@ import { ReasonFormComponent } from './reason-form.component';
             </div>
             @if (asking()?.id === item.id) {
               <app-reason-form
-                [warning]="
-                  asking()?.action === 'delete'
-                    ? 'ลบสินค้าแล้วกู้คืนไม่ได้'
-                    : 'ลูกค้าจะไม่เห็นสินค้านี้จนกว่าจะยกเลิกระงับ'
-                "
-                [confirmLabel]="asking()?.action === 'delete' ? 'ยืนยันลบ' : 'ยืนยันระงับ'"
+                [warning]="texts[asking()!.action].warning"
+                [confirmLabel]="texts[asking()!.action].confirm"
                 [busy]="busy()"
                 (confirmed)="confirmed(item, $event)"
                 (cancelled)="asking.set(null)"
@@ -83,12 +86,13 @@ import { ReasonFormComponent } from './reason-form.component';
             }
           </li>
         } @empty {
-          <li class="panel text-center text-sm text-ink-muted">ไม่พบสินค้า</li>
+          <li i18n class="panel text-center text-sm text-ink-muted">ไม่พบสินค้า</li>
         }
       </ul>
       @if (products.value().totalPages > 1) {
         <div class="mt-3 flex items-center justify-center gap-3 text-sm">
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() === 0"
             (pressed)="page.set(page() - 1)"
@@ -97,6 +101,7 @@ import { ReasonFormComponent } from './reason-form.component';
           </app-shop-button>
           <span>{{ page() + 1 }} / {{ products.value().totalPages }}</span>
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() + 1 >= products.value().totalPages"
             (pressed)="page.set(page() + 1)"
@@ -106,7 +111,7 @@ import { ReasonFormComponent } from './reason-form.component';
         </div>
       }
     } @else {
-      <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     }
   `,
 })
@@ -119,6 +124,10 @@ export class AdminProductsPageComponent {
     url: '/api/v1/admin/products',
     params: { q: this.query(), page: this.page() },
   }));
+  readonly texts = {
+    block: { warning: $localize`ลูกค้าจะไม่เห็นสินค้านี้จนกว่าจะยกเลิกระงับ`, confirm: $localize`ยืนยันระงับ` },
+    delete: { warning: $localize`ลบสินค้าแล้วกู้คืนไม่ได้`, confirm: $localize`ยืนยันลบ` },
+  };
   /** The product whose block or removal waits for a reason. */
   readonly asking = signal<{ readonly id: string; readonly action: 'block' | 'delete' } | null>(
     null,

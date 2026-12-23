@@ -19,8 +19,10 @@ public interface ConversationRepository {
     /** Like {@link #lock}, and starts the conversation if there is none. */
     Conversation openAndLock(UUID shopId, String customerKeycloakSub, String customerName, Instant now);
 
-    /** Whoever writes has read everything before. {@code productId} may be null. */
-    void add(UUID conversationId, boolean fromShop, String text, UUID productId, Instant now);
+    /** Whoever writes has read everything before. */
+    void add(UUID conversationId, boolean fromShop, NewMessage message, Instant now);
+
+    boolean hasPicture(UUID conversationId, UUID pictureId);
 
     /** How many messages of one side the other has not read. */
     long countUnread(Conversation conversation, boolean fromShop);
@@ -31,13 +33,18 @@ public interface ConversationRepository {
     /** The newest ones before the message with the id {@code before}, oldest first. */
     List<ChatMessage> findBefore(UUID conversationId, long before, int limit);
 
-    void markRead(UUID conversationId, boolean byShop, long until);
+    /** Returns false when that much was read already. */
+    boolean markRead(UUID conversationId, boolean byShop, long until);
 
     SummaryPage findByCustomer(String customerKeycloakSub, int page, int size);
 
     SummaryPage findByShop(UUID shopId, int page, int size);
 
-    /** {@code name} is the one of the other side. */
+    /** The text is empty for a picture. {@code productId} is what the customer was looking at, or null. */
+    record NewMessage(String text, UUID pictureId, UUID productId) {
+    }
+
+    /** {@code name} is the one of the other side; the last text is empty for a picture. */
     record Summary(
             UUID id, UUID shopId, String name, String lastText, boolean lastFromShop, Instant lastMessageAt, long unread) {
     }

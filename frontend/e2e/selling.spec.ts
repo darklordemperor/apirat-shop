@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { signIn } from './sign-in';
+import { test } from './test';
 
 // Its own seller, so the shipping fee can change while other tests buy from the shop of seller1.
 
@@ -102,6 +103,7 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await recipient.fill('E2E Receipt');
     await customer.getByLabel('เบอร์โทรศัพท์').fill('0898765432');
     await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
+    await customer.getByLabel('รหัสไปรษณีย์').fill('10110');
     await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
     await customer.getByRole('button', { name: 'ชำระเงินสำเร็จ' }).click({ timeout: 20_000 });
     await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
@@ -143,10 +145,13 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
 
   await test.step('seller hides it', async () => {
     await seller.goto('/seller');
+    // The panels above the products push them down as they arrive
+    await seller.waitForLoadState('networkidle');
     await row.getByRole('button', { name: `ซ่อน ${name}` }).click();
     await expect(row).toContainText('ซ่อนอยู่');
     await customer.goto(`/?q=${encodeURIComponent(name)}`);
-    await expect(customer.getByText('ไม่พบสินค้า').first()).toBeVisible();
+    // Products with names that look like it may take its place
+    await expect(customer.getByText(/ไม่พบ/).first()).toBeVisible();
     await expect(card).toHaveCount(0);
   });
 });
@@ -222,16 +227,91 @@ test('a shop sends for free from its amount', async ({ browser }, testInfo) => {
     'Changes the shop itself, so one browser does it',
   );
   const seller = await signIn(browser, 'seller2');
-  await seller.goto('/seller');
+  await seller.goto('/seller/shipping');
   const amount = seller.getByLabel('ส่งฟรีเมื่อซื้อครบ (บาท)');
   await amount.fill('999999');
   await seller.getByRole('button', { name: 'บันทึก', exact: true }).click();
-  await expect(seller.getByText('บันทึกค่าจัดส่งแล้ว')).toBeVisible();
+  await expect(seller.getByText('บันทึกการจัดส่งแล้ว')).toBeVisible();
   await seller.reload();
   await expect(amount).toHaveValue('999999');
   await amount.clear();
   await seller.getByRole('button', { name: 'บันทึก', exact: true }).click();
-  await expect(seller.getByText('บันทึกค่าจัดส่งแล้ว')).toBeVisible();
+  await expect(seller.getByText('บันทึกการจัดส่งแล้ว')).toBeVisible();
   await seller.reload();
   await expect(amount).toHaveValue('');
+});
+
+/** The projects run at the same time, and a person can work for only one shop. */
+const HELPERS: Record<string, string> = {
+  'chromium-desktop': 'customer2',
+  'mobile-safari': 'customer3',
+  'firefox-desktop': 'customer4',
+};
+
+test('a customer follows a shop and helps in it', async ({ browser }, testInfo) => {
+  test.slow();
+  const username = HELPERS[testInfo.project.name];
+  const seller = await signIn(browser, 'seller3');
+  const helper = await signIn(browser, username);
+  const { id, name } = await (await seller.request.get('/api/v1/seller/shop')).json();
+  seller.on('dialog', (dialog) => dialog.accept());
+
+  await test.step('follow', async () => {
+    const shops = helper.getByRole('main').getByRole('link', { name });
+    await helper.goto(`/shops/${id}`);
+    const button = helper.getByRole('button', { name: /ติดตาม/ });
+    // The demo data follows some shops already
+    const followed = await (await helper.request.get('/api/v1/followed-shops')).json();
+    const follows = followed.some((shop: { id: string }) => shop.id === id);
+    await expect(button).toHaveAttribute('aria-pressed', String(follows));
+    if (follows) {
+      await button.click();
+    }
+    await expect(button).toContainText('+ ติดตาม');
+    const saved = helper.waitForResponse(
+      (response) =>
+        response.url().includes('/followed-shops/') && response.request().method() === 'PUT',
+    );
+    await button.click();
+    expect((await saved).ok()).toBe(true);
+    await expect(button).toContainText('กำลังติดตาม');
+    await helper.goto('/following');
+    await expect(shops.first()).toBeVisible();
+  });
+
+  await test.step('invite', async () => {
+    await seller.goto('/seller/staff');
+    await expect(seller.getByText('กำลังโหลด')).toHaveCount(0);
+    // Left behind by a run that was interrupted
+    const old = seller.getByRole('button', { name: `นำออก ${username}` });
+    if (await old.isVisible()) {
+      await old.click();
+      await expect(old).toHaveCount(0);
+    }
+    await seller.getByLabel('ชื่อผู้ใช้').fill(username);
+    await seller.getByRole('checkbox', { name: /สินค้าและสต็อก/ }).check();
+    await seller.getByRole('button', { name: 'ส่งคำเชิญ' }).click();
+    await expect(seller.getByRole('listitem').filter({ hasText: username })).toContainText(
+      'รอตอบรับ',
+    );
+  });
+
+  await test.step('work', async () => {
+    await helper.goto('/staff-invitations');
+    await helper.getByRole('button', { name: 'รับคำเชิญ' }).click();
+    await helper.getByRole('link', { name: 'ไปที่ร้าน' }).click();
+    await expect(helper.getByRole('heading', { name })).toBeVisible();
+    await expect(helper.getByRole('link', { name: 'แก้ไข' }).first()).toBeVisible();
+    // The money belongs to the owner
+    expect((await helper.request.get('/api/v1/seller/wallet')).status()).toBe(403);
+    expect((await helper.request.get('/api/v1/seller/orders')).status()).toBe(403);
+  });
+
+  await test.step('leave', async () => {
+    await seller.reload();
+    await seller.getByRole('button', { name: `นำออก ${username}` }).click();
+    await expect(async () => {
+      expect((await helper.request.get('/api/v1/seller/shop')).ok()).toBe(false);
+    }).toPass({ timeout: 20_000 });
+  });
 });

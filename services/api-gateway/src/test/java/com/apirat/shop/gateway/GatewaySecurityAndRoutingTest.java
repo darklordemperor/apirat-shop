@@ -61,6 +61,8 @@ class GatewaySecurityAndRoutingTest {
     @Test
     void routesEachPathToExactlyOneService() {
         assertThat(matchingRouteIds("/api/v1/seller/shop")).containsExactly("catalog-service");
+        assertThat(matchingRouteIds("/api/v1/seller/staff")).containsExactly("user-service");
+        assertThat(matchingRouteIds("/api/v1/staff-memberships")).containsExactly("user-service");
         assertThat(matchingRouteIds("/api/v1/notifications/unread-count")).containsExactly("user-service");
         assertThat(matchingRouteIds("/api/v1/admin/returns/1/decision")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/admin/actions/order-service")).containsExactly("order-service");
@@ -126,7 +128,9 @@ class GatewaySecurityAndRoutingTest {
 
     @Test
     void aLoginCanAskKeycloakToChangeTheAuthenticatorButNothingElse() {
-        assertThat(loginLocation("")).doesNotContain("kc_action", "max_age");
+        assertThat(loginLocation("")).contains("ui_locales=th").doesNotContain("kc_action", "max_age");
+        webTestClient.get().uri("/oauth2/authorization/keycloak").cookie("lang", "en")
+                .exchange().expectHeader().value("Location", location -> assertThat(location).contains("ui_locales=en"));
         assertThat(loginLocation("?action=add-authenticator"))
                 .contains("kc_action=CONFIGURE_TOTP", "max_age=300", "code_challenge=");
         UUID credential = UUID.randomUUID();
@@ -159,7 +163,7 @@ class GatewaySecurityAndRoutingTest {
                 .post()
                 .uri("/api/v1/auth/logout")
                 .exchange()
-                .expectStatus().is3xxRedirection();
+                .expectStatus().isNoContent();
     }
 
     @Test

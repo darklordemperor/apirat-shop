@@ -1,6 +1,7 @@
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, expect, Page } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { test } from './test';
 
 // Emails of the development system end up in Mailpit instead of a real mailbox.
 const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://localhost:8025';
@@ -27,6 +28,9 @@ async function openLogin(page: Page) {
 const submit = (page: Page) => page.locator('input[type=submit], button[type=submit]').first();
 
 async function choosePassword(page: Page, password: string) {
+  // While the page loads, it can still lose what is typed
+  await page.locator('#password-new').waitFor();
+  await page.waitForLoadState();
   await page.locator('#password-new').fill(password);
   await page.locator('#password-confirm').fill(password);
   await submit(page).click();

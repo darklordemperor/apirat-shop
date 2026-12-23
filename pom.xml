@@ -40,6 +40,7 @@
         <argLine/>
         <!-- Newer than what kafka-clients asks for, because of known vulnerabilities -->
         <lz4.version>1.11.4</lz4.version>
+        <awssdk.version>2.61.6</awssdk.version>
         <snappy.version>1.1.10.9</snappy.version>
     </properties>
 
@@ -49,6 +50,13 @@
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
                 <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

@@ -407,6 +407,29 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - New migrations: user V10-V11, catalog V24-V25, order V21, payment V10.
 - **Tests**: backend `211/211`, Vitest `133/133`, SSR build passes, Playwright `59` passed and `7` skipped on purpose, against a separate Compose stack. One test sets up the second step like a real app, signs in with it and deletes the account. The load test meets its limits three times (p95: pages 484-730 ms, API 160-180 ms). That is slower than above, but other Docker systems kept the PC busy: side by side, the old and the new frontend server took equally long.
 
+### Ten larger tasks: storage, live updates, shipping, staff, English, deployment (`2026-12-23`)
+- **Pictures in an object storage**: the container `storage` (SeaweedFS) speaks S3, so another one can replace it (`S3_*`). `product_pictures` keeps only what is known about a picture. A job moves pictures out of the database after the first start. The storage is not part of a transaction: `unused_pictures` notes every file before it is sent and when nothing uses it any more.
+- **Chat** sends pictures too.
+- **Live updates**: `GET /api/v1/live` in `user-service` sends server-sent events (`core/live-updates.ts`), only while the page is visible. Without a connection, pages ask now and then as before. `user.notification-created.v1` and `catalog.chat-changed.v1` are new and carry no text.
+- **Search**: best match first, suggestions while typing (`GET /api/v1/products/suggestions`), and products with a similar name when nothing matches.
+- **Shipping**: a shop offers one to several carriers, with a fee by zone and weight (`/seller/shipping`); the customer chooses. Rules in `HANDOFF.md`. Old fees became the carrier "other", and old products weigh 500 g until the seller changes it.
+- **Parcels**: a simulated carrier moves every parcel one step further each minute (`PARCEL_STEP`), for returns as well.
+- **Flash sale**: a sale can be limited, together and per customer. `order-service` counts under a lock (`sale_quotas`, `sale_claims`); the number in `catalog-service` is only for display. `order.sale-units-claimed.v1` is new.
+- **Shop staff**: `/seller/staff` and `/staff-invitations`. Every service keeps a copy (`user.shop-staff-changed.v1`) and checks the permission itself (`ShopStaffFilter`), so the gateway no longer asks for the role `SELLER`.
+- **Following shops and recommendations**: `/following`, "bought together" on the product page and suggestions on the front page. Followers hear of new products and sales.
+- **English**: the same address below `/en`. Thai stays the language of the code; see the rules in `HANDOFF.md`. Emails and everything that people wrote stay as they are.
+- **Deployment**: `DEPLOY.md`, `compose.production.yaml`, `scripts/production.mjs`, `scripts/deploy.sh` and `deploy.yml`. **Nothing runs on a public server yet**: provider, domain, email service and secrets are up to the owner. The setup was tried on one computer with its own certificate: registration, email, login, logout, first administrator, an update, a version that does not exist, and a broken version that went back by itself. Not tried: a real server, a real certificate, a real email service, and the workflow on GitHub.
+- **Fixed on the way**: logging out now ends the login at Keycloak too (`KeycloakLogoutHandler`). Before, the next click on "log in" needed no password. Hearts, following and buying wait until it is known who is logged in.
+- New migrations: user V12-V13, catalog V26-V30, inventory V8, order V22-V25. **A running system needs** `docker compose up -d` for the storage and `node scripts/update-realm.mjs` for the language of the login page.
+- **Tests**: backend `244/244`, Vitest `146/146`, build in both languages passes. Playwright against a separate Compose stack: Chromium `25/25`, Firefox `19` passed and `6` skipped on purpose, mobile Safari `24` passed and `1` skipped. A backup was restored after all pictures had been deleted, and a picture came back byte for byte. The load test meets its limits at 103 requests per second (p95: pages 163 ms, API 47 ms). Scans of packages and images found nothing serious.
+- **Faults that the browser tests had shown as "random" failures**, all fixed:
+  - A return of one piece became a return of the whole order when a notification arrived while the form was open: the list was loaded again and the form forgot the number (`refund-form.component.ts`).
+  - The average rating did not change after a review that was sent soon after opening the page: Angular answered with the copy that came with the page (`getProduct` now asks with `transferCache: false`).
+  - The list of products that are running low stayed empty for shops with about 100 of them: the address was longer than the 4 KB that the gateway accepted, now 8 KB. This one is older than these ten tasks.
+  - The language link led to the home page while a page was still loading. The server now remembers the language (`?lang=`), which also works before the page reacts to clicks.
+  - The buttons to pay moved when the wallet appeared above them, and the address form in the cart moved with every choice.
+- **Still so**: the products in the cart move once when the shipping costs arrive, and the products of a seller move while the panels above them load. The browser tests need a computer that is not busy: with the processor at its limit, pages can take longer than the 5 seconds that a test waits. Running them dozens of times against one stack fills the cart of `customer2` (50 items).
+
 ---
 
 ## Next Steps

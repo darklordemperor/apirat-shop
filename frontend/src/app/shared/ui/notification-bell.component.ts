@@ -31,6 +31,8 @@ import { NotificationStore } from '../../core/notification.store';
 export class NotificationBellComponent {
   protected readonly store = inject(NotificationStore);
   readonly label = computed(() =>
-    this.store.unread() > 0 ? `การแจ้งเตือน ยังไม่อ่าน ${this.store.unread()}` : 'การแจ้งเตือน',
+    this.store.unread() > 0
+      ? $localize`การแจ้งเตือน ยังไม่อ่าน ${this.store.unread()}`
+      : $localize`การแจ้งเตือน`,
   );
 }

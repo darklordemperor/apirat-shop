@@ -108,6 +108,6 @@ class AddressBookIntegrationTest {
     }
 
     private static String body(String name, String phone) {
-        return "{\"recipientName\":\"%s\",\"phone\":\"%s\",\"address\":\"1 Main Road\"}".formatted(name, phone);
+        return "{\"recipientName\":\"%s\",\"phone\":\"%s\",\"address\":\"1 Main Road\",\"postalCode\":\"10110\"}".formatted(name, phone);
     }
 }

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -16,6 +16,7 @@ const card = (id: string) => ({
   maxPrice: 250,
   regularMinPrice: 120,
   onSale: true,
+  sale: { endsAt: '2099-01-01T00:00:00Z', quantity: null, left: null, perCustomer: null },
   variantCount: 3,
   ratingAverage: null,
   ratingCount: 0,
@@ -31,14 +32,27 @@ describe('StorefrontPageComponent', () => {
     const fixture = TestBed.createComponent(StorefrontPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/v1/categories').flush([]);
+    const isFlashSale = (request: HttpRequest<unknown>) => request.params.has('flash');
+    http.expectOne(isFlashSale).flush({
+      items: [
+        {
+          ...card('9'),
+          sale: { endsAt: '2099-01-01T00:00:00Z', quantity: 50, left: 20, perCustomer: 1 },
+        },
+      ],
+      totalItems: 1,
+    });
     http
-      .expectOne((request) => request.url === '/api/v1/products')
+      .expectOne((request) => request.url === '/api/v1/products' && !isFlashSale(request))
       .flush({ items: [card('1'), card('2')], page: 0, size: 20, totalItems: 22, totalPages: 2 });
 
     const element: HTMLElement = fixture.nativeElement;
     const stock = await vi.waitFor(() =>
       http.expectOne((request) => request.url === '/api/v1/inventory/in-stock'),
     );
+    const flashSale = element.querySelector('[data-testid="flash-sale"]');
+    expect(flashSale?.textContent).toContain('Product 9');
+    expect(flashSale?.textContent).toContain('เหลือ 20 จาก 50 ชิ้น');
     // Nothing is called sold out before the stock is known
     expect(element.querySelectorAll('article')).toHaveLength(2);
     expect(element.querySelector('[data-testid="sold-out"]')).toBeNull();

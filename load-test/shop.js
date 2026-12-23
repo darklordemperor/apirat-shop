@@ -117,6 +117,7 @@ export function buy({ variants }) {
   const { grandTotal } = send('POST', '/api/v1/checkout/preview', {
     variantIds: [variantId],
     couponCodes: [],
+    postalCode: '10110',
   });
   const placed = Date.now();
   const checkout = send('POST', '/api/v1/checkout', {
@@ -126,6 +127,7 @@ export function buy({ variants }) {
     recipientName: 'Load Test',
     phone: '0810000000',
     address: 'Load test, Bangkok',
+    postalCode: '10110',
   });
   waitFor(checkout.id, 'PENDING_PAYMENT');
   orderPlaced.add(Date.now() - placed);

@@ -23,7 +23,10 @@ describe('CheckoutPageComponent', () => {
   let fixture: ComponentFixture<CheckoutPageComponent>;
   const text = (): string => fixture.nativeElement.textContent;
 
-  async function show(change: Partial<Checkout>): Promise<CheckoutPageComponent> {
+  async function show(
+    change: Partial<Checkout>,
+    withWallet = true,
+  ): Promise<CheckoutPageComponent> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -41,8 +44,10 @@ describe('CheckoutPageComponent', () => {
     http.expectOne('/api/v1/checkout/c1').flush({ ...CHECKOUT, ...change });
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
-    http.match('/api/v1/wallet').forEach((request) => request.flush({ balance }));
-    await fixture.whenStable();
+    if (withWallet) {
+      http.match('/api/v1/wallet').forEach((request) => request.flush({ balance }));
+      await fixture.whenStable();
+    }
     return fixture.componentInstance;
   }
 
@@ -95,6 +100,19 @@ describe('CheckoutPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(text()).toContain('กำลังยืนยันการชำระเงิน');
+  });
+
+  it('shows the wallet before its balance is known, so the pay buttons do not move', async () => {
+    await show({}, false);
+    const wallet: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid=pay-from-wallet]',
+    );
+    expect(wallet.querySelector('button')!.disabled).toBe(true);
+
+    http.expectOne('/api/v1/wallet').flush({}, { status: 503, statusText: 'Down' });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[data-testid=pay-from-wallet]')).toBeNull();
+    expect(text()).toContain('ชำระเงินสำเร็จ');
   });
 
   it('explains why a checkout was cancelled', async () => {

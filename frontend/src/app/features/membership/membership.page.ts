@@ -24,9 +24,9 @@ import { describeOffer, formatDate, PERIOD_NAMES, TIER_NAMES } from './membershi
 const POLL_MS = 1000;
 
 const TIER_COUPONS = {
-  BRONZE: 'คูปอง Bronze',
-  SILVER: 'คูปอง Bronze และ Silver',
-  GOLD: 'คูปองสมาชิกทุกระดับ',
+  BRONZE: $localize`คูปอง Bronze`,
+  SILVER: $localize`คูปอง Bronze และ Silver`,
+  GOLD: $localize`คูปองสมาชิกทุกระดับ`,
 } satisfies Record<MemberTier, string>;
 
 @Component({
@@ -35,7 +35,7 @@ const TIER_COUPONS = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">สมาชิก Apirat Shop</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">สมาชิก Apirat Shop</h1>
 
       @if (overview.hasValue()) {
         @let member = overview.value();
@@ -44,18 +44,18 @@ const TIER_COUPONS = {
             <p class="text-lg font-bold text-brand-primary">
               {{ tiers[term.tier] }} · {{ periods[term.period] }}
             </p>
-            <p class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }} ไม่ต่ออายุอัตโนมัติ</p>
+            <p i18n class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }} ไม่ต่ออายุอัตโนมัติ</p>
             @if (usage(); as usage) {
-              <p class="mt-2">
+              <p i18n class="mt-2">
                 ใช้คูปองสมาชิกแล้ว {{ usage.used }} / {{ usage.monthlyQuota }} ครั้ง · เริ่มนับใหม่
                 {{ date(usage.periodEnd) }}
               </p>
             }
           } @else {
-            <p>ยังไม่ได้เป็นสมาชิก เลือกแพ็กเกจเพื่อใช้คูปองพิเศษทุกเดือน</p>
+            <p i18n>ยังไม่ได้เป็นสมาชิก เลือกแพ็กเกจเพื่อใช้คูปองพิเศษทุกเดือน</p>
           }
           @if (member.next; as term) {
-            <p class="mt-2">
+            <p i18n class="mt-2">
               รอบถัดไป: {{ tiers[term.tier] }} {{ periods[term.period] }} เริ่ม
               {{ date(term.startsAt) }}
             </p>
@@ -64,12 +64,12 @@ const TIER_COUPONS = {
 
         @if (member.pendingPurchase; as purchase) {
           <div class="panel" data-testid="membership-payment">
-            <h2 class="text-lg font-bold">
+            <h2 i18n class="text-lg font-bold">
               รอชำระเงิน {{ price(purchase.amount) }} · {{ tiers[purchase.tier] }}
               {{ periods[purchase.period] }}
             </h2>
             @if (decidedPurchase() === purchase.id) {
-              <p class="mt-3 text-sm font-medium text-brand-primary" role="status">
+              <p i18n class="mt-3 text-sm font-medium text-brand-primary" role="status">
                 กำลังยืนยันการชำระเงิน…
               </p>
             } @else {
@@ -93,11 +93,11 @@ const TIER_COUPONS = {
           @for (plan of plans(); track plan.tier) {
             <li class="panel flex flex-col gap-3 text-sm" [attr.data-testid]="'plan-' + plan.tier">
               <h2 class="text-lg font-bold">{{ tiers[plan.tier] }}</h2>
-              <p>
+              <p i18n>
                 {{ price(plan.monthlyPrice) }} / เดือน<br />
                 {{ price(plan.annualPrice) }} / ปี
               </p>
-              <p class="flex-1 text-ink-muted">
+              <p i18n class="flex-1 text-ink-muted">
                 {{ tierCoupons[plan.tier] }}<br />
                 {{ plan.monthlyCouponQuota }} ครั้งต่อเดือน ไม่ทบเดือนถัดไป
               </p>
@@ -113,14 +113,14 @@ const TIER_COUPONS = {
             </li>
           }
         </ul>
-        <p class="text-xs text-ink-muted">
+        <p i18n class="text-xs text-ink-muted">
           อัปเกรดมีผลทันทีหลังชำระเงิน จ่ายเฉพาะส่วนต่างของเวลาที่เหลือ และคงรอบบิลเดิม
           ส่วนการต่ออายุหรือลดระดับเริ่มในรอบถัดไป จ่ายล่วงหน้าได้ 1 รอบ
         </p>
       } @else if (overview.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(overview.error()) }}</p>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -191,8 +191,8 @@ export class MembershipPageComponent {
       }
       this.outcomeNotice =
         payment.status === 'SUCCEEDED'
-          ? 'ชำระเงินเรียบร้อย อัปเดตสมาชิกแล้ว'
-          : 'การชำระเงินถูกปฏิเสธ ยังไม่มีการเก็บเงิน เลือกแพ็กเกจเพื่อลองใหม่ได้';
+          ? $localize`ชำระเงินเรียบร้อย อัปเดตสมาชิกแล้ว`
+          : $localize`การชำระเงินถูกปฏิเสธ ยังไม่มีการเก็บเงิน เลือกแพ็กเกจเพื่อลองใหม่ได้`;
       this.decidedPurchase.set(purchaseId);
     });
     if (this.error()) {

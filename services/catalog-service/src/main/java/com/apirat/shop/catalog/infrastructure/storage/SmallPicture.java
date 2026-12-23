@@ -1,4 +1,4 @@
-package com.apirat.shop.catalog.infrastructure.persistence;
+package com.apirat.shop.catalog.infrastructure.storage;
 
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import org.slf4j.Logger;

@@ -6,6 +6,7 @@ package com.apirat.shop.user.domain.model;
  */
 public enum NotificationKind {
     ORDER_SHIPPED,
+    ORDER_DELIVERED,
     ORDER_NOT_SHIPPED,
     ORDER_SELLER_BLOCKED,
     ORDER_AUTO_COMPLETED,
@@ -19,14 +20,20 @@ public enum NotificationKind {
     SALE_COMPLETED,
     SALE_RETURN_REQUESTED,
     SALE_RETURNED,
+    SALE_RETURN_DELIVERED,
     SHOP_APPROVED,
     SHOP_REJECTED,
+    /** For somebody a seller wants to work for the shop. */
+    STAFF_INVITED,
     /** For the seller. */
     PRODUCT_REVIEWED,
     /** For the customer who wrote the review. */
     REVIEW_REPLIED,
     WISH_BACK_IN_STOCK,
     WISH_PRICE_DROPPED,
+    /** For customers who follow the shop, like the next one. */
+    FOLLOWED_NEW_PRODUCT,
+    FOLLOWED_SALE_STARTED,
     ADMIN_RETURN_DISPUTED,
     /** For the customer. */
     CHAT_FROM_SHOP,

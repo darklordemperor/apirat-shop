@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Conversation, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
+import { LiveUpdates } from '../../core/live-updates';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ChatThreadComponent } from './chat-thread.component';
@@ -17,10 +18,18 @@ const REFRESH_EVERY_MS = 15_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="mb-4 text-xl font-bold text-ink-primary">
-      {{ isShop ? 'แชตกับลูกค้า' : 'แชตกับร้านค้า' }}
+      @if (isShop) {
+        <ng-container i18n>แชตกับลูกค้า</ng-container>
+      } @else {
+        <ng-container i18n>แชตกับร้านค้า</ng-container>
+      }
     </h1>
     <div class="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
-      <section aria-label="รายการแชต" [class]="threadOpen() ? 'hidden md:block' : ''">
+      <section
+        aria-label="รายการแชต"
+        i18n-aria-label
+        [class]="threadOpen() ? 'hidden md:block' : ''"
+      >
         @if (conversations.error()) {
           <p class="panel text-sm text-danger" role="alert">
             {{ message(conversations.error()) }}
@@ -42,24 +51,38 @@ const REFRESH_EVERY_MS = 15_000;
                   <span class="flex items-baseline justify-between gap-2">
                     <span class="min-w-0 truncate font-semibold">{{ item.name }}</span>
                     @if (item.unread > 0) {
-                      <span class="discount shrink-0 text-xs">ใหม่ {{ item.unread }}</span>
+                      <span i18n class="discount shrink-0 text-xs">ใหม่ {{ item.unread }}</span>
                     }
                   </span>
                   <span class="mt-1 block truncate text-ink-muted">
-                    {{ item.lastFromShop === isShop ? 'คุณ: ' : '' }}{{ item.lastText }}
+                    @if (item.lastFromShop === isShop) {
+                      <ng-container i18n>คุณ:&ngsp;</ng-container>
+                    }
+                    @if (item.lastText) {
+                      {{ item.lastText }}
+                    } @else {
+                      <ng-container i18n>[รูปภาพ]</ng-container>
+                    }
                   </span>
                   <span class="text-xs text-ink-muted">{{ dateTime(item.lastMessageAt) }}</span>
                 </a>
               </li>
             } @empty {
               <li class="panel text-sm text-ink-muted">
-                {{ isShop ? 'ยังไม่มีลูกค้าทักมา' : 'ยังไม่มีแชต เริ่มได้จากปุ่ม "แชตกับร้าน" ในหน้าร้านหรือหน้าสินค้า' }}
+                @if (isShop) {
+                  <ng-container i18n>ยังไม่มีลูกค้าทักมา</ng-container>
+                } @else {
+                  <ng-container i18n
+                    >ยังไม่มีแชต เริ่มได้จากปุ่ม "แชตกับร้าน" ในหน้าร้านหรือหน้าสินค้า</ng-container
+                  >
+                }
               </li>
             }
           </ul>
           @if (conversations.value().totalPages > 1) {
             <div class="mt-3 flex items-center justify-center gap-3 text-sm">
               <app-shop-button
+                i18n
                 variant="secondary"
                 [disabled]="page() === 0"
                 (pressed)="page.set(page() - 1)"
@@ -68,6 +91,7 @@ const REFRESH_EVERY_MS = 15_000;
               </app-shop-button>
               <span>{{ page() + 1 }} / {{ conversations.value().totalPages }}</span>
               <app-shop-button
+                i18n
                 variant="secondary"
                 [disabled]="page() + 1 >= conversations.value().totalPages"
                 (pressed)="page.set(page() + 1)"
@@ -77,13 +101,13 @@ const REFRESH_EVERY_MS = 15_000;
             </div>
           }
         } @else {
-          <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
         }
       </section>
       <div class="min-w-0">
         <router-outlet (activate)="opened($event)" (deactivate)="threadOpen.set(false)" />
         @if (!threadOpen()) {
-          <p class="panel hidden text-center text-sm text-ink-muted md:block">
+          <p i18n class="panel hidden text-center text-sm text-ink-muted md:block">
             เลือกแชตเพื่ออ่านข้อความ
           </p>
         }
@@ -104,7 +128,17 @@ export class ChatPageComponent {
   readonly dateTime = formatDateTime;
 
   constructor() {
-    every(REFRESH_EVERY_MS, () => this.conversations.reload());
+    const live = inject(LiveUpdates);
+    every(REFRESH_EVERY_MS, () => {
+      if (!live.connected()) {
+        this.conversations.reload();
+      }
+    });
+    live.listen((event) => {
+      if (event?.kind !== 'notification') {
+        this.conversations.reload();
+      }
+    });
   }
 
   opened(thread: ChatThreadComponent): void {

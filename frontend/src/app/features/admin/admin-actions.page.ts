@@ -6,23 +6,23 @@ import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
-  USER_BLOCKED: 'ระงับผู้ใช้',
-  USER_UNBLOCKED: 'ยกเลิกระงับผู้ใช้',
-  AUTHENTICATOR_REMOVED: 'ปิดการยืนยันสองขั้นของผู้ใช้',
-  SELLER_APPROVED: 'อนุมัติร้านค้า',
-  SELLER_REJECTED: 'ปฏิเสธใบสมัครร้านค้า',
-  PRODUCT_BLOCKED: 'ระงับสินค้า',
-  PRODUCT_UNBLOCKED: 'ยกเลิกระงับสินค้า',
-  PRODUCT_DELETED: 'ลบสินค้า',
-  MALL_APPROVED: 'อนุมัติเข้า Apirat Mall',
-  MALL_REJECTED: 'ปฏิเสธใบสมัคร Apirat Mall',
-  MALL_REVOKED: 'ถอนจาก Apirat Mall',
-  CATEGORY_CREATED: 'เพิ่มหมวดหมู่',
-  CATEGORY_RENAMED: 'เปลี่ยนชื่อหมวดหมู่',
-  CATEGORY_DELETED: 'ลบหมวดหมู่',
-  REVIEW_DELETED: 'ลบรีวิว',
-  RETURN_ACCEPTED: 'ให้คืนสินค้า',
-  RETURN_REJECTED: 'ไม่ให้คืนสินค้า',
+  USER_BLOCKED: $localize`ระงับผู้ใช้`,
+  USER_UNBLOCKED: $localize`ยกเลิกระงับผู้ใช้`,
+  AUTHENTICATOR_REMOVED: $localize`ปิดการยืนยันสองขั้นของผู้ใช้`,
+  SELLER_APPROVED: $localize`อนุมัติร้านค้า`,
+  SELLER_REJECTED: $localize`ปฏิเสธใบสมัครร้านค้า`,
+  PRODUCT_BLOCKED: $localize`ระงับสินค้า`,
+  PRODUCT_UNBLOCKED: $localize`ยกเลิกระงับสินค้า`,
+  PRODUCT_DELETED: $localize`ลบสินค้า`,
+  MALL_APPROVED: $localize`อนุมัติเข้า Apirat Mall`,
+  MALL_REJECTED: $localize`ปฏิเสธใบสมัคร Apirat Mall`,
+  MALL_REVOKED: $localize`ถอนจาก Apirat Mall`,
+  CATEGORY_CREATED: $localize`เพิ่มหมวดหมู่`,
+  CATEGORY_RENAMED: $localize`เปลี่ยนชื่อหมวดหมู่`,
+  CATEGORY_DELETED: $localize`ลบหมวดหมู่`,
+  REVIEW_DELETED: $localize`ลบรีวิว`,
+  RETURN_ACCEPTED: $localize`ให้คืนสินค้า`,
+  RETURN_REJECTED: $localize`ไม่ให้คืนสินค้า`,
 };
 
 type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
@@ -35,12 +35,13 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
     <!-- Every service keeps the history of its own decisions -->
     <select
       aria-label="ประเภทของประวัติ"
+      i18n-aria-label
       class="field-select mb-3 sm:w-64"
       (change)="show($any($event.target).value)"
     >
-      <option value="user-service">ผู้ใช้และใบสมัครร้านค้า</option>
-      <option value="catalog-service">สินค้า รีวิว หมวดหมู่ และ Apirat Mall</option>
-      <option value="order-service">คำขอคืนสินค้า</option>
+      <option i18n value="user-service">ผู้ใช้และใบสมัครร้านค้า</option>
+      <option i18n value="catalog-service">สินค้า รีวิว หมวดหมู่ และ Apirat Mall</option>
+      <option i18n value="order-service">คำขอคืนสินค้า</option>
     </select>
     @if (actions.error()) {
       <p class="panel text-sm text-danger" role="alert">{{ message(actions.error()) }}</p>
@@ -53,19 +54,20 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
               · {{ entry.targetName }}
             </p>
             @if (entry.reason) {
-              <p class="break-words">เหตุผล: {{ entry.reason }}</p>
+              <p i18n class="break-words">เหตุผล: {{ entry.reason }}</p>
             }
-            <p class="text-xs text-ink-muted">
+            <p i18n class="text-xs text-ink-muted">
               {{ dateTime(entry.at) }} · โดย {{ entry.adminName }}
             </p>
           </li>
         } @empty {
-          <li class="panel text-center text-sm text-ink-muted">ยังไม่มีประวัติ</li>
+          <li i18n class="panel text-center text-sm text-ink-muted">ยังไม่มีประวัติ</li>
         }
       </ul>
       @if (actions.value().totalPages > 1) {
         <div class="mt-3 flex items-center justify-center gap-3 text-sm">
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() === 0"
             (pressed)="page.set(page() - 1)"
@@ -74,6 +76,7 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
           </app-shop-button>
           <span>{{ page() + 1 }} / {{ actions.value().totalPages }}</span>
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() + 1 >= actions.value().totalPages"
             (pressed)="page.set(page() + 1)"
@@ -83,7 +86,7 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
         </div>
       }
     } @else {
-      <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     }
   `,
 })

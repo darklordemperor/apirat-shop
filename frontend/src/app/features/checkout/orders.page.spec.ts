@@ -15,6 +15,8 @@ function order(id: string, extra: Partial<Order>): Order {
     status: 'PAID',
     cancelReason: null,
     refundStatus: null,
+    delivery: null,
+
     shipment: null,
     returnRequest: null,
     subtotal: 10,
@@ -203,6 +205,8 @@ describe('OrdersPageComponent', () => {
           items: [],
           refundAmount: 100,
           restockedAt: null,
+
+          shipment: null,
         },
       }),
     );

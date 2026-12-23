@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** All products of a shop as one file, to edit in a spreadsheet and send back. */
 @RestController
 @RequestMapping("/api/v1/seller/products/csv")
-@PreAuthorize("hasRole('SELLER')")
+@PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
 public class ProductCsvController {
 
     private static final String TEXT_CSV = "text/csv";

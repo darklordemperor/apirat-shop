@@ -17,13 +17,18 @@ public class JdbcPersonalData implements PersonalData {
                     SELECT p.name, p.slug, w.added_at FROM wishlist_items w JOIN products p ON p.id = w.product_id
                     WHERE w.customer_keycloak_sub = :sub ORDER BY w.added_at
                 ) t),
+                'followedShops', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT s.name, f.followed_at FROM shop_followers f JOIN shops s ON s.id = f.shop_id
+                    WHERE f.customer_keycloak_sub = :sub ORDER BY f.followed_at
+                ) t),
                 'reviews', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT p.name AS product, r.stars, r.text, r.seller_reply, r.created_at, r.updated_at
                     FROM reviews r JOIN products p ON p.id = r.product_id
                     WHERE r.customer_keycloak_sub = :sub ORDER BY r.created_at
                 ) t),
                 'chatMessages', (SELECT coalesce(json_agg(t), '[]') FROM (
-                    SELECT s.name AS shop, m.from_shop, m.text, m.sent_at
+                    SELECT s.name AS shop, m.from_shop, m.text, m.sent_at,
+                           '/api/v1/conversations/' || c.shop_id || '/pictures/' || m.picture_id AS picture
                     FROM conversations c JOIN chat_messages m ON m.conversation_id = c.id JOIN shops s ON s.id = c.shop_id
                     WHERE c.customer_keycloak_sub = :sub ORDER BY m.id
                 ) t)
@@ -35,7 +40,15 @@ public class JdbcPersonalData implements PersonalData {
             DELETE FROM wishlist_items WHERE customer_keycloak_sub = :sub
             """,
             """
+            DELETE FROM shop_followers WHERE customer_keycloak_sub = :sub
+            """,
+            """
             DELETE FROM purchases WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            INSERT INTO unused_pictures (picture_id, delete_after)
+            SELECT m.picture_id, now() FROM chat_messages m JOIN conversations c ON c.id = m.conversation_id
+            WHERE c.customer_keycloak_sub = :sub AND m.picture_id IS NOT NULL
             """,
             """
             DELETE FROM conversations WHERE customer_keycloak_sub = :sub

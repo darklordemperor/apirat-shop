@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { signIn } from './sign-in';
+import { test } from './test';
 
 // Finds what a program can find of WCAG 2.2 A and AA, such as missing names and weak contrast. It does not replace
 // trying the pages with a keyboard and a screen reader.
@@ -52,12 +53,16 @@ for (const [account, paths] of Object.entries({
     '/addresses',
     '/security',
     '/wishlist',
+    '/following',
+    '/staff-invitations',
     '/notifications',
     '/messages',
   ],
   seller1: [
     '/seller',
     '/seller/orders',
+    '/seller/shipping',
+    '/seller/staff',
     '/seller/earnings',
     '/seller/coupons',
     '/seller/shop',

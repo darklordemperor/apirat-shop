@@ -2,11 +2,13 @@ package com.apirat.shop.catalog.presentation;
 
 import com.apirat.shop.catalog.application.port.VariantLookup;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.domain.model.Carrier;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductDraft.VariantDraft;
 import com.apirat.shop.catalog.domain.model.Sale;
+import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ManagedProductResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.SellerProductResponse;
@@ -14,6 +16,8 @@ import com.apirat.shop.catalog.presentation.CatalogResponses.ShopResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -44,7 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/seller")
-@PreAuthorize("hasRole('SELLER')")
+@PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
 public class SellerCatalogController {
 
     private final ManageSellerCatalogUseCase sellerCatalog;
@@ -56,17 +60,20 @@ public class SellerCatalogController {
     }
 
     @GetMapping("/shop")
+    @PreAuthorize("hasAnyAuthority('ROLE_SELLER', 'SHOP_STAFF')")
     public ShopResponse getShop(@AuthenticationPrincipal Jwt jwt) {
         return ShopResponse.from(sellerCatalog.getShop(jwt.getSubject()));
     }
 
     @PatchMapping("/shop")
+    @PreAuthorize("hasRole('SELLER')")
     public ShopResponse updateShop(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateShopRequest request) {
         return ShopResponse.from(sellerCatalog.updateShipping(
-                jwt.getSubject(), request.shippingFee(), request.freeShippingFrom()));
+                jwt.getSubject(), request.toOptions(), request.freeShippingFrom()));
     }
 
     @PutMapping("/shop/profile")
+    @PreAuthorize("hasRole('SELLER')")
     public ShopResponse updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ShopProfileRequest request) {
         return ShopResponse.from(sellerCatalog.updateProfile(
                 jwt.getSubject(), request.name().strip(), request.description().strip()));
@@ -198,10 +205,26 @@ public class SellerCatalogController {
     public record HiddenRequest(@NotNull Boolean hidden) {
     }
 
-    /** Both together: without {@code freeShippingFrom} the shop never sends for free. */
+    /**
+     * Both together: without {@code freeShippingFrom} the shop never sends for free. The first option is the usual one,
+     * the only one that can be free.
+     */
     public record UpdateShopRequest(
-            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal shippingFee,
+            @NotEmpty @Size(max = 7) List<@NotNull @Valid ShippingOptionRequest> shippingOptions,
             @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal freeShippingFrom
+    ) {
+        List<ShippingOption> toOptions() {
+            return shippingOptions.stream().map(option -> new ShippingOption(option.carrier(), option.baseFee(),
+                    option.upcountryExtra(), option.remoteExtra(), option.extraKgFee())).toList();
+        }
+    }
+
+    public record ShippingOptionRequest(
+            @NotNull Carrier carrier,
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal baseFee,
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal upcountryExtra,
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal remoteExtra,
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal extraKgFee
     ) {
     }
 
@@ -221,7 +244,8 @@ public class SellerCatalogController {
             @NotNull UUID categoryId,
             @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS) List<@NotNull @Valid OptionGroupRequest> optionGroups,
             @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants,
-            @Valid SaleRequest sale
+            @Valid SaleRequest sale,
+            @Min(1) @Max(ProductDraft.MAX_WEIGHT_GRAMS) Integer weightGrams
     ) {
         public ProductDraft toDraft() {
             return new ProductDraft(
@@ -233,12 +257,22 @@ public class SellerCatalogController {
                             .map(variant -> new VariantDraft(
                                     variant.sku(), variant.price(), variant.salePrice(), variant.optionValues()))
                             .toList(),
-                    sale == null ? null : new Sale(sale.startsAt(), sale.endsAt()));
+                    sale == null ? null : new Sale(
+                            sale.startsAt(), sale.endsAt(), sale.quantity(), sale.perCustomer()),
+                    weightGrams);
         }
     }
 
-    /** When the sale prices of the variants count. Null, like all sale prices, when there is no sale. */
-    public record SaleRequest(@NotNull Instant startsAt, @NotNull Instant endsAt) {
+    /**
+     * When the sale prices of the variants count. Null, like all sale prices, when there is no sale. Both limits are
+     * optional.
+     */
+    public record SaleRequest(
+            @NotNull Instant startsAt,
+            @NotNull Instant endsAt,
+            @Min(1) @Max(1_000_000) Integer quantity,
+            @Min(1) @Max(99) Integer perCustomer
+    ) {
     }
 
     public record OptionGroupRequest(

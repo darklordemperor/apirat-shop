@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -30,6 +31,14 @@ describe('App Shell', () => {
     expect(compiled.querySelector('[data-testid="top-header"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="mobile-bottom-nav"]')).not.toBeNull();
     expect(compiled.textContent).toContain('Apirat Shop');
+  });
+
+  it('links to the same page in English before the router has opened it', () => {
+    TestBed.inject(Location).go('/orders?status=PAID');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const link: HTMLElement = fixture.nativeElement.querySelector('a[hreflang="en"]');
+    expect(link.getAttribute('href')).toBe('/en/orders?status=PAID&lang=en');
   });
 
   it('says that an unknown page does not exist, and gives other pages their title back', async () => {

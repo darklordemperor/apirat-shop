@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
  * {@code imageUrl} is null for a product without a picture. {@code optionImageUrls} has the pictures of the values
  * of the first option group that have their own; {@code moreImageUrls} are further pictures of the product.
  * The seller can take a product off the shop ({@code hidden}), an admin can block it. {@code sale} is null without one.
+ * {@code weightGrams} is that of one unit with its packaging.
  */
 public record Product(
         UUID id,
@@ -34,12 +35,15 @@ public record Product(
         boolean hidden,
         long version,
         Sale sale,
+        int weightGrams,
         List<OptionGroup> optionGroups,
         List<ProductVariant> variants,
         Instant createdAt,
         Instant updatedAt
 ) {
     public static final int MAX_MORE_PICTURES = 8;
+    /** Of a product whose seller did not say. */
+    private static final int USUAL_WEIGHT_GRAMS = 500;
     private static final int MAX_SLUG_BASE_LENGTH = 80;
 
     public Product {
@@ -65,6 +69,7 @@ public record Product(
                 false,
                 0,
                 draft.sale(),
+                draft.weightGrams() == null ? USUAL_WEIGHT_GRAMS : draft.weightGrams(),
                 draft.optionGroups(),
                 draft.variants().stream().map(variant -> toVariant(UUID.randomUUID(), variant)).toList(),
                 now,
@@ -115,7 +120,8 @@ public record Product(
                 blocked,
                 hidden,
                 version + 1,
-                draft.sale(),
+                draft.sale() == null ? null : draft.sale().continuing(sale),
+                draft.weightGrams() == null ? weightGrams : draft.weightGrams(),
                 draft.optionGroups(),
                 draft.variants().stream()
                         .map(variant -> {
@@ -135,6 +141,7 @@ public record Product(
                 && categoryId.equals(earlier.categoryId)
                 && optionGroups.equals(earlier.optionGroups)
                 && variants.equals(earlier.variants)
+                && weightGrams == earlier.weightGrams
                 && Objects.equals(sale, earlier.sale);
     }
 

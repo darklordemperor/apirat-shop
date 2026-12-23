@@ -22,6 +22,7 @@ public class ModerateUserUseCase {
 
     private final UserAccountRepository users;
     private final IdentityProvider identityProvider;
+    private final ShopStaffUseCase staff;
     private final AdminActionLog actions;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -30,6 +31,7 @@ public class ModerateUserUseCase {
     public ModerateUserUseCase(
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            ShopStaffUseCase staff,
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -37,6 +39,7 @@ public class ModerateUserUseCase {
     ) {
         this.users = users;
         this.identityProvider = identityProvider;
+        this.staff = staff;
         this.actions = actions;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -82,6 +85,7 @@ public class ModerateUserUseCase {
                         userId.toString(),
                         now,
                         new UserBlockedEvent(userId, user.keycloakSub(), blocked, now));
+                staff.onBlockedChanged(user.keycloakSub(), now);
             }
             // Applied even when the flag is unchanged, so repeating the request repairs any drift.
             identityProvider.setLoginEnabled(user.keycloakSub(), !blocked);

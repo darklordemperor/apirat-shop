@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.infrastructure.persistence;
 
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CURRENT_PRICE;
+import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.SALE_RUNS;
 
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
@@ -31,7 +32,8 @@ public class JdbcProductRepository implements ProductRepository {
 
     private static final String SELECT_PRODUCT = """
             SELECT id, shop_id, category_id, slug, name, description, image_url, blocked, hidden, version,
-                   sale_starts_at, sale_ends_at, created_at, updated_at
+                   sale_starts_at, sale_ends_at, sale_quantity, sale_per_customer, sale_claimed, weight_grams,
+                   created_at, updated_at
             FROM products
             WHERE deleted_at IS NULL AND
             """;
@@ -86,10 +88,10 @@ public class JdbcProductRepository implements ProductRepository {
         jdbcClient.sql("""
                         INSERT INTO products
                             (id, shop_id, category_id, slug, name, description, min_price, sale_starts_at, sale_ends_at,
-                             sale_running, version, created_at, updated_at)
+                             sale_quantity, sale_per_customer, sale_running, weight_grams, version, created_at, updated_at)
                         VALUES
                             (:id, :shopId, :categoryId, :slug, :name, :description, :minPrice, :saleStartsAt, :saleEndsAt,
-                             :saleRunning, :version, :createdAt, :updatedAt)
+                             :saleQuantity, :salePerCustomer, :saleRunning, :weightGrams, :version, :createdAt, :updatedAt)
                         """)
                 .param("id", product.id())
                 .param("shopId", product.shopId())
@@ -98,6 +100,7 @@ public class JdbcProductRepository implements ProductRepository {
                 .param("name", product.name())
                 .param("description", product.description())
                 .params(priceParams(product))
+                .param("weightGrams", product.weightGrams())
                 .param("version", product.version())
                 .param("createdAt", JdbcTimestamps.toUtc(product.createdAt()))
                 .param("updatedAt", JdbcTimestamps.toUtc(product.updatedAt()))
@@ -113,13 +116,20 @@ public class JdbcProductRepository implements ProductRepository {
                         UPDATE products
                            SET category_id = :categoryId, name = :name, description = :description,
                                min_price = :minPrice, sale_starts_at = :saleStartsAt, sale_ends_at = :saleEndsAt,
-                               sale_running = :saleRunning, version = :version, updated_at = :updatedAt
+                               sale_quantity = :saleQuantity, sale_per_customer = :salePerCustomer,
+                               -- Orders may have come in since the product was read
+                               sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
+                               sale_claim_revision =
+                                   CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
+                               sale_running = :saleRunning, weight_grams = :weightGrams, version = :version,
+                               updated_at = :updatedAt
                          WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
                         """)
                 .param("categoryId", revised.categoryId())
                 .param("name", revised.name())
                 .param("description", revised.description())
                 .params(priceParams(revised))
+                .param("weightGrams", revised.weightGrams())
                 .param("version", revised.version())
                 .param("updatedAt", JdbcTimestamps.toUtc(revised.updatedAt()))
                 .param("id", revised.id())
@@ -182,11 +192,26 @@ public class JdbcProductRepository implements ProductRepository {
                         """ + CURRENT_PRICE + """
                                ) FROM product_variants v WHERE v.product_id = p.id AND v.active)
                          WHERE p.sale_ends_at IS NOT NULL AND p.deleted_at IS NULL
-                           AND p.sale_running <> (p.sale_starts_at <= now() AND now() < p.sale_ends_at)
+                           AND p.sale_running <>
+                        """ + SALE_RUNS + """
+
                         RETURNING p.id AS product_id, new.min_price < old.min_price AS cheaper
                         """)
                 .query(PriceChange.class)
                 .list();
+    }
+
+    @Override
+    public void saveSaleClaims(UUID id, Instant saleStartsAt, int claimed, long revision) {
+        jdbcClient.sql("""
+                        UPDATE products SET sale_claimed = :claimed, sale_claim_revision = :revision
+                         WHERE id = :id AND sale_starts_at = :saleStartsAt AND sale_claim_revision < :revision
+                        """)
+                .param("claimed", claimed)
+                .param("revision", revision)
+                .param("saleStartsAt", JdbcTimestamps.toUtc(saleStartsAt))
+                .param("id", id)
+                .update();
     }
 
     @Override
@@ -232,6 +257,8 @@ public class JdbcProductRepository implements ProductRepository {
         params.put("minPrice", product.lowestPriceAt(product.updatedAt()));
         params.put("saleStartsAt", sale == null ? null : JdbcTimestamps.toUtc(sale.startsAt()));
         params.put("saleEndsAt", sale == null ? null : JdbcTimestamps.toUtc(sale.endsAt()));
+        params.put("saleQuantity", sale == null ? null : sale.quantity());
+        params.put("salePerCustomer", sale == null ? null : sale.perCustomer());
         params.put("saleRunning", product.onSaleAt(product.updatedAt()));
         return params;
     }
@@ -336,6 +363,7 @@ public class JdbcProductRepository implements ProductRepository {
         return new Product(
                 row.id(), row.shopId(), row.categoryId(), row.slug(), row.name(), row.description(),
                 row.imageUrl(), optionImageUrls, moreImageUrls, row.blocked(), row.hidden(), row.version(), row.sale(),
+                row.weightGrams(),
                 groups, variants, row.createdAt(), row.updatedAt());
     }
 
@@ -355,13 +383,19 @@ public class JdbcProductRepository implements ProductRepository {
             boolean hidden,
             long version,
             Sale sale,
+            int weightGrams,
             Instant createdAt,
             Instant updatedAt
     ) {
         static ProductRow from(ResultSet rs, int rowNum) throws SQLException {
             Sale sale = rs.getObject("sale_starts_at") == null
                     ? null
-                    : new Sale(JdbcTimestamps.instant(rs, "sale_starts_at"), JdbcTimestamps.instant(rs, "sale_ends_at"));
+                    : new Sale(
+                            JdbcTimestamps.instant(rs, "sale_starts_at"),
+                            JdbcTimestamps.instant(rs, "sale_ends_at"),
+                            rs.getObject("sale_quantity", Integer.class),
+                            rs.getObject("sale_per_customer", Integer.class),
+                            rs.getInt("sale_claimed"));
             return new ProductRow(
                     rs.getObject("id", UUID.class),
                     rs.getObject("shop_id", UUID.class),
@@ -374,6 +408,7 @@ public class JdbcProductRepository implements ProductRepository {
                     rs.getBoolean("hidden"),
                     rs.getLong("version"),
                     sale,
+                    rs.getInt("weight_grams"),
                     JdbcTimestamps.instant(rs, "created_at"),
                     JdbcTimestamps.instant(rs, "updated_at"));
         }

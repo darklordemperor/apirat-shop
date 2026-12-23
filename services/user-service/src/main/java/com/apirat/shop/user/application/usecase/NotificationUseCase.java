@@ -3,10 +3,12 @@ package com.apirat.shop.user.application.usecase;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
+import com.apirat.shop.contracts.security.ShopPermission;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.application.port.NotificationRepository.NotificationPage;
+import com.apirat.shop.user.application.port.ShopStaffRepository;
 import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.domain.model.Notification;
 import com.apirat.shop.user.domain.model.NotificationKind;
@@ -15,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** News about orders and products inside the app. Nobody is told about what they did themselves. */
 public class NotificationUseCase {
@@ -23,6 +26,7 @@ public class NotificationUseCase {
 
     private final NotificationRepository notifications;
     private final UserAccountRepository users;
+    private final ShopStaffRepository staff;
     private final ProcessedEvents processedEvents;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -30,12 +34,14 @@ public class NotificationUseCase {
     public NotificationUseCase(
             NotificationRepository notifications,
             UserAccountRepository users,
+            ShopStaffRepository staff,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
     ) {
         this.notifications = notifications;
         this.users = users;
+        this.staff = staff;
         this.processedEvents = processedEvents;
         this.transactions = transactions;
         this.clock = clock;
@@ -61,7 +67,10 @@ public class NotificationUseCase {
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, OrderChangedEvent.TOPIC, Instant.now(clock))) {
                 forCustomer(event).forEach(kind -> notifyOf(event, event.customerKeycloakSub(), kind));
-                forSeller(event).forEach(kind -> notifyOf(event, event.sellerKeycloakSub(), kind));
+                List<String> shop = forSeller(event).isEmpty()
+                        ? List.of()
+                        : ownerAndStaff(event.sellerKeycloakSub(), ShopPermission.ORDERS);
+                forSeller(event).forEach(kind -> shop.forEach(recipient -> notifyOf(event, recipient, kind)));
                 if (event.change() == OrderChangedEvent.Change.RETURN_REFUSED) {
                     users.findAdmins().forEach(admin ->
                             notifyOf(event, admin, NotificationKind.ADMIN_RETURN_DISPUTED));
@@ -77,10 +86,16 @@ public class NotificationUseCase {
             case REVIEW_REPLIED -> NotificationKind.REVIEW_REPLIED;
             case BACK_IN_STOCK -> NotificationKind.WISH_BACK_IN_STOCK;
             case PRICE_DROPPED -> NotificationKind.WISH_PRICE_DROPPED;
+            case NEW_PRODUCT -> NotificationKind.FOLLOWED_NEW_PRODUCT;
+            case SALE_STARTED -> NotificationKind.FOLLOWED_SALE_STARTED;
         };
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, ProductNewsEvent.TOPIC, Instant.now(clock))) {
-                event.recipientKeycloakSubs().forEach(recipient -> notifications.insert(new Notification(
+                Stream<String> recipients = event.recipientKeycloakSubs().stream();
+                if (kind == NotificationKind.PRODUCT_REVIEWED) {
+                    recipients = recipients.flatMap(owner -> ownerAndStaff(owner, ShopPermission.CHAT).stream());
+                }
+                recipients.forEach(recipient -> notifications.insert(new Notification(
                         UUID.randomUUID(), recipient, kind, null, event.shopName(), event.productName(), 0,
                         event.productSlug(), event.lowestPrice(), event.happenedAt(), false)));
             }
@@ -91,19 +106,27 @@ public class NotificationUseCase {
     public void onChatMessageSent(UUID eventId, ChatMessageSentEvent event) {
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, ChatMessageSentEvent.TOPIC, Instant.now(clock))) {
-                notifications.insert(Notification.aboutShop(
-                        event.recipientKeycloakSub(),
-                        event.fromShop() ? NotificationKind.CHAT_FROM_SHOP : NotificationKind.CHAT_FROM_CUSTOMER,
-                        event.shopName(),
-                        event.sentAt()));
+                if (event.fromShop()) {
+                    notifications.insert(Notification.aboutShop(event.recipientKeycloakSub(),
+                            NotificationKind.CHAT_FROM_SHOP, event.shopName(), event.sentAt()));
+                } else {
+                    ownerAndStaff(event.recipientKeycloakSub(), ShopPermission.CHAT).forEach(recipient ->
+                            notifications.insert(Notification.aboutShop(recipient,
+                                    NotificationKind.CHAT_FROM_CUSTOMER, event.shopName(), event.sentAt())));
+                }
             }
             return null;
         });
     }
 
+    private List<String> ownerAndStaff(String ownerSub, ShopPermission permission) {
+        return Stream.concat(Stream.of(ownerSub), staff.findStaffWith(ownerSub, permission).stream()).toList();
+    }
+
     private static List<NotificationKind> forCustomer(OrderChangedEvent event) {
         return switch (event.change()) {
             case SHIPPED -> List.of(NotificationKind.ORDER_SHIPPED);
+            case DELIVERED -> List.of(NotificationKind.ORDER_DELIVERED);
             case REFUNDED -> List.of(NotificationKind.ORDER_REFUNDED);
             case RETURN_REFUSED -> List.of(NotificationKind.ORDER_RETURN_REFUSED);
             case RETURNED -> List.of(NotificationKind.ORDER_RETURN_ACCEPTED);
@@ -117,7 +140,7 @@ public class NotificationUseCase {
                 case SELLER_BLOCKED -> List.of(NotificationKind.ORDER_SELLER_BLOCKED);
                 case null, default -> List.of();
             };
-            case PAID, RETURN_REQUESTED -> List.of();
+            case PAID, RETURN_REQUESTED, RETURN_DELIVERED -> List.of();
         };
     }
 
@@ -130,7 +153,8 @@ public class NotificationUseCase {
                     : NotificationKind.SALE_CANCELLED);
             case RETURN_REQUESTED -> List.of(NotificationKind.SALE_RETURN_REQUESTED);
             case RETURNED -> event.reason() == null ? List.of() : List.of(NotificationKind.SALE_RETURNED);
-            case SHIPPED, RETURN_REFUSED, REFUNDED -> List.of();
+            case RETURN_DELIVERED -> List.of(NotificationKind.SALE_RETURN_DELIVERED);
+            case SHIPPED, DELIVERED, RETURN_REFUSED, REFUNDED -> List.of();
         };
     }
 

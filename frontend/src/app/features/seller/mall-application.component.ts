@@ -20,29 +20,32 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
       } @else if (application.hasValue()) {
         @switch (application.value()?.status) {
           @case ('PENDING') {
-            <p role="status">ส่งใบสมัครแล้ว รอผู้ดูแลระบบตรวจสอบ</p>
+            <p i18n role="status">ส่งใบสมัครแล้ว รอผู้ดูแลระบบตรวจสอบ</p>
           }
           @case ('APPROVED') {
             <p role="status">
-              <app-mall-badge /> ร้านของคุณอยู่ใน Apirat Mall ลูกค้าใช้คูปอง Mall กับสินค้าของร้านได้
+              <app-mall-badge />
+              <ng-container i18n
+                >ร้านของคุณอยู่ใน Apirat Mall ลูกค้าใช้คูปอง Mall กับสินค้าของร้านได้</ng-container
+              >
             </p>
           }
           @case ('REJECTED') {
-            <p class="text-danger">ใบสมัครถูกปฏิเสธ: {{ application.value()?.decisionReason }}</p>
+            <p i18n class="text-danger">ใบสมัครถูกปฏิเสธ: {{ application.value()?.decisionReason }}</p>
           }
           @case ('REVOKED') {
-            <p class="text-danger">
+            <p i18n class="text-danger">
               ร้านถูกถอนออกจาก Apirat Mall: {{ application.value()?.decisionReason }}
             </p>
           }
           @default {
-            <p class="text-ink-muted">ร้านใน Apirat Mall จะได้ป้าย Mall และลูกค้าใช้คูปอง Mall ได้</p>
+            <p i18n class="text-ink-muted">ร้านใน Apirat Mall จะได้ป้าย Mall และลูกค้าใช้คูปอง Mall ได้</p>
           }
         }
         @if (canApply()) {
           <form class="space-y-2" (submit)="$event.preventDefault(); apply(statement.value)">
             <label class="block font-medium">
-              ทำไมร้านของคุณควรอยู่ใน Apirat Mall
+              <ng-container i18n>ทำไมร้านของคุณควรอยู่ใน Apirat Mall </ng-container>
               <textarea
                 #statement
                 class="field-input mt-1"
@@ -51,7 +54,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                 maxlength="1000"
               ></textarea>
             </label>
-            <app-shop-button type="submit" variant="secondary" [disabled]="busy()">
+            <app-shop-button i18n type="submit" variant="secondary" [disabled]="busy()">
               สมัครเข้า Apirat Mall
             </app-shop-button>
           </form>
@@ -60,7 +63,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           <p class="text-danger" role="alert">{{ error() }}</p>
         }
       } @else {
-        <p class="text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -85,7 +88,7 @@ export class MallApplicationComponent {
 
   async apply(statement: string): Promise<void> {
     if (!statement.trim()) {
-      this.error.set('กรุณากรอกเหตุผล');
+      this.error.set($localize`กรุณากรอกเหตุผล`);
       return;
     }
     this.busy.set(true);

@@ -41,6 +41,8 @@ public interface ProductRepository {
      * Ignores news that is older than what is already known. Returns whether the product was sold out until now
      * and is not any more.
      */
+    void saveSaleClaims(UUID id, Instant saleStartsAt, int claimed, long revision);
+
     boolean setInStock(UUID id, boolean inStock, Instant changedAt);
 
     boolean softDelete(UUID id, Instant deletedAt);

@@ -48,6 +48,7 @@ public record Checkout(
                         shop.shippingDiscount(),
                         shop.total(),
                         shippingAddress,
+                        new Delivery(shop.lines().shipping().carrier(), shop.lines().weightGrams()),
                         null,
                         null,
                         now,

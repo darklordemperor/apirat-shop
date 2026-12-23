@@ -14,6 +14,8 @@ const ORDER: Order = {
   status: 'RETURN_DISPUTED',
   cancelReason: null,
   refundStatus: null,
+  delivery: null,
+
   shipment: null,
   returnRequest: {
     reason: 'Torn',
@@ -23,6 +25,8 @@ const ORDER: Order = {
     items: [],
     refundAmount: 10,
     restockedAt: null,
+
+    shipment: null,
   },
   subtotal: 10,
   shippingFee: 0,

@@ -3,22 +3,28 @@ package com.apirat.shop.catalog.infrastructure.config;
 import com.apirat.shop.catalog.application.port.CategoryRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
 import com.apirat.shop.catalog.application.port.MallApplicationRepository;
+import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.RecommendationReader;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
+import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.SitemapReader;
 import com.apirat.shop.catalog.application.port.WishlistRepository;
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase;
+import com.apirat.shop.catalog.application.usecase.FollowShopsUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageCategoriesUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageWishlistUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
 import com.apirat.shop.catalog.application.usecase.ProductNews;
+import com.apirat.shop.catalog.application.usecase.RecommendProductsUseCase;
+import com.apirat.shop.catalog.application.usecase.ReplicateSaleClaimsUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateStockUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplyToReviewUseCase;
@@ -39,6 +45,7 @@ public class CatalogUseCaseConfiguration {
             ProductSearch productSearch,
             ProductRepository products,
             ProductPictures pictures,
+            PictureStorage storage,
             ShopRepository shops,
             CategoryRepository categories,
             ReviewRepository reviews,
@@ -46,13 +53,34 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new BrowseCatalogUseCase(
-                productSearch, products, pictures, shops, categories, reviews, sitemap, clock);
+                productSearch, products, pictures, storage, shops, categories, reviews, sitemap, clock);
     }
 
     @Bean
     public ProductNews productNews(
-            ProductRepository products, ShopRepository shops, WishlistRepository wishlist, EventOutbox outbox) {
-        return new ProductNews(products, shops, wishlist, outbox);
+            ProductRepository products,
+            ShopRepository shops,
+            WishlistRepository wishlist,
+            ShopFollowerRepository followers,
+            EventOutbox outbox
+    ) {
+        return new ProductNews(products, shops, wishlist, followers, outbox);
+    }
+
+    @Bean
+    public FollowShopsUseCase followShopsUseCase(
+            ShopFollowerRepository followers,
+            ProductSearch productSearch,
+            BrowseCatalogUseCase catalog,
+            Clock clock
+    ) {
+        return new FollowShopsUseCase(followers, productSearch, catalog, clock);
+    }
+
+    @Bean
+    public RecommendProductsUseCase recommendProductsUseCase(
+            RecommendationReader recommendations, ProductSearch productSearch) {
+        return new RecommendProductsUseCase(recommendations, productSearch);
     }
 
     @Bean
@@ -67,11 +95,12 @@ public class CatalogUseCaseConfiguration {
             ShopRepository shops,
             ProductRepository products,
             ManageSellerCatalogUseCase sellerCatalog,
+            PictureStorage storage,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ChatUseCase(conversations, shops, products, sellerCatalog, outbox, transactions, clock);
+        return new ChatUseCase(conversations, shops, products, sellerCatalog, storage, outbox, transactions, clock);
     }
 
     @Bean
@@ -103,6 +132,7 @@ public class CatalogUseCaseConfiguration {
             ShopRepository shops,
             ProductRepository products,
             ProductPictures pictures,
+            PictureStorage storage,
             ProductSearch productSearch,
             CategoryRepository categories,
             ProductNews news,
@@ -111,7 +141,7 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new ManageSellerCatalogUseCase(
-                shops, products, pictures, productSearch, categories, news, outbox, transactions, clock);
+                shops, products, pictures, storage, productSearch, categories, news, outbox, transactions, clock);
     }
 
     @Bean
@@ -164,6 +194,12 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new ReplicateSellerUseCase(shops, processedEvents, transactions, clock);
+    }
+
+    @Bean
+    public ReplicateSaleClaimsUseCase replicateSaleClaimsUseCase(
+            ProductRepository products, ProcessedEvents processedEvents, TransactionRunner transactions, Clock clock) {
+        return new ReplicateSaleClaimsUseCase(products, processedEvents, transactions, clock);
     }
 
     @Bean

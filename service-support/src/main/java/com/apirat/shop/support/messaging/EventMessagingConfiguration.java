@@ -28,8 +28,9 @@ public class EventMessagingConfiguration {
     }
 
     @Bean
-    public EventOutbox eventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper, EventTraces traces) {
-        return new JdbcEventOutbox(jdbcClient, jsonMapper, traces);
+    public EventOutbox eventOutbox(
+            JdbcClient jdbcClient, JsonMapper jsonMapper, EventTraces traces, OutboxPublisher publisher) {
+        return new JdbcEventOutbox(jdbcClient, jsonMapper, traces, publisher);
     }
 
     @Bean

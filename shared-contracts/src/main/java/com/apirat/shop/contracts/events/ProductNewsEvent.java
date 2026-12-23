@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Something about a product that certain people want to know. It changes nothing, it only informs.
- * {@code lowestPrice} is given only when the price dropped.
+ * {@code lowestPrice} is given only when it matters: the price dropped, or the news is for followers.
  */
 public record ProductNewsEvent(
         List<String> recipientKeycloakSubs,
@@ -29,6 +29,10 @@ public record ProductNewsEvent(
         REVIEW_REPLIED,
         /** For customers with the product on their wishlist, like the next one. */
         BACK_IN_STOCK,
-        PRICE_DROPPED
+        PRICE_DROPPED,
+        /** For customers who follow the shop, like the next one. */
+        NEW_PRODUCT,
+        /** Only of a sale with a limited number of units. */
+        SALE_STARTED
     }
 }

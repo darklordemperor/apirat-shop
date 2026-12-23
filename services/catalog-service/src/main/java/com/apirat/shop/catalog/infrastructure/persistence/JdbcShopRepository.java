@@ -1,12 +1,14 @@
 package com.apirat.shop.catalog.infrastructure.persistence;
 
 import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,14 +18,17 @@ import org.springframework.stereotype.Repository;
 public class JdbcShopRepository implements ShopRepository {
 
     private static final String COLUMNS = """
-            id, owner_user_id, owner_keycloak_sub, name, description, shipping_fee, free_shipping_from,
-            is_mall, seller_blocked, created_at
+            id, owner_user_id, owner_keycloak_sub, name, description, shipping_options, free_shipping_from,
+            is_mall, seller_blocked,
+            (SELECT count(*) FROM shop_followers f WHERE f.shop_id = shops.id) AS followers, created_at
             """;
 
     private final JdbcClient jdbcClient;
+    private final ShippingOptionsJson optionsJson;
 
-    public JdbcShopRepository(JdbcClient jdbcClient) {
+    public JdbcShopRepository(JdbcClient jdbcClient, ShippingOptionsJson optionsJson) {
         this.jdbcClient = jdbcClient;
+        this.optionsJson = optionsJson;
     }
 
     @Override
@@ -43,14 +48,15 @@ public class JdbcShopRepository implements ShopRepository {
     }
 
     @Override
-    public Shop updateShipping(UUID id, BigDecimal shippingFee, BigDecimal freeFrom, Instant updatedAt) {
+    public Shop updateShipping(UUID id, List<ShippingOption> options, BigDecimal freeFrom, Instant updatedAt) {
         return jdbcClient.sql("""
                         UPDATE shops
-                           SET shipping_fee = :shippingFee, free_shipping_from = :freeFrom, updated_at = :updatedAt
+                           SET shipping_options = CAST(:options AS JSONB), free_shipping_from = :freeFrom,
+                               updated_at = :updatedAt
                          WHERE id = :id
                         RETURNING
                         """ + COLUMNS)
-                .param("shippingFee", shippingFee)
+                .param("options", optionsJson.write(options))
                 .param("freeFrom", freeFrom)
                 .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", id)
@@ -158,10 +164,11 @@ public class JdbcShopRepository implements ShopRepository {
                 rs.getString("owner_keycloak_sub"),
                 rs.getString("name"),
                 rs.getString("description"),
-                rs.getBigDecimal("shipping_fee"),
+                optionsJson.read(rs.getString("shipping_options")),
                 rs.getBigDecimal("free_shipping_from"),
                 rs.getBoolean("is_mall"),
                 rs.getBoolean("seller_blocked"),
+                rs.getInt("followers"),
                 JdbcTimestamps.instant(rs, "created_at")
         );
     }

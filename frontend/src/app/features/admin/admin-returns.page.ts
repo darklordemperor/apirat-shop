@@ -26,17 +26,18 @@ import { ReasonFormComponent } from './reason-form.component';
               <app-reason-form
                 class="mt-3"
                 [warning]="deciding()?.refund ? refundWarning : rejectWarning"
-                [confirmLabel]="deciding()?.refund ? 'คืนเงินลูกค้า' : 'ไม่ให้คืน'"
+                [confirmLabel]="deciding()?.refund ? refundLabel : rejectLabel"
                 [busy]="busy()"
                 (confirmed)="decide(order, $event)"
                 (cancelled)="deciding.set(null)"
               />
             } @else {
               <div class="mt-3 flex flex-wrap gap-2">
-                <app-shop-button (pressed)="deciding.set({ id: order.id, refund: true })">
+                <app-shop-button i18n (pressed)="deciding.set({ id: order.id, refund: true })">
                   ให้คืนเงินลูกค้า
                 </app-shop-button>
                 <app-shop-button
+                  i18n
                   variant="secondary"
                   (pressed)="deciding.set({ id: order.id, refund: false })"
                 >
@@ -46,11 +47,12 @@ import { ReasonFormComponent } from './reason-form.component';
             }
           </app-order-card>
         } @empty {
-          <p class="panel text-center text-sm text-ink-muted">ไม่มีคำขอคืนสินค้าที่รอตัดสิน</p>
+          <p i18n class="panel text-center text-sm text-ink-muted">ไม่มีคำขอคืนสินค้าที่รอตัดสิน</p>
         }
         @if (orders.value().totalPages > 1 || page() > 0) {
           <div class="flex items-center justify-center gap-3 text-sm">
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() === 0"
               (pressed)="page.set(page() - 1)"
@@ -59,6 +61,7 @@ import { ReasonFormComponent } from './reason-form.component';
             </app-shop-button>
             <span>{{ page() + 1 }} / {{ orders.value().totalPages }}</span>
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() + 1 >= orders.value().totalPages"
               (pressed)="page.set(page() + 1)"
@@ -68,7 +71,7 @@ import { ReasonFormComponent } from './reason-form.component';
           </div>
         }
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </div>
   `,
@@ -85,8 +88,10 @@ export class AdminReturnsPageComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
-  readonly refundWarning = 'ลูกค้าได้เงินคืนเต็มจำนวน และร้านไม่ได้รายได้จากคำสั่งซื้อนี้ ทั้งสองฝ่ายจะเห็นเหตุผล';
-  readonly rejectWarning = 'คำสั่งซื้อจะสำเร็จและเงินเข้าร้าน ลูกค้าขอคืนอีกไม่ได้ ทั้งสองฝ่ายจะเห็นเหตุผล';
+  readonly refundWarning = $localize`ลูกค้าได้เงินคืนเต็มจำนวน และร้านไม่ได้รายได้จากคำสั่งซื้อนี้ ทั้งสองฝ่ายจะเห็นเหตุผล`;
+  readonly refundLabel = $localize`คืนเงินลูกค้า`;
+  readonly rejectLabel = $localize`ไม่ให้คืน`;
+  readonly rejectWarning = $localize`คำสั่งซื้อจะสำเร็จและเงินเข้าร้าน ลูกค้าขอคืนอีกไม่ได้ ทั้งสองฝ่ายจะเห็นเหตุผล`;
 
   async decide(order: Order, reason: string): Promise<void> {
     this.busy.set(true);

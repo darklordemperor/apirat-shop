@@ -608,7 +608,12 @@ function reviewSql(checkouts, subs) {
     checkout.orders
       .filter((order) => order.status === 'COMPLETED')
       .flatMap((order) =>
-        order.items.map(({ product }) => ({ customer: checkout.customer, product, completedAt: order.changedAt })),
+        order.items.map(({ product }) => ({
+          customer: checkout.customer,
+          shop: order.shop,
+          product,
+          completedAt: order.changedAt,
+        })),
       ),
   );
   const reviews = purchases.flatMap(({ customer, product, completedAt }, index) => {
@@ -616,7 +621,15 @@ function reviewSql(checkouts, subs) {
     const at = new Date(Math.min(completedAt.getTime() + DAY, NOW));
     return review ? [{ customer, product, stars: review[0], text: review[1], reply: review[2] ?? null, at }] : [];
   });
+  // Whoever bought from a shop follows it
+  const followers = new Map(
+    purchases.map(({ customer, shop, completedAt }) => [
+      `${customer}:${shop.id}`,
+      { customer_keycloak_sub: subs.get(customer), shop_id: shop.id, followed_at: completedAt },
+    ]),
+  );
   return (
+    insert('shop_followers', [...followers.values()]) +
     insert(
       'purchases',
       purchases.map(({ customer, product, completedAt }) => ({
@@ -688,6 +701,41 @@ function chatSql(shops, subs) {
   );
 }
 
+/** One unit with its box, in grams. */
+const WEIGHTS = {
+  electronics: 800,
+  fashion: 300,
+  'home-living': 1200,
+  'food-beverage': 600,
+  'health-beauty': 250,
+  'sports-hobby': 1500,
+};
+
+/** The first product of some shops is on a limited sale. Each run starts those again that are over. */
+function flashSales(shops) {
+  return shops
+    .slice(0, 4)
+    .map((shop, index) => {
+      const product = shop.products[0].id;
+      return `WITH started AS (
+          UPDATE products SET sale_starts_at = date_trunc('second', now()), sale_ends_at = now() + INTERVAL '${[8, 26, 50, 98][index]} hours',
+                              sale_quantity = 30, sale_per_customer = 2, sale_claimed = 0, sale_claim_revision = 0
+           WHERE id = '${product}' AND (sale_ends_at IS NULL OR sale_ends_at < now()) AND deleted_at IS NULL
+          RETURNING id)
+        UPDATE product_variants v SET sale_price = round(v.price * 0.8, 2) FROM started WHERE v.product_id = started.id;\n`;
+    })
+    .join('');
+}
+
+/** The first one costs what the orders of the demo paid. */
+function shippingOptions({ fee }) {
+  const extras = { upcountryExtra: 10, remoteExtra: 50, extraKgFee: 15 };
+  return JSON.stringify([
+    { carrier: 'FLASH_EXPRESS', baseFee: fee / 100, ...extras },
+    { carrier: 'THAILAND_POST', baseFee: fee / 100 + 15, ...extras },
+  ]);
+}
+
 function catalogSql(shops, userIds, subs, categories, existing) {
   // A seller may have changed the options of an existing product since
   const products = shops
@@ -708,12 +756,19 @@ function catalogSql(shops, userIds, subs, categories, existing) {
         owner_keycloak_sub: shop.owner,
         name: shop.name,
         description: shop.description,
-        shipping_fee: baht(shop.fee),
+        shipping_options: shippingOptions(shop),
         is_mall: shop.mall?.status === 'APPROVED',
         created_at: ago(84),
         updated_at: ago(84),
       })),
     ) +
+    // Shops from before customers could choose, unless the seller changed something since
+    shops
+      .map(
+        (shop) => `UPDATE shops SET shipping_options = '${shippingOptions(shop)}' WHERE id = '${shop.id}'
+          AND jsonb_array_length(shipping_options) = 1 AND shipping_options -> 0 ->> 'carrier' = 'OTHER';\n`,
+      )
+      .join('') +
     insert(
       'mall_applications',
       shops.filter((shop) => shop.mall).map((shop) => ({
@@ -737,6 +792,7 @@ function catalogSql(shops, userIds, subs, categories, existing) {
         name: product.name,
         description: product.description,
         min_price: baht(Math.min(...product.variants.map((variant) => variant.price))),
+        weight_grams: WEIGHTS[shop.category],
         created_at: product.createdAt,
         updated_at: product.createdAt,
       })),
@@ -765,7 +821,8 @@ function catalogSql(shops, userIds, subs, categories, existing) {
           created_at: product.createdAt,
         })),
       ),
-    )
+    ) +
+    flashSales(shops)
   );
 }
 
@@ -906,6 +963,22 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
           position,
         })),
       ),
+    ) +
+    insert(
+      'parcels',
+      orders
+        .filter(({ order }) => firstRun && order.shipped)
+        .map(({ checkout, order }) => {
+          // Those on their way stay so for a day, so there is something to follow
+          const delivered = order.status !== 'SHIPPED';
+          const reached = [1, 2, 3, 4].slice(0, delivered ? 4 : 2).map((step) => checkout.at.getTime() + step * 5 * 60 * MINUTE);
+          return {
+            order_id: order.id,
+            is_return: false,
+            reached_at: `{${reached.map((at) => new Date(at).toISOString()).join(',')}}`,
+            next_step_at: delivered ? null : ago(-1),
+          };
+        }),
     ) +
     // On later runs these orders may have moved on
     insert(

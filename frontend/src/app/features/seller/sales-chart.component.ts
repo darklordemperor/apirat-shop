@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 import { SalesDay } from '../../core/api/api.models';
 import { formatPrice } from '../../shared/format-price';
+import { LOCALE } from '../../core/language';
 
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
@@ -24,7 +25,8 @@ const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
           class="relative h-40 border-b border-border-subtle focus-visible:outline-2 focus-visible:outline-brand-primary"
           role="img"
           tabindex="0"
-          [attr.aria-label]="'กราฟยอดขายรายวัน ' + (shown() ? summary(shown()!) : '')"
+          ariaLabel="กราฟยอดขายรายวัน {{ shown() ? summary(shown()!) : '' }}"
+          i18n-ariaLabel
           (keydown.arrowLeft)="$event.preventDefault(); step(-1)"
           (keydown.arrowRight)="$event.preventDefault(); step(1)"
           (pointerleave)="selected.set(null)"
@@ -54,7 +56,7 @@ const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
               [style.right.%]="onLeftHalf() ? null : 100 - position()"
             >
               <p class="text-sm font-bold text-ink-primary">{{ price(day.sales) }}</p>
-              <p class="text-ink-muted">{{ date(day) }} · {{ day.orders }} คำสั่งซื้อ</p>
+              <p i18n class="text-ink-muted">{{ date(day) }} · {{ day.orders }} คำสั่งซื้อ</p>
             </div>
           }
         </div>
@@ -65,14 +67,14 @@ const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
       </div>
     </div>
     <details class="mt-3 text-sm">
-      <summary class="cursor-pointer font-medium text-brand-primary">ดูเป็นตาราง</summary>
+      <summary i18n class="cursor-pointer font-medium text-brand-primary">ดูเป็นตาราง</summary>
       <div class="mt-2 max-h-64 overflow-y-auto">
         <table class="w-full tabular-nums">
           <thead class="text-left text-xs text-ink-muted">
             <tr>
-              <th class="py-1 font-medium" scope="col">วันที่</th>
-              <th class="py-1 text-right font-medium" scope="col">คำสั่งซื้อ</th>
-              <th class="py-1 text-right font-medium" scope="col">ยอดขาย</th>
+              <th i18n class="py-1 font-medium" scope="col">วันที่</th>
+              <th i18n class="py-1 text-right font-medium" scope="col">คำสั่งซื้อ</th>
+              <th i18n class="py-1 text-right font-medium" scope="col">ยอดขาย</th>
             </tr>
           </thead>
           <tbody>
@@ -116,7 +118,7 @@ export class SalesChartComponent {
   }
 
   date(day: SalesDay): string {
-    return new Date(day.date).toLocaleDateString('th-TH', {
+    return new Date(day.date).toLocaleDateString(LOCALE, {
       day: 'numeric',
       month: 'short',
       timeZone: 'UTC',
@@ -124,7 +126,7 @@ export class SalesChartComponent {
   }
 
   summary(day: SalesDay): string {
-    return `${this.date(day)}: ${this.price(day.sales)}, ${day.orders} คำสั่งซื้อ`;
+    return $localize`${this.date(day)}\: ${this.price(day.sales)}, ${day.orders} คำสั่งซื้อ`;
   }
 }
 

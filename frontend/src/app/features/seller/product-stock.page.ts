@@ -12,13 +12,13 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   imports: [OnlyCharactersDirective, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
+    <a i18n routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับ Seller Center
     </a>
     @if (loadError(); as failure) {
       <p class="panel mt-4 text-sm text-danger" role="alert">{{ message(failure) }}</p>
     } @else if (product.hasValue() && stock.hasValue()) {
-      <h1 class="mt-2 text-xl font-bold text-ink-primary">สต็อก: {{ product.value().name }}</h1>
+      <h1 i18n class="mt-2 text-xl font-bold text-ink-primary">สต็อก: {{ product.value().name }}</h1>
       @if (notice()) {
         <p class="mt-2 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
       }
@@ -33,7 +33,9 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               <p class="text-xs text-ink-muted">
                 SKU {{ row.variant.sku }}
                 @if (row.stock; as item) {
-                  · จองอยู่ {{ item.reserved }} · พร้อมขาย {{ item.available }}
+                  <ng-container i18n
+                    >· จองอยู่ {{ item.reserved }} · พร้อมขาย {{ item.available }}</ng-container
+                  >
                 }
               </p>
             </div>
@@ -51,15 +53,16 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                   step="1"
                   max="1000000"
                   [min]="item.reserved"
-                  [attr.aria-label]="'จำนวนคงคลัง ' + row.label"
+                  ariaLabel="จำนวนคงคลัง {{ row.label }}"
+                  i18n-ariaLabel
                   [value]="item.onHand"
                 />
-                <app-shop-button type="submit" variant="secondary" [disabled]="busy()">
+                <app-shop-button i18n type="submit" variant="secondary" [disabled]="busy()">
                   บันทึก
                 </app-shop-button>
               </form>
             } @else {
-              <app-shop-button variant="secondary" (pressed)="stock.reload()">
+              <app-shop-button i18n variant="secondary" (pressed)="stock.reload()">
                 กำลังเปิดสต็อก กดเพื่อโหลดใหม่
               </app-shop-button>
             }
@@ -67,7 +70,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
         }
       </ul>
     } @else {
-      <p class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     }
   `,
 })
@@ -88,7 +91,7 @@ export class ProductStockPageComponent {
     const byVariant = new Map(this.stock.value().map((item) => [item.variantId, item]));
     return this.product.value().variants.map((variant) => ({
       variant,
-      label: variant.optionValues.join(' / ') || 'แบบมาตรฐาน',
+      label: variant.optionValues.join(' / ') || $localize`แบบมาตรฐาน`,
       stock: byVariant.get(variant.id),
     }));
   });
@@ -103,7 +106,7 @@ export class ProductStockPageComponent {
     this.error.set('');
     try {
       await this.api.setStock(item.variantId, onHand, item.onHand);
-      this.notice.set('บันทึกสต็อกแล้ว');
+      this.notice.set($localize`บันทึกสต็อกแล้ว`);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {

@@ -83,7 +83,7 @@ class AccountIntegrationTest {
     void aCustomerTakesTheirDataAndLeaves() throws Exception {
         UUID id = userId();
         mockMvc.perform(post("/api/v1/users/me/addresses").with(me()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"recipientName\":\"Somchai\",\"phone\":\"0812345678\",\"address\":\"Bangkok\"}"))
+                .content("{\"recipientName\":\"Somchai\",\"phone\":\"0812345678\",\"address\":\"Bangkok\",\"postalCode\":\"10110\"}"))
                 .andExpect(status().is2xxSuccessful());
         mockMvc.perform(get("/api/v1/my-data/user-service").with(me()))
                 .andExpect(jsonPath("$.profile.username").value(username))

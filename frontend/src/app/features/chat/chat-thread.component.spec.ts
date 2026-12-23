@@ -12,6 +12,7 @@ const message = (id: number, fromShop: boolean, text: string) => ({
   text,
   productName: null,
   productSlug: null,
+  pictureId: null as string | null,
   sentAt: '2026-12-23T03:00:00Z',
 });
 
@@ -50,7 +51,7 @@ describe('ChatThreadComponent', () => {
     expect(read.request.body).toEqual({ until: 6 });
     read.flush(null);
     await harness.fixture.whenStable();
-    expect(text()).toMatch(/Hello .* · อ่านแล้ว .*Anyone\?/);
+    expect(text()).toMatch(/Hello .* · อ่านแล้ว.*Anyone\?/);
     expect(text().match(/อ่านแล้ว/g)).toHaveLength(1);
 
     const input = harness.routeNativeElement!.querySelector('textarea')!;
@@ -67,11 +68,14 @@ describe('ChatThreadComponent', () => {
       name: 'Mugs & more',
       open: true,
       otherReadId: 6,
-      messages: [message(7, false, 'Is it blue?')],
+      messages: [message(7, false, 'Is it blue?'), { ...message(8, false, ''), pictureId: 'p1' }],
     });
     await settle();
     await harness.fixture.whenStable();
     expect(text()).toContain('Is it blue?');
+    expect(harness.routeNativeElement!.querySelector('img')!.getAttribute('src')).toBe(
+      `${CHAT}/pictures/p1`,
+    );
     expect(input.value).toBe('');
     // The product goes with one message only
     expect(TestBed.inject(Router).url).toBe('/messages/shop-1');

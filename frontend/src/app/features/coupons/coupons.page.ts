@@ -15,6 +15,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { describeCoupon } from './coupon-text';
+import { LOCALE } from '../../core/language';
 
 /** At most 10 digits and 2 decimals, like the service accepts. */
 const MONEY = Validators.pattern(/^\d{1,10}(\.\d{1,2})?$/);
@@ -43,44 +44,49 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
   template: `
     <section class="space-y-4">
       <h1 class="text-xl font-bold text-ink-primary">
-        {{ isAdmin ? 'คูปองแพลตฟอร์ม' : 'คูปองของร้าน' }}
+        @if (isAdmin) {
+          <ng-container i18n>คูปองแพลตฟอร์ม</ng-container>
+        } @else {
+          <ng-container i18n>คูปองของร้าน</ng-container>
+        }
       </h1>
 
       <form class="panel space-y-4 text-sm" [formGroup]="form" (ngSubmit)="create()">
-        <h2 class="font-bold">สร้างคูปอง</h2>
+        <h2 i18n class="font-bold">สร้างคูปอง</h2>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label class="block font-medium">
-            รหัส (A–Z, 0–9 ความยาว 4–20)
+            <ng-container i18n>รหัส (A–Z, 0–9 ความยาว 4–20) </ng-container>
             <input
               appOnly="code"
               class="field-input mt-1 uppercase placeholder:normal-case"
               maxlength="20"
               placeholder="เช่น SAVE50"
+              i18n-placeholder
               formControlName="code"
             />
             @if (invalid('code')) {
-              <span class="field-error">ใช้ A–Z และ 0–9 รวม 4–20 ตัว</span>
+              <span i18n class="field-error">ใช้ A–Z และ 0–9 รวม 4–20 ตัว</span>
             }
           </label>
           <label class="block font-medium">
-            ส่วนลดสำหรับ
+            <ng-container i18n>ส่วนลดสำหรับ </ng-container>
             <select class="field-select mt-1" formControlName="type">
-              <option value="PRODUCT">ค่าสินค้า</option>
-              <option value="SHIPPING">ค่าจัดส่ง</option>
+              <option i18n value="PRODUCT">ค่าสินค้า</option>
+              <option i18n value="SHIPPING">ค่าจัดส่ง</option>
             </select>
           </label>
           @if (isAdmin) {
             <label class="block font-medium">
-              ใช้ได้กับ
+              <ng-container i18n>ใช้ได้กับ </ng-container>
               <select class="field-select mt-1" formControlName="scope">
-                <option value="ALL">ทุกร้าน</option>
-                <option value="MALL">เฉพาะร้าน Apirat Mall</option>
+                <option i18n value="ALL">ทุกร้าน</option>
+                <option i18n value="MALL">เฉพาะร้าน Apirat Mall</option>
               </select>
             </label>
             <label class="block font-medium">
-              ระดับสมาชิกขั้นต่ำ
+              <ng-container i18n>ระดับสมาชิกขั้นต่ำ </ng-container>
               <select class="field-select mt-1" formControlName="minTier">
-                <option value="">ทุกคน</option>
+                <option i18n value="">ทุกคน</option>
                 <option value="BRONZE">Bronze</option>
                 <option value="SILVER">Silver</option>
                 <option value="GOLD">Gold</option>
@@ -88,14 +94,14 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
             </label>
           }
           <label class="block font-medium">
-            รูปแบบ
+            <ng-container i18n>รูปแบบ </ng-container>
             <select class="field-select mt-1" formControlName="discountKind">
-              <option value="FIXED">จำนวนเงิน (บาท)</option>
-              <option value="PERCENT">เปอร์เซ็นต์ (%)</option>
+              <option i18n value="FIXED">จำนวนเงิน (บาท)</option>
+              <option i18n value="PERCENT">เปอร์เซ็นต์ (%)</option>
             </select>
           </label>
           <label class="block font-medium">
-            มูลค่าส่วนลด
+            <ng-container i18n>มูลค่าส่วนลด </ng-container>
             <input
               class="field-input mt-1"
               type="number"
@@ -105,13 +111,13 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
               formControlName="discountValue"
             />
             @if (invalid('discountValue')) {
-              <span class="field-error">มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง</span>
+              <span i18n class="field-error">มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง</span>
             } @else if (form.hasError('percent')) {
-              <span class="field-error">เปอร์เซ็นต์ต้องไม่เกิน 100</span>
+              <span i18n class="field-error">เปอร์เซ็นต์ต้องไม่เกิน 100</span>
             }
           </label>
           <label class="block font-medium">
-            ลดสูงสุด (บาท, ไม่บังคับ)
+            <ng-container i18n>ลดสูงสุด (บาท, ไม่บังคับ) </ng-container>
             <input
               class="field-input mt-1"
               type="number"
@@ -121,11 +127,11 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
               formControlName="maxDiscount"
             />
             @if (invalid('maxDiscount')) {
-              <span class="field-error">มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง หรือเว้นว่าง</span>
+              <span i18n class="field-error">มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง หรือเว้นว่าง</span>
             }
           </label>
           <label class="block font-medium">
-            ยอดสินค้าขั้นต่ำ (บาท)
+            <ng-container i18n>ยอดสินค้าขั้นต่ำ (บาท) </ng-container>
             <input
               class="field-input mt-1"
               type="number"
@@ -135,11 +141,11 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
               formControlName="minSpend"
             />
             @if (invalid('minSpend')) {
-              <span class="field-error">0 ขึ้นไป ทศนิยมไม่เกิน 2 ตำแหน่ง</span>
+              <span i18n class="field-error">0 ขึ้นไป ทศนิยมไม่เกิน 2 ตำแหน่ง</span>
             }
           </label>
           <label class="block font-medium">
-            จำนวนสิทธิ์
+            <ng-container i18n>จำนวนสิทธิ์ </ng-container>
             <input
               class="field-input mt-1"
               type="number"
@@ -149,11 +155,11 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
               formControlName="usageLimit"
             />
             @if (invalid('usageLimit')) {
-              <span class="field-error">จำนวนเต็ม 1–1,000,000</span>
+              <span i18n class="field-error">จำนวนเต็ม 1–1,000,000</span>
             }
           </label>
           <label class="block font-medium">
-            ใช้ได้คนละกี่ครั้ง (ไม่บังคับ)
+            <ng-container i18n>ใช้ได้คนละกี่ครั้ง (ไม่บังคับ) </ng-container>
             <input
               class="field-input mt-1"
               type="number"
@@ -161,34 +167,37 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
               min="1"
               max="1000000"
               placeholder="ไม่จำกัด"
+              i18n-placeholder
               formControlName="perCustomerLimit"
             />
             @if (invalid('perCustomerLimit')) {
-              <span class="field-error">จำนวนเต็ม 1–1,000,000 หรือเว้นว่าง</span>
+              <span i18n class="field-error">จำนวนเต็ม 1–1,000,000 หรือเว้นว่าง</span>
             }
           </label>
           <label class="block font-medium">
-            เริ่มใช้ (ไม่บังคับ)
+            <ng-container i18n>เริ่มใช้ (ไม่บังคับ) </ng-container>
             <input class="field-input mt-1" type="datetime-local" formControlName="startsAt" />
             @if (form.hasError('period')) {
-              <span class="field-error">ต้องเริ่มก่อนเวลาหมดอายุ</span>
+              <span i18n class="field-error">ต้องเริ่มก่อนเวลาหมดอายุ</span>
             } @else {
-              <span class="mt-1 block text-xs font-normal text-ink-muted">เว้นว่าง = ใช้ได้ทันที</span>
+              <span i18n class="mt-1 block text-xs font-normal text-ink-muted"
+                >เว้นว่าง = ใช้ได้ทันที</span
+              >
             }
           </label>
           <label class="block font-medium">
-            หมดอายุ
+            <ng-container i18n>หมดอายุ </ng-container>
             <input class="field-input mt-1" type="datetime-local" formControlName="expiresAt" />
             @if (invalid('expiresAt')) {
-              <span class="field-error">เลือกเวลาในอนาคต</span>
+              <span i18n class="field-error">เลือกเวลาในอนาคต</span>
             }
           </label>
         </div>
-        <p class="text-xs text-ink-muted">เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดใช้งานคูปองได้ตลอด</p>
+        <p i18n class="text-xs text-ink-muted">เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดใช้งานคูปองได้ตลอด</p>
         @if (error()) {
           <p class="text-danger" role="alert">{{ error() }}</p>
         }
-        <app-shop-button type="submit" [disabled]="busy()">สร้างคูปอง</app-shop-button>
+        <app-shop-button i18n type="submit" [disabled]="busy()">สร้างคูปอง</app-shop-button>
       </form>
 
       @if (coupons.error()) {
@@ -204,26 +213,32 @@ function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
                 <p class="font-bold">{{ row.coupon.code }}</p>
                 <p>{{ describe(row.coupon) }}</p>
                 <p class="text-xs text-ink-muted">
-                  ใช้แล้ว {{ row.usedCount }} / {{ row.usageLimit }} · หมดอายุ
-                  {{ date(row.coupon.expiresAt) }}
+                  <ng-container i18n
+                    >ใช้แล้ว {{ row.usedCount }} / {{ row.usageLimit }} · หมดอายุ
+                    {{ date(row.coupon.expiresAt) }}
+                  </ng-container>
                   @if (notStarted(row)) {
-                    · <span class="font-semibold">เริ่มใช้ {{ date(row.coupon.startsAt!) }}</span>
+                    · <span i18n class="font-semibold">เริ่มใช้ {{ date(row.coupon.startsAt!) }}</span>
                   }
                   @if (!row.active) {
-                    · <span class="font-semibold text-danger">ปิดใช้งาน</span>
+                    · <span i18n class="font-semibold text-danger">ปิดใช้งาน</span>
                   }
                 </p>
               </div>
               <app-shop-button variant="secondary" [disabled]="busy()" (pressed)="toggle(row)">
-                {{ row.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}
+                @if (row.active) {
+                  <ng-container i18n>ปิดใช้งาน</ng-container>
+                } @else {
+                  <ng-container i18n>เปิดใช้งาน</ng-container>
+                }
               </app-shop-button>
             </li>
           } @empty {
-            <li class="panel text-center text-sm text-ink-muted">ยังไม่มีคูปอง</li>
+            <li i18n class="panel text-center text-sm text-ink-muted">ยังไม่มีคูปอง</li>
           }
         </ul>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -288,13 +303,13 @@ export class CouponsPageComponent {
   }
 
   date(value: string): string {
-    return new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(value).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   async create(): Promise<void> {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.error.set('กรุณากรอกข้อมูลคูปองให้ครบและถูกต้อง');
+      this.error.set($localize`กรุณากรอกข้อมูลคูปองให้ครบและถูกต้อง`);
       return;
     }
     const { scope, minTier, discountValue, minSpend, usageLimit, startsAt, expiresAt, ...rest } =

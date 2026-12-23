@@ -11,6 +11,7 @@ import com.apirat.shop.user.application.port.IdentityProvider;
 import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.application.port.OpenBusiness;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
+import com.apirat.shop.user.application.port.ShopStaffRepository;
 import com.apirat.shop.user.application.port.SubscriptionRepository;
 import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.application.usecase.DeleteAccountUseCase;
@@ -18,6 +19,7 @@ import com.apirat.shop.user.application.usecase.ManageAddressesUseCase;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
+import com.apirat.shop.user.application.usecase.ShopStaffUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
 import com.apirat.shop.user.infrastructure.client.DownstreamProperties;
 import com.apirat.shop.user.infrastructure.client.RestOpenBusiness;
@@ -67,13 +69,14 @@ public class UserUseCaseConfiguration {
             UserAccountRepository users,
             IdentityProvider identityProvider,
             OpenBusiness openBusiness,
+            ShopStaffUseCase staff,
             PersonalData personalData,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
         return new DeleteAccountUseCase(
-                users, identityProvider, openBusiness, personalData, outbox, transactions, clock);
+                users, identityProvider, openBusiness, staff, personalData, outbox, transactions, clock);
     }
 
     @Bean
@@ -81,6 +84,7 @@ public class UserUseCaseConfiguration {
             SellerApplicationRepository applications,
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            ShopStaffUseCase staff,
             NotificationRepository notifications,
             AdminActionLog actions,
             EventOutbox outbox,
@@ -88,30 +92,45 @@ public class UserUseCaseConfiguration {
             Clock clock
     ) {
         return new SellerApplicationUseCase(
-                applications, users, identityProvider, notifications, actions, outbox, transactions, clock);
+                applications, users, identityProvider, staff, notifications, actions, outbox, transactions, clock);
     }
 
     @Bean
     public NotificationUseCase notificationUseCase(
             NotificationRepository notifications,
             UserAccountRepository users,
+            ShopStaffRepository staff,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new NotificationUseCase(notifications, users, processedEvents, transactions, clock);
+        return new NotificationUseCase(notifications, users, staff, processedEvents, transactions, clock);
+    }
+
+    @Bean
+    public ShopStaffUseCase shopStaffUseCase(
+            ShopStaffRepository staff,
+            UserAccountRepository users,
+            IdentityProvider identityProvider,
+            NotificationRepository notifications,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ShopStaffUseCase(staff, users, identityProvider, notifications, outbox, transactions, clock);
     }
 
     @Bean
     public ModerateUserUseCase moderateUserUseCase(
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            ShopStaffUseCase staff,
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ModerateUserUseCase(users, identityProvider, actions, outbox, transactions, clock);
+        return new ModerateUserUseCase(users, identityProvider, staff, actions, outbox, transactions, clock);
     }
 
     @Bean

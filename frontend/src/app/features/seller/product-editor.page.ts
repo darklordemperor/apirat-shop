@@ -57,41 +57,46 @@ interface MorePicture {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
+    <a i18n routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับ Seller Center
     </a>
     <h1 class="mt-2 text-xl font-bold text-ink-primary">
-      {{ productId ? 'แก้ไขสินค้า' : 'เพิ่มสินค้า' }}
+      @if (productId) {
+        <ng-container i18n>แก้ไขสินค้า</ng-container>
+      } @else {
+        <ng-container i18n>เพิ่มสินค้า</ng-container>
+      }
     </h1>
 
     @if (existing.error()) {
       <p class="panel mt-4 text-sm text-danger" role="alert">{{ message(existing.error()) }}</p>
     } @else if (productId && !existing.hasValue()) {
-      <p class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     } @else {
       <form class="mt-4 space-y-4" (submit)="$event.preventDefault(); save()">
         <div class="panel space-y-4">
           <label class="block text-sm font-medium">
-            ชื่อสินค้า
+            <ng-container i18n>ชื่อสินค้า </ng-container>
             <input
               class="field-input mt-1"
               name="name"
               required
               maxlength="150"
               placeholder="เช่น แก้วเซรามิกทำมือ"
+              i18n-placeholder
               [value]="name()"
               (input)="name.set($any($event.target).value)"
             />
           </label>
           <label class="block text-sm font-medium">
-            หมวดหมู่
+            <ng-container i18n>หมวดหมู่ </ng-container>
             <select
               class="field-select mt-1"
               name="category"
               required
               (change)="categoryId.set($any($event.target).value)"
             >
-              <option value="" hidden [selected]="categoryId() === ''">เลือกหมวดหมู่</option>
+              <option i18n value="" hidden [selected]="categoryId() === ''">เลือกหมวดหมู่</option>
               @if (categories.hasValue()) {
                 @for (category of categories.value(); track category.id) {
                   <option [value]="category.id" [selected]="category.id === categoryId()">
@@ -102,7 +107,7 @@ interface MorePicture {
             </select>
           </label>
           <label class="block text-sm font-medium">
-            รายละเอียด
+            <ng-container i18n>รายละเอียด </ng-container>
             <textarea
               class="field-input mt-1"
               name="description"
@@ -110,21 +115,40 @@ interface MorePicture {
               required
               maxlength="5000"
               placeholder="วัสดุ ขนาด วิธีใช้ และสิ่งที่อยู่ในกล่อง"
+              i18n-placeholder
               [value]="description()"
               (input)="description.set($any($event.target).value)"
             ></textarea>
+          </label>
+          <label class="block text-sm font-medium">
+            <ng-container i18n>น้ำหนักต่อชิ้นรวมกล่อง (กรัม) </ng-container>
+            <input
+              appOnly="digits"
+              class="field-input mt-1 w-40"
+              type="number"
+              name="weight"
+              required
+              min="1"
+              max="100000"
+              [value]="weightGrams()"
+              (input)="weightGrams.set($any($event.target).valueAsNumber)"
+            />
+            <span i18n class="mt-1 block text-xs font-normal text-ink-muted">ใช้คิดค่าจัดส่ง</span>
           </label>
         </div>
 
         <app-picture-picker
           class="panel"
           label="รูปสินค้า"
+          i18n-label
           [name]="name()"
           [url]="pictureUrl()"
           (chosen)="choosePicture($event)"
           (cleared)="clearPicture()"
         >
-          <p class="text-xs text-ink-muted">JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ</p>
+          <p i18n class="text-xs text-ink-muted">
+            JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ
+          </p>
         </app-picture-picker>
 
         <app-more-pictures
@@ -137,10 +161,11 @@ interface MorePicture {
         <div class="panel space-y-3">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold">ตัวเลือกสินค้า</h2>
-              <p class="text-xs text-ink-muted">เช่น สี: ดำ, ขาว — ไม่ต้องเพิ่มถ้าสินค้ามีแบบเดียว</p>
+              <h2 i18n class="font-bold">ตัวเลือกสินค้า</h2>
+              <p i18n class="text-xs text-ink-muted">เช่น สี: ดำ, ขาว — ไม่ต้องเพิ่มถ้าสินค้ามีแบบเดียว</p>
             </div>
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="groupDrafts().length >= maxGroups"
               (pressed)="addGroup()"
@@ -151,27 +176,30 @@ interface MorePicture {
           @for (group of groupDrafts(); track $index) {
             <div class="grid items-end gap-2 sm:grid-cols-[1fr_2fr_auto]">
               <label class="text-sm font-medium">
-                ชื่อตัวเลือก
+                <ng-container i18n>ชื่อตัวเลือก </ng-container>
                 <input
                   class="field-input mt-1"
                   required
                   maxlength="50"
                   placeholder="สี"
+                  i18n-placeholder
                   [value]="group.name"
                   (input)="updateGroup($index, { name: $any($event.target).value })"
                 />
               </label>
               <label class="text-sm font-medium">
-                ค่า (คั่นด้วยจุลภาค)
+                <ng-container i18n>ค่า (คั่นด้วยจุลภาค) </ng-container>
                 <input
                   class="field-input mt-1"
                   required
                   placeholder="ดำ, ขาว"
+                  i18n-placeholder
                   [value]="group.valuesText"
                   (input)="updateGroup($index, { valuesText: $any($event.target).value })"
                 />
               </label>
               <button
+                i18n
                 type="button"
                 class="py-2 text-sm font-medium text-danger hover:underline"
                 (click)="removeGroup($index)"
@@ -185,15 +213,16 @@ interface MorePicture {
         @if (picturedValues().length > 0) {
           <div class="panel space-y-3">
             <div>
-              <h2 class="font-bold">รูปของแต่ละ{{ groupDrafts()[0].name || 'ตัวเลือก' }}</h2>
-              <p class="text-xs text-ink-muted">ไม่บังคับ แบบที่ไม่มีรูปจะใช้รูปสินค้า</p>
+              <h2 i18n class="font-bold">รูปของแต่ละ{{ groupDrafts()[0].name || optionName }}</h2>
+              <p i18n class="text-xs text-ink-muted">ไม่บังคับ แบบที่ไม่มีรูปจะใช้รูปสินค้า</p>
             </div>
             <ul class="grid gap-3 sm:grid-cols-2">
               @for (value of picturedValues(); track value) {
                 <li>
                   <app-picture-picker
                     [small]="true"
-                    [label]="'รูป ' + value"
+                    label="รูป {{ value }}"
+                    i18n-label
                     [name]="value"
                     [url]="optionPictureUrl(value)"
                     (chosen)="chooseOptionPicture(value, $event)"
@@ -207,15 +236,15 @@ interface MorePicture {
 
         <div class="panel space-y-3">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="font-bold">ราคาและ SKU</h2>
+            <h2 i18n class="font-bold">ราคาและ SKU</h2>
             @if (rows().length > 1) {
-              <app-shop-button variant="secondary" (pressed)="fillBlankRows()">
+              <app-shop-button i18n variant="secondary" (pressed)="fillBlankRows()">
                 เติมช่องว่างอัตโนมัติ
               </app-shop-button>
             }
           </div>
           @if (tooManyVariants()) {
-            <p class="text-sm text-danger" role="alert">
+            <p i18n class="text-sm text-danger" role="alert">
               มีได้ไม่เกิน {{ maxVariants }} แบบต่อสินค้า กรุณาลดจำนวนค่า
             </p>
           }
@@ -226,12 +255,12 @@ interface MorePicture {
               [checked]="onSale()"
               (change)="onSale.set($any($event.target).checked)"
             />
-            ลดราคาตามช่วงเวลา
+            <ng-container i18n>ลดราคาตามช่วงเวลา</ng-container>
           </label>
           @if (onSale()) {
             <div class="grid gap-2 sm:grid-cols-2">
               <label class="text-sm font-medium">
-                เริ่มลดราคา
+                <ng-container i18n>เริ่มลดราคา </ng-container>
                 <input
                   class="field-input mt-1"
                   type="datetime-local"
@@ -241,7 +270,7 @@ interface MorePicture {
                 />
               </label>
               <label class="text-sm font-medium">
-                สิ้นสุด
+                <ng-container i18n>สิ้นสุด </ng-container>
                 <input
                   class="field-input mt-1"
                   type="datetime-local"
@@ -251,8 +280,44 @@ interface MorePicture {
                   (input)="saleEndsAt.set($any($event.target).value)"
                 />
               </label>
+              <label class="text-sm font-medium">
+                <ng-container i18n>ขายราคานี้ทั้งหมดกี่ชิ้น </ng-container>
+                <input
+                  appOnly="digits"
+                  class="field-input mt-1"
+                  type="number"
+                  min="1"
+                  max="1000000"
+                  placeholder="ไม่จำกัด"
+                  i18n-placeholder
+                  [value]="saleQuantity()"
+                  (input)="saleQuantity.set($any($event.target).value)"
+                />
+              </label>
+              <label class="text-sm font-medium">
+                <ng-container i18n>ซื้อได้คนละไม่เกินกี่ชิ้น </ng-container>
+                <input
+                  appOnly="digits"
+                  class="field-input mt-1"
+                  type="number"
+                  min="1"
+                  max="99"
+                  placeholder="ไม่จำกัด"
+                  i18n-placeholder
+                  [value]="salePerCustomer()"
+                  (input)="salePerCustomer.set($any($event.target).value)"
+                />
+              </label>
             </div>
             <p class="text-xs text-ink-muted">
+              <ng-container i18n
+                >ถ้าจำกัดจำนวน สินค้าจะขึ้นแถว Flash Sale ในหน้าแรก และกลับเป็นราคาปกติทันทีที่ขายครบ
+              </ng-container>
+              @if (saleClaimed() > 0) {
+                <ng-container i18n>ตอนนี้มีคนสั่งแล้ว {{ saleClaimed() }} ชิ้น</ng-container>
+              }
+            </p>
+            <p i18n class="text-xs text-ink-muted">
               ใส่ราคาลดเฉพาะแบบที่ต้องการลด หน้าร้านจะกลับเป็นราคาปกติเองเมื่อสิ้นสุด
             </p>
           }
@@ -274,13 +339,14 @@ interface MorePicture {
                   />
                   {{ row.optionValues.join(' / ') }}
                 } @else {
-                  แบบมาตรฐาน
+                  <ng-container i18n>แบบมาตรฐาน</ng-container>
                 }
               </label>
               <input
                 appOnly="sku"
                 class="field-input"
                 placeholder="SKU เช่น MUG-RED"
+                i18n-placeholder
                 maxlength="64"
                 [attr.aria-label]="'SKU ' + row.optionValues.join(' / ')"
                 [required]="row.enabled"
@@ -296,7 +362,9 @@ interface MorePicture {
                 max="999999999.99"
                 step="0.01"
                 placeholder="ราคา (บาท)"
-                [attr.aria-label]="'ราคา ' + row.optionValues.join(' / ')"
+                i18n-placeholder
+                ariaLabel="ราคา {{ row.optionValues.join(' / ') }}"
+                i18n-ariaLabel
                 [required]="row.enabled"
                 [disabled]="!row.enabled"
                 [value]="row.price"
@@ -311,7 +379,9 @@ interface MorePicture {
                   max="999999999.99"
                   step="0.01"
                   placeholder="ราคาลด (บาท)"
-                  [attr.aria-label]="'ราคาลด ' + row.optionValues.join(' / ')"
+                  i18n-placeholder
+                  ariaLabel="ราคาลด {{ row.optionValues.join(' / ') }}"
+                  i18n-ariaLabel
                   [disabled]="!row.enabled"
                   [value]="row.salePrice"
                   (input)="updateRow(row, { salePrice: $any($event.target).value })"
@@ -325,7 +395,11 @@ interface MorePicture {
           <p class="text-sm text-danger" role="alert">{{ error() }}</p>
         }
         <app-shop-button type="submit" [disabled]="saving() || tooManyVariants()">
-          {{ saving() ? 'กำลังบันทึก…' : 'บันทึกสินค้า' }}
+          @if (saving()) {
+            <ng-container i18n>กำลังบันทึก…</ng-container>
+          } @else {
+            <ng-container i18n>บันทึกสินค้า</ng-container>
+          }
         </app-shop-button>
       </form>
     }
@@ -347,7 +421,9 @@ export class ProductEditorPageComponent {
 
   readonly name = signal('');
   readonly description = signal('');
+  readonly weightGrams = signal(500);
   readonly categoryId = signal('');
+  readonly optionName = $localize`ตัวเลือก`;
   readonly groupDrafts = signal<readonly OptionGroupDraft[]>([]);
   private readonly edits = signal<VariantEdits>({});
   /** Chosen but not uploaded yet. */
@@ -365,6 +441,10 @@ export class ProductEditorPageComponent {
   readonly onSale = signal(false);
   readonly saleStartsAt = signal('');
   readonly saleEndsAt = signal('');
+  /** Empty for no limit, as is the next one. */
+  readonly saleQuantity = signal('');
+  readonly salePerCustomer = signal('');
+  readonly saleClaimed = signal(0);
   /** Also set after creating a product, so a failed picture upload does not create it again. */
   private saved: { readonly id: string; readonly version: number } | null = null;
   readonly saving = signal(false);
@@ -472,7 +552,7 @@ export class ProductEditorPageComponent {
   async save(): Promise<void> {
     const variants = this.rows().filter((row) => row.enabled);
     if (variants.length === 0) {
-      this.error.set('ต้องเปิดขายอย่างน้อย 1 แบบ และทุกตัวเลือกต้องมีค่า');
+      this.error.set($localize`ต้องเปิดขายอย่างน้อย 1 แบบ และทุกตัวเลือกต้องมีค่า`);
       return;
     }
     const request: ProductRequest = {
@@ -490,8 +570,11 @@ export class ProductEditorPageComponent {
         ? {
             startsAt: new Date(this.saleStartsAt()).toISOString(),
             endsAt: new Date(this.saleEndsAt()).toISOString(),
+            quantity: Number(this.saleQuantity()) || null,
+            perCustomer: Number(this.salePerCustomer()) || null,
           }
         : null,
+      weightGrams: this.weightGrams(),
     };
 
     this.saving.set(true);
@@ -547,7 +630,7 @@ export class ProductEditorPageComponent {
       const picture = await squarePicture(file);
       return { file: picture, url: URL.createObjectURL(picture) };
     } catch {
-      this.error.set('เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP');
+      this.error.set($localize`เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP`);
       return undefined;
     }
   }
@@ -568,9 +651,13 @@ export class ProductEditorPageComponent {
     this.morePictures.set(product.moreImageUrls.map((url) => ({ url })));
     this.onSale.set(product.sale !== null);
     this.saleStartsAt.set(product.sale ? toDateTimeInput(product.sale.startsAt) : '');
+    this.saleQuantity.set(String(product.sale?.quantity ?? ''));
+    this.salePerCustomer.set(String(product.sale?.perCustomer ?? ''));
+    this.saleClaimed.set(product.sale?.claimed ?? 0);
     this.saleEndsAt.set(product.sale ? toDateTimeInput(product.sale.endsAt) : '');
     this.name.set(product.name);
     this.description.set(product.description);
+    this.weightGrams.set(product.weightGrams);
     this.categoryId.set(product.categoryId);
     this.groupDrafts.set(
       product.optionGroups.map((group) => ({

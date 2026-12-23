@@ -3,9 +3,11 @@ package com.apirat.shop.order.infrastructure.persistence;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
+import com.apirat.shop.order.domain.model.Delivery;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.ParcelStep;
 import com.apirat.shop.order.domain.model.RefundStatus;
 import com.apirat.shop.order.domain.model.ReturnItem;
 import com.apirat.shop.order.domain.model.ReturnRequest;
@@ -13,8 +15,10 @@ import com.apirat.shop.order.domain.model.Shipment;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -34,10 +39,14 @@ public class JdbcOrderRepository implements OrderRepository {
                    o.status, o.cancel_reason, o.refund_status, o.subtotal, o.shipping_fee,
                    o.product_discount, o.shipping_discount, o.total,
                    o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address,
-                   o.carrier, o.tracking_number,
+                   o.chosen_carrier, o.weight_grams, o.carrier, o.tracking_number,
                    r.reason AS return_reason, r.refund_to_wallet, r.simulated_refund_outcome,
-                   r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.restocked_at
+                   r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.restocked_at,
+                   r.carrier AS return_carrier, r.tracking_number AS return_tracking_number,
+                   sent.reached_at AS sent_progress, returned.reached_at AS return_progress
             FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
+            LEFT JOIN parcels sent ON sent.order_id = o.id AND NOT sent.is_return
+            LEFT JOIN parcels returned ON returned.order_id = o.id AND returned.is_return
             """;
     private static final String FOR_CUSTOMER = "WHERE o.customer_keycloak_sub = :sub ";
     /** Sellers never see checkouts that were abandoned before payment. */
@@ -304,6 +313,18 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
+    public void saveReturnShipment(UUID id, Shipment shipment) {
+        jdbcClient.sql("""
+                        UPDATE order_returns SET carrier = :carrier, tracking_number = :trackingNumber
+                        WHERE order_id = :id
+                        """)
+                .param("carrier", shipment.carrier().name())
+                .param("trackingNumber", shipment.trackingNumber())
+                .param("id", id)
+                .update();
+    }
+
+    @Override
     public void saveReturnDecision(UUID id, String decision) {
         jdbcClient.sql("UPDATE order_returns SET decision = :decision WHERE order_id = :id")
                 .param("decision", decision)
@@ -417,10 +438,27 @@ public class JdbcOrderRepository implements OrderRepository {
                 .toList();
     }
 
+    private static Shipment mapShipment(ResultSet rs, String carrier, String trackingNumber, String progress)
+            throws SQLException {
+        String name = rs.getString(carrier);
+        if (name == null) {
+            return null;
+        }
+        Array reachedAt = rs.getArray(progress);
+        List<Shipment.Reached> reached = null;
+        if (reachedAt != null) {
+            Timestamp[] times = (Timestamp[]) reachedAt.getArray();
+            reached = IntStream.range(0, times.length)
+                    .mapToObj(step -> new Shipment.Reached(ParcelStep.values()[step], times[step].toInstant()))
+                    .toList();
+        }
+        return new Shipment(Carrier.valueOf(name), rs.getString(trackingNumber), reached);
+    }
+
     private Order mapOrder(ResultSet rs, int rowNum) throws SQLException {
         String cancelReason = rs.getString("cancel_reason");
         String refundStatus = rs.getString("refund_status");
-        String carrier = rs.getString("carrier");
+        String chosenCarrier = rs.getString("chosen_carrier");
         String returnReason = rs.getString("return_reason");
         return new Order(
                 rs.getObject("id", UUID.class),
@@ -441,7 +479,9 @@ public class JdbcOrderRepository implements OrderRepository {
                         rs.getString("recipient_name"),
                         rs.getString("recipient_phone"),
                         rs.getString("shipping_address")),
-                carrier == null ? null : new Shipment(Carrier.valueOf(carrier), rs.getString("tracking_number")),
+                chosenCarrier == null ? null
+                        : new Delivery(Carrier.valueOf(chosenCarrier), rs.getInt("weight_grams")),
+                mapShipment(rs, "carrier", "tracking_number", "sent_progress"),
                 returnReason == null ? null : new ReturnRequest(
                         returnReason,
                         rs.getBoolean("refund_to_wallet"),
@@ -452,7 +492,8 @@ public class JdbcOrderRepository implements OrderRepository {
                         List.of(),
                         rs.getBigDecimal("items_amount"),
                         rs.getBigDecimal("refund_amount"),
-                        rs.getObject("restocked_at") == null ? null : JdbcTimestamps.instant(rs, "restocked_at")),
+                        rs.getObject("restocked_at") == null ? null : JdbcTimestamps.instant(rs, "restocked_at"),
+                        mapShipment(rs, "return_carrier", "return_tracking_number", "return_progress")),
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "status_changed_at"),
                 List.of());

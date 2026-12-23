@@ -1,13 +1,16 @@
 package com.apirat.shop.user;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.ChatChangedEvent;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -30,6 +33,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -94,11 +98,14 @@ class NotificationIntegrationTest {
         publish(UUID.randomUUID(), Change.COMPLETED, Reason.RETURN_REJECTED_BY_ADMIN, 3);
         publish(UUID.randomUUID(), Change.RETURNED, Reason.RETURN_NOT_ANSWERED, 4);
         publish(UUID.randomUUID(), Change.RETURNED, null, 5);
-        awaitUnread(customer, 4);
-        list(customer).andExpect(jsonPath("$.items[*].kind", contains("ORDER_RETURN_ACCEPTED",
+        publish(UUID.randomUUID(), Change.DELIVERED, null, 6);
+        publish(UUID.randomUUID(), Change.RETURN_DELIVERED, null, 7);
+        awaitUnread(customer, 5);
+        awaitUnread(seller, 4);
+        list(customer).andExpect(jsonPath("$.items[*].kind", contains("ORDER_DELIVERED", "ORDER_RETURN_ACCEPTED",
                 "ORDER_RETURN_ACCEPTED", "ORDER_RETURN_REJECTED", "ORDER_RETURN_REFUSED")));
         list(seller).andExpect(jsonPath("$.items[*].kind",
-                contains("SALE_RETURNED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED")));
+                contains("SALE_RETURN_DELIVERED", "SALE_RETURNED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED")));
     }
 
     @Test
@@ -114,6 +121,26 @@ class NotificationIntegrationTest {
                         .andExpect(jsonPath("$.items[*].kind", contains("ADMIN_RETURN_DISPUTED")))
                         .andExpect(jsonPath("$.items[0].orderId").value(order.toString())));
         list(formerAdmin).andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
+    void openPagesHearOfNewsAtOnce() throws Exception {
+        MockHttpServletResponse page = mockMvc.perform(get("/api/v1/live").with(as(customer, "CUSTOMER")))
+                .andExpect(request().asyncStarted())
+                .andReturn().getResponse();
+        MockHttpServletResponse other = mockMvc.perform(get("/api/v1/live").with(as("other", "CUSTOMER")))
+                .andReturn().getResponse();
+        UUID conversation = UUID.randomUUID();
+        // Again and again, because only what comes after the listener has started counts
+        await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(300)).untilAsserted(() -> {
+            publish(UUID.randomUUID(), Change.SHIPPED, null, 1);
+            kafkaTemplate.send(ChatChangedEvent.TOPIC, "chat", jsonMapper.writeValueAsString(new EventEnvelope<>(
+                    UUID.randomUUID(), ChatChangedEvent.TOPIC, 1, Instant.now(), null,
+                    new ChatChangedEvent(customer, seller, UUID.randomUUID(), conversation)))).join();
+            assertThat(page.getContentAsString()).contains("event:notification", "event:chat", conversation.toString());
+        });
+        assertThat(page.getContentType()).startsWith("text/event-stream");
+        assertThat(other.getContentAsString()).doesNotContain("event:");
     }
 
     private void signIn(String sub, String role) throws Exception {

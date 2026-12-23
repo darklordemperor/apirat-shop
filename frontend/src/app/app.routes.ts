@@ -1,11 +1,11 @@
 import { Route, Routes } from '@angular/router';
-import { requireRole } from './core/auth/role.guard';
+import { requireRole, requireShop } from './core/auth/role.guard';
 
 /** The list of conversations with the open one in it. */
 function chatRoute(side: 'customer' | 'shop'): Route {
   return {
     path: 'messages',
-    title: 'แชต',
+    title: $localize`แชต`,
     data: { side },
     loadComponent: () => import('./features/chat/chat.page').then((m) => m.ChatPageComponent),
     children: [
@@ -36,27 +36,27 @@ export const routes: Routes = [
   },
   {
     path: 'cart',
-    title: 'ตะกร้าสินค้า',
+    title: $localize`ตะกร้าสินค้า`,
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPageComponent),
   },
   {
     path: 'checkout/:id',
-    title: 'ชำระเงิน',
+    title: $localize`ชำระเงิน`,
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/checkout/checkout.page').then((m) => m.CheckoutPageComponent),
   },
   {
     path: 'orders',
-    title: 'คำสั่งซื้อของฉัน',
+    title: $localize`คำสั่งซื้อของฉัน`,
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/checkout/orders.page').then((m) => m.OrdersPageComponent),
   },
   {
     path: 'orders/:id/receipt',
-    title: 'ใบเสร็จรับเงิน',
+    title: $localize`ใบเสร็จรับเงิน`,
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/checkout/receipt.page').then((m) => m.ReceiptPageComponent),
@@ -69,32 +69,38 @@ export const routes: Routes = [
     children: [
       {
         path: 'membership',
-        title: 'สมาชิก',
+        title: $localize`สมาชิก`,
         loadComponent: () =>
           import('./features/membership/membership.page').then((m) => m.MembershipPageComponent),
       },
       {
         path: 'wallet',
-        title: 'กระเป๋าเงิน',
+        title: $localize`กระเป๋าเงิน`,
         loadComponent: () =>
           import('./features/wallet/wallet.page').then((m) => m.WalletPageComponent),
       },
       {
         path: 'wishlist',
-        title: 'รายการโปรด',
+        title: $localize`รายการโปรด`,
         loadComponent: () =>
           import('./features/wishlist/wishlist.page').then((m) => m.WishlistPageComponent),
+      },
+      {
+        path: 'following',
+        title: $localize`ร้านที่ติดตาม`,
+        loadComponent: () =>
+          import('./features/following/following.page').then((m) => m.FollowingPageComponent),
       },
       chatRoute('customer'),
       {
         path: 'addresses',
-        title: 'ที่อยู่จัดส่ง',
+        title: $localize`ที่อยู่จัดส่ง`,
         loadComponent: () =>
           import('./features/account/addresses.page').then((m) => m.AddressesPageComponent),
       },
       {
         path: 'security',
-        title: 'ความปลอดภัยและข้อมูลของฉัน',
+        title: $localize`ความปลอดภัยและข้อมูลของฉัน`,
         loadComponent: () =>
           import('./features/account/security.page').then((m) => m.SecurityPageComponent),
       },
@@ -102,7 +108,7 @@ export const routes: Routes = [
   },
   {
     path: 'notifications',
-    title: 'การแจ้งเตือน',
+    title: $localize`การแจ้งเตือน`,
     canActivate: [requireRole('CUSTOMER', 'SELLER', 'ADMIN')],
     loadComponent: () =>
       import('./features/notifications/notifications.page').then(
@@ -110,8 +116,17 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'staff-invitations',
+    title: $localize`งานในร้าน`,
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/seller/staff-invitations.page').then(
+        (m) => m.StaffInvitationsPageComponent,
+      ),
+  },
+  {
     path: 'sell',
-    title: 'เปิดร้าน',
+    title: $localize`เปิดร้าน`,
     canActivate: [requireRole('CUSTOMER')],
     loadComponent: () =>
       import('./features/seller/apply-seller.page').then((m) => m.ApplySellerPageComponent),
@@ -119,7 +134,7 @@ export const routes: Routes = [
   {
     path: 'seller',
     title: 'Seller Center',
-    canActivate: [requireRole('SELLER')],
+    canActivate: [requireShop('ANY')],
     children: [
       {
         path: '',
@@ -130,20 +145,23 @@ export const routes: Routes = [
       },
       {
         path: 'orders',
-        title: 'คำสั่งซื้อของร้าน',
+        canActivate: [requireShop('ORDERS')],
+        title: $localize`คำสั่งซื้อของร้าน`,
         loadComponent: () =>
           import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
       },
       {
         path: 'reviews',
-        title: 'รีวิวของร้าน',
+        canActivate: [requireShop('CHAT')],
+        title: $localize`รีวิวของร้าน`,
         loadComponent: () =>
           import('./features/seller/seller-reviews.page').then((m) => m.SellerReviewsPageComponent),
       },
-      chatRoute('shop'),
+      { ...chatRoute('shop'), canActivate: [requireShop('CHAT')] },
       {
         path: 'earnings',
-        title: 'รายได้ของร้าน',
+        canActivate: [requireShop()],
+        title: $localize`รายได้ของร้าน`,
         loadComponent: () =>
           import('./features/seller/seller-earnings.page').then(
             (m) => m.SellerEarningsPageComponent,
@@ -151,38 +169,60 @@ export const routes: Routes = [
       },
       {
         path: 'coupons',
-        title: 'คูปองของร้าน',
+        canActivate: [requireShop('COUPONS')],
+        title: $localize`คูปองของร้าน`,
         data: { issuer: 'seller' },
         loadComponent: () =>
           import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
       },
       {
+        path: 'shipping',
+        canActivate: [requireShop()],
+        title: $localize`การจัดส่ง`,
+        loadComponent: () =>
+          import('./features/seller/shipping-settings.page').then(
+            (m) => m.ShippingSettingsPageComponent,
+          ),
+      },
+      {
         path: 'shop',
-        title: 'ข้อมูลร้าน',
+        canActivate: [requireShop()],
+        title: $localize`ข้อมูลร้าน`,
         loadComponent: () =>
           import('./features/seller/shop-settings.page').then((m) => m.ShopSettingsPageComponent),
       },
       {
+        path: 'staff',
+        title: $localize`พนักงานร้าน`,
+        canActivate: [requireShop()],
+        loadComponent: () =>
+          import('./features/seller/shop-staff.page').then((m) => m.ShopStaffPageComponent),
+      },
+      {
         path: 'products/new',
-        title: 'เพิ่มสินค้า',
+        canActivate: [requireShop('PRODUCTS')],
+        title: $localize`เพิ่มสินค้า`,
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
       },
       {
         path: 'products/csv',
-        title: 'เพิ่มและแก้ไขสินค้าด้วยไฟล์',
+        canActivate: [requireShop('PRODUCTS')],
+        title: $localize`เพิ่มและแก้ไขสินค้าด้วยไฟล์`,
         loadComponent: () =>
           import('./features/seller/product-csv.page').then((m) => m.ProductCsvPageComponent),
       },
       {
         path: 'products/:id',
-        title: 'แก้ไขสินค้า',
+        canActivate: [requireShop('PRODUCTS')],
+        title: $localize`แก้ไขสินค้า`,
         loadComponent: () =>
           import('./features/seller/product-editor.page').then((m) => m.ProductEditorPageComponent),
       },
       {
         path: 'products/:id/stock',
-        title: 'สต็อกสินค้า',
+        canActivate: [requireShop('PRODUCTS')],
+        title: $localize`สต็อกสินค้า`,
         loadComponent: () =>
           import('./features/seller/product-stock.page').then((m) => m.ProductStockPageComponent),
       },
@@ -190,7 +230,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    title: 'จัดการแพลตฟอร์ม',
+    title: $localize`จัดการแพลตฟอร์ม`,
     canActivate: [requireRole('ADMIN')],
     loadComponent: () =>
       import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPageComponent),
@@ -198,7 +238,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'seller-applications' },
       {
         path: 'seller-applications',
-        title: 'ใบสมัครร้านค้า',
+        title: $localize`ใบสมัครร้านค้า`,
         loadComponent: () =>
           import('./features/admin/admin-applications.page').then(
             (m) => m.AdminApplicationsPageComponent,
@@ -206,19 +246,19 @@ export const routes: Routes = [
       },
       {
         path: 'users',
-        title: 'ผู้ใช้',
+        title: $localize`ผู้ใช้`,
         loadComponent: () =>
           import('./features/admin/admin-users.page').then((m) => m.AdminUsersPageComponent),
       },
       {
         path: 'products',
-        title: 'สินค้า',
+        title: $localize`สินค้า`,
         loadComponent: () =>
           import('./features/admin/admin-products.page').then((m) => m.AdminProductsPageComponent),
       },
       {
         path: 'categories',
-        title: 'หมวดหมู่สินค้า',
+        title: $localize`หมวดหมู่สินค้า`,
         loadComponent: () =>
           import('./features/admin/admin-categories.page').then(
             (m) => m.AdminCategoriesPageComponent,
@@ -226,7 +266,7 @@ export const routes: Routes = [
       },
       {
         path: 'orders',
-        title: 'คำสั่งซื้อทั้งหมด',
+        title: $localize`คำสั่งซื้อทั้งหมด`,
         loadComponent: () =>
           import('./features/admin/admin-orders.page').then((m) => m.AdminOrdersPageComponent),
       },
@@ -238,19 +278,19 @@ export const routes: Routes = [
       },
       {
         path: 'returns',
-        title: 'คำขอคืนสินค้า',
+        title: $localize`คำขอคืนสินค้า`,
         loadComponent: () =>
           import('./features/admin/admin-returns.page').then((m) => m.AdminReturnsPageComponent),
       },
       {
         path: 'actions',
-        title: 'ประวัติการทำงานของผู้ดูแล',
+        title: $localize`ประวัติการทำงานของผู้ดูแล`,
         loadComponent: () =>
           import('./features/admin/admin-actions.page').then((m) => m.AdminActionsPageComponent),
       },
       {
         path: 'dead-letters',
-        title: 'เหตุการณ์ที่ล้มเหลว',
+        title: $localize`เหตุการณ์ที่ล้มเหลว`,
         loadComponent: () =>
           import('./features/admin/admin-dead-letters.page').then(
             (m) => m.AdminDeadLettersPageComponent,
@@ -258,7 +298,7 @@ export const routes: Routes = [
       },
       {
         path: 'coupons',
-        title: 'คูปองแพลตฟอร์ม',
+        title: $localize`คูปองแพลตฟอร์ม`,
         data: { issuer: 'admin' },
         loadComponent: () =>
           import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
@@ -267,13 +307,13 @@ export const routes: Routes = [
   },
   {
     path: 'unauthorized',
-    title: 'ไม่มีสิทธิ์เข้าถึง',
+    title: $localize`ไม่มีสิทธิ์เข้าถึง`,
     loadComponent: () =>
       import('./features/auth/unauthorized.page').then((m) => m.UnauthorizedPageComponent),
   },
   {
     path: '**',
-    title: 'ไม่พบหน้านี้',
+    title: $localize`ไม่พบหน้านี้`,
     loadComponent: () =>
       import('./features/storefront/not-found.page').then((m) => m.NotFoundPageComponent),
   },

@@ -14,16 +14,18 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   host: { class: 'block' },
   template: `
     <section class="panel space-y-3 text-sm" aria-labelledby="delete-account">
-      <h2 id="delete-account" class="font-bold">ลบบัญชี</h2>
+      <h2 i18n id="delete-account" class="font-bold">ลบบัญชี</h2>
       @if (deleted()) {
-        <p role="status">ลบบัญชีและออกจากระบบแล้ว ขอบคุณที่ใช้บริการ</p>
-        <a routerLink="/" class="font-semibold text-brand-primary hover:underline">ไปหน้าแรก →</a>
+        <p i18n role="status">ลบบัญชีและออกจากระบบแล้ว ขอบคุณที่ใช้บริการ</p>
+        <a i18n routerLink="/" class="font-semibold text-brand-primary hover:underline"
+          >ไปหน้าแรก →</a
+        >
       } @else if (hasDuties()) {
-        <p class="text-ink-muted">
+        <p i18n class="text-ink-muted">
           บัญชีผู้ขายและผู้ดูแลระบบลบเองไม่ได้ เพราะมีร้านค้าหรืองานที่คนอื่นใช้อยู่ กรุณาติดต่อผู้ดูแลระบบ
         </p>
       } @else {
-        <p class="text-ink-muted">
+        <p i18n class="text-ink-muted">
           ลบโปรไฟล์ ที่อยู่ รายการโปรด แชต การแจ้งเตือน และสิทธิ์สมาชิกอย่างถาวร กู้คืนไม่ได้
           คำสั่งซื้อที่เสร็จแล้วยังอยู่ในระบบของร้านแต่ไม่มีชื่อและที่อยู่ของคุณ ส่วนรีวิวจะยังแสดงโดยไม่มีชื่อ
           ถ้าไม่ต้องการให้ลบรีวิวก่อน
@@ -39,25 +41,26 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
                   [checked]="givesUpBalance()"
                   (change)="givesUpBalance.set($any($event.target).checked)"
                 />
-                ยอมสละเงินในกระเป๋า {{ price(balance()) }}
+                <ng-container i18n>ยอมสละเงินในกระเป๋า {{ price(balance()) }}</ng-container>
               </label>
             }
             <label class="block font-medium">
-              พิมพ์ชื่อผู้ใช้ "{{ username() }}" เพื่อยืนยัน
+              <ng-container i18n>พิมพ์ชื่อผู้ใช้ "{{ username() }}" เพื่อยืนยัน </ng-container>
               <input #name class="field-input mt-1" required autocomplete="off" />
             </label>
             @if (error()) {
               <p class="text-danger" role="alert">{{ error() }}</p>
             }
             <div class="flex flex-wrap gap-2">
-              <app-shop-button type="submit" [disabled]="busy()">ลบบัญชีถาวร</app-shop-button>
-              <app-shop-button variant="secondary" (pressed)="asking.set(false)">
+              <app-shop-button i18n type="submit" [disabled]="busy()">ลบบัญชีถาวร</app-shop-button>
+              <app-shop-button i18n variant="secondary" (pressed)="asking.set(false)">
                 ไม่ลบ
               </app-shop-button>
             </div>
           </form>
         } @else {
           <button
+            i18n
             type="button"
             class="font-medium text-danger hover:underline"
             (click)="asking.set(true)"

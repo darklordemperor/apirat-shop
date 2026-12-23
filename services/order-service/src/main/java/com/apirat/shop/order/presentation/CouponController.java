@@ -91,14 +91,14 @@ public class CouponController {
     }
 
     @GetMapping("/api/v1/seller/coupons")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public List<ManagedCouponResponse> listShopCoupons(@AuthenticationPrincipal Jwt jwt) {
         return coupons.listForSeller(jwt.getSubject()).stream().map(ManagedCouponResponse::from).toList();
     }
 
     @PostMapping("/api/v1/seller/coupons")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public ManagedCouponResponse createShopCoupon(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody TermsRequest request
@@ -107,7 +107,7 @@ public class CouponController {
     }
 
     @PutMapping("/api/v1/seller/coupons/{id}/active")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public ManagedCouponResponse setShopCouponActive(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,

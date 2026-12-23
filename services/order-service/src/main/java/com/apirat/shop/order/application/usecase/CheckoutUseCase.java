@@ -15,6 +15,7 @@ import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.CancelReason;
+import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Checkout;
 import com.apirat.shop.order.domain.model.Coupon;
@@ -27,6 +28,7 @@ import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.Quote;
 import com.apirat.shop.order.domain.model.ShippingAddress;
+import com.apirat.shop.order.domain.model.ShippingZone;
 import com.apirat.shop.order.domain.model.ShopLines;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import com.apirat.shop.support.port.EventOutbox;
@@ -46,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -70,6 +73,7 @@ public class CheckoutUseCase {
     private final CartRepository carts;
     private final CatalogClient catalog;
     private final CouponRepository coupons;
+    private final SaleClaims saleClaims;
     private final MembershipClient memberships;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
@@ -84,6 +88,7 @@ public class CheckoutUseCase {
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
+            SaleClaims saleClaims,
             MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -97,6 +102,7 @@ public class CheckoutUseCase {
         this.carts = carts;
         this.catalog = catalog;
         this.coupons = coupons;
+        this.saleClaims = saleClaims;
         this.memberships = memberships;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
@@ -106,12 +112,17 @@ public class CheckoutUseCase {
         this.stockWindow = stockWindow;
     }
 
+    /** How to send the orders; {@code carriers} is by shop, and a shop without a choice uses its usual one. */
+    public record DeliveryWish(ShippingZone zone, Map<UUID, Carrier> carriers) {
+    }
+
     /** {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. */
     public record PlaceCommand(
             Set<UUID> variantIds,
             List<String> couponCodes,
             BigDecimal expectedTotal,
-            ShippingAddress shippingAddress
+            ShippingAddress shippingAddress,
+            DeliveryWish delivery
     ) {
     }
 
@@ -123,8 +134,10 @@ public class CheckoutUseCase {
      * Prices the selected lines. A shop coupon that does not apply is replaced by the best platform coupon
      * of the same type.
      */
-    public Preview preview(String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes) {
-        List<ShopLines> shops = ShopLines.group(priceSelectedLines(customerKeycloakSub, variantIds));
+    public Preview preview(
+            String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes, DeliveryWish delivery) {
+        List<ShopLines> shops = ShopLines.group(
+                priceSelectedLines(customerKeycloakSub, variantIds), delivery.zone(), delivery.carriers());
         Instant now = Instant.now(clock);
         CouponSelection selection = choose(
                 customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
@@ -138,7 +151,14 @@ public class CheckoutUseCase {
             return replay(replayed.get(), fingerprint);
         }
 
-        List<ShopLines> shops = ShopLines.group(priceSelectedLines(customerKeycloakSub, command.variantIds()));
+        Map<UUID, Carrier> carriers = command.delivery().carriers();
+        List<ShopLines> shops = ShopLines.group(
+                priceSelectedLines(customerKeycloakSub, command.variantIds()), command.delivery().zone(), carriers);
+        if (shops.stream().anyMatch(shop -> carriers.getOrDefault(shop.shopId(), shop.shipping().carrier())
+                != shop.shipping().carrier())) {
+            throw new BusinessConflictException(
+                    "carrier-unavailable", "A shop no longer offers the chosen carrier; please review the cart");
+        }
         Instant now = Instant.now(clock);
         // Nothing is replaced here: the customer agreed to exactly these coupons
         Choice choice = choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
@@ -156,6 +176,7 @@ public class CheckoutUseCase {
         boolean inserted = transactions.inTransaction(() -> {
             boolean stored = checkouts.insert(checkout, idempotencyKey, fingerprint);
             if (stored) {
+                saleClaims.take(checkout, shops);
                 redeem(checkout, choice);
                 publish(checkout, checkout.createdAt());
             }
@@ -270,10 +291,11 @@ public class CheckoutUseCase {
         if (!checkouts.transition(checkoutId, from, to, now)) {
             return Optional.empty();
         }
+        Checkout changed = checkouts.findById(checkoutId).orElseThrow();
         if (to.status() == OrderStatus.CANCELLED) {
+            saleClaims.giveBack(changed.orders().stream().map(Order::id).toList(), now);
             coupons.returnUses(checkoutId, now);
         }
-        Checkout changed = checkouts.findById(checkoutId).orElseThrow();
         publish(changed, now);
         return Optional.of(changed);
     }
@@ -393,7 +415,8 @@ public class CheckoutUseCase {
                 command.variantIds().stream().map(UUID::toString).sorted().collect(Collectors.joining(",")),
                 String.join(",", normalized(command.couponCodes())),
                 command.expectedTotal().stripTrailingZeros().toPlainString(),
-                address.recipientName(), address.phone(), address.address());
+                address.recipientName(), address.phone(), address.address(),
+                new TreeMap<>(command.delivery().carriers()).toString());
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

@@ -208,9 +208,10 @@ class CouponTest {
     }
 
     private static ShopLines shop(UUID id, String subtotal, String shippingFee, boolean mall) {
-        return new ShopLines(id, List.of(new PricedLine(new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(),
-                "slug", "Product", "", "SKU", new BigDecimal(subtotal), null, id, "Shop", new BigDecimal(shippingFee),
-                null, "seller", true, mall, null), 1)));
+        return ShopLines.group(List.of(new PricedLine(new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(),
+                "slug", "Product", "", "SKU", new BigDecimal(subtotal), null, id, "Shop", 100,
+                List.of(new ShippingOption(Carrier.OTHER, new BigDecimal(shippingFee), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)),
+                null, "seller", true, mall, null, null), 1))).getFirst();
     }
 
     private static Coupon platform(String code, CouponType type, DiscountKind kind, String value) {

@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/seller/orders")
-@PreAuthorize("hasRole('SELLER')")
+@PreAuthorize("hasAuthority('SHOP_ORDERS')")
 public class SellerOrderController {
 
     private final OrderLifecycleUseCase orders;
@@ -70,11 +70,13 @@ public class SellerOrderController {
     }
 
     @GetMapping("/pending-earnings")
+    @PreAuthorize("hasAuthority('SHOP_REPORTS')")
     public Earnings getPendingEarnings(@AuthenticationPrincipal Jwt jwt) {
         return orders.getPendingEarnings(jwt.getSubject());
     }
 
     @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('SHOP_REPORTS')")
     public SellerSalesUseCase.Summary getSalesSummary(
             @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "30") int days) {
         return sales.summarize(jwt.getSubject(), days);
@@ -127,9 +129,12 @@ public class SellerOrderController {
 
     public record ShipmentRequest(
             @NotNull Carrier carrier,
-            @Pattern(regexp = "[A-Za-z0-9-]{6,30}", message = "must be 6 to 30 letters, digits or dashes")
+            @Pattern(regexp = TRACKING_NUMBER, message = TRACKING_NUMBER_MESSAGE)
             String trackingNumber
     ) {
+        static final String TRACKING_NUMBER = "[A-Za-z0-9-]{6,30}";
+        static final String TRACKING_NUMBER_MESSAGE = "must be 6 to 30 letters, digits or dashes";
+
         @AssertTrue(message = "is required unless the shop delivers itself")
         boolean isTrackingNumberGiven() {
             return trackingNumber != null || carrier == Carrier.SHOP;

@@ -1,3 +1,5 @@
+import { LOCALE } from '../core/language';
+
 /** For the value of an input of the type "datetime-local", which has no time zone. */
 export function toDateTimeInput(value: string): string {
   const date = new Date(value);
@@ -5,5 +7,5 @@ export function toDateTimeInput(value: string): string {
 }
 
 export function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(value).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 }

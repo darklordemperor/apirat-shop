@@ -25,7 +25,8 @@ public class JdbcPersonalData implements PersonalData {
                     SELECT o.id, o.shop_name, o.status, o.subtotal, o.shipping_fee, o.product_discount,
                            o.shipping_discount, o.total, o.refund_status, o.created_at, c.recipient_name, c.recipient_phone,
                            c.shipping_address, o.carrier, o.tracking_number, r.reason AS return_reason,
-                           r.refund_amount AS return_refund,
+                           r.refund_amount AS return_refund, r.carrier AS return_carrier,
+                           r.tracking_number AS return_tracking_number,
                            (SELECT json_agg(i) FROM (
                                SELECT product_name, option_label, unit_price, quantity
                                FROM order_items WHERE order_id = o.id ORDER BY position

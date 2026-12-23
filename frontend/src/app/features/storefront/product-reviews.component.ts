@@ -29,7 +29,7 @@ const STARS = [1, 2, 3, 4, 5];
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    <h2 class="font-bold text-ink-primary">รีวิวจากผู้ซื้อ</h2>
+    <h2 i18n class="font-bold text-ink-primary">รีวิวจากผู้ซื้อ</h2>
 
     @if (own.hasValue()) {
       @if (own.value().allowed) {
@@ -39,7 +39,11 @@ const STARS = [1, 2, 3, 4, 5];
         >
           <fieldset>
             <legend class="font-semibold">
-              {{ own.value().review ? 'รีวิวของคุณ' : 'ให้คะแนนสินค้านี้' }}
+              @if (own.value().review) {
+                <ng-container i18n>รีวิวของคุณ</ng-container>
+              } @else {
+                <ng-container i18n>ให้คะแนนสินค้านี้</ng-container>
+              }
             </legend>
             <div class="mt-1 flex">
               @for (value of allStars; track value) {
@@ -54,7 +58,8 @@ const STARS = [1, 2, 3, 4, 5];
                     required
                     [value]="value"
                     [checked]="value === stars()"
-                    [attr.aria-label]="value + ' ดาว'"
+                    ariaLabel="{{ value }} ดาว"
+                    i18n-ariaLabel
                     (change)="stars.set(value)"
                   />
                   <span aria-hidden="true">★</span>
@@ -68,23 +73,29 @@ const STARS = [1, 2, 3, 4, 5];
             rows="3"
             maxlength="1000"
             aria-label="ข้อความรีวิว"
+            i18n-aria-label
             placeholder="เล่าให้คนอื่นฟังว่าสินค้าเป็นอย่างไร (ไม่บังคับ)"
+            i18n-placeholder
             [value]="own.value().review?.text ?? ''"
           ></textarea>
           <div class="flex flex-wrap items-center gap-2">
             <app-shop-button type="submit" [disabled]="busy()">
-              {{ own.value().review ? 'บันทึกรีวิว' : 'ส่งรีวิว' }}
+              @if (own.value().review) {
+                <ng-container i18n>บันทึกรีวิว</ng-container>
+              } @else {
+                <ng-container i18n>ส่งรีวิว</ng-container>
+              }
             </app-shop-button>
             @if (own.value().review) {
-              <app-shop-button variant="secondary" [disabled]="busy()" (pressed)="removeOwn()">
+              <app-shop-button i18n variant="secondary" [disabled]="busy()" (pressed)="removeOwn()">
                 ลบรีวิว
               </app-shop-button>
             }
-            <span class="text-xs text-ink-muted">ชื่อของคุณจะแสดงแบบย่อ</span>
+            <span i18n class="text-xs text-ink-muted">ชื่อของคุณจะแสดงแบบย่อ</span>
           </div>
         </form>
       } @else {
-        <p class="mt-2 text-xs text-ink-muted">เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</p>
+        <p i18n class="mt-2 text-xs text-ink-muted">เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</p>
       }
     }
     @if (notice()) {
@@ -103,7 +114,9 @@ const STARS = [1, 2, 3, 4, 5];
               <span class="font-semibold">{{ reviewerName(review.reviewerName) }}</span>
               <span class="text-xs text-ink-muted">
                 {{ dateTime(review.createdAt) }}
-                {{ review.updatedAt === review.createdAt ? '' : '(แก้ไขแล้ว)' }}
+                @if (!(review.updatedAt === review.createdAt)) {
+                  <ng-container i18n>(แก้ไขแล้ว)</ng-container>
+                }
               </span>
             </p>
             @if (review.text) {
@@ -112,7 +125,7 @@ const STARS = [1, 2, 3, 4, 5];
             @if (review.sellerReply && review.sellerRepliedAt) {
               <div class="mt-2 rounded-xl bg-surface-canvas px-3 py-2" data-testid="seller-reply">
                 <p class="flex flex-wrap items-baseline gap-x-2">
-                  <span class="font-semibold">คำตอบจากร้าน</span>
+                  <span i18n class="font-semibold">คำตอบจากร้าน</span>
                   <span class="text-xs text-ink-muted">{{ dateTime(review.sellerRepliedAt) }}</span>
                 </p>
                 <p class="mt-1 break-words whitespace-pre-line">{{ review.sellerReply }}</p>
@@ -123,13 +136,16 @@ const STARS = [1, 2, 3, 4, 5];
                 <app-reason-form
                   class="mt-2"
                   warning="รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้"
+                  i18n-warning
                   confirmLabel="ลบรีวิว"
+                  i18n-confirmLabel
                   [busy]="busy()"
                   (confirmed)="removeAsAdmin(review, $event)"
                   (cancelled)="deletingId.set('')"
                 />
               } @else {
                 <button
+                  i18n
                   type="button"
                   class="mt-1 text-xs font-medium text-danger hover:underline"
                   (click)="deletingId.set(review.id)"
@@ -140,12 +156,13 @@ const STARS = [1, 2, 3, 4, 5];
             }
           </li>
         } @empty {
-          <li class="py-3 text-ink-muted">ยังไม่มีรีวิว</li>
+          <li i18n class="py-3 text-ink-muted">ยังไม่มีรีวิว</li>
         }
       </ul>
       @if (reviews.value().totalPages > 1) {
         <div class="flex items-center justify-center gap-3 text-sm">
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() === 0"
             (pressed)="page.set(page() - 1)"
@@ -154,6 +171,7 @@ const STARS = [1, 2, 3, 4, 5];
           </app-shop-button>
           <span>{{ page() + 1 }} / {{ reviews.value().totalPages }}</span>
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() + 1 >= reviews.value().totalPages"
             (pressed)="page.set(page() + 1)"
@@ -163,7 +181,7 @@ const STARS = [1, 2, 3, 4, 5];
         </div>
       }
     } @else if (reviews.error()) {
-      <p class="mt-2 text-sm text-ink-muted">โหลดรีวิวไม่สำเร็จ</p>
+      <p i18n class="mt-2 text-sm text-ink-muted">โหลดรีวิวไม่สำเร็จ</p>
     }
   `,
 })
@@ -197,20 +215,20 @@ export class ProductReviewsComponent {
 
   async save(text: string): Promise<void> {
     if (this.stars() === 0) {
-      this.error.set('เลือกจำนวนดาวก่อน');
+      this.error.set($localize`เลือกจำนวนดาวก่อน`);
       return;
     }
-    await this.run('บันทึกรีวิวแล้ว ขอบคุณ', () =>
+    await this.run($localize`บันทึกรีวิวแล้ว ขอบคุณ`, () =>
       this.api.saveReview(this.productId(), this.stars(), text.trim()),
     );
   }
 
   async removeOwn(): Promise<void> {
-    await this.run('ลบรีวิวแล้ว', () => this.api.deleteOwnReview(this.productId()));
+    await this.run($localize`ลบรีวิวแล้ว`, () => this.api.deleteOwnReview(this.productId()));
   }
 
   async removeAsAdmin(review: Review, reason: string): Promise<void> {
-    await this.run('ลบรีวิวแล้ว', () => this.api.deleteReviewAsAdmin(review.id, reason));
+    await this.run($localize`ลบรีวิวแล้ว`, () => this.api.deleteReviewAsAdmin(review.id, reason));
     this.deletingId.set('');
   }
 

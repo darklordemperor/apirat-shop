@@ -18,11 +18,14 @@ export function robotsTxt(origin: string): string {
     '/security',
     '/wallet',
     '/wishlist',
+    '/following',
+    '/staff-invitations',
     '/unauthorized',
   ];
   return [
     'User-agent: *',
     ...closed.map((path) => `Disallow: ${path}`),
+    ...closed.map((path) => `Disallow: /en${path}`),
     '',
     `Sitemap: ${origin}/sitemap.xml`,
     '',

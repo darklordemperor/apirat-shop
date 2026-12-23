@@ -18,8 +18,10 @@ import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
+import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.MemberTier;
 import com.apirat.shop.order.domain.model.Membership;
+import com.apirat.shop.order.domain.model.ShippingOption;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -489,8 +491,9 @@ class CouponIntegrationTest {
     private VariantSnapshot variant(UUID shopId, String price, String shippingFee) {
         UUID id = UUID.randomUUID();
         VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "", "SKU",
-                new BigDecimal(price), null, shopId, "Shop", new BigDecimal(shippingFee), null, "seller-" + shopId,
-                true, false, null);
+                new BigDecimal(price), null, shopId, "Shop", 100,
+                List.of(new ShippingOption(Carrier.OTHER, new BigDecimal(shippingFee), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)), null, "seller-" + shopId,
+                true, false, null, null);
         downstream.variants.put(id, variant);
         return variant;
     }
@@ -516,7 +519,7 @@ class CouponIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"variantIds":%s,"couponCodes":%s,"expectedTotal":%s,"recipientName":"Test",
-                         "phone":"0812345678","address":"Bangkok"}
+                         "phone":"0812345678","address":"Bangkok","postalCode":"10110"}
                         """.formatted(ids(variants), json(codes), total)));
     }
 

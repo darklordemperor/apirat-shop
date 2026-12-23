@@ -1,0 +1,102 @@
+name: Deploy
+
+# After CI has passed on main, or by hand. Does nothing until the repository has the variable DEPLOY_HOST, see DEPLOY.md
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  # Exactly what CI has tested
+  VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  images:
+    name: Build and publish the images
+    # "push" keeps out pull requests from a branch called main in a fork
+    if: >-
+      vars.DEPLOY_HOST != '' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.names.outputs.prefix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.VERSION }}
+
+      - name: Name the images
+        id: names
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}/" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to the registry of GitHub
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and publish
+        env:
+          IMAGE_PREFIX: ${{ steps.names.outputs.prefix }}
+          IMAGE_TAG: ${{ env.VERSION }}
+        run: |
+          docker compose --profile app build
+          docker compose --profile app push user-service catalog-service inventory-service order-service \
+            mock-payment-service api-gateway frontend
+
+  deploy:
+    name: Start the new version on the server
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Add reviewers to it in the settings of the repository to approve every deployment by hand
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.VERSION }}
+
+      - name: Prepare the connection
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/id_ed25519)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Copy the setup
+        run: |
+          git archive "$VERSION" compose.yaml compose.production.yaml docker scripts |
+            ssh "$SERVER" 'mkdir -p apirat-shop && tar -x -C apirat-shop'
+
+      # The token works only while this job runs
+      - name: Start
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFIX: ${{ needs.images.outputs.prefix }}
+        run: |
+          # shellcheck disable=SC2029
+          printf '%s' "$TOKEN" | ssh "$SERVER" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
+          # shellcheck disable=SC2029
+          ssh "$SERVER" "sh apirat-shop/scripts/deploy.sh '$PREFIX' '$VERSION'; code=\$?; docker logout ghcr.io; exit \$code"

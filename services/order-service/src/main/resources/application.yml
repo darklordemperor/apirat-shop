@@ -49,6 +49,9 @@ app:
     # Share of the product price that the platform keeps
     commission-rate: 0.05
     timeout-poll-interval-ms: 60000
+    # The simulated carrier brings a parcel one step further after this time
+    parcel-step: ${PARCEL_STEP:1m}
+    parcel-poll-interval-ms: 5000
     blocked-seller-poll-interval-ms: 5000
   downstream:
     catalog-base-url: ${CATALOG_SERVICE_URI:http://localhost:8082}

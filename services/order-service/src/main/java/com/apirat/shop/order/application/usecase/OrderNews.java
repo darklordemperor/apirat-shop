@@ -34,10 +34,10 @@ final class OrderNews {
     /** A return can be about a part of the order; then the rest of it is completed. */
     private static Predicate<OrderItem> concerned(Order order, Change change) {
         return switch (change) {
-            case RETURN_REQUESTED, RETURN_REFUSED, RETURNED -> item -> order.returnedQuantity(item) > 0;
+            case RETURN_REQUESTED, RETURN_REFUSED, RETURNED, RETURN_DELIVERED -> item -> order.returnedQuantity(item) > 0;
             case REFUNDED -> item -> !order.returnAccepted() || order.returnedQuantity(item) > 0;
             case COMPLETED -> item -> !order.returnAccepted() || order.returnedQuantity(item) < item.quantity();
-            case PAID, SHIPPED, CANCELLED -> item -> true;
+            case PAID, SHIPPED, DELIVERED, CANCELLED -> item -> true;
         };
     }
 }

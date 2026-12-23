@@ -1,6 +1,7 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { signIn } from './sign-in';
+import { test } from './test';
 
 // Needs the whole system with the demo data of scripts/seed-demo.mjs. Every run adds its own product, so browsers
 // can run at the same time and tests can be repeated.
@@ -22,6 +23,8 @@ async function addProduct(seller: Page, name: string): Promise<void> {
 
 async function putInStock(seller: Page, name: string): Promise<void> {
   const row = seller.getByRole('listitem').filter({ hasText: name });
+  // The panels above the products push them down as they arrive
+  await seller.waitForLoadState('networkidle');
   await row.getByRole('link', { name: 'สต็อก' }).click();
   await expect(seller).toHaveURL(/\/stock$/);
   const quantity = seller.getByLabel('จำนวนคงคลัง');
@@ -57,7 +60,8 @@ async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
   await expect(item.getByRole('img', { name })).toBeVisible();
   // The demo customer has other things in the cart
   for (const other of await customer.getByTestId('cart-item').filter({ hasNotText: name }).all()) {
-    await other.getByRole('checkbox').uncheck();
+    // Shipping costs arrive after the items and move them once, so a click can miss
+    await expect(() => other.getByRole('checkbox').uncheck({ timeout: 2_000 })).toPass();
   }
   if ((await (await savedAddresses).json()).length > 0) {
     await customer.getByRole('radio', { name: 'ส่งไปที่อยู่อื่น' }).check();
@@ -66,6 +70,7 @@ async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
   await customer.getByLabel('ชื่อผู้รับ').fill('E2E Customer');
   await customer.getByLabel('เบอร์โทรศัพท์').fill('0812345678');
   await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
+  await customer.getByLabel('รหัสไปรษณีย์').fill('10110');
   await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
   await customer.getByRole('button', { name: 'จ่ายด้วยกระเป๋าเงิน' }).click({ timeout: 20_000 });
   await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
@@ -79,7 +84,8 @@ async function ship(seller: Page, name: string): Promise<string> {
   const order = orderOf(seller, name);
   await expect(order).toContainText(`Address of ${name}`);
   const number = (await order.innerText()).match(/เลขที่\s+([0-9A-F]{8})/)![1];
-  await order.getByLabel('บริษัทขนส่ง').selectOption('Flash Express');
+  // The customer has chosen the carrier
+  await expect(order.getByLabel('บริษัทขนส่ง')).toBeDisabled();
   await order.getByLabel('เลขพัสดุ').fill('TH0123456789A');
   await order.getByRole('button', { name: 'ยืนยันว่าจัดส่งแล้ว' }).click();
   await expect(order).toHaveCount(0);
@@ -113,7 +119,7 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await customer.getByRole('button', { name: 'ค้นหา' }).click();
     await expect(customer.getByTestId('order')).toHaveCount(1);
     await expect(orderOf(customer, name).getByRole('img', { name })).toBeVisible();
-    await expect(orderOf(customer, name)).toContainText(/Flash Express\s+· เลขพัสดุ\s+TH0123456789A/);
+    await expect(orderOf(customer, name)).toContainText(/· เลขพัสดุ\s+TH0123456789A/);
     await orderOf(customer, name).getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
     await expect(orderOf(customer, name)).toContainText('สำเร็จ');
   });

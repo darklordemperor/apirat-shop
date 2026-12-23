@@ -20,7 +20,7 @@ public class JdbcPersonalData implements PersonalData {
                     SELECT username, email, display_name, created_at FROM users WHERE keycloak_sub = :sub
                 ) t),
                 'addresses', (SELECT coalesce(json_agg(t), '[]') FROM (
-                    SELECT a.recipient_name, a.phone, a.address, a.is_default, a.created_at
+                    SELECT a.recipient_name, a.phone, a.address, a.postal_code, a.is_default, a.created_at
                     FROM delivery_addresses a JOIN users u ON u.id = a.user_id
                     WHERE u.keycloak_sub = :sub ORDER BY a.created_at
                 ) t),
@@ -33,6 +33,11 @@ public class JdbcPersonalData implements PersonalData {
                     SELECT a.shop_name, a.description, a.phone, a.pickup_address, a.status, a.rejection_reason, a.created_at
                     FROM seller_applications a JOIN users u ON u.id = a.user_id
                     WHERE u.keycloak_sub = :sub ORDER BY a.created_at
+                ) t),
+                'shopStaff', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT owner.display_name AS owner_name, s.permissions, s.invited_at, s.accepted_at
+                    FROM shop_staff s JOIN users owner ON owner.keycloak_sub = s.owner_keycloak_sub
+                    WHERE s.staff_keycloak_sub = :sub ORDER BY s.invited_at
                 ) t),
                 'notifications', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT kind, order_id, shop_name, product_name, created_at, read_at
@@ -47,6 +52,9 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM seller_applications WHERE user_id = (SELECT id FROM users WHERE keycloak_sub = :sub)
+            """,
+            """
+            DELETE FROM shop_staff WHERE staff_keycloak_sub = :sub
             """,
             """
             DELETE FROM notifications WHERE recipient_keycloak_sub = :sub

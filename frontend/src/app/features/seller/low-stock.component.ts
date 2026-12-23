@@ -14,7 +14,7 @@ const SHOWN_AT_FIRST = 5;
   template: `
     @if (items().length > 0) {
       <section class="panel" aria-labelledby="low-stock-heading">
-        <h2 id="low-stock-heading" class="font-bold">สต็อกใกล้หมด ({{ items().length }})</h2>
+        <h2 i18n id="low-stock-heading" class="font-bold">สต็อกใกล้หมด ({{ items().length }})</h2>
         <ul class="mt-1 divide-y divide-border-subtle text-sm">
           @for (item of shown(); track item.variantId) {
             <li class="flex items-baseline justify-between gap-3 py-1.5">
@@ -31,13 +31,18 @@ const SHOWN_AT_FIRST = 5;
                 class="shrink-0"
                 [class]="item.available === 0 ? 'font-semibold text-danger' : 'text-ink-muted'"
               >
-                {{ item.available === 0 ? 'สินค้าหมด' : 'เหลือ ' + item.available + ' ชิ้น' }}
+                @if (item.available === 0) {
+                  <ng-container i18n>สินค้าหมด</ng-container>
+                } @else {
+                  <ng-container i18n>เหลือ {{ item.available }} ชิ้น</ng-container>
+                }
               </span>
             </li>
           }
         </ul>
         @if (shown().length < items().length) {
           <button
+            i18n
             type="button"
             class="mt-2 text-sm font-medium text-brand-primary hover:underline"
             (click)="all.set(true)"

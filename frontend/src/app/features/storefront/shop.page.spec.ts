@@ -10,9 +10,12 @@ const SHOP = {
   id: 's1',
   name: 'Tech Hub',
   description: 'Gadgets',
-  shippingFee: 40,
+  shippingOptions: [
+    { carrier: 'OTHER', baseFee: 40, upcountryExtra: 0, remoteExtra: 0, extraKgFee: 0 },
+  ],
   freeShippingFrom: 500,
   mall: true,
+  followers: 5,
 };
 const CARD = {
   id: 'p1',
@@ -22,6 +25,7 @@ const CARD = {
   shopId: 's1',
   shopName: 'Tech Hub',
   mall: true,
+  followers: 5,
   minPrice: 100,
   maxPrice: 100,
   regularMinPrice: 100,

@@ -1,6 +1,7 @@
 package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.order.domain.model.CancelReason;
+import com.apirat.shop.order.domain.model.Delivery;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -21,6 +22,7 @@ public record OrderResponse(
         OrderStatus status,
         CancelReason cancelReason,
         RefundStatus refundStatus,
+        Delivery delivery,
         Shipment shipment,
         ReturnResponse returnRequest,
         BigDecimal subtotal,
@@ -33,7 +35,7 @@ public record OrderResponse(
 ) {
     static OrderResponse from(Order order) {
         return new OrderResponse(order.id(), order.checkoutId(), order.shopId(), order.shopName(), order.status(),
-                order.cancelReason(), order.refundStatus(), order.shipment(),
+                order.cancelReason(), order.refundStatus(), order.delivery(), order.shipment(),
                 ReturnResponse.from(order.returnRequest()), order.subtotal(), order.shippingFee(),
                 order.productDiscount(), order.shippingDiscount(), order.total(), order.createdAt(), order.items());
     }
@@ -41,6 +43,7 @@ public record OrderResponse(
     /**
      * {@code refusal} is the answer of the seller, {@code decision} that of an admin; null until there is one.
      * {@code refundAmount} is what the customer gets back when the return is accepted.
+     * {@code shipment} is null until the customer says how the units go back.
      */
     public record ReturnResponse(
             String reason,
@@ -49,13 +52,14 @@ public record OrderResponse(
             Instant requestedAt,
             List<ReturnItem> items,
             BigDecimal refundAmount,
-            Instant restockedAt
+            Instant restockedAt,
+            Shipment shipment
     ) {
 
         static ReturnResponse from(ReturnRequest request) {
             return request == null ? null : new ReturnResponse(
                     request.reason(), request.refusal(), request.decision(), request.requestedAt(), request.items(),
-                    request.refundAmount(), request.restockedAt());
+                    request.refundAmount(), request.restockedAt(), request.shipment());
         }
     }
 }

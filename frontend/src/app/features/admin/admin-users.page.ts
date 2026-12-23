@@ -5,6 +5,7 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from './reason-form.component';
+import { LOCALE } from '../../core/language';
 
 @Component({
   selector: 'app-admin-users-page',
@@ -18,17 +19,20 @@ import { ReasonFormComponent } from './reason-form.component';
         class="field-input min-w-0 flex-1"
         maxlength="100"
         aria-label="ค้นหาชื่อหรืออีเมล"
+        i18n-aria-label
         placeholder="ค้นหาชื่อหรืออีเมล"
+        i18n-placeholder
       />
-      <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+      <app-shop-button i18n type="submit" variant="secondary">ค้นหา</app-shop-button>
       <select
         aria-label="สถานะผู้ใช้"
+        i18n-aria-label
         class="field-select sm:w-44"
         (change)="filter($any($event.target).value)"
       >
-        <option value="">ทุกสถานะ</option>
-        <option value="false">ใช้งานได้</option>
-        <option value="true">ถูกระงับ</option>
+        <option i18n value="">ทุกสถานะ</option>
+        <option i18n value="false">ใช้งานได้</option>
+        <option i18n value="true">ถูกระงับ</option>
       </select>
     </form>
     @if (notice()) {
@@ -40,8 +44,8 @@ import { ReasonFormComponent } from './reason-form.component';
     @if (users.error()) {
       <p class="panel text-sm text-danger" role="alert">{{ message(users.error()) }}</p>
     } @else if (users.hasValue()) {
-      <p class="mb-2 text-xs text-ink-muted" role="status">
-        พบ {{ users.value().totalItems.toLocaleString('th-TH') }} บัญชี
+      <p i18n class="mb-2 text-xs text-ink-muted" role="status">
+        พบ {{ users.value().totalItems.toLocaleString(locale) }} บัญชี
       </p>
       <ul class="space-y-2">
         @for (user of users.value().items; track user.id) {
@@ -50,11 +54,12 @@ import { ReasonFormComponent } from './reason-form.component';
               <p class="truncate font-semibold">{{ user.displayName }}</p>
               <p class="truncate text-xs text-ink-muted">{{ user.username }} · {{ user.email }}</p>
               @if (user.blocked) {
-                <p class="text-xs font-semibold text-danger">ถูกระงับ</p>
+                <p i18n class="text-xs font-semibold text-danger">ถูกระงับ</p>
               }
             </div>
             <div class="flex flex-wrap gap-2">
               <app-shop-button
+                i18n
                 variant="secondary"
                 [disabled]="busyId() !== ''"
                 (pressed)="removeAuthenticators(user)"
@@ -66,13 +71,19 @@ import { ReasonFormComponent } from './reason-form.component';
                 [disabled]="busyId() !== ''"
                 (pressed)="user.blocked ? setBlocked(user, false) : blockingId.set(user.id)"
               >
-                {{ user.blocked ? 'ยกเลิกระงับ' : 'ระงับผู้ใช้' }}
+                @if (user.blocked) {
+                  <ng-container i18n>ยกเลิกระงับ</ng-container>
+                } @else {
+                  <ng-container i18n>ระงับผู้ใช้</ng-container>
+                }
               </app-shop-button>
             </div>
             @if (blockingId() === user.id) {
               <app-reason-form
                 warning="ผู้ใช้จะเข้าสู่ระบบไม่ได้ ถ้าเป็นผู้ขาย สินค้าจะถูกซ่อน และคำสั่งซื้อที่ยังไม่จัดส่งจะถูกยกเลิกพร้อมคืนเงิน"
+                i18n-warning
                 confirmLabel="ยืนยันระงับ"
+                i18n-confirmLabel
                 [busy]="busyId() !== ''"
                 (confirmed)="setBlocked(user, true, $event)"
                 (cancelled)="blockingId.set('')"
@@ -80,13 +91,14 @@ import { ReasonFormComponent } from './reason-form.component';
             }
           </li>
         } @empty {
-          <li class="panel text-center text-sm text-ink-muted">ไม่พบผู้ใช้</li>
+          <li i18n class="panel text-center text-sm text-ink-muted">ไม่พบผู้ใช้</li>
         }
       </ul>
       <!-- Unblocking the last user of a page can leave this page empty -->
       @if (users.value().totalPages > 1 || page() > 0) {
         <div class="mt-3 flex items-center justify-center gap-3 text-sm">
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() === 0"
             (pressed)="page.set(page() - 1)"
@@ -95,6 +107,7 @@ import { ReasonFormComponent } from './reason-form.component';
           </app-shop-button>
           <span>{{ page() + 1 }} / {{ users.value().totalPages }}</span>
           <app-shop-button
+            i18n
             variant="secondary"
             [disabled]="page() + 1 >= users.value().totalPages"
             (pressed)="page.set(page() + 1)"
@@ -104,11 +117,12 @@ import { ReasonFormComponent } from './reason-form.component';
         </div>
       }
     } @else {
-      <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     }
   `,
 })
 export class AdminUsersPageComponent {
+  readonly locale = LOCALE;
   private readonly api = inject(ShopApi);
 
   readonly page = signal(0);
@@ -148,11 +162,11 @@ export class AdminUsersPageComponent {
 
   /** Only after the admin made sure that it is the user who asks: the password alone is enough afterwards. */
   async removeAuthenticators(user: UserProfile): Promise<void> {
-    const question = `ปิดการยืนยันสองขั้นของ "${user.displayName}" ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น`;
+    const question = $localize`ปิดการยืนยันสองขั้นของ "${user.displayName}" ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น`;
     if (confirm(question)) {
       await this.run(user, async () => {
         await this.api.removeAuthenticators(user.id);
-        this.notice.set(`${user.displayName} เข้าสู่ระบบด้วยรหัสผ่านอย่างเดียวได้แล้ว`);
+        this.notice.set($localize`${user.displayName} เข้าสู่ระบบด้วยรหัสผ่านอย่างเดียวได้แล้ว`);
       });
     }
   }

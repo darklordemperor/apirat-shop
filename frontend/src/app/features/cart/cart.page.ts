@@ -4,14 +4,19 @@ import {
   Component,
   computed,
   inject,
+  linkedSignal,
   resource,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  Carrier,
   Cart,
   CartItem,
+  CheckoutPreview,
+  ChosenCarriers,
   Coupon,
   MAX_ADDRESSES,
   MemberQuota,
@@ -26,10 +31,15 @@ import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directi
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-import { AddressFieldsComponent, addressForm } from '../account/address-fields.component';
+import {
+  AddressFieldsComponent,
+  addressForm,
+  THAI_POSTAL_CODE,
+} from '../account/address-fields.component';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
 import { TIER_NAMES } from '../membership/membership-text';
-import { buyableIds, isBuyable, selectedTotals, shopShipping } from './cart-selection';
+import { buyableIds, isBuyable, missingForFree, selectedMerchandise } from './cart-selection';
+import { CartShippingComponent } from './cart-shipping.component';
 
 const EMPTY_CART: Cart = { shops: [] };
 const MAX_REQUESTED_COUPONS = 5;
@@ -42,6 +52,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
   selector: 'app-cart-page',
   imports: [
     AddressFieldsComponent,
+    CartShippingComponent,
     MallBadgeComponent,
     OnlyCharactersDirective,
     ProductImageComponent,
@@ -52,19 +63,20 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="text-xl font-bold text-ink-primary">ตะกร้าสินค้า</h1>
+    <h1 i18n class="text-xl font-bold text-ink-primary">ตะกร้าสินค้า</h1>
 
     @if (cart.error()) {
       <div class="panel mt-4 text-sm" role="alert">
         <p class="mb-3 text-danger">{{ message(cart.error()) }}</p>
-        <app-shop-button variant="secondary" (pressed)="cart.reload()">ลองใหม่</app-shop-button>
+        <app-shop-button i18n variant="secondary" (pressed)="cart.reload()">ลองใหม่</app-shop-button>
       </div>
     } @else if (!cart.hasValue()) {
-      <p class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <p i18n class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
     } @else if (cart.value().shops.length === 0) {
       <div class="panel mt-4 text-center text-sm text-ink-muted">
-        <p>ยังไม่มีสินค้าในตะกร้า</p>
+        <p i18n>ยังไม่มีสินค้าในตะกร้า</p>
         <a
+          i18n
           routerLink="/"
           class="mt-2 inline-block font-semibold text-brand-primary hover:underline"
         >
@@ -84,19 +96,13 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                   <app-mall-badge class="ml-1" />
                 }
               </h2>
-              @let delivery = shipping(shop, selected());
-              <p class="text-xs text-ink-muted" data-testid="cart-shipping">
-                @if (delivery.missing !== null) {
-                  ค่าจัดส่ง {{ price(delivery.fee) }} ·
-                  <span class="font-medium text-brand-primary"
-                    >ซื้อเพิ่มอีก {{ price(delivery.missing) }} ส่งฟรี</span
-                  >
-                } @else if (delivery.fee === 0) {
-                  ส่งฟรี
-                } @else {
-                  ค่าจัดส่ง {{ price(delivery.fee) }}
-                }
-              </p>
+              @if (shopQuotes().get(shop.shopId); as shipping) {
+                <app-cart-shipping
+                  [quote]="shipping"
+                  [missing]="shipping.shippingFee > 0 ? missingForFree(shop, selected()) : null"
+                  (carrierChosen)="chooseCarrier(shop.shopId, $event)"
+                />
+              }
               <ul>
                 @for (item of shop.items; track item.variantId) {
                   <li
@@ -106,7 +112,8 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                     <input
                       type="checkbox"
                       class="mt-1 accent-brand-primary"
-                      [attr.aria-label]="'เลือก ' + item.productName"
+                      ariaLabel="เลือก {{ item.productName }}"
+                      i18n-ariaLabel
                       [checked]="selected().has(item.variantId)"
                       [disabled]="!buyable(item)"
                       (change)="toggle(item.variantId)"
@@ -128,17 +135,17 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                         <p class="text-xs text-ink-muted">{{ item.optionLabel }}</p>
                       }
                       <p class="text-xs text-ink-muted">
-                        {{ price(item.unitPrice) }} / ชิ้น
+                        <ng-container i18n>{{ price(item.unitPrice) }} / ชิ้น </ng-container>
                         @if (item.regularPrice; as regular) {
                           <app-regular-price [amount]="regular" />
                         }
                       </p>
                       @if (!item.sellable) {
-                        <p class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
+                        <p i18n class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
                       } @else if (item.available === 0) {
-                        <p class="text-xs font-semibold text-danger">สินค้าหมด</p>
+                        <p i18n class="text-xs font-semibold text-danger">สินค้าหมด</p>
                       } @else if (item.available < item.quantity) {
-                        <p class="text-xs font-semibold text-danger">
+                        <p i18n class="text-xs font-semibold text-danger">
                           เหลือ {{ item.available }} ชิ้น กรุณาลดจำนวน
                         </p>
                       }
@@ -149,12 +156,14 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                           class="field-input w-20"
                           min="1"
                           max="99"
-                          [attr.aria-label]="'จำนวน ' + item.productName"
+                          ariaLabel="จำนวน {{ item.productName }}"
+                          i18n-ariaLabel
                           [value]="item.quantity"
                           [disabled]="busy()"
                           (change)="changeQuantity(item, $any($event.target))"
                         />
                         <button
+                          i18n
                           type="button"
                           class="font-medium text-danger hover:underline"
                           [disabled]="busy()"
@@ -174,15 +183,24 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
 
         <div class="space-y-4">
           <section class="panel space-y-3 text-sm" aria-labelledby="coupon-heading">
-            <h2 id="coupon-heading" class="font-bold">คูปองส่วนลด</h2>
+            <!-- Beside the heading: a line of its own would move the page with every choice -->
+            <div class="flex items-baseline justify-between gap-2">
+              <h2 i18n id="coupon-heading" class="font-bold">คูปองส่วนลด</h2>
+              @if (preview.isLoading()) {
+                <p i18n class="text-xs text-ink-muted" role="status">กำลังคำนวณยอดรวม…</p>
+              }
+            </div>
             @if (quota.hasValue()) {
               <p class="text-xs text-ink-muted" data-testid="member-quota">
                 @if (quota.value(); as member) {
-                  สมาชิก {{ tiers[member.tier] }} · ใช้คูปองสมาชิกแล้ว {{ member.used }} /
-                  {{ member.monthlyQuota }} ครั้งในเดือนนี้
+                  <ng-container i18n
+                    >สมาชิก {{ tiers[member.tier] }} · ใช้คูปองสมาชิกแล้ว {{ member.used }} /
+                    {{ member.monthlyQuota }} ครั้งในเดือนนี้</ng-container
+                  >
                 } @else {
-                  คูปองสมาชิกใช้ได้เมื่อ
+                  <ng-container i18n>คูปองสมาชิกใช้ได้เมื่อ </ng-container>
                   <a
+                    i18n
                     routerLink="/membership"
                     class="font-medium text-brand-primary hover:underline"
                   >
@@ -200,23 +218,31 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                 appOnly="code"
                 class="field-input uppercase"
                 aria-label="รหัสคูปอง"
+                i18n-aria-label
                 placeholder="รหัสคูปอง"
+                i18n-placeholder
                 maxlength="20"
               />
-              <app-shop-button type="submit" variant="secondary">ใช้</app-shop-button>
+              <app-shop-button i18n type="submit" variant="secondary">ใช้</app-shop-button>
             </form>
-            @if (preview.isLoading()) {
-              <p class="text-xs text-ink-muted" role="status">กำลังคำนวณส่วนลด…</p>
-            } @else if (preview.error()) {
+            @if (!preview.isLoading() && preview.error()) {
               <div role="alert">
                 <p class="text-danger">{{ message(preview.error()) }}</p>
-                <button
-                  type="button"
-                  class="mt-1 font-medium text-brand-primary hover:underline"
-                  (click)="couponCodes.set([])"
-                >
-                  ไม่ใช้คูปอง
-                </button>
+                <div class="mt-1 flex gap-4 font-medium text-brand-primary">
+                  <button i18n type="button" class="hover:underline" (click)="preview.reload()">
+                    ลองใหม่
+                  </button>
+                  @if (couponCodes().length > 0) {
+                    <button
+                      i18n
+                      type="button"
+                      class="hover:underline"
+                      (click)="couponCodes.set([])"
+                    >
+                      ไม่ใช้คูปอง
+                    </button>
+                  }
+                </div>
               </div>
             }
             @if (quote(); as quote) {
@@ -227,16 +253,18 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                       <span class="font-semibold">{{ coupon.code }}</span>
                       −{{ price(coupon.discount) }}
                       @if (coupon.replacement) {
-                        <span class="block text-xs text-ink-muted">
+                        <span i18n class="block text-xs text-ink-muted">
                           ระบบเลือกคูปองแพลตฟอร์มที่คุ้มที่สุดให้แทนคูปองร้าน
                         </span>
                       }
                     </span>
                     @if (!coupon.replacement) {
                       <button
+                        i18n
                         type="button"
                         class="font-medium text-danger hover:underline"
-                        [attr.aria-label]="'เอาคูปอง ' + coupon.code + ' ออก'"
+                        ariaLabel="เอาคูปอง {{ coupon.code }} ออก"
+                        i18n-ariaLabel
                         (click)="removeCoupon(coupon.code)"
                       >
                         เอาออก
@@ -251,9 +279,11 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                       <span class="block text-xs text-danger">{{ reasons[coupon.reason] }}</span>
                     </span>
                     <button
+                      i18n
                       type="button"
                       class="font-medium text-danger hover:underline"
-                      [attr.aria-label]="'เอาคูปอง ' + coupon.code + ' ออก'"
+                      ariaLabel="เอาคูปอง {{ coupon.code }} ออก"
+                      i18n-ariaLabel
                       (click)="removeCoupon(coupon.code)"
                     >
                       เอาออก
@@ -269,14 +299,21 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                     <span>
                       <span class="font-semibold">{{ coupon.code }}</span>
                       <span class="block text-xs text-ink-muted">
-                        {{ coupon.issuer === 'SHOP' ? 'คูปองร้าน' : 'คูปองแพลตฟอร์ม' }} ·
+                        @if (coupon.issuer === 'SHOP') {
+                          <ng-container i18n>คูปองร้าน</ng-container>
+                        } @else {
+                          <ng-container i18n>คูปองแพลตฟอร์ม</ng-container>
+                        }
+                        ·
                         {{ describe(coupon) }}
                       </span>
                     </span>
                     <button
+                      i18n
                       type="button"
                       class="shrink-0 font-medium text-brand-primary hover:underline"
-                      [attr.aria-label]="'ใช้คูปอง ' + coupon.code"
+                      ariaLabel="ใช้คูปอง {{ coupon.code }}"
+                      i18n-ariaLabel
                       (click)="applyCoupon(coupon.code)"
                     >
                       ใช้
@@ -288,10 +325,10 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
           </section>
 
           <form class="panel space-y-3 text-sm" [formGroup]="address" (ngSubmit)="checkout()">
-            <h2 class="font-bold">ที่อยู่จัดส่ง</h2>
+            <h2 i18n class="font-bold">ที่อยู่จัดส่ง</h2>
             @if (savedAddresses().length > 0) {
               <fieldset class="space-y-2">
-                <legend class="sr-only">เลือกที่อยู่</legend>
+                <legend i18n class="sr-only">เลือกที่อยู่</legend>
                 @for (item of savedAddresses(); track item.id) {
                   <label class="flex items-start gap-2" data-testid="address-choice">
                     <input
@@ -304,7 +341,9 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                     <span class="min-w-0">
                       <span class="font-medium">{{ item.recipientName }}</span>
                       <span class="text-ink-muted"> · {{ phone(item.phone) }}</span>
-                      <span class="block break-words text-ink-muted">{{ item.address }}</span>
+                      <span class="block break-words text-ink-muted"
+                        >{{ item.address }} {{ item.postalCode }}</span
+                      >
                     </span>
                   </label>
                 }
@@ -316,9 +355,15 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                     [checked]="!chosenAddress()"
                     (change)="chosenAddressId.set('')"
                   />
-                  ส่งไปที่อยู่อื่น
+                  <ng-container i18n>ส่งไปที่อยู่อื่น</ng-container>
                 </label>
               </fieldset>
+            }
+            @if (chosenAddress()?.postalCode === null) {
+              <p i18n class="text-danger" role="alert">
+                ที่อยู่นี้ยังไม่มีรหัสไปรษณีย์ ซึ่งใช้คิดค่าจัดส่ง
+                <a routerLink="/account/addresses" class="font-semibold underline">เพิ่มรหัสไปรษณีย์</a>
+              </p>
             }
             @if (!chosenAddress()) {
               <app-address-fields [form]="address" />
@@ -330,32 +375,39 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                     [checked]="saveAddress()"
                     (change)="saveAddress.set(!saveAddress())"
                   />
-                  บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป
+                  <ng-container i18n>บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป</ng-container>
                 </label>
               }
             }
             <dl class="grid grid-cols-2 gap-1 border-t border-border-subtle pt-3">
-              <dt class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
-              <dd class="text-right">{{ price(totals().merchandise) }}</dd>
-              <dt class="text-ink-muted">ค่าจัดส่ง</dt>
-              <dd class="text-right">{{ price(totals().shipping) }}</dd>
+              <dt i18n class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
+              <dd class="text-right">{{ price(quote()?.merchandiseTotal ?? merchandise()) }}</dd>
+              <dt class="text-ink-muted">
+                <ng-container i18n>ค่าจัดส่ง</ng-container>
+                @if (!postalCode()) {
+                  <ng-container i18n>(กรุงเทพฯ)</ng-container>
+                }
+              </dt>
+              <dd class="text-right" data-testid="shipping-total">
+                {{ quote() ? price(quote()!.shippingTotal) : '–' }}
+              </dd>
               @if (quote(); as quote) {
                 @if (quote.productDiscount > 0) {
-                  <dt class="text-ink-muted">ส่วนลดสินค้า</dt>
+                  <dt i18n class="text-ink-muted">ส่วนลดสินค้า</dt>
                   <dd class="text-right">
                     <span class="discount">−{{ price(quote.productDiscount) }}</span>
                   </dd>
                 }
                 @if (quote.shippingDiscount > 0) {
-                  <dt class="text-ink-muted">ส่วนลดค่าส่ง</dt>
+                  <dt i18n class="text-ink-muted">ส่วนลดค่าส่ง</dt>
                   <dd class="text-right">
                     <span class="discount">−{{ price(quote.shippingDiscount) }}</span>
                   </dd>
                 }
               }
-              <dt class="font-bold">รวมทั้งหมด</dt>
+              <dt i18n class="font-bold">รวมทั้งหมด</dt>
               <dd data-testid="cart-total" class="text-right text-lg font-bold text-brand-primary">
-                {{ price(quote()?.grandTotal ?? totals().grand) }}
+                {{ price(quote()?.grandTotal ?? merchandise()) }}
               </dd>
             </dl>
             @if (error()) {
@@ -365,7 +417,11 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
               type="submit"
               [disabled]="busy() || selected().size === 0 || awaitingQuote()"
             >
-              {{ busy() ? 'กำลังดำเนินการ…' : 'สั่งซื้อ' }}
+              @if (busy()) {
+                <ng-container i18n>กำลังดำเนินการ…</ng-container>
+              } @else {
+                <ng-container i18n>สั่งซื้อ</ng-container>
+              }
             </app-shop-button>
           </form>
         </div>
@@ -387,23 +443,35 @@ export class CartPageComponent {
   readonly selected = computed<ReadonlySet<string>>(
     () => new Set(buyableIds(this.currentCart(), this.toggled(), this.only)),
   );
-  readonly totals = computed(() => selectedTotals(this.currentCart(), this.selected()));
+  readonly merchandise = computed(() => selectedMerchandise(this.currentCart(), this.selected()));
 
   /** As the customer asked for them, latest first. Kept when one does not apply: it may again later. */
   readonly couponCodes = signal<readonly string[]>([]);
   readonly preview = resource({
     params: () => {
-      const couponCodes = this.couponCodes();
       const variantIds = [...this.selected()];
-      return couponCodes.length > 0 && variantIds.length > 0
-        ? { couponCodes, variantIds }
+      return variantIds.length > 0
+        ? {
+            variantIds,
+            couponCodes: this.couponCodes(),
+            postalCode: this.postalCode(),
+            carriers: this.carriers(),
+          }
         : undefined;
     },
-    loader: ({ params }) => this.api.previewCheckout(params.variantIds, params.couponCodes),
+    loader: ({ params }) => this.api.previewCheckout(params),
   });
-  readonly quote = computed(() => (this.preview.hasValue() ? this.preview.value() : undefined));
+  /** The latest answer, also while the next one is on its way, so the page does not jump. */
+  readonly quote = linkedSignal<CheckoutPreview | undefined, CheckoutPreview | undefined>({
+    source: () => (this.preview.hasValue() ? this.preview.value() : undefined),
+    computation: (latest, previous) =>
+      latest ?? (this.selected().size > 0 ? previous?.value : undefined),
+  });
+  readonly shopQuotes = computed(
+    () => new Map(this.quote()?.shops.map((shop) => [shop.shopId, shop])),
+  );
   readonly awaitingQuote = computed(
-    () => this.preview.isLoading() || this.preview.error() !== undefined,
+    () => this.preview.isLoading() || this.preview.error() !== undefined || !this.quote(),
   );
   private readonly shopIds = computed(() => this.currentCart().shops.map((shop) => shop.shopId), {
     equal: (a, b) => a.join() === b.join(),
@@ -424,7 +492,7 @@ export class CartPageComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly price = formatPrice;
-  readonly shipping = shopShipping;
+  readonly missingForFree = missingForFree;
   readonly buyable = isBuyable;
   readonly message = problemMessage;
   readonly phone = formatPhone;
@@ -448,6 +516,14 @@ export class CartPageComponent {
     );
   });
   readonly address = addressForm();
+  private readonly typedPostalCode = toSignal(this.address.controls.postalCode.valueChanges);
+  /** Undefined until there is a whole one. */
+  readonly postalCode = computed(() => {
+    const chosen = this.chosenAddress();
+    const code = chosen ? chosen.postalCode : this.typedPostalCode();
+    return code && THAI_POSTAL_CODE.test(code) ? code : undefined;
+  });
+  private readonly carriers = signal<ChosenCarriers>({});
   readonly saveAddress = signal(true);
   readonly canSaveAddress = computed(
     () => this.addressBook.hasValue() && this.savedAddresses().length < MAX_ADDRESSES,
@@ -464,6 +540,10 @@ export class CartPageComponent {
       }
       return next;
     });
+  }
+
+  chooseCarrier(shopId: string, carrier: Carrier): void {
+    this.carriers.update((carriers) => ({ ...carriers, [shopId]: carrier }));
   }
 
   /** The latest coupon goes first, so it wins over an earlier one of the same type. */
@@ -499,18 +579,23 @@ export class CartPageComponent {
     const saved = this.chosenAddress();
     this.address.markAllAsTouched();
     if (!saved && this.address.invalid) {
-      this.error.set('กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง');
+      this.error.set($localize`กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง`);
       return;
     }
-    const { recipientName, phone, address } = saved ?? this.address.getRawValue();
+    const { recipientName, phone, address, postalCode } = saved ?? this.address.getRawValue();
     const quote = this.quote();
+    if (!quote || !postalCode) {
+      return; // The page says what is missing
+    }
     const request = {
       variantIds: [...this.selected()],
-      couponCodes: quote?.appliedCoupons.map((coupon) => coupon.code) ?? [],
-      expectedTotal: quote?.grandTotal ?? this.totals().grand,
+      couponCodes: quote.appliedCoupons.map((coupon) => coupon.code),
+      expectedTotal: quote.grandTotal,
       recipientName,
       phone,
       address,
+      postalCode,
+      carriers: Object.fromEntries(quote.shops.map((shop) => [shop.shopId, shop.carrier])),
     };
     const serialized = JSON.stringify(request);
     if (this.attempt.request !== serialized) {
@@ -520,12 +605,15 @@ export class CartPageComponent {
       const placed = await this.api.placeCheckout(request, this.attempt.key);
       if (!saved && this.saveAddress() && this.canSaveAddress()) {
         // The order is placed, so a failure here must not look like a failed order
-        await this.api.saveAddress({ recipientName, phone, address }).catch(() => undefined);
+        await this.api
+          .saveAddress({ recipientName, phone, address, postalCode })
+          .catch(() => undefined);
       }
       await this.router.navigate(['/checkout', placed.id]);
     });
     if (this.error()) {
       this.cart.reload(); // Show the price or stock that changed
+      this.preview.reload();
       this.quota.reload();
     }
   }

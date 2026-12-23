@@ -55,7 +55,7 @@ class ProductTest {
 
     @Test
     void salePricesCountOnlyDuringTheSale() {
-        Sale sale = new Sale(NOW, NOW.plusSeconds(60));
+        Sale sale = new Sale(NOW, NOW.plusSeconds(60), null, null);
         Product product = Product.create(UUID.randomUUID(), saleDraft(sale,
                 reduced("B", "100", "79.5", "Black"), variant("W", "90", "White")), NOW);
         ProductVariant black = product.variants().getFirst();
@@ -70,22 +70,23 @@ class ProductTest {
 
     @Test
     void rejectsSalesThatMakeNoSense() {
-        Sale sale = new Sale(NOW, NOW.plusSeconds(60));
+        Sale sale = new Sale(NOW, NOW.plusSeconds(60), null, null);
         assertInvalidSale(sale, variant("A", "100"));
         assertInvalidSale(null, reduced("A", "100", "90"));
+        assertInvalidSale(new Sale(NOW, NOW.plusSeconds(60), 0, null), reduced("A", "100", "90"));
         assertInvalidSale(sale, reduced("A", "100", "100"));
         assertInvalidSale(sale, reduced("A", "100", "0"));
         assertInvalidSale(sale, reduced("A", "100", "9.999"));
-        assertInvalidSale(new Sale(NOW, NOW), reduced("A", "100", "90"));
+        assertInvalidSale(new Sale(NOW, NOW, null, null), reduced("A", "100", "90"));
     }
 
     private static void assertInvalidSale(Sale sale, VariantDraft variant) {
-        assertThatThrownBy(() -> new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale))
+        assertThatThrownBy(() -> new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale, null))
                 .isInstanceOf(InvalidProductException.class);
     }
 
     private static ProductDraft saleDraft(Sale sale, VariantDraft... variants) {
-        return new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(COLOR), List.of(variants), sale);
+        return new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(COLOR), List.of(variants), sale, null);
     }
 
     private static VariantDraft reduced(String sku, String price, String salePrice, String... optionValues) {
@@ -97,7 +98,7 @@ class ProductTest {
     }
 
     private static ProductDraft draft(String name, List<OptionGroup> groups, VariantDraft... variants) {
-        return new ProductDraft(name, "Description", UUID.randomUUID(), groups, List.of(variants), null);
+        return new ProductDraft(name, "Description", UUID.randomUUID(), groups, List.of(variants), null, null);
     }
 
     private static VariantDraft variant(String sku, String price, String... optionValues) {

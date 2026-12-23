@@ -1,0 +1,129 @@
+# What a public server changes in compose.yaml, see DEPLOY.md. `.env` on the server names both files, so every
+# command there is a plain `docker compose ...`. Nothing starts with a password of the development setup.
+x-private: &private
+  restart: unless-stopped
+  # Only Caddy can be reached from outside
+  ports: !reset []
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    depends_on: [frontend, keycloak]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SHOP_HOST: ${SHOP_HOST:?run scripts/production.mjs}
+      LOGIN_HOST: ${LOGIN_HOST:?run scripts/production.mjs}
+      ACME_EMAIL: ${ACME_EMAIL:?run scripts/production.mjs}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  postgres:
+    <<: *private
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/production.mjs}
+
+  redis:
+    <<: *private
+
+  storage:
+    <<: *private
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run scripts/production.mjs}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run scripts/production.mjs}
+
+  kafka:
+    <<: *private
+    environment:
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9094,INTERNAL://kafka:29092
+    # Events that wait must survive an update
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  keycloak:
+    <<: *private
+    command: ["start", "--import-realm", "--health-enabled=true", "--cache=local"]
+    # For the administrator, through a tunnel
+    ports: !override
+      - "127.0.0.1:8180:8080"
+    environment:
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run scripts/production.mjs}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/production.mjs}
+      KC_HOSTNAME: https://${LOGIN_HOST:?run scripts/production.mjs}
+      KC_HOSTNAME_ADMIN: http://localhost:8180
+      KC_PROXY_HEADERS: xforwarded
+      # The realm file has these names in place of the values
+      SHOP_HOST: ${SHOP_HOST:?run scripts/production.mjs}
+      OAUTH_KEYCLOAK_CLIENT_SECRET: ${OAUTH_KEYCLOAK_CLIENT_SECRET:?run scripts/production.mjs}
+      KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:?run scripts/production.mjs}
+      SMTP_HOST: ${SMTP_HOST:?run scripts/production.mjs}
+      SMTP_PORT: ${SMTP_PORT:?run scripts/production.mjs}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?run scripts/production.mjs}
+    volumes:
+      - ./production/realm.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  user-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${USER_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+      KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:?run scripts/production.mjs}
+
+  catalog-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run scripts/production.mjs}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run scripts/production.mjs}
+
+  inventory-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+
+  order-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+
+  mock-payment-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+
+  api-gateway:
+    <<: *private
+    environment:
+      # Without "local", which allows cookies over plain HTTP
+      SPRING_PROFILES_ACTIVE: docker
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_PUBLIC_BASE_URL: https://${LOGIN_HOST:?run scripts/production.mjs}
+      OAUTH_KEYCLOAK_CLIENT_SECRET: ${OAUTH_KEYCLOAK_CLIENT_SECRET:?run scripts/production.mjs}
+      FRONTEND_ORIGIN: https://${SHOP_HOST:?run scripts/production.mjs}
+
+  frontend:
+    <<: *private
+    environment:
+      KEYCLOAK_PUBLIC_BASE_URL: https://${LOGIN_HOST:?run scripts/production.mjs}
+      PUBLIC_BASE_URL: https://${SHOP_HOST:?run scripts/production.mjs}
+      NG_ALLOWED_HOSTS: ${SHOP_HOST:?run scripts/production.mjs}
+      TRUSTED_PROXY_HOPS: 1
+
+  # Emails really leave the server here
+  mailpit:
+    profiles: ["development"]
+
+volumes:
+  caddy_data:
+  kafka_data:

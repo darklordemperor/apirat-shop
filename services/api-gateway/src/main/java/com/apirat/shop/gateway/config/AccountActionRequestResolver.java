@@ -1,6 +1,7 @@
 package com.apirat.shop.gateway.config;
 
 import java.util.UUID;
+import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.core.Authentication;
@@ -56,20 +57,28 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
     private static Mono<OAuth2AuthorizationRequest> withAction(
             OAuth2AuthorizationRequest login, ServerWebExchange exchange) {
         String action = keycloakAction(exchange.getRequest());
+        OAuth2AuthorizationRequest.Builder builder = OAuth2AuthorizationRequest.from(login)
+                .additionalParameters(parameters -> parameters.put("ui_locales", language(exchange.getRequest())));
         return exchange.getSession().map(session -> {
             if (action == null) {
                 // A login that somebody gave up must not decide where the next one leads
                 session.getAttributes().remove(RETURN_PATH);
-                return login;
+                return builder.build();
             }
             session.getAttributes().put(RETURN_PATH, SECURITY_PAGE);
-            return OAuth2AuthorizationRequest.from(login)
+            return builder
                     .additionalParameters(parameters -> {
                         parameters.put("kc_action", action);
                         parameters.put("max_age", MAX_LOGIN_AGE);
                     })
                     .build();
         });
+    }
+
+    /** The website stores what the user chose. */
+    private static String language(ServerHttpRequest request) {
+        HttpCookie chosen = request.getCookies().getFirst("lang");
+        return chosen != null && "en".equals(chosen.getValue()) ? "en" : "th";
     }
 
     /** Only these two: Keycloak has other actions that the shop does not offer. */

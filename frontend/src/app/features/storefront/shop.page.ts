@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   RESPONSE_INIT,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -12,19 +13,28 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Page, ProductCard, Shop } from '../../core/api/api.models';
+import { FollowingStore } from '../../core/following.store';
 import { PageMeta } from '../../core/page-meta';
 import { formatShipping } from '../../shared/format-price';
+import { FollowButtonComponent } from '../../shared/ui/follow-button.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ProductGridComponent } from './product-grid.component';
 import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
+import { LOCALE } from '../../core/language';
 
 @Component({
   selector: 'app-shop-page',
-  imports: [MallBadgeComponent, ProductGridComponent, RouterLink, ShopButtonComponent],
+  imports: [
+    FollowButtonComponent,
+    MallBadgeComponent,
+    ProductGridComponent,
+    RouterLink,
+    ShopButtonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
+    <a i18n routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับหน้าร้าน
     </a>
 
@@ -40,19 +50,30 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
           </h1>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ current.description }}</p>
           <p class="mt-2 text-sm text-ink-muted">{{ shipping(current) }}</p>
-          <a
-            [routerLink]="['/messages', current.id]"
-            class="mt-3 inline-block text-sm font-semibold text-brand-primary hover:underline"
-          >
-            แชตกับร้าน
-          </a>
+          <div class="mt-3 flex flex-wrap items-center gap-4 text-sm">
+            <app-follow-button [shop]="current" />
+            <a
+              i18n
+              [routerLink]="['/messages', current.id]"
+              class="font-semibold text-brand-primary hover:underline"
+            >
+              แชตกับร้าน
+            </a>
+            <span i18n class="text-ink-muted" data-testid="followers">
+              ผู้ติดตาม {{ followers().toLocaleString(locale) }} คน
+            </span>
+          </div>
+          @if (following.error()) {
+            <p class="mt-2 text-sm text-danger" role="alert">{{ following.error() }}</p>
+          }
         </header>
 
         <div class="flex items-center justify-between gap-2">
-          <h2 class="font-bold text-ink-primary">สินค้าของร้าน</h2>
+          <h2 i18n class="font-bold text-ink-primary">สินค้าของร้าน</h2>
           <select
             #sort
             aria-label="เรียงลำดับ"
+            i18n-aria-label
             class="field-select w-44"
             (change)="navigate({ sort: sort.value, page: null })"
           >
@@ -66,9 +87,9 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
 
         @if (products.error()) {
           <div class="panel text-center text-sm text-ink-muted" role="alert">
-            <p>โหลดสินค้าไม่สำเร็จ</p>
+            <p i18n>โหลดสินค้าไม่สำเร็จ</p>
             <div class="mt-3">
-              <app-shop-button variant="secondary" (pressed)="products.reload()">
+              <app-shop-button i18n variant="secondary" (pressed)="products.reload()">
                 ลองใหม่
               </app-shop-button>
             </div>
@@ -76,33 +97,37 @@ import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from '
         } @else if (products.hasValue()) {
           <app-product-grid
             emptyText="ร้านนี้ยังไม่มีสินค้า"
+            i18n-emptyText
             [products]="products.value()"
             [page]="page()"
             [showShop]="false"
             (pageChange)="navigate({ page: $event || null })"
           />
         } @else {
-          <p class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+          <p i18n class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
         }
       </section>
     } @else if (shop.error()) {
       <div class="panel mt-3 text-center" role="alert">
         @if (notFound()) {
-          <h1 class="text-lg font-bold text-ink-primary">ไม่พบร้านค้านี้</h1>
-          <p class="mt-1 text-sm text-ink-muted">ร้านอาจปิดให้บริการแล้ว</p>
+          <h1 i18n class="text-lg font-bold text-ink-primary">ไม่พบร้านค้านี้</h1>
+          <p i18n class="mt-1 text-sm text-ink-muted">ร้านอาจปิดให้บริการแล้ว</p>
         } @else {
-          <p class="text-sm text-ink-muted">โหลดข้อมูลร้านไม่สำเร็จ</p>
+          <p i18n class="text-sm text-ink-muted">โหลดข้อมูลร้านไม่สำเร็จ</p>
           <div class="mt-3">
-            <app-shop-button variant="secondary" (pressed)="shop.reload()">ลองใหม่</app-shop-button>
+            <app-shop-button i18n variant="secondary" (pressed)="shop.reload()"
+              >ลองใหม่</app-shop-button
+            >
           </div>
         }
       </div>
     } @else {
-      <p class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดร้านค้า…</p>
+      <p i18n class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดร้านค้า…</p>
     }
   `,
 })
 export class ShopPageComponent {
+  readonly locale = LOCALE;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly shopId = toSignal(
@@ -122,6 +147,25 @@ export class ShopPageComponent {
   readonly notFound = computed(() => {
     const error = this.shop.error();
     return error instanceof HttpErrorResponse && (error.status === 404 || error.status === 400);
+  });
+  protected readonly following = inject(FollowingStore);
+  /** Whether the customer followed the shop when it was counted. Undefined until both are known. */
+  private readonly countedAsFollower = linkedSignal<boolean | undefined, boolean | undefined>({
+    source: () =>
+      this.shop.hasValue() && this.following.shops()
+        ? this.following.follows(this.shop.value().id)
+        : undefined,
+    computation: (follows, previous) => previous?.value ?? follows,
+  });
+  readonly followers = computed(() => {
+    if (!this.shop.hasValue()) {
+      return 0;
+    }
+    const { id, followers } = this.shop.value();
+    const counted = this.countedAsFollower();
+    return counted === undefined
+      ? followers
+      : followers + Number(this.following.follows(id)) - Number(counted);
   });
   readonly products = httpResource<Page<ProductCard>>(() => {
     if (!this.shop.hasValue()) {

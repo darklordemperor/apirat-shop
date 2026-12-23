@@ -10,6 +10,8 @@ import org.slf4j.MDC;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 public class JdbcEventOutbox implements EventOutbox {
@@ -19,11 +21,13 @@ public class JdbcEventOutbox implements EventOutbox {
     private final JdbcClient jdbcClient;
     private final JsonMapper jsonMapper;
     private final EventTraces traces;
+    private final OutboxPublisher publisher;
 
-    public JdbcEventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper, EventTraces traces) {
+    public JdbcEventOutbox(JdbcClient jdbcClient, JsonMapper jsonMapper, EventTraces traces, OutboxPublisher publisher) {
         this.jdbcClient = jdbcClient;
         this.jsonMapper = jsonMapper;
         this.traces = traces;
+        this.publisher = publisher;
     }
 
     @Override
@@ -50,5 +54,11 @@ public class JdbcEventOutbox implements EventOutbox {
                 .param("traceParent", traces.current())
                 .param("createdAt", OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC))
                 .update();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                publisher.publishSoon();
+            }
+        });
     }
 }

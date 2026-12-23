@@ -43,14 +43,18 @@ final class ProductCsv {
     private static final String SALE_PRICE = "sale_price";
     private static final String SALE_STARTS = "sale_starts";
     private static final String SALE_ENDS = "sale_ends";
+    private static final String SALE_QUANTITY = "sale_quantity";
+    private static final String SALE_PER_CUSTOMER = "sale_per_customer";
     private static final String OPENING_STOCK = "opening_stock";
+    private static final String WEIGHT = "weight_grams";
     private static final int OPTIONS = 3;
     private static final int MAX_OPENING_STOCK = 1_000_000;
 
     private static final List<String> COLUMNS = List.of(
             ID, NAME, DESCRIPTION, CATEGORY,
             optionName(1), optionValue(1), optionName(2), optionValue(2), optionName(3), optionValue(3),
-            SKU, PRICE, SALE_PRICE, SALE_STARTS, SALE_ENDS, OPENING_STOCK);
+            SKU, PRICE, SALE_PRICE, SALE_STARTS, SALE_ENDS, OPENING_STOCK, WEIGHT,
+            SALE_QUANTITY, SALE_PER_CUSTOMER);
     private static final List<String> REQUIRED_COLUMNS = List.of(NAME, DESCRIPTION, CATEGORY, SKU, PRICE);
 
     /** Times in the file are those on the clock of the seller. */
@@ -94,7 +98,10 @@ final class ProductCsv {
                 onSale ? variant.salePrice().toPlainString() : "",
                 onSale ? time(product.sale().startsAt()) : "",
                 onSale ? time(product.sale().endsAt()) : "",
-                ""));
+                "",
+                String.valueOf(product.weightGrams()),
+                onSale && product.sale().quantity() != null ? product.sale().quantity().toString() : "",
+                onSale && product.sale().perCustomer() != null ? product.sale().perCustomer().toString() : ""));
         return row;
     }
 
@@ -150,7 +157,7 @@ final class ProductCsv {
         return new Parsed(
                 id(get(first, ID)),
                 new ProductRequest(get(first, NAME), get(first, DESCRIPTION), categories.get(category), optionGroups,
-                        variants, sale(group.rows())),
+                        variants, sale(group.rows()), weight(first)),
                 group.rows().stream()
                         .filter(row -> !get(row, OPENING_STOCK).isEmpty())
                         .collect(Collectors.toMap(row -> get(row, SKU), ProductCsv::openingStock, (a, b) -> a)));
@@ -161,7 +168,11 @@ final class ProductCsv {
         return rows.stream()
                 .filter(row -> !get(row, SALE_PRICE).isEmpty())
                 .findFirst()
-                .map(row -> new SaleRequest(instant(get(row, SALE_STARTS)), instant(get(row, SALE_ENDS))))
+                .map(row -> new SaleRequest(
+                        instant(get(row, SALE_STARTS)),
+                        instant(get(row, SALE_ENDS)),
+                        units(row, SALE_QUANTITY),
+                        units(row, SALE_PER_CUSTOMER)))
                 .orElse(null);
     }
 
@@ -193,6 +204,26 @@ final class ProductCsv {
             // Same answer as for a number out of range
         }
         throw new InvalidProductException("csv-stock-invalid", "Not a number of units: " + get(row, OPENING_STOCK));
+    }
+
+    /** Null when the file does not say; then it stays as it is. */
+    private static Integer weight(Map<String, String> row) {
+        String text = get(row, WEIGHT).replace(",", "");
+        try {
+            return text.isEmpty() ? null : Integer.valueOf(text);
+        } catch (NumberFormatException ex) {
+            throw new InvalidProductException("csv-weight-invalid", "Not a weight in grams: " + text);
+        }
+    }
+
+    /** Null for no limit. */
+    private static Integer units(Map<String, String> row, String column) {
+        String text = get(row, column).replace(",", "");
+        try {
+            return text.isEmpty() ? null : Integer.valueOf(text);
+        } catch (NumberFormatException ex) {
+            throw new InvalidProductException("csv-sale-limit-invalid", "Not a number of units: " + text);
+        }
     }
 
     private static Instant instant(String text) {

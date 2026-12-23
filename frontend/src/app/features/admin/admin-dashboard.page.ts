@@ -8,9 +8,10 @@ import { TwoStepHintComponent } from '../account/two-step-hint.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-5">
-      <h1 class="text-xl font-bold text-ink-primary">จัดการแพลตฟอร์ม</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">จัดการแพลตฟอร์ม</h1>
       <nav
         aria-label="เมนูผู้ดูแลระบบ"
+        i18n-aria-label
         class="flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap"
       >
         @for (tab of tabs; track tab.path) {
@@ -31,15 +32,15 @@ import { TwoStepHintComponent } from '../account/two-step-hint.component';
 })
 export class AdminDashboardPageComponent {
   readonly tabs = [
-    { path: '/admin/seller-applications', label: 'ใบสมัครร้านค้า' },
+    { path: '/admin/seller-applications', label: $localize`ใบสมัครร้านค้า` },
     { path: '/admin/mall', label: 'Apirat Mall' },
-    { path: '/admin/users', label: 'ผู้ใช้' },
-    { path: '/admin/products', label: 'สินค้า' },
-    { path: '/admin/categories', label: 'หมวดหมู่' },
-    { path: '/admin/orders', label: 'คำสั่งซื้อ' },
-    { path: '/admin/returns', label: 'คำขอคืนสินค้า' },
-    { path: '/admin/coupons', label: 'คูปอง' },
-    { path: '/admin/actions', label: 'ประวัติการจัดการ' },
-    { path: '/admin/dead-letters', label: 'เหตุการณ์ล้มเหลว' },
+    { path: '/admin/users', label: $localize`ผู้ใช้` },
+    { path: '/admin/products', label: $localize`สินค้า` },
+    { path: '/admin/categories', label: $localize`หมวดหมู่` },
+    { path: '/admin/orders', label: $localize`คำสั่งซื้อ` },
+    { path: '/admin/returns', label: $localize`คำขอคืนสินค้า` },
+    { path: '/admin/coupons', label: $localize`คูปอง` },
+    { path: '/admin/actions', label: $localize`ประวัติการจัดการ` },
+    { path: '/admin/dead-letters', label: $localize`เหตุการณ์ล้มเหลว` },
   ];
 }

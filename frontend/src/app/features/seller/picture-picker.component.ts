@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 
 export const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
@@ -22,21 +22,27 @@ export const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
         <label
           class="inline-block cursor-pointer rounded-xl border border-border-subtle bg-surface-card px-4 py-2 font-medium focus-within:outline-2 focus-within:outline-brand-primary hover:bg-surface-canvas"
         >
-          {{ url() ? 'เปลี่ยนรูป' : 'เลือกรูป' }}
+          @if (url()) {
+            <ng-container i18n>เปลี่ยนรูป</ng-container>
+          } @else {
+            <ng-container i18n>เลือกรูป</ng-container>
+          }
           <input
             #file
             class="sr-only"
             type="file"
-            [attr.aria-label]="(url() ? 'เปลี่ยน' : 'เลือก') + label()"
+            [attr.aria-label]="chooseLabel()"
             [accept]="types"
             (change)="chosen.emit(file.files?.[0]); file.value = ''"
           />
         </label>
         @if (url()) {
           <button
+            i18n
             type="button"
             class="font-medium text-danger hover:underline"
-            [attr.aria-label]="'ลบ' + label()"
+            ariaLabel="ลบ{{ label() }}"
+            i18n-ariaLabel
             (click)="cleared.emit()"
           >
             ลบรูป
@@ -49,6 +55,9 @@ export const PICTURE_TYPES = 'image/jpeg,image/png,image/webp';
 })
 export class PicturePickerComponent {
   readonly label = input.required<string>();
+  readonly chooseLabel = computed(() =>
+    this.url() ? $localize`เปลี่ยน${this.label()}` : $localize`เลือก${this.label()}`,
+  );
   /** Its first letter is shown without a picture. */
   readonly name = input.required<string>();
   readonly url = input.required<string | null>();

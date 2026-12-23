@@ -1,15 +1,15 @@
 import { CancelReason, Carrier, Order, OrderItem, OrderStatus } from '../../core/api/api.models';
 
 export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
-  PENDING_STOCK: 'กำลังจองสินค้า',
-  PENDING_PAYMENT: 'รอชำระเงิน',
-  PAID: 'ชำระเงินแล้ว',
-  SHIPPED: 'จัดส่งแล้ว',
-  RETURN_REQUESTED: 'ขอคืนสินค้า',
-  RETURN_DISPUTED: 'รอผู้ดูแลระบบตัดสิน',
-  RETURNED: 'คืนสินค้าแล้ว',
-  COMPLETED: 'สำเร็จ',
-  CANCELLED: 'ยกเลิกแล้ว',
+  PENDING_STOCK: $localize`กำลังจองสินค้า`,
+  PENDING_PAYMENT: $localize`รอชำระเงิน`,
+  PAID: $localize`ชำระเงินแล้ว`,
+  SHIPPED: $localize`จัดส่งแล้ว`,
+  RETURN_REQUESTED: $localize`ขอคืนสินค้า`,
+  RETURN_DISPUTED: $localize`รอผู้ดูแลระบบตัดสิน`,
+  RETURNED: $localize`คืนสินค้าแล้ว`,
+  COMPLETED: $localize`สำเร็จ`,
+  CANCELLED: $localize`ยกเลิกแล้ว`,
 };
 
 const WAITING = 'bg-amber-100 text-amber-900';
@@ -53,30 +53,35 @@ export function returnedQuantity(order: Order, item: OrderItem): number {
 }
 
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
-  OUT_OF_STOCK: 'สินค้าไม่พอ',
-  STOCK_TIMEOUT: 'จองสินค้าไม่สำเร็จ',
-  PAYMENT_FAILED: 'ชำระเงินไม่ผ่าน',
-  PAYMENT_EXPIRED: 'เลยเวลาชำระเงิน',
-  CUSTOMER_CANCELLED: 'ลูกค้ายกเลิก',
-  NOT_SHIPPED: 'ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด',
-  SELLER_BLOCKED: 'ร้านถูกผู้ดูแลระบบระงับก่อนจัดส่ง',
+  OUT_OF_STOCK: $localize`สินค้าไม่พอ`,
+  STOCK_TIMEOUT: $localize`จองสินค้าไม่สำเร็จ`,
+  PAYMENT_FAILED: $localize`ชำระเงินไม่ผ่าน`,
+  PAYMENT_EXPIRED: $localize`เลยเวลาชำระเงิน`,
+  CUSTOMER_CANCELLED: $localize`ลูกค้ายกเลิก`,
+  NOT_SHIPPED: $localize`ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด`,
+  SELLER_BLOCKED: $localize`ร้านถูกผู้ดูแลระบบระงับก่อนจัดส่ง`,
 };
 
 export const CARRIER_LABELS: Readonly<Record<Carrier, string>> = {
-  THAILAND_POST: 'ไปรษณีย์ไทย',
+  THAILAND_POST: $localize`ไปรษณีย์ไทย`,
   FLASH_EXPRESS: 'Flash Express',
   J_AND_T: 'J&T Express',
   KEX: 'KEX Express',
   SPX: 'SPX Express',
-  OTHER: 'ขนส่งอื่น',
-  SHOP: 'ร้านไปส่งเอง',
+  OTHER: $localize`ขนส่งอื่น`,
+  SHOP: $localize`ร้านไปส่งเอง`,
 };
 
+/** What a customer chooses; the shop decides about `OTHER`. */
+export function deliveryName(carrier: Carrier): string {
+  return carrier === 'OTHER' ? $localize`จัดส่งมาตรฐาน` : CARRIER_LABELS[carrier];
+}
+
 export const REFUND_STATUS_LABELS: Readonly<Record<NonNullable<Order['refundStatus']>, string>> = {
-  PENDING: 'กำลังคืนเงิน…',
-  PROCESSING: 'ผู้ให้บริการยังไม่ตอบกลับ ยังไม่ได้คืนเงิน',
-  SUCCEEDED: 'คืนเงินแล้ว',
-  FAILED: 'คืนเงินไม่สำเร็จ',
+  PENDING: $localize`กำลังคืนเงิน…`,
+  PROCESSING: $localize`ผู้ให้บริการยังไม่ตอบกลับ ยังไม่ได้คืนเงิน`,
+  SUCCEEDED: $localize`คืนเงินแล้ว`,
+  FAILED: $localize`คืนเงินไม่สำเร็จ`,
 };
 
 export const REFUND_STATUS_COLORS: Readonly<Record<NonNullable<Order['refundStatus']>, string>> = {

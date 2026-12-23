@@ -1,4 +1,4 @@
-// Saves all databases of the shop to a folder, and brings them back.
+// Saves all databases and the uploaded pictures of the shop to a folder, and brings them back.
 //
 //   node scripts/database.mjs backup                      to backups/<time>
 //   node scripts/database.mjs restore backups/<time> --replace
@@ -35,8 +35,10 @@ const DATABASES = {
 const NAMES = Object.keys(DATABASES);
 
 /** Runs a program in the container of PostgreSQL; `input` and `output` are streams. Returns what it printed. */
-async function run(command, { input, output } = {}) {
-  const child = spawn(DOCKER, ['compose', 'exec', '-T', 'postgres', ...command], { cwd: ROOT });
+const run = (command, streams) => compose(['exec', '-T', 'postgres', ...command], command[0], streams);
+
+async function compose(args, name, { input, output } = {}) {
+  const child = spawn(DOCKER, ['compose', ...args], { cwd: ROOT });
   const closed = once(child, 'close');
   let printed = '';
   let errors = '';
@@ -55,7 +57,7 @@ async function run(command, { input, output } = {}) {
   }
   const [code] = await closed;
   if (code !== 0) {
-    throw new Error(`${command[0]} failed: ${errors.trim() || `exit code ${code}`}`);
+    throw new Error(`${name} failed: ${errors.trim() || `exit code ${code}`}`);
   }
   return printed;
 }
@@ -83,6 +85,22 @@ const connected = async () =>
     .split('\n')
     .filter(Boolean);
 
+const PICTURES = 'pictures.tar';
+
+/** The storage rests meanwhile, so that its files fit together. */
+async function withPictureFiles(command, streams) {
+  await compose(['stop', 'storage'], 'storage');
+  try {
+    await compose(
+      ['run', '--rm', '-T', '--no-deps', '--entrypoint', 'sh', 'storage', '-c', command],
+      'pictures',
+      streams,
+    );
+  } finally {
+    await compose(['up', '-d', '--wait', 'storage'], 'storage');
+  }
+}
+
 const fileOf = (folder, name) => join(folder, `${name}.dump`);
 
 async function backup() {
@@ -103,6 +121,9 @@ async function backup() {
     await run(['pg_restore', '--list'], { input: createReadStream(file) });
     console.log(`${name}: ${Math.ceil(statSync(file).size / 1024)} KB`);
   }
+  const pictures = join(unfinished, PICTURES);
+  await withPictureFiles('tar -C /data -cf - .', { output: createWriteStream(pictures) });
+  console.log(`Pictures: ${Math.ceil(statSync(pictures).size / 1024)} KB`);
   renameSync(unfinished, folder);
   console.log(`Saved to ${folder}`);
 }
@@ -132,6 +153,18 @@ async function restore(folder, replace) {
       input: createReadStream(fileOf(folder, name)),
     });
     console.log(`${name}: read`);
+  }
+  const pictures = join(folder, PICTURES);
+  if (existsSync(pictures)) {
+    await withPictureFiles(
+      'rm -rf /data/.new && mkdir /data/.new && tar -C /data/.new -xf - && ' +
+        'find /data -mindepth 1 -maxdepth 1 ! -name .new -exec rm -rf {} + && ' +
+        'find /data/.new -mindepth 1 -maxdepth 1 -exec mv {} /data/ ";" && rmdir /data/.new',
+      { input: createReadStream(pictures) },
+    );
+    console.log('Pictures: replaced');
+  } else {
+    console.log('Pictures: none in this backup, those of today stay');
   }
   // One transaction, so never a mixture of old and new
   await sql(

@@ -8,12 +8,16 @@ import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.application.port.OrderRepository;
+import com.apirat.shop.order.application.port.ParcelRepository;
+import com.apirat.shop.order.application.port.SaleClaimRepository;
 import com.apirat.shop.order.application.port.SalesReport;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
+import com.apirat.shop.order.application.usecase.MoveParcelsUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
+import com.apirat.shop.order.application.usecase.SaleClaims;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
@@ -73,6 +77,7 @@ public class OrderUseCaseConfiguration {
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
+            SaleClaims saleClaims,
             MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -82,7 +87,7 @@ public class OrderUseCaseConfiguration {
             @Value("${app.checkout.stock-window}") Duration stockWindow
     ) {
         return new CheckoutUseCase(
-                checkouts, blockedSellers, carts, catalog, coupons, memberships, processedEvents, outbox,
+                checkouts, blockedSellers, carts, catalog, coupons, saleClaims, memberships, processedEvents, outbox,
                 transactions, clock, paymentWindow, stockWindow);
     }
 
@@ -106,15 +111,33 @@ public class OrderUseCaseConfiguration {
     }
 
     @Bean
+    public SaleClaims saleClaims(SaleClaimRepository claims, EventOutbox outbox) {
+        return new SaleClaims(claims, outbox);
+    }
+
+    @Bean
+    public MoveParcelsUseCase moveParcelsUseCase(
+            ParcelRepository parcels,
+            OrderRepository orders,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock,
+            @Value("${app.order.parcel-step}") Duration stepEvery
+    ) {
+        return new MoveParcelsUseCase(parcels, orders, outbox, transactions, clock, stepEvery);
+    }
+
+    @Bean
     public ReturnOrderUseCase returnOrderUseCase(
             OrderRepository orders,
+            ParcelRepository parcels,
             OrderLifecycleUseCase lifecycle,
             AdminActionLog actions,
             EventOutbox outbox,
             Clock clock,
             OrderDeadlines deadlines
     ) {
-        return new ReturnOrderUseCase(orders, lifecycle, actions, outbox, clock, deadlines);
+        return new ReturnOrderUseCase(orders, parcels, lifecycle, actions, outbox, clock, deadlines);
     }
 
     @Bean
@@ -122,6 +145,8 @@ public class OrderUseCaseConfiguration {
             OrderRepository orders,
             BlockedSellers blockedSellers,
             CouponRepository coupons,
+            SaleClaims saleClaims,
+            ParcelRepository parcels,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -130,7 +155,7 @@ public class OrderUseCaseConfiguration {
             @Value("${app.order.commission-rate}") BigDecimal commissionRate
     ) {
         return new OrderLifecycleUseCase(
-                orders, blockedSellers, coupons, processedEvents, outbox, transactions, clock, deadlines,
+                orders, blockedSellers, coupons, saleClaims, parcels, processedEvents, outbox, transactions, clock, deadlines,
                 commissionRate);
     }
 

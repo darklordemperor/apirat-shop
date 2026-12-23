@@ -20,6 +20,8 @@ const ORDER: Order = {
   shippingDiscount: 0,
   total: 265,
   createdAt: '2026-12-22T00:00:00Z',
+  delivery: null,
+
   shipment: null,
   returnRequest: null,
   items: [
@@ -94,6 +96,8 @@ describe('ReceiptPageComponent', () => {
         items: [{ variantId: 'v1', quantity: 1, restocked: 0 }],
         refundAmount: 112.5,
         restockedAt: null,
+
+        shipment: null,
       },
     });
     const refund = element.querySelector('[data-testid=receipt-refund]')?.textContent;

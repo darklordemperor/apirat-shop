@@ -4,11 +4,13 @@ import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
+import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.support.messaging.PersonalDataEraser;
+import com.apirat.shop.support.staff.ShopStaffDirectory;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.slf4j.MDC;
@@ -20,6 +22,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class CheckoutSagaListener {
 
+    private static final TypeReference<EventEnvelope<ShopStaffChangedEvent>> SHOP_STAFF_CHANGED =
+            new TypeReference<>() {
+            };
     private static final TypeReference<EventEnvelope<StockReservationDecidedEvent>> STOCK_DECIDED =
             new TypeReference<>() {
             };
@@ -36,17 +41,20 @@ public class CheckoutSagaListener {
     private final CheckoutUseCase checkouts;
     private final OrderLifecycleUseCase orders;
     private final PersonalDataEraser eraser;
+    private final ShopStaffDirectory shopStaff;
     private final JsonMapper jsonMapper;
 
     public CheckoutSagaListener(
             CheckoutUseCase checkouts,
             OrderLifecycleUseCase orders,
             PersonalDataEraser eraser,
+            ShopStaffDirectory shopStaff,
             JsonMapper jsonMapper
     ) {
         this.checkouts = checkouts;
         this.orders = orders;
         this.eraser = eraser;
+        this.shopStaff = shopStaff;
         this.jsonMapper = jsonMapper;
     }
 
@@ -74,6 +82,12 @@ public class CheckoutSagaListener {
     public void onAccountDeleted(String message) {
         handle(message, ACCOUNT_DELETED,
                 (eventId, event) -> eraser.erase(eventId, AccountDeletedEvent.TOPIC, event.keycloakSub()));
+    }
+
+    @KafkaListener(topics = ShopStaffChangedEvent.TOPIC)
+    public void onShopStaffChanged(String message) {
+        handle(message, SHOP_STAFF_CHANGED, (eventId, event) -> shopStaff.change(
+                event.staffKeycloakSub(), event.ownerKeycloakSub(), event.permissions(), event.changedAt()));
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

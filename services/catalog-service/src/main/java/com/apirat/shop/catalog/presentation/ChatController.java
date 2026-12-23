@@ -6,14 +6,21 @@ import com.apirat.shop.catalog.application.usecase.ChatUseCase;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase.Range;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase.Thread;
 import com.apirat.shop.catalog.domain.model.ChatMessage;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -59,15 +66,31 @@ public class ChatController {
         return ThreadResponse.from(chat.readAsCustomer(jwt.getSubject(), shopId, new Range(before, after)));
     }
 
+    /** Sends a message that is only a picture. */
+    @PostMapping(path = OF_CUSTOMER + "/{shopId}/pictures",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendPictureAsCustomer(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, InputStream body)
+            throws IOException {
+        chat.sendPictureAsCustomer(jwt.getSubject(), name(jwt), shopId, body.readNBytes(PictureFile.MAX_BYTES + 1));
+    }
+
+    @GetMapping(OF_CUSTOMER + "/{shopId}/pictures/{pictureId}")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<byte[]> pictureForCustomer(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, @PathVariable UUID pictureId) {
+        return picture(chat.pictureForCustomer(jwt.getSubject(), shopId, pictureId));
+    }
+
     @PostMapping(OF_CUSTOMER + "/{shopId}/messages")
     @PreAuthorize("hasRole('CUSTOMER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void writeAsCustomer(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, @Valid @RequestBody MessageRequest request) {
-        String username = jwt.getClaimAsString("preferred_username");
         chat.writeAsCustomer(
                 jwt.getSubject(),
-                username == null || username.isBlank() ? jwt.getSubject() : username,
+                name(jwt),
                 shopId,
                 request.text().strip(),
                 request.productId());
@@ -82,7 +105,7 @@ public class ChatController {
     }
 
     @GetMapping(OF_SHOP)
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
     public ConversationPageResponse listOfShop(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
@@ -92,7 +115,7 @@ public class ChatController {
     }
 
     @GetMapping(OF_SHOP + "/{id}/messages")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
     public ThreadResponse readAsShop(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
@@ -103,19 +126,48 @@ public class ChatController {
     }
 
     @PostMapping(OF_SHOP + "/{id}/messages")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void writeAsShop(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody MessageRequest request) {
         chat.writeAsShop(jwt.getSubject(), id, request.text().strip());
     }
 
+    @PostMapping(path = OF_SHOP + "/{id}/pictures",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendPictureAsShop(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, InputStream body)
+            throws IOException {
+        chat.sendPictureAsShop(jwt.getSubject(), id, body.readNBytes(PictureFile.MAX_BYTES + 1));
+    }
+
+    @GetMapping(OF_SHOP + "/{id}/pictures/{pictureId}")
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
+    public ResponseEntity<byte[]> pictureForShop(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID pictureId) {
+        return picture(chat.pictureForShop(jwt.getSubject(), id, pictureId));
+    }
+
     @PostMapping(OF_SHOP + "/{id}/read")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void markReadByShop(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReadRequest request) {
         chat.markReadByShop(jwt.getSubject(), id, request.until());
+    }
+
+    private static String name(Jwt jwt) {
+        String username = jwt.getClaimAsString("preferred_username");
+        return username == null || username.isBlank() ? jwt.getSubject() : username;
+    }
+
+    /** Only the browser of the one who asked may keep it. */
+    private static ResponseEntity<byte[]> picture(PictureFile picture) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate().immutable())
+                .contentType(MediaType.parseMediaType(picture.contentType()))
+                .body(picture.content());
     }
 
     /** {@code productId} only counts for customers. */

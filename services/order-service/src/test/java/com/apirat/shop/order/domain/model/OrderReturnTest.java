@@ -55,7 +55,8 @@ class OrderReturnTest {
         BigDecimal productDiscount = new BigDecimal(discount);
         return new Order(UUID.randomUUID(), UUID.randomUUID(), "customer", UUID.randomUUID(), "Shop", "seller",
                 OrderStatus.SHIPPED, null, null, subtotal, shippingFee, productDiscount, BigDecimal.ZERO,
-                subtotal.add(shippingFee).subtract(productDiscount), null, null, null, Instant.EPOCH, Instant.EPOCH,
+                subtotal.add(shippingFee).subtract(productDiscount), null, null, null, null, Instant.EPOCH,
+                Instant.EPOCH,
                 List.of(shirts, mug));
     }
 

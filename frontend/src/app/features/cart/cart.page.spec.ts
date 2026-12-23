@@ -25,7 +25,6 @@ describe('CartPageComponent coupons', () => {
           shopId: 's1',
           shopName: 'Shop',
           mall: true,
-          shippingFee: 40,
           freeShippingFrom: 150,
           items: [
             {
@@ -55,7 +54,11 @@ describe('CartPageComponent coupons', () => {
       periodEnd: '2027-02-01T00:00:00Z',
     });
     http.expectOne('/api/v1/users/me/addresses').flush([]);
-    await fixture.whenStable();
+    expect(await answerPreview(quote())).toEqual({
+      variantIds: ['v1'],
+      couponCodes: [],
+      carriers: {},
+    });
   });
 
   it('orders with the coupons and the total of the preview, and says why one was removed', async () => {
@@ -63,33 +66,43 @@ describe('CartPageComponent coupons', () => {
     expect(text('[data-testid=cart-total]')).toBe('฿140.00');
     expect(text('[data-testid=mall-badge]')).toBe('Mall');
     expect(text('[data-testid=cart-shipping]')).toContain('ซื้อเพิ่มอีก ฿50.00 ส่งฟรี');
+    expect(text('[data-testid=cart-shipping]')).toContain('ไปรษณีย์ไทย · ฿40.00');
     expect(text('app-regular-price')).toBe('ราคาปกติ ฿125.00');
     expect(text('[data-testid=member-quota]')).toContain('สมาชิก Gold · ใช้คูปองสมาชิกแล้ว 3 / 8');
 
     page.applyCoupon(' shop10 ');
     fixture.detectChanges();
-    const asked = await answerPreview({
-      merchandiseTotal: 100,
-      shippingTotal: 40,
+    const discounted = quote({
       productDiscount: 15,
-      shippingDiscount: 0,
       grandTotal: 125,
       appliedCoupons: [
         { code: 'BEST15', issuer: 'PLATFORM', type: 'PRODUCT', discount: 15, replacement: true },
       ],
       removedCoupons: [{ code: 'SHOP10', reason: 'OTHER_SHOP' }],
     });
-    expect(asked).toEqual({ variantIds: ['v1'], couponCodes: ['SHOP10'] });
+    expect(await answerPreview(discounted)).toMatchObject({ couponCodes: ['SHOP10'] });
     expect(text('[data-testid=applied-coupon]')).toContain('BEST15');
     expect(text('[data-testid=removed-coupon]')).toContain('ร้านที่ออกคูปองเพียงร้านเดียว');
     expect(text('[data-testid=cart-total]')).toBe('฿125.00');
 
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    page.address.setValue({ recipientName: 'A', phone: '0812345678', address: 'B' });
+    page.address.setValue({
+      recipientName: 'A',
+      phone: '0812345678',
+      address: 'B',
+      postalCode: '50200',
+    });
+    fixture.detectChanges();
+    expect(await answerPreview(discounted)).toMatchObject({ postalCode: '50200' });
     const placing = page.checkout();
     http.expectOne('/api/v1/auth/csrf').flush({});
     const placed = http.expectOne('/api/v1/checkout');
-    expect(placed.request.body).toMatchObject({ couponCodes: ['BEST15'], expectedTotal: 125 });
+    expect(placed.request.body).toMatchObject({
+      couponCodes: ['BEST15'],
+      expectedTotal: 125,
+      postalCode: '50200',
+      carriers: { s1: 'THAILAND_POST' },
+    });
     placed.flush({ id: 'c1' });
     await new Promise((resolve) => setTimeout(resolve));
     // A new address is saved, but that may fail without a word: the order is placed
@@ -97,6 +110,18 @@ describe('CartPageComponent coupons', () => {
     http.expectOne('/api/v1/users/me/addresses').flush({}, { status: 503, statusText: 'Down' });
     await placing;
     expect(page.error()).toBe('');
+  });
+
+  it('asks for the price with another carrier, and keeps the old one until then', async () => {
+    const select = fixture.nativeElement.querySelector('app-cart-shipping select');
+    select.value = 'FLASH_EXPRESS';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.awaitingQuote()).toBe(true);
+    expect(text('[data-testid=cart-total]')).toBe('฿140.00');
+    const asked = await answerPreview(quote({ shippingTotal: 60, grandTotal: 160 }));
+    expect(asked).toMatchObject({ carriers: { s1: 'FLASH_EXPRESS' } });
+    expect(text('[data-testid=cart-total]')).toBe('฿160.00');
   });
 
   it('delivers to the default address unless another one is chosen', async () => {
@@ -107,9 +132,11 @@ describe('CartPageComponent coupons', () => {
       recipientName: id,
       phone: '0812345678',
       address: id,
+      postalCode: '10110',
     });
     page['addressBook'].set([saved('home', true), saved('work', false)]);
-    await fixture.whenStable();
+    fixture.detectChanges();
+    await answerPreview(quote());
     expect(fixture.nativeElement.querySelector('app-address-fields')).toBeNull();
 
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -127,7 +154,8 @@ describe('CartPageComponent coupons', () => {
     }
 
     page.chosenAddressId.set('');
-    await fixture.whenStable();
+    fixture.detectChanges();
+    await answerPreview(quote());
     expect(fixture.nativeElement.querySelector('app-address-fields')).not.toBeNull();
   });
 
@@ -145,10 +173,36 @@ describe('CartPageComponent coupons', () => {
     expect(page.awaitingQuote()).toBe(true);
 
     page.couponCodes.set([]);
-    await fixture.whenStable();
+    fixture.detectChanges();
+    await answerPreview(quote());
     expect(page.awaitingQuote()).toBe(false);
     expect(text('[data-testid=cart-total]')).toBe('฿140.00');
   });
+
+  function quote(change: object = {}): object {
+    return {
+      merchandiseTotal: 100,
+      shippingTotal: 40,
+      productDiscount: 0,
+      shippingDiscount: 0,
+      grandTotal: 140,
+      shops: [
+        {
+          shopId: 's1',
+          shippingFee: 40,
+          weightGrams: 500,
+          carrier: 'THAILAND_POST',
+          carriers: [
+            { carrier: 'THAILAND_POST', fee: 40 },
+            { carrier: 'FLASH_EXPRESS', fee: 60 },
+          ],
+        },
+      ],
+      appliedCoupons: [],
+      removedCoupons: [],
+      ...change,
+    };
+  }
 
   /** Every write asks for the CSRF token first. */
   async function answerPreview(body: object): Promise<unknown> {

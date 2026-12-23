@@ -11,26 +11,28 @@ import { WalletPanelComponent } from '../wallet/wallet-panel.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-2xl space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">รายได้ของร้าน</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">รายได้ของร้าน</h1>
       <div class="panel" data-testid="pending-earnings">
-        <h2 class="text-sm text-ink-muted">รอเข้า</h2>
+        <h2 i18n class="text-sm text-ink-muted">รอเข้า</h2>
         @if (pending.hasValue()) {
           <p class="text-2xl font-bold">{{ price(pending.value().sellerAmount) }}</p>
-          <p class="mt-1 text-xs text-ink-muted">
+          <p i18n class="mt-1 text-xs text-ink-muted">
             จากคำสั่งซื้อที่ชำระแล้วแต่ลูกค้ายังไม่ยืนยันรับของ หักค่าธรรมเนียม
             {{ price(pending.value().commission) }} แล้ว ถ้าคำสั่งซื้อถูกยกเลิก ยอดนี้จะลดลง
           </p>
         } @else if (pending.error()) {
           <p class="text-sm text-danger" role="alert">{{ message(pending.error()) }}</p>
         } @else {
-          <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
         }
       </div>
       <app-wallet-panel
         url="/api/v1/seller/wallet"
         transferPath="withdrawals"
         balanceLabel="ถอนได้"
+        i18n-balanceLabel
         action="ถอนเงิน"
+        i18n-action
       />
     </section>
   `,

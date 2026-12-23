@@ -11,7 +11,7 @@ import { Authenticator } from '../../core/api/api.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (authenticators.hasValue() && authenticators.value().length === 0) {
-      <p class="panel text-sm" data-testid="two-step-hint">
+      <p i18n class="panel text-sm" data-testid="two-step-hint">
         บัญชีนี้เข้าสู่ระบบด้วยรหัสผ่านอย่างเดียว
         <a routerLink="/security" class="font-semibold text-brand-primary hover:underline"
           >เปิดการยืนยันสองขั้น →</a

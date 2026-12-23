@@ -9,6 +9,8 @@ import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
+import com.apirat.shop.contracts.events.SaleUnitsClaimedEvent;
+import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.support.messaging.DeadLetters;
@@ -32,6 +34,8 @@ public class OrderMessagingConfiguration {
                 topic(CheckoutStatusChangedEvent.TOPIC),
                 topic(StockReservationDecidedEvent.TOPIC),
                 topic(StockReservationDecidedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(ShopStaffChangedEvent.TOPIC),
+                topic(ShopStaffChangedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(PaymentDecidedEvent.TOPIC),
                 topic(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderCancelledEvent.TOPIC),
@@ -39,6 +43,7 @@ public class OrderMessagingConfiguration {
                 topic(ReturnRestockedEvent.TOPIC),
                 topic(OrderCompletedEvent.TOPIC),
                 topic(OrderChangedEvent.TOPIC),
+                topic(SaleUnitsClaimedEvent.TOPIC),
                 topic(RefundStatusChangedEvent.TOPIC),
                 topic(RefundStatusChangedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(UserBlockedEvent.TOPIC),

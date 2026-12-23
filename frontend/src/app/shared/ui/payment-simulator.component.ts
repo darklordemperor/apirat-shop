@@ -12,37 +12,56 @@ import { ShopButtonComponent } from './shop-button.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (timedOut()) {
-      <p class="mt-3 text-sm text-danger" role="alert">ผู้ให้บริการไม่ตอบกลับ ยังไม่มีการเก็บเงิน ลองใหม่ได้</p>
+      <p i18n class="mt-3 text-sm text-danger" role="alert">
+        ผู้ให้บริการไม่ตอบกลับ ยังไม่มีการเก็บเงิน ลองใหม่ได้
+      </p>
     }
-    @if (wallet.hasValue()) {
-      @let balance = wallet.value().balance;
+    @if (!wallet.error()) {
+      <!-- Here from the start: appearing later, it would push the buttons away from under a finger -->
+      @let balance = wallet.hasValue() ? wallet.value().balance : undefined;
       <div
         class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle p-3 text-sm"
         data-testid="pay-from-wallet"
       >
-        <p>
-          กระเป๋าเงิน คงเหลือ <strong>{{ price(balance) }}</strong>
+        <p i18n>
+          กระเป๋าเงิน คงเหลือ <strong>{{ balance === undefined ? '…' : price(balance) }}</strong>
         </p>
-        @if (balance >= amount()) {
-          <app-shop-button [disabled]="disabled()" (pressed)="pay.emit('WALLET')">
+        @if (balance === undefined || balance >= amount()) {
+          <app-shop-button
+            i18n
+            [disabled]="disabled() || balance === undefined"
+            (pressed)="pay.emit('WALLET')"
+          >
             จ่ายด้วยกระเป๋าเงิน
           </app-shop-button>
         } @else {
-          <a routerLink="/wallet" class="font-semibold text-brand-primary hover:underline">
+          <a i18n routerLink="/wallet" class="font-semibold text-brand-primary hover:underline">
             ขาดอีก {{ price(amount() - balance) }} เติมเงิน →
           </a>
         }
       </div>
     }
-    <p class="mt-4 text-xs text-ink-muted">ระบบชำระเงินจำลอง ไม่มีการใช้เงินจริง เลือกผลลัพธ์ที่ต้องการทดสอบ</p>
+    <p i18n class="mt-4 text-xs text-ink-muted">
+      ระบบชำระเงินจำลอง ไม่มีการใช้เงินจริง เลือกผลลัพธ์ที่ต้องการทดสอบ
+    </p>
     <div class="mt-2 flex flex-wrap gap-2">
-      <app-shop-button [disabled]="disabled()" (pressed)="pay.emit('SUCCESS')">
+      <app-shop-button i18n [disabled]="disabled()" (pressed)="pay.emit('SUCCESS')">
         ชำระเงินสำเร็จ
       </app-shop-button>
-      <app-shop-button variant="secondary" [disabled]="disabled()" (pressed)="pay.emit('FAILURE')">
+      <app-shop-button
+        i18n
+        variant="secondary"
+        [disabled]="disabled()"
+        (pressed)="pay.emit('FAILURE')"
+      >
         จำลองถูกปฏิเสธ
       </app-shop-button>
-      <app-shop-button variant="secondary" [disabled]="disabled()" (pressed)="pay.emit('TIMEOUT')">
+      <app-shop-button
+        i18n
+        variant="secondary"
+        [disabled]="disabled()"
+        (pressed)="pay.emit('TIMEOUT')"
+      >
         จำลองไม่ตอบกลับ
       </app-shop-button>
     </div>

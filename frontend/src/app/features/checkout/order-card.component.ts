@@ -2,32 +2,33 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { Order } from '../../core/api/api.models';
 import { formatDateTime } from '../../shared/format-date-time';
-import { formatPrice } from '../../shared/format-price';
+import { formatPrice, formatWeight } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import {
   CANCEL_REASON_LABELS,
-  CARRIER_LABELS,
+  deliveryName,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
   REFUND_STATUS_COLORS,
   REFUND_STATUS_LABELS,
   returnAccepted,
 } from './order-status';
+import { ParcelProgressComponent } from './parcel-progress.component';
 
 @Component({
   selector: 'app-order-card',
   host: { class: 'block' },
-  imports: [ProductImageComponent, RouterLink],
+  imports: [ParcelProgressComponent, ProductImageComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="panel text-sm" data-testid="order">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h2 class="font-bold">{{ order().shopName }}</h2>
-          <p class="text-xs text-ink-muted">
+          <p i18n class="text-xs text-ink-muted">
             เลขที่ <span class="font-mono select-all">{{ number() }}</span>
           </p>
-          <p class="text-xs text-ink-muted">สั่งเมื่อ {{ dateTime(order().createdAt) }}</p>
+          <p i18n class="text-xs text-ink-muted">สั่งเมื่อ {{ dateTime(order().createdAt) }}</p>
         </div>
         <span
           class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
@@ -57,23 +58,26 @@ import {
         }
       </ul>
       <p class="border-t border-border-subtle pt-2 text-right">
-        <span class="text-xs text-ink-muted">รวมค่าจัดส่ง {{ price(order().shippingFee) }}</span>
+        <span i18n class="text-xs text-ink-muted">รวมค่าจัดส่ง {{ price(order().shippingFee) }}</span>
         @if (discount() > 0) {
-          <span class="discount ml-2 text-xs">ส่วนลดคูปอง −{{ price(discount()) }}</span>
+          <span i18n class="discount ml-2 text-xs">ส่วนลดคูปอง −{{ price(discount()) }}</span>
         }
         <span class="ml-2 font-bold text-brand-primary">{{ price(order().total) }}</span>
       </p>
       @if (order().shipment; as shipment) {
-        <p class="mt-2 text-xs text-ink-muted" data-testid="shipment">
-          {{ carriers[shipment.carrier] }}
-          @if (shipment.trackingNumber; as number) {
-            · เลขพัสดุ
-            <span class="font-mono text-ink-primary select-all">{{ number }}</span>
-          }
+        <app-parcel-progress
+          class="mt-2"
+          data-testid="shipment"
+          [shipment]="shipment"
+          [open]="order().status === 'SHIPPED'"
+        />
+      } @else if (order().delivery; as delivery) {
+        <p i18n class="mt-2 text-xs text-ink-muted" data-testid="delivery">
+          {{ deliveryName(delivery.carrier) }} · น้ำหนัก {{ weight(delivery.weightGrams) }}
         </p>
       }
       @if (order().cancelReason; as reason) {
-        <p class="mt-2 text-xs text-ink-muted">เหตุผล: {{ cancelReasons[reason] }}</p>
+        <p i18n class="mt-2 text-xs text-ink-muted">เหตุผล: {{ cancelReasons[reason] }}</p>
       }
       @if (order().returnRequest; as request) {
         <div
@@ -81,19 +85,29 @@ import {
           data-testid="return"
         >
           <p>
-            <span class="font-semibold">{{ accepted() ? 'คืนแล้ว:' : 'ขอคืน:' }}</span>
+            <span class="font-semibold">
+              @if (accepted()) {
+                <ng-container i18n>คืนแล้ว:</ng-container>
+              } @else {
+                <ng-container i18n>ขอคืน:</ng-container>
+              }
+            </span>
             {{ returned() }}
           </p>
-          <p><span class="font-semibold">ยอดคืนเงิน:</span> {{ price(request.refundAmount) }}</p>
+          <p><span i18n class="font-semibold">ยอดคืนเงิน:</span> {{ price(request.refundAmount) }}</p>
           <!-- Empty after the customer deleted the account -->
           @if (request.reason) {
-            <p><span class="font-semibold">เหตุผลที่ขอคืน:</span> {{ request.reason }}</p>
+            <p><span i18n class="font-semibold">เหตุผลที่ขอคืน:</span> {{ request.reason }}</p>
           }
           @if (request.refusal) {
-            <p><span class="font-semibold">ร้านไม่รับคืน:</span> {{ request.refusal }}</p>
+            <p><span i18n class="font-semibold">ร้านไม่รับคืน:</span> {{ request.refusal }}</p>
           }
           @if (request.decision) {
-            <p><span class="font-semibold">ผู้ดูแลระบบตัดสิน:</span> {{ request.decision }}</p>
+            <p><span i18n class="font-semibold">ผู้ดูแลระบบตัดสิน:</span> {{ request.decision }}</p>
+          }
+          @if (request.shipment; as shipment) {
+            <p i18n class="font-semibold">พัสดุที่ส่งคืน</p>
+            <app-parcel-progress [shipment]="shipment" [open]="!request.restockedAt" />
           }
         </div>
       }
@@ -129,7 +143,8 @@ export class OrderCardComponent {
   readonly labels = ORDER_STATUS_LABELS;
   readonly colors = ORDER_STATUS_COLORS;
   readonly cancelReasons = CANCEL_REASON_LABELS;
-  readonly carriers = CARRIER_LABELS;
+  readonly deliveryName = deliveryName;
+  readonly weight = formatWeight;
   readonly refundLabels = REFUND_STATUS_LABELS;
   readonly refundColors = REFUND_STATUS_COLORS;
   readonly dateTime = formatDateTime;

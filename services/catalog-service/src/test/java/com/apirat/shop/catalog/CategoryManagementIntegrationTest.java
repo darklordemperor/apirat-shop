@@ -92,8 +92,8 @@ class CategoryManagementIntegrationTest {
         UUID category = id();
         UUID product = UUID.randomUUID();
         jdbcClient.sql("""
-                        INSERT INTO shops (id, owner_user_id, owner_keycloak_sub, name, description, shipping_fee, created_at, updated_at)
-                        VALUES (:id, :id, :sub, 'Shop', '', 0, now(), now())
+                        INSERT INTO shops (id, owner_user_id, owner_keycloak_sub, name, description, created_at, updated_at)
+                        VALUES (:id, :id, :sub, 'Shop', '', now(), now())
                         """).param("id", product).param("sub", product.toString()).update();
         jdbcClient.sql("""
                         INSERT INTO products (id, shop_id, category_id, slug, name, description, min_price, created_at, updated_at)

@@ -32,6 +32,7 @@ public class SellerApplicationUseCase {
     private final SellerApplicationRepository applications;
     private final UserAccountRepository users;
     private final IdentityProvider identityProvider;
+    private final ShopStaffUseCase staff;
     private final NotificationRepository notifications;
     private final AdminActionLog actions;
     private final EventOutbox outbox;
@@ -42,6 +43,7 @@ public class SellerApplicationUseCase {
             SellerApplicationRepository applications,
             UserAccountRepository users,
             IdentityProvider identityProvider,
+            ShopStaffUseCase staff,
             NotificationRepository notifications,
             AdminActionLog actions,
             EventOutbox outbox,
@@ -51,6 +53,7 @@ public class SellerApplicationUseCase {
         this.applications = applications;
         this.users = users;
         this.identityProvider = identityProvider;
+        this.staff = staff;
         this.notifications = notifications;
         this.actions = actions;
         this.outbox = outbox;
@@ -103,6 +106,8 @@ public class SellerApplicationUseCase {
                             approved.phone(),
                             approved.pickupAddress(),
                             now));
+            // Whoever has a shop works for no other
+            staff.leaveAll(applicant.keycloakSub(), now);
             notifications.insert(Notification.aboutShop(
                     applicant.keycloakSub(), NotificationKind.SHOP_APPROVED, approved.shopName(), now));
             // Last step on purpose: if it fails everything above rolls back, and if the commit fails

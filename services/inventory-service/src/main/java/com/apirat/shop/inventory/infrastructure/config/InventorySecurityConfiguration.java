@@ -1,6 +1,8 @@
 package com.apirat.shop.inventory.infrastructure.config;
 
 import com.apirat.shop.contracts.security.ShopRole;
+import com.apirat.shop.support.staff.ShopStaffDirectory;
+import com.apirat.shop.support.staff.ShopStaffFilter;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.HashSet;
@@ -19,6 +21,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -31,7 +34,7 @@ public class InventorySecurityConfiguration {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ShopStaffDirectory staff) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -49,8 +52,10 @@ public class InventorySecurityConfiguration {
                                 "/api/v1/inventory/availability",
                                 "/api/v1/inventory/in-stock"
                         ).permitAll()
-                        .requestMatchers("/api/v1/seller/**").hasRole(ShopRole.SELLER.name())
+                        .requestMatchers("/api/v1/seller/**")
+                                .hasAnyAuthority(ShopRole.SELLER.asAuthority(), ShopStaffFilter.STAFF)
                         .anyRequest().authenticated())
+                .addFilterBefore(new ShopStaffFilter(staff), AuthorizationFilter.class)
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();

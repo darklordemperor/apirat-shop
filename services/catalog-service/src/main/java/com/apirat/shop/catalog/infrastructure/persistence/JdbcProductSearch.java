@@ -1,10 +1,15 @@
 package com.apirat.shop.catalog.infrastructure.persistence;
 
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CURRENT_PRICE;
+import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.SALE_RUNS;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.domain.model.Rating;
+import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +20,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcProductSearch implements ProductSearch {
 
+    /** More words than anybody types would only make the query large. */
+    private static final int MAX_WORDS = 8;
+    /** Shorter words look like far too many others. */
+    private static final int SHORTEST_GUESS = 3;
+    /** Tried out with misspelled names of the demo products. */
+    private static final double SIMILAR = 0.4;
+
+    private static final String VISIBLE = "NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked";
+
     private final JdbcClient jdbcClient;
 
     public JdbcProductSearch(JdbcClient jdbcClient) {
@@ -23,8 +37,27 @@ public class JdbcProductSearch implements ProductSearch {
 
     @Override
     public Page search(Criteria criteria) {
+        Page found = search(criteria, false);
+        return found.totalItems() == 0 && criteria.publicOnly() && !longWords(criteria.text()).isEmpty()
+                ? search(criteria, true)
+                : found;
+    }
+
+    @Override
+    public List<ShopName> findShops(String text, int limit) {
+        return jdbcClient.sql("""
+                        SELECT id, name FROM shops WHERE name ILIKE :pattern AND NOT seller_blocked ORDER BY name LIMIT :limit
+                        """)
+                .param("pattern", contains(text.strip()))
+                .param("limit", limit)
+                .query(ShopName.class)
+                .list();
+    }
+
+    private Page search(Criteria criteria, boolean approximate) {
         Map<String, Object> params = new HashMap<>();
-        String filter = buildFilter(criteria, params);
+        String filter = buildFilter(criteria, approximate, params);
+        String relevance = approximate ? similarity(criteria.text(), " + ", params) : relevance(criteria, params);
 
         long total = jdbcClient.sql("SELECT count(*) " + filter).params(params).query(Long.class).single();
         if (total == 0) {
@@ -33,21 +66,44 @@ public class JdbcProductSearch implements ProductSearch {
 
         // Names of columns in the result, so that it fits the inner and the outer query
         String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "") + switch (criteria.sort()) {
+            case RELEVANCE -> "relevance DESC, listed_at DESC, id";
             case NEWEST -> "listed_at DESC, id";
             case PRICE_ASC -> "min_price ASC, id";
             case PRICE_DESC -> "min_price DESC, id";
+            case SALE_ENDS -> "sale_ends_at, id";
         };
         params.put("limit", criteria.size());
         params.put("offset", (long) criteria.page() * criteria.size());
+        String listedAt = criteria.wishedBy() == null ? "p.created_at" : "w.added_at";
+        List<Summary> items = findSummaries(listedAt, relevance, filter, orderBy, params);
+        return new Page(items, criteria.page(), criteria.size(), total, approximate);
+    }
+
+    @Override
+    public List<Summary> findOffered(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Object> params = new HashMap<>(Map.of(
+                "ids", ids.stream().map(UUID::toString).toArray(String[]::new), "limit", ids.size(), "offset", 0));
+        return findSummaries("p.created_at", "array_position(CAST(:ids AS UUID[]), p.id)", """
+                 FROM products p JOIN shops s ON s.id = p.shop_id
+                 WHERE p.id = ANY (CAST(:ids AS UUID[])) AND p.deleted_at IS NULL AND
+                """ + VISIBLE, "relevance", params);
+    }
+
+    private List<Summary> findSummaries(
+            String listedAt, String relevance, String filter, String orderBy, Map<String, Object> params) {
         // The page is cut first, so variants are read only for the products on it
-        List<Summary> items = jdbcClient.sql("""
+        return jdbcClient.sql("""
                         SELECT p.*, variants.*
                         FROM (
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
                                    p.blocked, p.hidden, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
-                                   p.sale_starts_at, p.sale_ends_at, p.rating_count, p.rating_sum,
-                                   %s AS listed_at
-                        """.formatted(criteria.wishedBy() == null ? "p.created_at" : "w.added_at") + filter + " ORDER BY " + orderBy + """
+                                   p.sale_starts_at, p.sale_ends_at, p.sale_quantity, p.sale_per_customer, p.sale_claimed,
+                                   p.rating_count, p.rating_sum,
+                                   %s AS listed_at, %s AS relevance
+                        """.formatted(listedAt, relevance) + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
                         ) p
                         CROSS JOIN LATERAL (
@@ -76,6 +132,7 @@ public class JdbcProductSearch implements ProductSearch {
                         rs.getBigDecimal("highest_price"),
                         rs.getBigDecimal("regular_lowest_price"),
                         rs.getBoolean("on_sale"),
+                        mapSale(rs),
                         rs.getInt("variant_count"),
                         rs.getBoolean("blocked"),
                         rs.getBoolean("hidden"),
@@ -83,11 +140,19 @@ public class JdbcProductSearch implements ProductSearch {
                         new Rating(rs.getInt("rating_count"), rs.getInt("rating_sum")),
                         JdbcTimestamps.instant(rs, "created_at")))
                 .list();
-        return new Page(items, criteria.page(), criteria.size(), total);
+    }
+
+    private static Sale mapSale(ResultSet rs) throws SQLException {
+        return !rs.getBoolean("on_sale") ? null : new Sale(
+                JdbcTimestamps.instant(rs, "sale_starts_at"),
+                JdbcTimestamps.instant(rs, "sale_ends_at"),
+                rs.getObject("sale_quantity", Integer.class),
+                rs.getObject("sale_per_customer", Integer.class),
+                rs.getInt("sale_claimed"));
     }
 
     /** Only fixed SQL fragments are concatenated; every user value is a bound parameter. */
-    private String buildFilter(Criteria criteria, Map<String, Object> params) {
+    private String buildFilter(Criteria criteria, boolean approximate, Map<String, Object> params) {
         StringBuilder sql = new StringBuilder("""
                  FROM products p
                  JOIN shops s ON s.id = p.shop_id
@@ -99,7 +164,7 @@ public class JdbcProductSearch implements ProductSearch {
         }
         sql.append(" WHERE p.deleted_at IS NULL");
         if (criteria.publicOnly()) {
-            sql.append(" AND NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked");
+            sql.append(" AND ").append(VISIBLE);
         }
         if (criteria.blocked() != null) {
             sql.append(" AND p.blocked = :blocked");
@@ -109,6 +174,10 @@ public class JdbcProductSearch implements ProductSearch {
             sql.append(" AND p.shop_id = :shopId");
             params.put("shopId", criteria.shopId());
         }
+        if (criteria.followedBy() != null) {
+            sql.append(" AND p.shop_id IN (SELECT shop_id FROM shop_followers WHERE customer_keycloak_sub = :followedBy)");
+            params.put("followedBy", criteria.followedBy());
+        }
         if (criteria.categorySlug() != null) {
             sql.append(" AND c.slug = :categorySlug");
             params.put("categorySlug", criteria.categorySlug());
@@ -116,14 +185,75 @@ public class JdbcProductSearch implements ProductSearch {
         if (criteria.mallOnly()) {
             sql.append(" AND s.is_mall");
         }
+        if (criteria.flashSale()) {
+            sql.append(" AND p.sale_quantity IS NOT NULL AND ").append(SALE_RUNS);
+        }
         addPriceFilter(criteria.price(), sql, params);
-        if (criteria.text() != null) {
-            String pattern = "%" + escapeLike(criteria.text()) + "%";
-            sql.append(" AND (p.name ILIKE :text OR p.shop_id = ANY (CAST(:namedShops AS UUID[])))");
-            params.put("text", pattern);
-            params.put("namedShops", findShopsNamed(pattern));
+        if (approximate) {
+            // One word that looks right is enough
+            sql.append(" AND greatest(").append(similarity(criteria.text(), ", ", params)).append(") >= :similar");
+            params.put("similar", SIMILAR);
+        } else if (criteria.text() != null) {
+            addWordFilter(words(criteria.text()), sql, params);
         }
         return sql.toString();
+    }
+
+    private void addWordFilter(List<String> words, StringBuilder sql, Map<String, Object> params) {
+        for (int i = 0; i < words.size(); i++) {
+            sql.append("""
+                     AND (p.name ILIKE :word%1$d OR p.shop_id = ANY (CAST(:shops%1$d AS UUID[]))
+                          OR p.category_id = ANY (CAST(:categories%1$d AS UUID[])))
+                    """.formatted(i));
+            String pattern = contains(words.get(i));
+            params.put("word" + i, pattern);
+            params.put("shops" + i, findNamed("shops", pattern));
+            params.put("categories" + i, findNamed("categories", pattern));
+        }
+    }
+
+    /**
+     * An expression that is larger for products that fit better: the name starts with the text, contains it as a whole,
+     * or only its words.
+     */
+    private static String relevance(Criteria criteria, Map<String, Object> params) {
+        if (criteria.text() == null) {
+            return "0";
+        }
+        params.put("startsWithText", escapeLike(criteria.text()) + "%");
+        params.put("containsText", contains(criteria.text()));
+        List<String> words = words(criteria.text());
+        StringBuilder sql = new StringBuilder(
+                "(CASE WHEN p.name ILIKE :startsWithText THEN 3 WHEN p.name ILIKE :containsText THEN 2");
+        sql.append(" WHEN p.name ILIKE ALL (CAST(:allWords AS TEXT[])) THEN 1 ELSE 0 END)");
+        params.put("allWords", words.stream().map(JdbcProductSearch::contains).toArray(String[]::new));
+        return sql.toString();
+    }
+
+    /** How much a name looks like the text and each of its words, from 0 to 1. */
+    private static String similarity(String text, String separator, Map<String, Object> params) {
+        params.put("text", text);
+        StringBuilder sql = new StringBuilder("word_similarity(:text, p.name)");
+        List<String> guesses = longWords(text);
+        for (int i = 0; i < guesses.size(); i++) {
+            sql.append(separator).append("word_similarity(:guess").append(i).append(", p.name)");
+            params.put("guess" + i, guesses.get(i));
+        }
+        return sql.toString();
+    }
+
+    private static List<String> words(String text) {
+        return Arrays.stream(text.split("\\s+")).distinct().limit(MAX_WORDS).toList();
+    }
+
+    private static List<String> longWords(String text) {
+        return text == null
+                ? List.of()
+                : words(text).stream().filter(word -> word.length() >= SHORTEST_GUESS).toList();
+    }
+
+    private static String contains(String text) {
+        return "%" + escapeLike(text) + "%";
     }
 
     private static void addPriceFilter(PriceRange price, StringBuilder sql, Map<String, Object> params) {
@@ -147,10 +277,10 @@ public class JdbcProductSearch implements ProductSearch {
 
     /**
      * Looked up before the products: PostgreSQL uses the index on the product name only when it knows how few
-     * shops match.
+     * shops or categories match.
      */
-    private String[] findShopsNamed(String pattern) {
-        return jdbcClient.sql("SELECT id FROM shops WHERE name ILIKE :pattern")
+    private String[] findNamed(String table, String pattern) {
+        return jdbcClient.sql("SELECT id FROM " + table + " WHERE name ILIKE :pattern")
                 .param("pattern", pattern)
                 .query((rs, rowNum) -> rs.getString("id"))
                 .list()

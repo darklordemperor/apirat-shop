@@ -20,9 +20,9 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-xl space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">ข้อมูลร้าน</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">ข้อมูลร้าน</h1>
       @if (hasNoShop()) {
-        <p class="panel text-sm">
+        <p i18n class="panel text-sm">
           บัญชีนี้ยังไม่มีร้านค้า
           <a routerLink="/sell" class="font-semibold text-brand-primary hover:underline">
             สมัครเปิดร้าน →
@@ -33,7 +33,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
       } @else if (shop.hasValue()) {
         <form class="panel space-y-4" [formGroup]="form" (ngSubmit)="save()">
           <label class="block text-sm font-medium">
-            ชื่อร้าน
+            <ng-container i18n>ชื่อร้าน </ng-container>
             <input
               class="field-input mt-1 read-only:text-ink-muted"
               formControlName="name"
@@ -41,16 +41,16 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               [readOnly]="shop.value().mall"
             />
             @if (invalid('name')) {
-              <span class="field-error">กรอกชื่อร้าน</span>
+              <span i18n class="field-error">กรอกชื่อร้าน</span>
             }
             @if (shop.value().mall) {
-              <span class="mt-1 block text-xs font-normal text-ink-muted">
+              <span i18n class="mt-1 block text-xs font-normal text-ink-muted">
                 ร้านใน Apirat Mall เปลี่ยนชื่อไม่ได้ เพราะตราสัญลักษณ์รับรองชื่อนี้ไว้
               </span>
             }
           </label>
           <label class="block text-sm font-medium">
-            รายละเอียดร้าน
+            <ng-container i18n>รายละเอียดร้าน </ng-container>
             <textarea
               class="field-input mt-1"
               rows="5"
@@ -58,10 +58,10 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
               maxlength="1000"
             ></textarea>
             @if (invalid('description')) {
-              <span class="field-error">กรอกรายละเอียดร้าน</span>
+              <span i18n class="field-error">กรอกรายละเอียดร้าน</span>
             }
           </label>
-          <p class="text-xs text-ink-muted">ลูกค้าเห็นข้อมูลใหม่ทันที ส่วนคำสั่งซื้อเดิมยังแสดงชื่อร้านตอนที่สั่ง</p>
+          <p i18n class="text-xs text-ink-muted">ลูกค้าเห็นข้อมูลใหม่ทันที ส่วนคำสั่งซื้อเดิมยังแสดงชื่อร้านตอนที่สั่ง</p>
           @if (notice()) {
             <p class="text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
           }
@@ -69,8 +69,9 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             <p class="text-sm text-danger" role="alert">{{ error() }}</p>
           }
           <div class="flex flex-wrap items-center gap-4">
-            <app-shop-button type="submit" [disabled]="saving()">บันทึก</app-shop-button>
+            <app-shop-button i18n type="submit" [disabled]="saving()">บันทึก</app-shop-button>
             <a
+              i18n
               [routerLink]="['/shops', shop.value().id]"
               class="text-sm font-semibold text-brand-primary hover:underline"
             >
@@ -79,7 +80,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           </div>
         </form>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -127,7 +128,7 @@ export class ShopSettingsPageComponent {
     this.saving.set(true);
     try {
       this.shop.set(await this.api.updateShopProfile(name, description));
-      this.notice.set('บันทึกข้อมูลร้านแล้ว');
+      this.notice.set($localize`บันทึกข้อมูลร้านแล้ว`);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {

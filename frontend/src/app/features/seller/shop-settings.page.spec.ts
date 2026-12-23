@@ -4,7 +4,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ShopSettingsPageComponent } from './shop-settings.page';
 
-const SHOP = { id: 's1', name: 'Mugs', description: 'Handmade', shippingFee: 40, mall: false };
+const SHOP = {
+  id: 's1',
+  name: 'Mugs',
+  description: 'Handmade',
+  shippingOptions: [
+    { carrier: 'OTHER', baseFee: 40, upcountryExtra: 0, remoteExtra: 0, extraKgFee: 0 },
+  ],
+  mall: false,
+};
 
 describe('ShopSettingsPageComponent', () => {
   let http: HttpTestingController;

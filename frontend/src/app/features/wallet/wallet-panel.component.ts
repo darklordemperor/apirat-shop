@@ -9,12 +9,12 @@ import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directi
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
-  TOP_UP: 'เติมเงิน',
-  FORFEITED: 'สละเงินเมื่อลบบัญชี',
-  PAYMENT: 'ชำระเงิน',
-  REFUND: 'เงินคืน',
-  SALE: 'รายได้จากคำสั่งซื้อ',
-  WITHDRAWAL: 'ถอนเงิน',
+  TOP_UP: $localize`เติมเงิน`,
+  FORFEITED: $localize`สละเงินเมื่อลบบัญชี`,
+  PAYMENT: $localize`ชำระเงิน`,
+  REFUND: $localize`เงินคืน`,
+  SALE: $localize`รายได้จากคำสั่งซื้อ`,
+  WITHDRAWAL: $localize`ถอนเงิน`,
 };
 
 /** Balance, one kind of transfer and the history of a wallet: the money of a customer or the earnings of a seller. */
@@ -31,7 +31,7 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
         } @else if (wallet.error()) {
           <p class="text-sm text-danger" role="alert">{{ message(wallet.error()) }}</p>
         } @else {
-          <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
         }
 
         <form
@@ -39,7 +39,7 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
           (submit)="$event.preventDefault(); transfer(amount.valueAsNumber, $any(outcome.value))"
         >
           <label class="text-sm font-medium">
-            จำนวนเงิน (บาท)
+            <ng-container i18n>จำนวนเงิน (บาท) </ng-container>
             <input
               #amount
               appOnly="decimal"
@@ -52,16 +52,16 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
             />
           </label>
           <label class="text-sm font-medium">
-            คำตอบของธนาคารจำลอง
+            <ng-container i18n>คำตอบของธนาคารจำลอง </ng-container>
             <select #outcome class="field-select mt-1">
-              <option value="SUCCESS">สำเร็จ</option>
-              <option value="FAILURE">ถูกปฏิเสธ</option>
-              <option value="TIMEOUT">ไม่ตอบกลับ</option>
+              <option i18n value="SUCCESS">สำเร็จ</option>
+              <option i18n value="FAILURE">ถูกปฏิเสธ</option>
+              <option i18n value="TIMEOUT">ไม่ตอบกลับ</option>
             </select>
           </label>
           <app-shop-button type="submit" [disabled]="busy()">{{ action() }}</app-shop-button>
         </form>
-        <p class="mt-3 text-xs text-ink-muted">เงินจำลองสำหรับทดสอบ ไม่มีการใช้เงินจริง</p>
+        <p i18n class="mt-3 text-xs text-ink-muted">เงินจำลองสำหรับทดสอบ ไม่มีการใช้เงินจริง</p>
         @if (notice()) {
           <p class="mt-2 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
         }
@@ -71,7 +71,7 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
       </div>
 
       <div class="panel">
-        <h2 class="font-bold">รายการเดินบัญชี</h2>
+        <h2 i18n class="font-bold">รายการเดินบัญชี</h2>
         @if (entries.hasValue()) {
           <ul class="mt-2 divide-y divide-border-subtle text-sm">
             @for (entry of entries.value().items; track $index) {
@@ -85,7 +85,7 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
                   </p>
                   <p class="text-xs text-ink-muted">{{ dateTime(entry.createdAt) }}</p>
                   @if (entry.commission !== null) {
-                    <p class="text-xs text-ink-muted">
+                    <p i18n class="text-xs text-ink-muted">
                       หักค่าธรรมเนียมแล้ว {{ price(entry.commission) }}
                     </p>
                   }
@@ -95,16 +95,17 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
                     {{ entry.amount > 0 ? '+' : '−'
                     }}{{ price(entry.amount > 0 ? entry.amount : -entry.amount) }}
                   </p>
-                  <p class="text-xs text-ink-muted">คงเหลือ {{ price(entry.balanceAfter) }}</p>
+                  <p i18n class="text-xs text-ink-muted">คงเหลือ {{ price(entry.balanceAfter) }}</p>
                 </div>
               </li>
             } @empty {
-              <li class="py-3 text-ink-muted">ยังไม่มีรายการ</li>
+              <li i18n class="py-3 text-ink-muted">ยังไม่มีรายการ</li>
             }
           </ul>
           @if (entries.value().totalPages > 1) {
             <div class="mt-3 flex items-center justify-center gap-3 text-sm">
               <app-shop-button
+                i18n
                 variant="secondary"
                 [disabled]="page() === 0"
                 (pressed)="page.set(page() - 1)"
@@ -113,6 +114,7 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
               </app-shop-button>
               <span>{{ page() + 1 }} / {{ entries.value().totalPages }}</span>
               <app-shop-button
+                i18n
                 variant="secondary"
                 [disabled]="page() + 1 >= entries.value().totalPages"
                 (pressed)="page.set(page() + 1)"
@@ -124,7 +126,7 @@ const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
         } @else if (entries.error()) {
           <p class="mt-2 text-sm text-danger" role="alert">{{ message(entries.error()) }}</p>
         } @else {
-          <p class="mt-2 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <p i18n class="mt-2 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
         }
       </div>
     </div>
@@ -173,13 +175,13 @@ export class WalletPanelComponent {
       await this.api.transferMoney(url, amount, outcome, key);
       this.unanswered = null;
       if (outcome === 'SUCCESS') {
-        this.notice.set(`${this.action()} ${formatPrice(amount)} เรียบร้อย`);
+        this.notice.set($localize`${this.action()} ${formatPrice(amount)} เรียบร้อย`);
         this.page.set(0);
       } else {
         this.error.set(
           outcome === 'FAILURE'
-            ? 'ธนาคารปฏิเสธรายการนี้ ยอดเงินไม่เปลี่ยน'
-            : 'ธนาคารไม่ตอบกลับ ยอดเงินไม่เปลี่ยน ลองใหม่ได้',
+            ? $localize`ธนาคารปฏิเสธรายการนี้ ยอดเงินไม่เปลี่ยน`
+            : $localize`ธนาคารไม่ตอบกลับ ยอดเงินไม่เปลี่ยน ลองใหม่ได้`,
         );
       }
     } catch (error) {

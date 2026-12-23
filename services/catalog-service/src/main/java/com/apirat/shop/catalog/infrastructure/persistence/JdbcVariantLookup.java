@@ -3,6 +3,7 @@ package com.apirat.shop.catalog.infrastructure.persistence;
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CURRENT_PRICE;
 
 import com.apirat.shop.catalog.application.port.VariantLookup;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,9 +17,11 @@ import org.springframework.stereotype.Repository;
 public class JdbcVariantLookup implements VariantLookup {
 
     private final JdbcClient jdbcClient;
+    private final ShippingOptionsJson optionsJson;
 
-    public JdbcVariantLookup(JdbcClient jdbcClient) {
+    public JdbcVariantLookup(JdbcClient jdbcClient, ShippingOptionsJson optionsJson) {
         this.jdbcClient = jdbcClient;
+        this.optionsJson = optionsJson;
     }
 
     @Override
@@ -32,7 +35,8 @@ public class JdbcVariantLookup implements VariantLookup {
                                v.sku, v.price AS regular_price,
                         """ + CURRENT_PRICE + """
                                 AS price, v.shop_id, s.name AS shop_name,
-                               s.shipping_fee, s.free_shipping_from, s.owner_keycloak_sub, s.is_mall,
+                               p.sale_starts_at, p.sale_quantity, p.sale_per_customer,
+                               p.weight_grams, s.shipping_options, s.free_shipping_from, s.owner_keycloak_sub, s.is_mall,
                                (v.active AND p.deleted_at IS NULL AND NOT p.blocked AND NOT p.hidden
                                    AND NOT s.seller_blocked)
                                    AS sellable,
@@ -53,11 +57,19 @@ public class JdbcVariantLookup implements VariantLookup {
                         WHERE v.id IN (:ids)
                         """)
                 .param("ids", variantIds)
-                .query(JdbcVariantLookup::mapRow)
+                .query(this::mapRow)
                 .list();
     }
 
-    private static VariantSnapshot mapRow(ResultSet rs, int rowNum) throws SQLException {
+    private static SaleLimit mapLimit(ResultSet rs) throws SQLException {
+        Integer quantity = rs.getObject("sale_quantity", Integer.class);
+        Integer perCustomer = rs.getObject("sale_per_customer", Integer.class);
+        return quantity == null && perCustomer == null
+                ? null
+                : new SaleLimit(JdbcTimestamps.instant(rs, "sale_starts_at"), quantity, perCustomer);
+    }
+
+    private VariantSnapshot mapRow(ResultSet rs, int rowNum) throws SQLException {
         BigDecimal price = rs.getBigDecimal("price");
         BigDecimal regularPrice = rs.getBigDecimal("regular_price");
         return new VariantSnapshot(
@@ -71,11 +83,13 @@ public class JdbcVariantLookup implements VariantLookup {
                 regularPrice.compareTo(price) > 0 ? regularPrice : null,
                 rs.getObject("shop_id", UUID.class),
                 rs.getString("shop_name"),
-                rs.getBigDecimal("shipping_fee"),
+                rs.getInt("weight_grams"),
+                optionsJson.read(rs.getString("shipping_options")),
                 rs.getBigDecimal("free_shipping_from"),
                 rs.getString("owner_keycloak_sub"),
                 rs.getBoolean("sellable"),
                 rs.getBoolean("is_mall"),
-                rs.getString("image_url"));
+                rs.getString("image_url"),
+                regularPrice.compareTo(price) > 0 ? mapLimit(rs) : null);
     }
 }

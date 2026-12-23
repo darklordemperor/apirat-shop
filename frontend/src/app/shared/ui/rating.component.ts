@@ -6,7 +6,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (average(); as stars) {
-      <span role="img" [attr.aria-label]="stars.toFixed(1) + ' จาก 5 ดาว ' + count() + ' รีวิว'">
+      <span
+        role="img"
+        ariaLabel="{{ stars.toFixed(1) }} จาก 5 ดาว {{ count() }} รีวิว"
+        i18n-ariaLabel
+      >
         <span class="text-brand-primary">★</span>
         <span class="font-semibold text-ink-primary">{{ stars.toFixed(1) }}</span>
         <span class="text-ink-muted"> ({{ count().toLocaleString('en-US') }})</span>

@@ -19,6 +19,12 @@ services:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_svc_dev}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:-user_svc_dev}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_svc_dev}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory_svc_dev}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_svc_dev}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_svc_dev}
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5440}:5432"
     volumes:
@@ -49,6 +55,24 @@ services:
       - "127.0.0.1:${REDIS_HOST_PORT:-6390}:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Uploaded pictures. Speaks the protocol of Amazon S3, so another storage can take its place (S3_* of catalog-service)
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    container_name: apirat-shop-storage
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=1024", "-volume.max=0", "-s3"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-apirat_s3}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-apirat_s3_dev}
+    ports:
+      - "127.0.0.1:${S3_HOST_PORT:-8333}:8333"
+    volumes:
+      - apirat_storage_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/healthz > /dev/null"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -92,7 +116,7 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
       KC_DB_USERNAME: keycloak_svc
-      KC_DB_PASSWORD: keycloak_svc_dev
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_svc_dev}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_dev_pass}
       KC_HTTP_ENABLED: "true"
@@ -110,6 +134,7 @@ services:
 
   user-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}user-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -134,7 +159,7 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/user_db
       DB_USERNAME: user_svc
-      DB_PASSWORD: user_svc_dev
+      DB_PASSWORD: ${USER_DB_PASSWORD:-user_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
@@ -145,6 +170,7 @@ services:
 
   catalog-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}catalog-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -152,6 +178,8 @@ services:
         SERVICE_MODULE: services/catalog-service
     container_name: apirat-shop-catalog-service
     depends_on:
+      storage:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       kafka:
@@ -169,13 +197,17 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       DB_USERNAME: catalog_svc
-      DB_PASSWORD: catalog_svc_dev
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_svc_dev}
+      S3_ENDPOINT: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-apirat_s3}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-apirat_s3_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
 
   inventory-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}inventory-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -200,13 +232,14 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/inventory_db
       DB_USERNAME: inventory_svc
-      DB_PASSWORD: inventory_svc_dev
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
 
   order-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}order-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -231,7 +264,7 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/order_db
       DB_USERNAME: order_svc
-      DB_PASSWORD: order_svc_dev
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
@@ -241,6 +274,7 @@ services:
 
   mock-payment-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}mock-payment-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -265,13 +299,14 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/payment_db
       DB_USERNAME: payment_svc
-      DB_PASSWORD: payment_svc_dev
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
 
   api-gateway:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}api-gateway:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -317,6 +352,7 @@ services:
 
   frontend:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}frontend:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/frontend.Dockerfile
@@ -402,3 +438,4 @@ services:
 
 volumes:
   apirat_postgres_data:
+  apirat_storage_data:

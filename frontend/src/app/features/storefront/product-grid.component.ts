@@ -16,6 +16,7 @@ import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { RatingComponent } from '../../shared/ui/rating.component';
 import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
+import { SaleLeftComponent } from '../../shared/ui/sale-left.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { WishButtonComponent } from '../../shared/ui/wish-button.component';
 
@@ -28,13 +29,14 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
     RatingComponent,
     RegularPriceComponent,
     RouterLink,
+    SaleLeftComponent,
     ShopButtonComponent,
     WishButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block space-y-6' },
   template: `
-    <p class="text-xs text-ink-muted">พบ {{ products().totalItems }} รายการ</p>
+    <p i18n class="text-xs text-ink-muted">พบ {{ products().totalItems }} รายการ</p>
     @if (wishlist.error()) {
       <p class="text-sm text-danger" role="alert">{{ wishlist.error() }}</p>
     }
@@ -58,6 +60,7 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
             />
             @if (soldOut) {
               <span
+                i18n
                 class="absolute bottom-2 left-2 rounded-lg bg-ink-primary px-2 py-1 text-xs font-semibold text-white"
                 data-testid="sold-out"
                 >สินค้าหมด</span
@@ -66,8 +69,13 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
               <span
                 class="absolute bottom-2 left-2 rounded-lg bg-brand-accent px-2 py-1 text-xs font-semibold text-brand-primary"
                 data-testid="on-sale"
-                >ลดราคา</span
               >
+                @if (item.sale?.quantity) {
+                  Flash Sale
+                } @else {
+                  <ng-container i18n>ลดราคา</ng-container>
+                }
+              </span>
             }
           </div>
           <!-- Above the product link, which covers the whole card -->
@@ -96,7 +104,7 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
               @if (showShop()) {
                 ·
               }
-              {{ item.variantCount }} ตัวเลือก
+              <ng-container i18n>{{ item.variantCount }} ตัวเลือก</ng-container>
             }
           </p>
           <app-rating
@@ -110,6 +118,9 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
               <app-regular-price class="text-xs" [amount]="item.regularMinPrice" />
             }
           </p>
+          @if (item.sale; as sale) {
+            <app-sale-left class="mt-1" [sale]="sale" />
+          }
         </article>
       } @empty {
         <p class="panel col-span-full text-center text-sm text-ink-muted">{{ emptyText() }}</p>
@@ -117,8 +128,13 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
     </div>
 
     @if (products().totalPages > 1) {
-      <nav aria-label="หน้าสินค้า" class="flex items-center justify-center gap-3 text-sm">
+      <nav
+        aria-label="หน้าสินค้า"
+        i18n-aria-label
+        class="flex items-center justify-center gap-3 text-sm"
+      >
         <app-shop-button
+          i18n
           variant="secondary"
           [disabled]="page() === 0"
           (pressed)="pageChange.emit(page() - 1)"
@@ -127,6 +143,7 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
         </app-shop-button>
         <span>{{ page() + 1 }} / {{ products().totalPages }}</span>
         <app-shop-button
+          i18n
           variant="secondary"
           [disabled]="page() + 1 >= products().totalPages"
           (pressed)="pageChange.emit(page() + 1)"
@@ -143,7 +160,7 @@ export class ProductGridComponent {
   readonly page = input.required<number>();
   /** Off on the page of one shop, where the name would be on every card. */
   readonly showShop = input(true);
-  readonly emptyText = input('ไม่พบสินค้าที่ตรงกับเงื่อนไข');
+  readonly emptyText = input($localize`ไม่พบสินค้าที่ตรงกับเงื่อนไข`);
   readonly pageChange = output<number>();
   protected readonly wishlist = inject(WishlistStore);
 

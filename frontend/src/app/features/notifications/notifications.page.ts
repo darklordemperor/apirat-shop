@@ -23,7 +23,7 @@ import { notificationText } from './notification-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">การแจ้งเตือน</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">การแจ้งเตือน</h1>
       @if (notifications.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(notifications.error()) }}</p>
       } @else if (notifications.hasValue()) {
@@ -40,7 +40,7 @@ import { notificationText } from './notification-text';
                   <span class="font-semibold">
                     {{ item.title }}
                     @if (!item.read) {
-                      <span class="discount ml-1 text-xs">ใหม่</span>
+                      <span i18n class="discount ml-1 text-xs">ใหม่</span>
                     }
                   </span>
                   <span class="text-xs text-ink-muted">{{ item.time }}</span>
@@ -49,12 +49,13 @@ import { notificationText } from './notification-text';
               </a>
             </li>
           } @empty {
-            <li class="panel text-center text-sm text-ink-muted">ยังไม่มีการแจ้งเตือน</li>
+            <li i18n class="panel text-center text-sm text-ink-muted">ยังไม่มีการแจ้งเตือน</li>
           }
         </ul>
         @if (notifications.value().totalPages > 1) {
           <div class="flex items-center justify-center gap-3 text-sm">
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() === 0"
               (pressed)="page.set(page() - 1)"
@@ -63,6 +64,7 @@ import { notificationText } from './notification-text';
             </app-shop-button>
             <span>{{ page() + 1 }} / {{ notifications.value().totalPages }}</span>
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() + 1 >= notifications.value().totalPages"
               (pressed)="page.set(page() + 1)"
@@ -71,9 +73,9 @@ import { notificationText } from './notification-text';
             </app-shop-button>
           </div>
         }
-        <p class="text-xs text-ink-muted">เก็บไว้ 90 วัน</p>
+        <p i18n class="text-xs text-ink-muted">เก็บไว้ 90 วัน</p>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,

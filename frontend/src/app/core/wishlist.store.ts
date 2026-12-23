@@ -26,6 +26,9 @@ export class WishlistStore {
 
   /** Shows the change at once and takes it back when it could not be saved. */
   async toggle(productId: string): Promise<void> {
+    if (!this.auth.initialized()) {
+      await this.auth.ensureLoaded();
+    }
     if (!this.auth.isAuthenticated()) {
       this.auth.loginWithKeycloak();
       return;

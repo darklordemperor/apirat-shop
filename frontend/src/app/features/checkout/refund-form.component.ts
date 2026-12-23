@@ -35,16 +35,17 @@ export interface RefundChoice {
         @if (severalUnits()) {
           <app-unit-picker
             label="จำนวนที่ต้องการคืน"
+            i18n-label
             [items]="returnable()"
             [units]="units()"
             (unitsChange)="units.set($event)"
           />
-          <p class="w-full text-xs text-ink-muted">
+          <p i18n class="w-full text-xs text-ink-muted">
             คืนบางชิ้นได้เงินคืนตามที่จ่ายจริงหลังหักส่วนลด แต่ไม่รวมค่าจัดส่ง คืนทั้งหมดได้คืนเต็มจำนวน
           </p>
         }
         <label class="w-full text-xs font-medium">
-          เหตุผลที่ขอคืน
+          <ng-container i18n>เหตุผลที่ขอคืน </ng-container>
           <textarea
             class="field-input mt-1"
             rows="3"
@@ -52,30 +53,31 @@ export interface RefundChoice {
             maxlength="500"
             (input)="reason.set($any($event.target).value)"
             placeholder="เช่น สินค้าชำรุด ได้ของไม่ตรงกับที่สั่ง"
+            i18n-placeholder
           ></textarea>
         </label>
       }
       @if (paidFromWallet()) {
-        <p class="w-full text-sm">เงินจะคืนเข้ากระเป๋าเงิน เพราะจ่ายด้วยกระเป๋าเงิน</p>
+        <p i18n class="w-full text-sm">เงินจะคืนเข้ากระเป๋าเงิน เพราะจ่ายด้วยกระเป๋าเงิน</p>
       } @else {
         <label class="text-xs font-medium">
-          คืนเงินไปที่
+          <ng-container i18n>คืนเงินไปที่ </ng-container>
           <select
             class="field-select mt-1"
             (change)="toWallet.set($any($event.target).value === 'WALLET')"
           >
-            <option value="ORIGINAL">ช่องทางที่จ่ายมา</option>
-            <option value="WALLET">กระเป๋าเงิน</option>
+            <option i18n value="ORIGINAL">ช่องทางที่จ่ายมา</option>
+            <option i18n value="WALLET">กระเป๋าเงิน</option>
           </select>
         </label>
       }
       @if (!paidFromWallet() && !toWallet()) {
         <label class="text-xs font-medium">
-          ผลการคืนเงินจำลอง
+          <ng-container i18n>ผลการคืนเงินจำลอง </ng-container>
           <select class="field-select mt-1" (change)="outcome.set($any($event.target).value)">
-            <option value="SUCCESS">คืนเงินสำเร็จ</option>
-            <option value="FAILURE">ถูกปฏิเสธ</option>
-            <option value="TIMEOUT">ไม่ตอบกลับ</option>
+            <option i18n value="SUCCESS">คืนเงินสำเร็จ</option>
+            <option i18n value="FAILURE">ถูกปฏิเสธ</option>
+            <option i18n value="TIMEOUT">ไม่ตอบกลับ</option>
           </select>
         </label>
       }
@@ -101,7 +103,14 @@ export class RefundFormComponent {
   readonly paidFromWallet = computed(
     () => this.payment.hasValue() && this.payment.value().fromWallet,
   );
-  readonly units = linkedSignal(() => allUnits(this.returnable()));
+  /** What the customer chose stays when the list of orders is loaded again, which any notification does. */
+  readonly units = linkedSignal<readonly OrderItem[], readonly Units[]>({
+    source: this.returnable,
+    computation: (items, previous) =>
+      previous && sameUnits(allUnits(previous.source), allUnits(items))
+        ? previous.value
+        : allUnits(items),
+  });
   readonly severalUnits = computed(
     () => this.returnable().reduce((sum, item) => sum + item.quantity, 0) > 1,
   );
@@ -120,4 +129,11 @@ export class RefundFormComponent {
       });
     }
   }
+}
+
+function sameUnits(a: readonly Units[], b: readonly Units[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((unit, i) => unit.variantId === b[i].variantId && unit.quantity === b[i].quantity)
+  );
 }

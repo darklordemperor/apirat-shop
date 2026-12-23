@@ -46,21 +46,21 @@ public class InventoryController {
     }
 
     @GetMapping("/api/v1/seller/inventory")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public List<StockResponse> listStock(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID productId) {
         return manageStock.listForSeller(jwt.getSubject(), productId).stream().map(StockResponse::from).toList();
     }
 
     /** What is almost or completely sold out. */
     @GetMapping("/api/v1/seller/inventory/low-stock")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public List<StockResponse> listLowStock(@AuthenticationPrincipal Jwt jwt) {
         return manageStock.listLowForSeller(jwt.getSubject()).stream().map(StockResponse::from).toList();
     }
 
     /** Sellable units per product, for the product list of the seller. */
     @GetMapping("/api/v1/seller/inventory/totals")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public List<ProductTotalResponse> listTotals(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam @NotEmpty @Size(max = 100) List<UUID> productIds
@@ -71,7 +71,7 @@ public class InventoryController {
     }
 
     @PutMapping("/api/v1/seller/inventory/{variantId}")
-    @PreAuthorize("hasRole('SELLER')")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public StockResponse setStock(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID variantId,

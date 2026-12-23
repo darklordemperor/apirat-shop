@@ -5,7 +5,7 @@ import {
   OrderStatus,
   Page,
   SellerOrder,
-  Shipment,
+  NewShipment,
   Units,
 } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
@@ -32,7 +32,7 @@ import { ShipmentFormComponent } from './shipment-form.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">คำสั่งซื้อของร้าน</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">คำสั่งซื้อของร้าน</h1>
       <form
         class="flex flex-wrap gap-2"
         role="search"
@@ -44,11 +44,14 @@ import { ShipmentFormComponent } from './shipment-form.component';
           class="field-input min-w-0 flex-1"
           maxlength="40"
           aria-label="เลขที่คำสั่งซื้อ"
+          i18n-aria-label
           placeholder="เลขที่คำสั่งซื้อ เช่น A1B2C3D4"
+          i18n-placeholder
         />
-        <app-shop-button type="submit" variant="secondary">ค้นหา</app-shop-button>
+        <app-shop-button i18n type="submit" variant="secondary">ค้นหา</app-shop-button>
         <select
           aria-label="สถานะคำสั่งซื้อ"
+          i18n-aria-label
           class="field-select sm:w-56"
           (change)="filter($any($event.target).value)"
         >
@@ -72,14 +75,20 @@ import { ShipmentFormComponent } from './shipment-form.component';
           <app-order-card [order]="row.order">
             @if (row.shipTo; as shipTo) {
               <div class="mt-3 border-t border-border-subtle pt-3">
-                <p class="font-semibold">จัดส่งถึง {{ shipTo.recipientName }} · {{ shipTo.phone }}</p>
+                <p i18n class="font-semibold">
+                  จัดส่งถึง {{ shipTo.recipientName }} · {{ shipTo.phone }}
+                </p>
                 <p class="whitespace-pre-line text-ink-muted">{{ shipTo.address }}</p>
               </div>
             }
             @if (row.order.status === 'PAID') {
               <div class="mt-3 space-y-2 border-t border-border-subtle pt-3">
-                <app-shipment-form [busy]="busy()" (confirmed)="ship(row, $event)" />
-                <p class="text-xs text-danger">
+                <app-shipment-form
+                  [chosen]="row.order.delivery?.carrier ?? null"
+                  [busy]="busy()"
+                  (confirmed)="ship(row, $event)"
+                />
+                <p i18n class="text-xs text-danger">
                   ถ้าไม่จัดส่งภายใน {{ date(row.deadline) }} ระบบจะยกเลิกและคืนเงินลูกค้า
                 </p>
               </div>
@@ -88,15 +97,17 @@ import { ShipmentFormComponent } from './shipment-form.component';
                 <app-shipment-form
                   class="mt-3"
                   [shipment]="row.order.shipment"
+                  [chosen]="row.order.delivery?.carrier ?? null"
                   [busy]="busy()"
                   (confirmed)="correct(row, $event)"
                 >
-                  <app-shop-button variant="secondary" (pressed)="correctingId.set('')">
+                  <app-shop-button i18n variant="secondary" (pressed)="correctingId.set('')">
                     ยกเลิก
                   </app-shop-button>
                 </app-shipment-form>
               } @else {
                 <button
+                  i18n
                   type="button"
                   class="mt-1 text-xs font-medium text-brand-primary hover:underline"
                   (click)="correctingId.set(row.order.id)"
@@ -104,7 +115,7 @@ import { ShipmentFormComponent } from './shipment-form.component';
                   แก้เลขพัสดุ
                 </button>
               }
-              <p class="mt-2 text-xs text-ink-muted">
+              <p i18n class="mt-2 text-xs text-ink-muted">
                 ถ้าลูกค้าไม่ยืนยัน ระบบจะปิดคำสั่งซื้อเป็นสำเร็จเมื่อ {{ date(row.deadline) }}
               </p>
             } @else if (row.order.status === 'RETURN_REQUESTED') {
@@ -112,32 +123,39 @@ import { ShipmentFormComponent } from './shipment-form.component';
                 <app-reason-form
                   class="mt-3"
                   warning="ผู้ดูแลระบบจะอ่านเหตุผลของทั้งสองฝ่ายแล้วตัดสิน ลูกค้าจะเห็นข้อความนี้"
+                  i18n-warning
                   confirmLabel="ไม่รับคืน"
+                  i18n-confirmLabel
                   placeholder="เหตุผลที่ไม่รับคืน"
+                  i18n-placeholder
                   [busy]="busy()"
                   (confirmed)="refuseReturn(row, $event)"
                   (cancelled)="refusingId.set('')"
                 />
               } @else {
                 <div class="mt-3 flex flex-wrap gap-2">
-                  <app-shop-button [disabled]="busy()" (pressed)="acceptReturn(row)">
+                  <app-shop-button i18n [disabled]="busy()" (pressed)="acceptReturn(row)">
                     รับคืนและคืนเงิน
                     {{ price(row.order.returnRequest?.refundAmount ?? row.order.total) }}
                   </app-shop-button>
-                  <app-shop-button variant="secondary" (pressed)="refusingId.set(row.order.id)">
+                  <app-shop-button
+                    i18n
+                    variant="secondary"
+                    (pressed)="refusingId.set(row.order.id)"
+                  >
                     ไม่รับคืน
                   </app-shop-button>
                 </div>
               }
-              <p class="mt-2 text-xs text-danger">
+              <p i18n class="mt-2 text-xs text-danger">
                 ถ้าไม่ตอบภายใน {{ date(row.deadline) }} ระบบจะคืนเงินให้ลูกค้าเอง
               </p>
-              <p class="text-xs text-ink-muted">
+              <p i18n class="text-xs text-ink-muted">
                 สินค้าที่รับคืนไม่กลับเข้าสต็อกเอง ตรวจสภาพแล้วใส่กลับได้หลังจากกดรับคืน
               </p>
             }
             @if (row.order.returnRequest?.restockedAt) {
-              <p class="mt-2 text-xs text-ink-muted" data-testid="restocked">
+              <p i18n class="mt-2 text-xs text-ink-muted" data-testid="restocked">
                 ใส่กลับเข้าสต็อกแล้ว {{ restocked(row) }} ชิ้น
               </p>
             } @else if (accepted(row.order)) {
@@ -148,22 +166,26 @@ import { ShipmentFormComponent } from './shipment-form.component';
                 >
                   <app-unit-picker
                     label="จำนวนที่ยังขายได้"
+                    i18n-label
                     [items]="returnedItems(row)"
                     [units]="units()"
                     (unitsChange)="units.set($event)"
                   />
-                  <p class="text-xs text-ink-muted">ทำได้ครั้งเดียวต่อคำสั่งซื้อ ชิ้นที่ไม่ใส่กลับจะไม่ถูกขายอีก</p>
+                  <p i18n class="text-xs text-ink-muted">
+                    ทำได้ครั้งเดียวต่อคำสั่งซื้อ ชิ้นที่ไม่ใส่กลับจะไม่ถูกขายอีก
+                  </p>
                   <div class="flex gap-2">
-                    <app-shop-button type="submit" [disabled]="busy() || units().length === 0">
+                    <app-shop-button i18n type="submit" [disabled]="busy() || units().length === 0">
                       ใส่กลับเข้าสต็อก
                     </app-shop-button>
-                    <app-shop-button variant="secondary" (pressed)="restockingId.set('')">
+                    <app-shop-button i18n variant="secondary" (pressed)="restockingId.set('')">
                       ยกเลิก
                     </app-shop-button>
                   </div>
                 </form>
               } @else {
                 <button
+                  i18n
                   type="button"
                   class="mt-2 text-sm font-medium text-brand-primary hover:underline"
                   (click)="startRestocking(row)"
@@ -175,12 +197,17 @@ import { ShipmentFormComponent } from './shipment-form.component';
           </app-order-card>
         } @empty {
           <p class="panel text-center text-sm text-ink-muted">
-            {{ number() ? 'ไม่พบคำสั่งซื้อที่ค้นหา' : 'ไม่มีคำสั่งซื้อในสถานะนี้' }}
+            @if (number()) {
+              <ng-container i18n>ไม่พบคำสั่งซื้อที่ค้นหา</ng-container>
+            } @else {
+              <ng-container i18n>ไม่มีคำสั่งซื้อในสถานะนี้</ng-container>
+            }
           </p>
         }
         @if (orders.value().totalPages > 1 || page() > 0) {
           <div class="flex items-center justify-center gap-3 text-sm">
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() === 0"
               (pressed)="page.set(page() - 1)"
@@ -189,6 +216,7 @@ import { ShipmentFormComponent } from './shipment-form.component';
             </app-shop-button>
             <span>{{ page() + 1 }} / {{ orders.value().totalPages }}</span>
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() + 1 >= orders.value().totalPages"
               (pressed)="page.set(page() + 1)"
@@ -198,7 +226,7 @@ import { ShipmentFormComponent } from './shipment-form.component';
           </div>
         }
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -207,14 +235,14 @@ export class SellerOrdersPageComponent {
   private readonly api = inject(ShopApi);
 
   readonly statuses: readonly { value: OrderStatus | ''; label: string }[] = [
-    { value: 'PAID', label: 'ต้องจัดส่ง' },
-    { value: 'SHIPPED', label: 'กำลังจัดส่ง' },
-    { value: 'RETURN_REQUESTED', label: 'ลูกค้าขอคืนสินค้า' },
-    { value: 'RETURN_DISPUTED', label: 'รอผู้ดูแลระบบตัดสิน' },
-    { value: 'RETURNED', label: 'คืนสินค้าแล้ว' },
-    { value: 'COMPLETED', label: 'สำเร็จ' },
-    { value: 'CANCELLED', label: 'ยกเลิก' },
-    { value: '', label: 'ทั้งหมด' },
+    { value: 'PAID', label: $localize`ต้องจัดส่ง` },
+    { value: 'SHIPPED', label: $localize`กำลังจัดส่ง` },
+    { value: 'RETURN_REQUESTED', label: $localize`ลูกค้าขอคืนสินค้า` },
+    { value: 'RETURN_DISPUTED', label: $localize`รอผู้ดูแลระบบตัดสิน` },
+    { value: 'RETURNED', label: $localize`คืนสินค้าแล้ว` },
+    { value: 'COMPLETED', label: $localize`สำเร็จ` },
+    { value: 'CANCELLED', label: $localize`ยกเลิก` },
+    { value: '', label: $localize`ทั้งหมด` },
   ];
   readonly status = signal<OrderStatus | ''>('PAID');
   readonly number = signal('');
@@ -253,11 +281,11 @@ export class SellerOrdersPageComponent {
     return value ? formatDateTime(value) : '';
   }
 
-  ship(row: SellerOrder, shipment: Shipment): Promise<void> {
+  ship(row: SellerOrder, shipment: NewShipment): Promise<void> {
     return this.run(() => this.api.shipOrder(row.order.id, shipment));
   }
 
-  async correct(row: SellerOrder, shipment: Shipment): Promise<void> {
+  async correct(row: SellerOrder, shipment: NewShipment): Promise<void> {
     await this.run(() => this.api.correctShipment(row.order.id, shipment));
     this.correctingId.set('');
   }
@@ -267,7 +295,7 @@ export class SellerOrdersPageComponent {
     if (!this.error()) {
       // It is in another state now, so it leaves the list
       this.filter('');
-      this.notice.set('รับคืนแล้ว เมื่อได้ของคืนและตรวจสภาพแล้ว ใส่กลับเข้าสต็อกได้จากคำสั่งซื้อนี้');
+      this.notice.set($localize`รับคืนแล้ว เมื่อได้ของคืนและตรวจสภาพแล้ว ใส่กลับเข้าสต็อกได้จากคำสั่งซื้อนี้`);
     }
   }
 

@@ -23,7 +23,7 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
     @Override
     public List<DeliveryAddress> findByUserId(UUID userId) {
         return jdbcClient.sql("""
-                        SELECT id, user_id, recipient_name, phone, address, is_default, created_at
+                        SELECT id, user_id, recipient_name, phone, address, postal_code, is_default, created_at
                           FROM delivery_addresses
                          WHERE user_id = :userId
                          ORDER BY is_default DESC, created_at DESC, id
@@ -37,14 +37,15 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
     public void insert(DeliveryAddress address) {
         jdbcClient.sql("""
                         INSERT INTO delivery_addresses
-                            (id, user_id, recipient_name, phone, address, is_default, created_at)
-                        VALUES (:id, :userId, :recipientName, :phone, :address, :isDefault, :createdAt)
+                            (id, user_id, recipient_name, phone, address, postal_code, is_default, created_at)
+                        VALUES (:id, :userId, :recipientName, :phone, :address, :postalCode, :isDefault, :createdAt)
                         """)
                 .param("id", address.id())
                 .param("userId", address.userId())
                 .param("recipientName", address.recipientName())
                 .param("phone", address.phone())
                 .param("address", address.address())
+                .param("postalCode", address.postalCode())
                 .param("isDefault", address.isDefault())
                 .param("createdAt", address.createdAt().atOffset(ZoneOffset.UTC))
                 .update();
@@ -54,12 +55,14 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
     public void update(DeliveryAddress address) {
         jdbcClient.sql("""
                         UPDATE delivery_addresses
-                           SET recipient_name = :recipientName, phone = :phone, address = :address
+                           SET recipient_name = :recipientName, phone = :phone, address = :address,
+                               postal_code = :postalCode
                          WHERE id = :id
                         """)
                 .param("recipientName", address.recipientName())
                 .param("phone", address.phone())
                 .param("address", address.address())
+                .param("postalCode", address.postalCode())
                 .param("id", address.id())
                 .update();
     }
@@ -85,6 +88,7 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
                 rs.getString("recipient_name"),
                 rs.getString("phone"),
                 rs.getString("address"),
+                rs.getString("postal_code"),
                 rs.getBoolean("is_default"),
                 rs.getObject("created_at", OffsetDateTime.class).toInstant());
     }

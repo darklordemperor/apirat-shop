@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test';
 
 // Needs api-gateway and catalog-service running: the listing is rendered from real catalog data.
 test('renders the catalog listing on the server', async ({ page, request }) => {
@@ -46,4 +47,38 @@ test('opens the page of the shop that sells a product', async ({ page }) => {
   await shop.click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByTestId('product-grid')).toBeVisible();
+});
+
+test('changes the language and remembers it', async ({ page }) => {
+  await page.goto('/?mall=true');
+  await page.getByRole('link', { name: 'EN', exact: true }).first().click();
+  await expect(page).toHaveURL('/en/?mall=true');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'Many shops in one place' })).toBeVisible();
+
+  // A link without a language, like the one that a login returns to
+  await page.goto('/products/ceramic-mug');
+  await expect(page).toHaveURL('/en/products/ceramic-mug');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'ไทย', exact: true }).first().click();
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+});
+
+test('suggests products while typing and finds misspelled ones', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('combobox', { name: 'ค้นหาสินค้าหรือร้านค้า' });
+  // The page must be alive before the field reacts
+  await expect(async () => {
+    await search.fill('');
+    await search.fill('แก้วเซ');
+    await expect(page.getByRole('option').first()).toContainText('แก้วเซรามิก', { timeout: 2_000 });
+  }).toPass();
+  await search.press('ArrowDown');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/products\/ceramic-mug/);
+
+  await page.goto(`/?q=${encodeURIComponent('แก้วเซลามิก')}`);
+  await expect(page.getByText('แสดงสินค้าที่ชื่อใกล้เคียงแทน')).toBeVisible();
+  await expect(page.getByTestId('product-grid')).toContainText('แก้วเซรามิก');
 });

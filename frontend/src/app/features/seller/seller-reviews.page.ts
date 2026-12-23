@@ -15,14 +15,15 @@ import { StarsComponent } from '../../shared/ui/stars.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">รีวิวของร้าน</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">รีวิวของร้าน</h1>
       <select
         aria-label="รีวิวที่จะแสดง"
+        i18n-aria-label
         class="field-select sm:w-56"
         (change)="filter($any($event.target).value === 'unanswered')"
       >
-        <option value="all">รีวิวทั้งหมด</option>
-        <option value="unanswered">ยังไม่ได้ตอบ</option>
+        <option i18n value="all">รีวิวทั้งหมด</option>
+        <option i18n value="unanswered">ยังไม่ได้ตอบ</option>
       </select>
       @if (notice()) {
         <p class="text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
@@ -52,14 +53,19 @@ import { StarsComponent } from '../../shared/ui/stars.component';
                 class="mt-1 break-words whitespace-pre-line"
                 [class.text-ink-muted]="!item.review.text"
               >
-                {{ item.review.text || 'ไม่ได้เขียนข้อความ' }}
+                @if (item.review.text) {
+                  {{ item.review.text }}
+                } @else {
+                  <ng-container i18n>ไม่ได้เขียนข้อความ</ng-container>
+                }
               </p>
               @if (item.review.sellerReply && editingId() !== item.review.id) {
                 <div class="mt-2 rounded-xl bg-surface-canvas px-3 py-2">
-                  <p class="font-semibold">คำตอบของร้าน</p>
+                  <p i18n class="font-semibold">คำตอบของร้าน</p>
                   <p class="mt-1 break-words whitespace-pre-line">{{ item.review.sellerReply }}</p>
                   <div class="mt-2 flex gap-4 font-medium">
                     <button
+                      i18n
                       type="button"
                       class="text-brand-primary hover:underline"
                       (click)="editingId.set(item.review.id)"
@@ -67,6 +73,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
                       แก้คำตอบ
                     </button>
                     <button
+                      i18n
                       type="button"
                       class="text-danger hover:underline"
                       [disabled]="busy()"
@@ -87,16 +94,22 @@ import { StarsComponent } from '../../shared/ui/stars.component';
                     rows="2"
                     maxlength="1000"
                     required
-                    [attr.aria-label]="'ตอบรีวิวของ ' + reviewerName(item.review.reviewerName)"
+                    ariaLabel="ตอบรีวิวของ {{ reviewerName(item.review.reviewerName) }}"
+                    i18n-ariaLabel
                     placeholder="คำตอบจะแสดงใต้รีวิวให้ทุกคนเห็น"
+                    i18n-placeholder
                     [value]="item.review.sellerReply ?? ''"
                   ></textarea>
                   <div class="flex gap-2">
                     <app-shop-button type="submit" [disabled]="busy()">
-                      {{ item.review.sellerReply ? 'บันทึกคำตอบ' : 'ตอบรีวิว' }}
+                      @if (item.review.sellerReply) {
+                        <ng-container i18n>บันทึกคำตอบ</ng-container>
+                      } @else {
+                        <ng-container i18n>ตอบรีวิว</ng-container>
+                      }
                     </app-shop-button>
                     @if (item.review.sellerReply) {
-                      <app-shop-button variant="secondary" (pressed)="editingId.set('')">
+                      <app-shop-button i18n variant="secondary" (pressed)="editingId.set('')">
                         ยกเลิก
                       </app-shop-button>
                     }
@@ -106,13 +119,18 @@ import { StarsComponent } from '../../shared/ui/stars.component';
             </li>
           } @empty {
             <li class="panel text-center text-sm text-ink-muted">
-              {{ unanswered() ? 'ตอบครบทุกรีวิวแล้ว' : 'ยังไม่มีรีวิว' }}
+              @if (unanswered()) {
+                <ng-container i18n>ตอบครบทุกรีวิวแล้ว</ng-container>
+              } @else {
+                <ng-container i18n>ยังไม่มีรีวิว</ng-container>
+              }
             </li>
           }
         </ul>
         @if (reviews.value().totalPages > 1) {
           <div class="flex items-center justify-center gap-3 text-sm">
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() === 0"
               (pressed)="page.set(page() - 1)"
@@ -121,6 +139,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
             </app-shop-button>
             <span>{{ page() + 1 }} / {{ reviews.value().totalPages }}</span>
             <app-shop-button
+              i18n
               variant="secondary"
               [disabled]="page() + 1 >= reviews.value().totalPages"
               (pressed)="page.set(page() + 1)"
@@ -130,7 +149,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
           </div>
         }
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -161,7 +180,7 @@ export class SellerReviewsPageComponent {
   async save(item: ShopReview, text: string | null): Promise<void> {
     const reply = text?.trim();
     if (reply === '') {
-      this.error.set('เขียนคำตอบก่อน');
+      this.error.set($localize`เขียนคำตอบก่อน`);
       return;
     }
     this.busy.set(true);
@@ -169,7 +188,7 @@ export class SellerReviewsPageComponent {
     this.error.set('');
     try {
       await this.api.replyToReview(item.review.id, reply ?? null);
-      this.notice.set(reply ? 'ตอบรีวิวแล้ว ลูกค้าจะได้รับแจ้งเตือน' : 'ลบคำตอบแล้ว');
+      this.notice.set(reply ? $localize`ตอบรีวิวแล้ว ลูกค้าจะได้รับแจ้งเตือน` : $localize`ลบคำตอบแล้ว`);
       this.editingId.set('');
       // The last one of a page may leave the list of unanswered reviews
       this.page.set(0);

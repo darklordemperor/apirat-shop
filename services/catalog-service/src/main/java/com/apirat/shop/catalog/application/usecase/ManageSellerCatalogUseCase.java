@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.application.usecase;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
@@ -13,7 +14,9 @@ import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
+import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.catalog.domain.model.StoredPicture;
 import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.support.port.EventOutbox;
@@ -37,6 +40,7 @@ public class ManageSellerCatalogUseCase {
     private final ShopRepository shops;
     private final ProductRepository products;
     private final ProductPictures pictures;
+    private final PictureStorage storage;
     private final ProductSearch productSearch;
     private final CategoryRepository categories;
     private final ProductNews news;
@@ -48,6 +52,7 @@ public class ManageSellerCatalogUseCase {
             ShopRepository shops,
             ProductRepository products,
             ProductPictures pictures,
+            PictureStorage storage,
             ProductSearch productSearch,
             CategoryRepository categories,
             ProductNews news,
@@ -58,6 +63,7 @@ public class ManageSellerCatalogUseCase {
         this.shops = shops;
         this.products = products;
         this.pictures = pictures;
+        this.storage = storage;
         this.productSearch = productSearch;
         this.categories = categories;
         this.news = news;
@@ -80,8 +86,11 @@ public class ManageSellerCatalogUseCase {
         return shop;
     }
 
-    public Shop updateShipping(String sellerSub, BigDecimal shippingFee, BigDecimal freeFrom) {
-        return shops.updateShipping(requireActiveShop(sellerSub).id(), shippingFee, freeFrom, Instant.now(clock));
+    public Shop updateShipping(String sellerSub, List<ShippingOption> options, BigDecimal freeFrom) {
+        if (options.stream().map(ShippingOption::carrier).distinct().count() != options.size()) {
+            throw new BusinessConflictException("carrier-duplicate", "A carrier can be offered only once");
+        }
+        return shops.updateShipping(requireActiveShop(sellerSub).id(), options, freeFrom, Instant.now(clock));
     }
 
     /**
@@ -150,6 +159,7 @@ public class ManageSellerCatalogUseCase {
             Product product = Product.create(shop.id(), draft, now);
             products.insert(product);
             publishNewVariants(shop, product, product.variants(), openingStock, now);
+            news.tellFollowers(product, Kind.NEW_PRODUCT, now);
             return product;
         });
     }
@@ -178,6 +188,9 @@ public class ManageSellerCatalogUseCase {
             publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingStock, now);
             if (revised.lowestPriceAt(now).compareTo(current.lowestPriceAt(now)) < 0) {
                 news.tellWishlists(productId, Kind.PRICE_DROPPED, now);
+                if (!current.onSaleAt(now)) {
+                    news.tellOfFlashSale(productId, now);
+                }
             }
             return revised;
         });
@@ -192,11 +205,12 @@ public class ManageSellerCatalogUseCase {
     /** Returns the address of the new picture. */
     public String replacePicture(String sellerSub, UUID productId, byte[] content) {
         PictureFile file = PictureFile.check(content);
+        requireOwnedProduct(requireActiveShop(sellerSub), productId);
+        StoredPicture picture = storage.save(file, true);
         return transactions.inTransaction(() -> {
             requireOwnedProduct(requireActiveShop(sellerSub), productId);
-            UUID pictureId = UUID.randomUUID();
-            String url = PICTURE_PATH + pictureId;
-            pictures.replace(productId, pictureId, url, file, Instant.now(clock));
+            String url = PICTURE_PATH + picture.id();
+            pictures.replace(productId, picture, url, Instant.now(clock));
             return url;
         });
     }
@@ -209,14 +223,12 @@ public class ManageSellerCatalogUseCase {
     /** For a value of the first option group. Returns the address of the new picture. */
     public String replaceOptionPicture(String sellerSub, UUID productId, String optionValue, byte[] content) {
         PictureFile file = PictureFile.check(content);
+        requireOptionValue(sellerSub, productId, optionValue);
+        StoredPicture picture = storage.save(file, true);
         return transactions.inTransaction(() -> {
-            Product product = requireOwnedProduct(requireActiveShop(sellerSub), productId);
-            if (!product.picturedValues().contains(optionValue)) {
-                throw new ResourceNotFoundException("Option value not found");
-            }
-            UUID pictureId = UUID.randomUUID();
-            String url = PICTURE_PATH + pictureId;
-            pictures.replaceForOption(productId, optionValue, pictureId, url, file, Instant.now(clock));
+            requireOptionValue(sellerSub, productId, optionValue);
+            String url = PICTURE_PATH + picture.id();
+            pictures.replaceForOption(productId, optionValue, picture, url, Instant.now(clock));
             return url;
         });
     }
@@ -232,14 +244,15 @@ public class ManageSellerCatalogUseCase {
     /** Adds a picture after the others. Returns its address. */
     public String addPicture(String sellerSub, UUID productId, byte[] content) {
         PictureFile file = PictureFile.check(content);
+        requireOwnedProduct(requireActiveShop(sellerSub), productId);
+        StoredPicture picture = storage.save(file, true);
         return transactions.inTransaction(() -> {
             requireOwnedProduct(requireActiveShop(sellerSub), productId);
-            UUID pictureId = UUID.randomUUID();
-            if (!pictures.addToGallery(productId, pictureId, file, Product.MAX_MORE_PICTURES, Instant.now(clock))) {
+            if (!pictures.addToGallery(productId, picture, Product.MAX_MORE_PICTURES, Instant.now(clock))) {
                 throw new BusinessConflictException("pictures-full",
                         "A product can have at most %d more pictures".formatted(Product.MAX_MORE_PICTURES));
             }
-            return PICTURE_PATH + pictureId;
+            return PICTURE_PATH + picture.id();
         });
     }
 
@@ -274,6 +287,12 @@ public class ManageSellerCatalogUseCase {
                     new VariantCreatedEvent(
                             variant.id(), product.id(), shop.id(), shop.ownerKeycloakSub(), variant.sku(),
                             openingStock.get(variant.sku()), now));
+        }
+    }
+
+    private void requireOptionValue(String sellerSub, UUID productId, String optionValue) {
+        if (!requireOwnedProduct(requireActiveShop(sellerSub), productId).picturedValues().contains(optionValue)) {
+            throw new ResourceNotFoundException("Option value not found");
         }
     }
 

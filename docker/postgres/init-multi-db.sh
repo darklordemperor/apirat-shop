@@ -19,10 +19,10 @@ EOSQL
 EOSQL
 }
 
-# One isolated database + role per service (no cross-service JOIN or shared tables)
-create_isolated_db "keycloak_db"  "keycloak_svc"  "keycloak_svc_dev"
-create_isolated_db "user_db"      "user_svc"      "user_svc_dev"
-create_isolated_db "catalog_db"   "catalog_svc"   "catalog_svc_dev"
-create_isolated_db "inventory_db" "inventory_svc" "inventory_svc_dev"
-create_isolated_db "order_db"     "order_svc"     "order_svc_dev"
-create_isolated_db "payment_db"   "payment_svc"   "payment_svc_dev"
+# One isolated database + role per service (no cross-service JOIN or shared tables). compose.yaml has the passwords
+create_isolated_db "keycloak_db"  "keycloak_svc"  "$KEYCLOAK_DB_PASSWORD"
+create_isolated_db "user_db"      "user_svc"      "$USER_DB_PASSWORD"
+create_isolated_db "catalog_db"   "catalog_svc"   "$CATALOG_DB_PASSWORD"
+create_isolated_db "inventory_db" "inventory_svc" "$INVENTORY_DB_PASSWORD"
+create_isolated_db "order_db"     "order_svc"     "$ORDER_DB_PASSWORD"
+create_isolated_db "payment_db"   "payment_svc"   "$PAYMENT_DB_PASSWORD"

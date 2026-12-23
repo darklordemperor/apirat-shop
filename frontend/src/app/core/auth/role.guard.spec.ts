@@ -1,9 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  provideRouter,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import { AuthStore } from './auth.store';
-import { requireRole } from './role.guard';
+import { requireRole, requireShop } from './role.guard';
 
 describe('requireRole guard', () => {
   const route = {} as ActivatedRouteSnapshot;
@@ -65,5 +70,22 @@ describe('requireRole guard', () => {
 
     const result = await TestBed.runInInjectionContext(() => requireRole('ADMIN')(route, state));
     expect(result).toBe(true);
+  });
+
+  it('lets staff into the part of the shop they may work in', async () => {
+    TestBed.inject(AuthStore).setSessionForTest(
+      {
+        authenticated: true,
+        user: { id: 's', username: 's', email: null, displayName: 'S', roles: ['CUSTOMER'] },
+      },
+      { id: 'm', shopName: 'Mugs', ownerName: 'N', permissions: ['CHAT'], accepted: true },
+    );
+    const enter = (needed?: 'ANY' | 'CHAT' | 'ORDERS') =>
+      TestBed.runInInjectionContext(() => requireShop(needed)(route, state));
+    expect(await enter('ANY')).toBe(true);
+    expect(await enter('CHAT')).toBe(true);
+    for (const forbidden of [await enter('ORDERS'), await enter()]) {
+      expect((forbidden as UrlTree).toString()).toContain('required=SHOP_PERMISSION');
+    }
   });
 });

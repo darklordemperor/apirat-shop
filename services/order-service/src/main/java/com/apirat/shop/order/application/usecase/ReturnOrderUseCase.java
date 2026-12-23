@@ -7,12 +7,14 @@ import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
+import com.apirat.shop.order.application.port.ParcelRepository;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.ReturnItem;
+import com.apirat.shop.order.domain.model.Shipment;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.AdminActionLog.Admin;
 import com.apirat.shop.support.port.AdminActionLog.Target;
@@ -38,6 +40,7 @@ public class ReturnOrderUseCase {
     private static final Logger log = LoggerFactory.getLogger(ReturnOrderUseCase.class);
 
     private final OrderRepository orders;
+    private final ParcelRepository parcels;
     private final OrderLifecycleUseCase lifecycle;
     private final AdminActionLog actions;
     private final EventOutbox outbox;
@@ -46,6 +49,7 @@ public class ReturnOrderUseCase {
 
     public ReturnOrderUseCase(
             OrderRepository orders,
+            ParcelRepository parcels,
             OrderLifecycleUseCase lifecycle,
             AdminActionLog actions,
             EventOutbox outbox,
@@ -53,6 +57,7 @@ public class ReturnOrderUseCase {
             OrderDeadlines deadlines
     ) {
         this.orders = orders;
+        this.parcels = parcels;
         this.lifecycle = lifecycle;
         this.actions = actions;
         this.outbox = outbox;
@@ -89,6 +94,22 @@ public class ReturnOrderUseCase {
         lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
         return lifecycle.change(orderId, Order::returnAccepted,
                 () -> accept(orderId, OrderStatus.RETURN_REQUESTED, null));
+    }
+
+    /**
+     * The customer tells how the units go back. It moves no money: that happened when the return was accepted. Telling
+     * it again corrects the tracking number.
+     */
+    public Order sendBack(String customerKeycloakSub, UUID orderId, Shipment shipment) {
+        Order order = lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
+        if (!order.returnAccepted()) {
+            throw new BusinessConflictException("return-not-accepted", "The return is not accepted");
+        }
+        return lifecycle.change(orderId, current -> false, () -> {
+            orders.saveReturnShipment(orderId, shipment);
+            parcels.start(orderId, true, Instant.now(clock));
+            return true;
+        });
     }
 
     /**

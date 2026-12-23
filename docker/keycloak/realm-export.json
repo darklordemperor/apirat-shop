@@ -5,7 +5,8 @@
   "loginTheme": "apirat",
   "internationalizationEnabled": true,
   "supportedLocales": [
-    "th"
+    "th",
+    "en"
   ],
   "defaultLocale": "th",
   "registrationAllowed": true,

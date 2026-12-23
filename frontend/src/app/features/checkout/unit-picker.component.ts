@@ -25,7 +25,7 @@ import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directi
                 [value]="quantityOf(item)"
                 (input)="set(item, $any($event.target).valueAsNumber)"
               />
-              <span class="min-w-0">
+              <span i18n class="min-w-0">
                 จาก {{ item.quantity }} ชิ้น · {{ item.productName }} {{ item.optionLabel }}
               </span>
             </label>

@@ -4,13 +4,14 @@ import { DeadLetter } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { LOCALE } from '../../core/language';
 
 const SERVICES = [
-  { name: 'order-service', label: 'คำสั่งซื้อ' },
-  { name: 'mock-payment-service', label: 'การชำระเงิน' },
-  { name: 'inventory-service', label: 'คลังสินค้า' },
-  { name: 'catalog-service', label: 'สินค้าและร้านค้า' },
-  { name: 'user-service', label: 'ผู้ใช้' },
+  { name: 'order-service', label: $localize`คำสั่งซื้อ` },
+  { name: 'mock-payment-service', label: $localize`การชำระเงิน` },
+  { name: 'inventory-service', label: $localize`คลังสินค้า` },
+  { name: 'catalog-service', label: $localize`สินค้าและร้านค้า` },
+  { name: 'user-service', label: $localize`ผู้ใช้` },
 ] as const;
 
 @Component({
@@ -18,7 +19,7 @@ const SERVICES = [
   imports: [ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="mb-3 text-sm text-ink-muted">
+    <p i18n class="mb-3 text-sm text-ink-muted">
       เหตุการณ์ที่ระบบประมวลผลไม่สำเร็จ แก้สาเหตุก่อนแล้วจึงส่งใหม่ โดยเริ่มจากรายการเก่าสุด
     </p>
     @if (error()) {
@@ -45,12 +46,14 @@ const SERVICES = [
                   </div>
                   <div class="flex gap-2">
                     <app-shop-button
+                      i18n
                       [disabled]="busyId() !== ''"
                       (pressed)="decide(service, letter, 'replay')"
                     >
                       ส่งใหม่
                     </app-shop-button>
                     <app-shop-button
+                      i18n
                       variant="secondary"
                       [disabled]="busyId() !== ''"
                       (pressed)="decide(service, letter, 'discard')"
@@ -60,11 +63,11 @@ const SERVICES = [
                   </div>
                 </li>
               } @empty {
-                <li class="panel text-sm text-ink-muted">ไม่มีรายการค้าง</li>
+                <li i18n class="panel text-sm text-ink-muted">ไม่มีรายการค้าง</li>
               }
             </ul>
           } @else {
-            <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+            <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
           }
         </section>
       }
@@ -85,7 +88,7 @@ export class AdminDeadLettersPageComponent {
   readonly message = problemMessage;
 
   date(value: string): string {
-    return new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'medium' });
+    return new Date(value).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium' });
   }
 
   async decide(
@@ -93,7 +96,7 @@ export class AdminDeadLettersPageComponent {
     letter: DeadLetter,
     decision: 'replay' | 'discard',
   ): Promise<void> {
-    if (decision === 'discard' && !confirm('ทิ้งเหตุการณ์นี้? ระบบจะไม่ประมวลผลอีก')) {
+    if (decision === 'discard' && !confirm($localize`ทิ้งเหตุการณ์นี้? ระบบจะไม่ประมวลผลอีก`)) {
       return;
     }
     this.busyId.set(letter.id);

@@ -1,27 +1,37 @@
 package com.apirat.shop.user.infrastructure.persistence;
 
+import com.apirat.shop.contracts.events.NotificationCreatedEvent;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
+import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.domain.model.Notification;
 import com.apirat.shop.user.domain.model.NotificationKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcNotificationRepository implements NotificationRepository {
 
     private final JdbcClient jdbcClient;
+    private final EventOutbox outbox;
+    private final Clock clock;
 
-    public JdbcNotificationRepository(JdbcClient jdbcClient) {
+    public JdbcNotificationRepository(JdbcClient jdbcClient, EventOutbox outbox, Clock clock) {
         this.jdbcClient = jdbcClient;
+        this.outbox = outbox;
+        this.clock = clock;
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void insert(Notification notification) {
         jdbcClient.sql("""
                         INSERT INTO notifications
@@ -41,6 +51,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .param("price", notification.price(), Types.NUMERIC)
                 .param("createdAt", JdbcTimestamps.toUtc(notification.createdAt()))
                 .update();
+        outbox.append(NotificationCreatedEvent.TOPIC, "notification", notification.recipientKeycloakSub(),
+                Instant.now(clock), new NotificationCreatedEvent(notification.recipientKeycloakSub()));
     }
 
     @Override

@@ -14,18 +14,19 @@ import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
 import { PaymentSimulatorComponent } from '../../shared/ui/payment-simulator.component';
 import { OrderCardComponent } from './order-card.component';
+import { LOCALE } from '../../core/language';
 
 const FAST_POLL_MS = 1000;
 const SLOW_POLL_MS = 10_000;
 
 const CANCEL_REASONS = {
-  OUT_OF_STOCK: 'สินค้าบางรายการมีไม่พอ จึงยังไม่มีการเก็บเงิน สินค้ายังอยู่ในตะกร้า',
-  STOCK_TIMEOUT: 'ระบบจองสินค้าไม่ตอบกลับ จึงยังไม่มีการเก็บเงิน สินค้ายังอยู่ในตะกร้า กรุณาลองสั่งซื้ออีกครั้ง',
-  PAYMENT_FAILED: 'การชำระเงินถูกปฏิเสธ ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว',
-  PAYMENT_EXPIRED: 'เลยเวลาชำระเงิน ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว',
-  CUSTOMER_CANCELLED: 'คุณยกเลิกคำสั่งซื้อนี้ สินค้ากลับไปอยู่ในตะกร้าแล้ว',
+  OUT_OF_STOCK: $localize`สินค้าบางรายการมีไม่พอ จึงยังไม่มีการเก็บเงิน สินค้ายังอยู่ในตะกร้า`,
+  STOCK_TIMEOUT: $localize`ระบบจองสินค้าไม่ตอบกลับ จึงยังไม่มีการเก็บเงิน สินค้ายังอยู่ในตะกร้า กรุณาลองสั่งซื้ออีกครั้ง`,
+  PAYMENT_FAILED: $localize`การชำระเงินถูกปฏิเสธ ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว`,
+  PAYMENT_EXPIRED: $localize`เลยเวลาชำระเงิน ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว`,
+  CUSTOMER_CANCELLED: $localize`คุณยกเลิกคำสั่งซื้อนี้ สินค้ากลับไปอยู่ในตะกร้าแล้ว`,
   NOT_SHIPPED: '',
-  SELLER_BLOCKED: 'ร้านค้าร้านหนึ่งถูกระงับ จึงยังไม่มีการเก็บเงิน สินค้ากลับไปอยู่ในตะกร้าแล้ว',
+  SELLER_BLOCKED: $localize`ร้านค้าร้านหนึ่งถูกระงับ จึงยังไม่มีการเก็บเงิน สินค้ากลับไปอยู่ในตะกร้าแล้ว`,
 } satisfies Record<CancelReason, string>;
 
 @Component({
@@ -39,14 +40,16 @@ const CANCEL_REASONS = {
         <div class="panel" role="status" [attr.data-status]="current.status">
           @switch (current.status) {
             @case ('PENDING_STOCK') {
-              <h1 class="text-lg font-bold">กำลังจองสินค้า…</h1>
-              <p class="text-sm text-ink-muted">ใช้เวลาไม่กี่วินาที กรุณาอย่าปิดหน้านี้</p>
+              <h1 i18n class="text-lg font-bold">กำลังจองสินค้า…</h1>
+              <p i18n class="text-sm text-ink-muted">ใช้เวลาไม่กี่วินาที กรุณาอย่าปิดหน้านี้</p>
             }
             @case ('PENDING_PAYMENT') {
-              <h1 class="text-lg font-bold">รอชำระเงิน {{ price(current.grandTotal) }}</h1>
-              <p class="text-sm text-ink-muted">สินค้าถูกจองไว้ให้แล้ว กรุณาชำระภายใน {{ deadline() }}</p>
+              <h1 i18n class="text-lg font-bold">รอชำระเงิน {{ price(current.grandTotal) }}</h1>
+              <p i18n class="text-sm text-ink-muted">
+                สินค้าถูกจองไว้ให้แล้ว กรุณาชำระภายใน {{ deadline() }}
+              </p>
               @if (awaitingResult()) {
-                <p class="mt-3 text-sm font-medium text-brand-primary">กำลังยืนยันการชำระเงิน…</p>
+                <p i18n class="mt-3 text-sm font-medium text-brand-primary">กำลังยืนยันการชำระเงิน…</p>
               } @else {
                 <app-payment-simulator
                   [amount]="current.grandTotal"
@@ -57,9 +60,10 @@ const CANCEL_REASONS = {
               }
             }
             @case ('CANCELLED') {
-              <h1 class="text-lg font-bold text-danger">คำสั่งซื้อถูกยกเลิก</h1>
+              <h1 i18n class="text-lg font-bold text-danger">คำสั่งซื้อถูกยกเลิก</h1>
               <p class="text-sm text-ink-muted">{{ cancelMessage() }}</p>
               <a
+                i18n
                 routerLink="/cart"
                 class="mt-2 inline-block text-sm font-semibold text-brand-primary hover:underline"
               >
@@ -67,8 +71,9 @@ const CANCEL_REASONS = {
               </a>
             }
             @default {
-              <h1 class="text-lg font-bold">ชำระเงินเรียบร้อย ขอบคุณที่สั่งซื้อ</h1>
+              <h1 i18n class="text-lg font-bold">ชำระเงินเรียบร้อย ขอบคุณที่สั่งซื้อ</h1>
               <a
+                i18n
                 routerLink="/orders"
                 class="mt-2 inline-block text-sm font-semibold text-brand-primary hover:underline"
               >
@@ -78,6 +83,7 @@ const CANCEL_REASONS = {
           }
           @if (canCancel()) {
             <button
+              i18n
               type="button"
               class="mt-4 text-sm font-medium text-danger hover:underline disabled:opacity-50"
               [disabled]="paying()"
@@ -95,14 +101,14 @@ const CANCEL_REASONS = {
           <app-order-card [order]="order" />
         }
         <div class="panel text-sm">
-          <h2 class="font-bold">จัดส่งถึง</h2>
+          <h2 i18n class="font-bold">จัดส่งถึง</h2>
           <p>{{ current.recipientName }} · {{ current.phone }}</p>
           <p class="whitespace-pre-line text-ink-muted">{{ current.address }}</p>
         </div>
       } @else if (checkout.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(checkout.error()) }}</p>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
     </section>
   `,
@@ -123,7 +129,7 @@ export class CheckoutPageComponent {
   readonly deadline = computed(() => {
     const expiresAt = this.checkout.hasValue() ? this.checkout.value().paymentExpiresAt : null;
     return expiresAt
-      ? new Date(expiresAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+      ? new Date(expiresAt).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
       : '';
   });
   readonly canCancel = computed(() => {
@@ -152,7 +158,7 @@ export class CheckoutPageComponent {
   }
 
   async cancel(): Promise<void> {
-    if (!confirm('ยกเลิกคำสั่งซื้อทั้งหมดในรายการนี้ใช่หรือไม่?')) {
+    if (!confirm($localize`ยกเลิกคำสั่งซื้อทั้งหมดในรายการนี้ใช่หรือไม่?`)) {
       return;
     }
     this.paying.set(true);

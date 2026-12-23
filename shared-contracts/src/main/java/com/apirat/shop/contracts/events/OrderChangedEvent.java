@@ -29,6 +29,8 @@ public record OrderChangedEvent(
     public enum Change {
         PAID,
         SHIPPED,
+        /** The parcel arrived, but the customer did not confirm it yet. */
+        DELIVERED,
         COMPLETED,
         CANCELLED,
         /** The customer asked to return it. */
@@ -37,6 +39,8 @@ public record OrderChangedEvent(
         RETURN_REFUSED,
         /** The return was accepted; the refund follows. */
         RETURNED,
+        /** What the customer returned arrived at the shop. */
+        RETURN_DELIVERED,
         REFUNDED
     }
 

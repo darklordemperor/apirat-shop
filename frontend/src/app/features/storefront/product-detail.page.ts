@@ -23,31 +23,37 @@ import { PageMeta } from '../../core/page-meta';
 import { WishlistStore } from '../../core/wishlist.store';
 import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice, formatShipping } from '../../shared/format-price';
+import { CountdownComponent } from '../../shared/ui/countdown.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { RatingComponent } from '../../shared/ui/rating.component';
 import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
+import { SaleLeftComponent } from '../../shared/ui/sale-left.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { WishButtonComponent } from '../../shared/ui/wish-button.component';
+import { RecommendationsComponent } from './recommendations.component';
 import { ProductReviewsComponent } from './product-reviews.component';
 
 @Component({
   selector: 'app-product-detail-page',
   imports: [
+    CountdownComponent,
     MallBadgeComponent,
     OnlyCharactersDirective,
     ProductImageComponent,
     ProductReviewsComponent,
     RatingComponent,
+    RecommendationsComponent,
     RegularPriceComponent,
     RouterLink,
+    SaleLeftComponent,
     ShopButtonComponent,
     WishButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
+    <a i18n routerLink="/" class="text-sm font-medium text-brand-primary hover:underline">
       ← กลับหน้าร้าน
     </a>
 
@@ -64,7 +70,8 @@ import { ProductReviewsComponent } from './product-reviews.component';
                     type="button"
                     class="block rounded-xl border-2 p-0.5"
                     [class]="url === pictureUrl() ? 'border-brand-primary' : 'border-transparent'"
-                    [attr.aria-label]="'ดูรูปที่ ' + ($index + 1)"
+                    ariaLabel="ดูรูปที่ {{ $index + 1 }}"
+                    i18n-ariaLabel
                     [attr.aria-pressed]="url === pictureUrl()"
                     (click)="shownPicture.set(url)"
                   >
@@ -94,14 +101,36 @@ import { ProductReviewsComponent } from './product-reviews.component';
                   <app-regular-price class="ml-1 text-base" [amount]="regular" />
                 }
               } @else {
-                ไม่มีตัวเลือกนี้
+                <ng-container i18n>ไม่มีตัวเลือกนี้</ng-container>
               }
             </p>
-            @if (selectedVariant()?.regularPrice && item.saleEndsAt; as end) {
-              <p class="mt-1 text-sm">
-                <span class="discount font-semibold">ลดราคา</span>
-                ถึง {{ dateTime(end) }}
-              </p>
+            @if (selectedVariant()?.regularPrice && item.sale; as sale) {
+              <div class="mt-1 max-w-xs space-y-1 text-sm" data-testid="sale">
+                <p>
+                  <span class="discount mr-1 font-semibold">
+                    @if (sale.quantity) {
+                      Flash Sale
+                    } @else {
+                      <ng-container i18n>ลดราคา</ng-container>
+                    }
+                  </span>
+                  <ng-container i18n>ถึง {{ dateTime(sale.endsAt) }}</ng-container>
+                </p>
+                <p class="text-ink-muted">
+                  <ng-container i18n>จบใน </ng-container>
+                  <app-countdown
+                    class="font-semibold text-brand-primary"
+                    [until]="sale.endsAt"
+                    (ended)="product.reload()"
+                  />
+                </p>
+                <app-sale-left [sale]="sale" />
+                @if (sale.perCustomer) {
+                  <p i18n class="text-xs text-ink-muted">
+                    ซื้อราคานี้ได้คนละไม่เกิน {{ sale.perCustomer }} ชิ้น
+                  </p>
+                }
+              </div>
             }
           </div>
 
@@ -129,7 +158,7 @@ import { ProductReviewsComponent } from './product-reviews.component';
 
           <div class="text-sm text-ink-muted">
             <p>
-              ขายโดย
+              <ng-container i18n>ขายโดย </ng-container>
               <a
                 [routerLink]="['/shops', item.shop.id]"
                 class="font-semibold text-ink-primary hover:underline"
@@ -141,6 +170,7 @@ import { ProductReviewsComponent } from './product-reviews.component';
             </p>
             <p>{{ shipping(item.shop) }}</p>
             <a
+              i18n
               [routerLink]="['/messages', item.shop.id]"
               [queryParams]="{ product: item.id }"
               class="my-1 inline-block font-semibold text-brand-primary hover:underline"
@@ -155,9 +185,9 @@ import { ProductReviewsComponent } from './product-reviews.component';
           @if (selectedVariant()) {
             <div class="space-y-3">
               @if (available() === 0) {
-                <p class="text-sm font-semibold text-danger">สินค้าหมด</p>
+                <p i18n class="text-sm font-semibold text-danger">สินค้าหมด</p>
               } @else if (available() !== undefined) {
-                <p class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
+                <p i18n class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
               }
               <div class="flex flex-wrap items-center gap-2">
                 <input
@@ -169,14 +199,17 @@ import { ProductReviewsComponent } from './product-reviews.component';
                   max="99"
                   value="1"
                   aria-label="จำนวน"
+                  i18n-aria-label
                 />
                 <app-shop-button
+                  i18n
                   [disabled]="adding() || !available()"
                   (pressed)="addToCart(quantity.valueAsNumber)"
                 >
                   เพิ่มลงตะกร้า
                 </app-shop-button>
                 <app-shop-button
+                  i18n
                   variant="secondary"
                   [disabled]="adding() || !available()"
                   (pressed)="buyNow(quantity.valueAsNumber)"
@@ -185,7 +218,7 @@ import { ProductReviewsComponent } from './product-reviews.component';
                 </app-shop-button>
               </div>
               @if (added()) {
-                <p class="text-sm font-medium text-brand-primary" role="status">
+                <p i18n class="text-sm font-medium text-brand-primary" role="status">
                   เพิ่มลงตะกร้าแล้ว
                   <a routerLink="/cart" class="ml-1 underline">ดูตะกร้า</a>
                 </p>
@@ -198,27 +231,28 @@ import { ProductReviewsComponent } from './product-reviews.component';
         </div>
 
         <div class="md:col-span-2">
-          <h2 class="font-bold text-ink-primary">รายละเอียดสินค้า</h2>
+          <h2 i18n class="font-bold text-ink-primary">รายละเอียดสินค้า</h2>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ item.description }}</p>
         </div>
       </article>
       <app-product-reviews class="panel mt-4" [productId]="item.id" (changed)="refreshRating()" />
+      <app-recommendations class="mt-4" [productId]="item.id" />
     } @else if (product.error()) {
       <div class="panel mt-3 text-center" role="alert">
         @if (notFound()) {
-          <h1 class="text-lg font-bold text-ink-primary">ไม่พบสินค้านี้</h1>
-          <p class="mt-1 text-sm text-ink-muted">สินค้าอาจถูกลบหรือปิดการขายแล้ว</p>
+          <h1 i18n class="text-lg font-bold text-ink-primary">ไม่พบสินค้านี้</h1>
+          <p i18n class="mt-1 text-sm text-ink-muted">สินค้าอาจถูกลบหรือปิดการขายแล้ว</p>
         } @else {
-          <p class="text-sm text-ink-muted">โหลดสินค้าไม่สำเร็จ</p>
+          <p i18n class="text-sm text-ink-muted">โหลดสินค้าไม่สำเร็จ</p>
           <div class="mt-3">
-            <app-shop-button variant="secondary" (pressed)="product.reload()">
+            <app-shop-button i18n variant="secondary" (pressed)="product.reload()">
               ลองใหม่
             </app-shop-button>
           </div>
         }
       </div>
     } @else {
-      <p class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+      <p i18n class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
     }
   `,
 })
@@ -352,6 +386,9 @@ export class ProductDetailPageComponent {
     action: (variantId: string) => Promise<void>,
   ): Promise<void> {
     const variant = this.selectedVariant();
+    if (!this.auth.initialized()) {
+      await this.auth.ensureLoaded();
+    }
     if (!this.auth.isAuthenticated()) {
       this.auth.loginWithKeycloak();
       return;
@@ -359,7 +396,7 @@ export class ProductDetailPageComponent {
     this.added.set(false);
     this.cartError.set('');
     if (!variant || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-      this.cartError.set('จำนวนต้องอยู่ระหว่าง 1–99 ชิ้น');
+      this.cartError.set($localize`จำนวนต้องอยู่ระหว่าง 1–99 ชิ้น`);
       return;
     }
     this.adding.set(true);

@@ -39,9 +39,12 @@ describe('WishlistStore', () => {
     expect(wishlist.error()).toContain('เต็ม');
   });
 
-  it('asks visitors to sign in', async () => {
+  it('asks visitors to sign in, once it is known that nobody is', async () => {
     const login = vi.spyOn(auth, 'loginWithKeycloak').mockImplementation(() => undefined);
-    await wishlist.toggle('p1');
+    const pressed = wishlist.toggle('p1');
+    expect(login).not.toHaveBeenCalled();
+    http.expectOne('/api/v1/auth/session').flush({ authenticated: false, user: null });
+    await pressed;
     expect(login).toHaveBeenCalled();
     expect(wishlist.has('p1')).toBe(false);
     http.expectNone('/api/v1/wishlist/product-ids');

@@ -15,7 +15,7 @@ import java.util.function.Function;
 /** The address book of a customer. As long as it has an address, exactly one of them is the default. */
 public class ManageAddressesUseCase {
 
-    public record AddressDetails(String recipientName, String phone, String address) {
+    public record AddressDetails(String recipientName, String phone, String address, String postalCode) {
     }
 
     private final DeliveryAddressRepository addresses;
@@ -46,7 +46,7 @@ public class ManageAddressesUseCase {
                         "At most %d addresses can be saved".formatted(DeliveryAddress.MAX_PER_USER));
             }
             DeliveryAddress added = new DeliveryAddress(UUID.randomUUID(), userId, details.recipientName().strip(),
-                    details.phone(), details.address().strip(), saved.isEmpty(), Instant.now(clock));
+                    details.phone(), details.address().strip(), details.postalCode(), saved.isEmpty(), Instant.now(clock));
             addresses.insert(added);
             return added;
         });
@@ -56,7 +56,7 @@ public class ManageAddressesUseCase {
         return change(userId, saved -> {
             DeliveryAddress current = require(saved, id);
             DeliveryAddress updated = new DeliveryAddress(id, userId, details.recipientName().strip(),
-                    details.phone(), details.address().strip(), current.isDefault(), current.createdAt());
+                    details.phone(), details.address().strip(), details.postalCode(), current.isDefault(), current.createdAt());
             addresses.update(updated);
             return updated;
         });

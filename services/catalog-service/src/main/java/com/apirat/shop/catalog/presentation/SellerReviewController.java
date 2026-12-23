@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/seller/reviews")
-@PreAuthorize("hasRole('SELLER')")
+@PreAuthorize("hasAuthority('SHOP_CHAT')")
 public class SellerReviewController {
 
     private final ReplyToReviewUseCase replies;
