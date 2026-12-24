@@ -38,6 +38,15 @@ groups:
         for: 2m
         annotations:
           summary: "{{ $labels.service }} answers with server errors"
+      # Some browsers always have a problem of their own, so it takes several and a share of all visits
+      - alert: BrowserErrors
+        expr: >-
+          sum(increase(apirat_browser_errors_total[15m])) > 10
+          and sum(increase(apirat_browser_errors_total[15m]))
+          > 0.05 * sum(increase(apirat_browser_vital_seconds_count{name="TTFB"}[15m]))
+        for: 2m
+        annotations:
+          summary: "Scripts of the website failed {{ $value | humanize }} times in 15 minutes; see the log of api-gateway"
       - alert: SlowAnswers
         expr: >-
           histogram_quantile(0.95, sum by (le, service)

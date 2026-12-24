@@ -6,6 +6,7 @@ import { filter, map, startWith } from 'rxjs';
 import { ShopPermission } from './core/auth/auth.models';
 import { AuthStore } from './core/auth/auth.store';
 import { BrowserApp } from './core/browser-app';
+import { BrowserReports } from './core/browser-reports';
 import { LANGUAGE, linkTo } from './core/language';
 import { NotificationBellComponent } from './shared/ui/notification-bell.component';
 import { ShopButtonComponent } from './shared/ui/shop-button.component';
@@ -44,6 +45,7 @@ export class App implements OnInit {
   readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly browserApp = inject(BrowserApp);
+  private readonly browserReports = inject(BrowserReports);
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -122,5 +124,6 @@ export class App implements OnInit {
   ngOnInit(): void {
     void this.auth.ensureLoaded();
     this.browserApp.start();
+    void this.browserReports.start();
   }
 }

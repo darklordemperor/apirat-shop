@@ -56,6 +56,21 @@ tests:
 
   - interval: 1m
     input_series:
+      - series: 'apirat_browser_errors_total{page="cart"}'
+        values: 0x20 0+3x30
+      - series: 'apirat_browser_vital_seconds_count{name="TTFB", page="home"}'
+        values: 0+10x50
+    alert_rule_test:
+      - alertname: BrowserErrors
+        eval_time: 20m
+        exp_alerts: []
+      - alertname: BrowserErrors
+        eval_time: 45m
+        exp_alerts:
+          - exp_annotations: { summary: "Scripts of the website failed 45 times in 15 minutes; see the log of api-gateway" }
+
+  - interval: 1m
+    input_series:
       - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="1.0"}'
         values: 0+100x10 1000x20
       - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="2.5"}'

@@ -1,5 +1,6 @@
 package com.apirat.shop.gateway.config;
 
+import io.micrometer.core.instrument.config.MeterFilter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.security.Principal;
@@ -35,6 +36,18 @@ public class GatewayRateLimitConfiguration {
             @Value("${app.rate-limit.visitor.burst}") int burst
     ) {
         return new RedisRateLimiter(perSecond, burst);
+    }
+
+    /** What browsers report about themselves: a page that fails again and again must not fill the log. */
+    @Bean
+    public RedisRateLimiter browserReportRateLimiter() {
+        return new RedisRateLimiter(1, 20);
+    }
+
+    /** Somebody could make up names of pages; each would be a metric of its own. */
+    @Bean
+    public MeterFilter pagesInMetrics() {
+        return MeterFilter.maximumAllowableTags("apirat.browser", "page", 80, MeterFilter.deny());
     }
 
     @Bean
