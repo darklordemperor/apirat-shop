@@ -883,7 +883,7 @@ function inventorySql(shops, checkouts) {
 
 /** How often a product is looked at on a day, and put into a cart: few of those who look. Not random(), see below. */
 function attention(product, day) {
-  const number = parseInt(createHash('sha256').update(`${product.slug}:${day}`).digest('hex').slice(0, 6), 16);
+  const number = Number.parseInt(createHash('sha256').update(`${product.slug}:${day}`).digest('hex').slice(0, 6), 16);
   const views = 3 + (number % 25);
   return { views, carted: Math.floor(views / (4 + (number % 5))) };
 }

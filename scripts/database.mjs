@@ -8,7 +8,7 @@
 // Backups contain personal data and password hashes: keep them out of Git and share them with nobody.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -108,7 +108,12 @@ function backupFolder(path) {
   if (!parent) {
     throw new Error(`Copy the backup into ${BACKUPS} first`);
   }
-  return join(parent, basename(folder));
+  // The name as it is on the disk, not as it was typed: it becomes an argument of the programs below
+  const name = readdirSync(parent).find((one) => one === basename(folder));
+  if (!name) {
+    throw new Error(`There is no backup ${folder}`);
+  }
+  return join(parent, name);
 }
 
 /**
@@ -129,6 +134,9 @@ async function restorePictures(folder) {
         'run',
         '--rm',
         '-T',
+        // A backup that was copied back may belong to anybody
+        '--user',
+        'root',
         '--entrypoint',
         'sh',
         'backup',

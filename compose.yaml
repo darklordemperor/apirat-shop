@@ -380,6 +380,15 @@ services:
       # Each uses up to one core and 150 to 500 MB
       WEB_PROCESSES: ${WEB_PROCESSES:-2}
 
+  # Docker creates the folder for root, and the backup does not run as root
+  backup-folder:
+    profiles: ["backup"]
+    image: postgres:18-alpine
+    network_mode: none
+    entrypoint: ["sh", "-c", "mkdir -p /backups/auto && chown postgres:postgres /backups /backups/auto"]
+    volumes:
+      - ./backups:/backups
+
   # Every night, while the shop is running. To make one now: node scripts/database.mjs backup
   backup:
     profiles: ["backup"]
@@ -392,6 +401,8 @@ services:
         condition: service_healthy
       storage:
         condition: service_healthy
+      backup-folder:
+        condition: service_completed_successfully
     command: ["daily"]
     environment:
       PGHOST: postgres
