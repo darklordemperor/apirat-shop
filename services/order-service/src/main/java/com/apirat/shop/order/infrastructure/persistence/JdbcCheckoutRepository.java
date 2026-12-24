@@ -93,9 +93,9 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
             jdbcClient.sql("""
                             INSERT INTO order_items
                                 (order_id, variant_id, product_id, product_slug, product_name, option_label, sku,
-                                 unit_price, quantity, image_url, position)
+                                 unit_price, quantity, image_url, position, discount, bundle_id)
                             VALUES (:orderId, :variantId, :productId, :slug, :name, :options, :sku,
-                                    :price, :quantity, :imageUrl, :position)
+                                    :price, :quantity, :imageUrl, :position, :discount, :bundleId)
                             """)
                     .param("orderId", order.id())
                     .param("variantId", item.variantId())
@@ -108,6 +108,8 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                     .param("quantity", item.quantity())
                     .param("imageUrl", item.imageUrl())
                     .param("position", position)
+                    .param("discount", item.discount())
+                    .param("bundleId", item.bundleId(), Types.OTHER)
                     .update();
         }
     }

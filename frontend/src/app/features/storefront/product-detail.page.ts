@@ -33,6 +33,7 @@ import { SaleLeftComponent } from '../../shared/ui/sale-left.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { WishButtonComponent } from '../../shared/ui/wish-button.component';
 import { RecommendationsComponent } from './recommendations.component';
+import { ProductBundlesComponent } from './product-bundles.component';
 import { ProductReviewsComponent } from './product-reviews.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
@@ -42,6 +43,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     CountdownComponent,
     MallBadgeComponent,
     OnlyCharactersDirective,
+    ProductBundlesComponent,
     ProductImageComponent,
     ProductReviewsComponent,
     RatingComponent,
@@ -233,6 +235,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
               }
             </div>
           }
+          <app-product-bundles [shopId]="item.shop.id" [productId]="item.id" />
         </div>
 
         <div class="md:col-span-2">

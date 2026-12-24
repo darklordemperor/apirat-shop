@@ -75,6 +75,7 @@ export class App implements OnInit {
     { path: '/seller/reviews', label: $localize`รีวิว`, exact: false, needs: 'CHAT' },
     { path: '/seller/earnings', label: $localize`รายได้`, exact: false, needs: 'OWNER' },
     { path: '/seller/coupons', label: $localize`คูปองของร้าน`, exact: false, needs: 'COUPONS' },
+    { path: '/seller/bundles', label: $localize`โปรโมชัน`, exact: false, needs: 'COUPONS' },
     { path: '/seller/shipping', label: $localize`การจัดส่ง`, exact: false, needs: 'OWNER' },
     { path: '/seller/staff', label: $localize`พนักงาน`, exact: false, needs: 'OWNER' },
     { path: '/seller/shop', label: $localize`ข้อมูลร้าน`, exact: false, needs: 'OWNER' },

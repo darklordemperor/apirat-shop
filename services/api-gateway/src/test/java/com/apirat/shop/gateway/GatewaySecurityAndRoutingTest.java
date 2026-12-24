@@ -60,6 +60,8 @@ class GatewaySecurityAndRoutingTest {
 
     @Test
     void routesEachPathToExactlyOneService() {
+        assertThat(matchingRouteIds("/api/v1/bundles")).containsExactly("order-service");
+        assertThat(matchingRouteIds("/api/v1/seller/bundles")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/seller/shop")).containsExactly("catalog-service");
         assertThat(matchingRouteIds("/api/v1/seller/staff")).containsExactly("user-service");
         assertThat(matchingRouteIds("/api/v1/staff-memberships")).containsExactly("user-service");

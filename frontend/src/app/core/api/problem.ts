@@ -83,6 +83,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'stock-changed': $localize`สต็อกเปลี่ยนไปแล้วระหว่างที่แก้ไข กรุณาโหลดหน้าใหม่`,
   'stock-reserved': $localize`จำนวนต้องไม่น้อยกว่าที่ถูกจองไว้ในคำสั่งซื้อ`,
   'coupon-code-taken': $localize`รหัสคูปองนี้มีคนใช้แล้ว`,
+  'too-many-bundles': $localize`ร้านมีโปรโมชันที่ยังไม่หมดอายุครบ 20 รายการแล้ว`,
   // Administration
   'already-reviewed': $localize`ใบสมัครนี้ถูกตรวจไปแล้ว กรุณาโหลดหน้าใหม่`,
   'seller-is-blocked': $localize`เจ้าของร้านนี้ถูกระงับอยู่`,
@@ -144,6 +145,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   couponCodes: $localize`คูปอง`,
   discountValue: $localize`ส่วนลด`,
   maxDiscount: $localize`ส่วนลดสูงสุด`,
+  percent: $localize`เปอร์เซ็นต์ส่วนลด`,
+  minQuantity: $localize`จำนวนชิ้นขั้นต่ำ`,
   minSpend: $localize`ยอดขั้นต่ำ`,
   expiresAt: $localize`วันหมดอายุ`,
   usageLimit: $localize`จำนวนสิทธิ์`,

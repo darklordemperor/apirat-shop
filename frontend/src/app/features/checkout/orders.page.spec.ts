@@ -127,6 +127,7 @@ describe('OrdersPageComponent', () => {
       productName: `Name ${variantId}`,
       optionLabel: '',
       unitPrice: 10,
+      discount: 0,
       quantity: 2,
       imageUrl: null,
     });
@@ -190,6 +191,7 @@ describe('OrdersPageComponent', () => {
             productName: 'Mug',
             optionLabel: '',
             unitPrice: 10,
+            discount: 0,
             quantity: 1,
             imageUrl: null,
           },

@@ -67,6 +67,7 @@ describe('ProductDetailPageComponent', () => {
       .expectOne('/api/v1/products/p1/reviews?page=0')
       .flush({ items: [], page: 0, size: 10, totalItems: 0, totalPages: 0 });
     http.expectOne('/api/v1/products/p1/recommendations').flush([]);
+    http.expectOne('/api/v1/bundles?shopId=s1&productId=p1').flush([]);
   };
   const text = (): string => fixture.nativeElement.textContent;
   const price = (): string =>

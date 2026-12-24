@@ -21,11 +21,11 @@ export function buyableIds(
 }
 
 /** How much more of this shop would make sending it free. Null when it is free already, or never. */
-export function missingForFree(shop: CartShop, selected: ReadonlySet<string>): number | null {
-  if (shop.freeShippingFrom === null) {
+export function missingForFree(freeShippingFrom: number | null, subtotal: number): number | null {
+  if (freeShippingFrom === null) {
     return null;
   }
-  const missing = toSatang(shop.freeShippingFrom) - merchandiseSatang(shop, selected);
+  const missing = toSatang(freeShippingFrom) - toSatang(subtotal);
   return missing > 0 ? missing / 100 : null;
 }
 

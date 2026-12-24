@@ -52,12 +52,10 @@ describe('cart selection', () => {
     expect(buyableIds(CART, new Set(['a', 'b']), new Set(['b']))).toEqual(['a']);
   });
 
-  it('tells how much is missing for free shipping, counting only the selected lines', () => {
-    const [shop] = CART.shops;
-    const free = { ...shop, freeShippingFrom: 0.3 };
-    expect(missingForFree(free, new Set(['a']))).toBe(0.2);
-    expect(missingForFree(free, new Set(['a', 'b']))).toBeNull();
-    expect(missingForFree(shop, new Set(['a']))).toBeNull();
+  it('tells how much is missing for free shipping', () => {
+    expect(missingForFree(0.3, 0.1)).toBe(0.2);
+    expect(missingForFree(0.3, 0.3)).toBeNull();
+    expect(missingForFree(null, 0.1)).toBeNull();
   });
 
   it('avoids floating point drift', () => {

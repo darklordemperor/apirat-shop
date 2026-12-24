@@ -12,6 +12,7 @@ import { ActivatedRoute } from '@angular/router';
 import { CouponType, DiscountKind, ManagedCoupon, MemberTier } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { inFuture, startsBeforeItExpires } from '../../shared/form-period';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { describeCoupon } from './coupon-text';
@@ -20,20 +21,9 @@ import { LOCALE } from '../../core/language';
 /** At most 10 digits and 2 decimals, like the service accepts. */
 const MONEY = Validators.pattern(/^\d{1,10}(\.\d{1,2})?$/);
 
-function inFuture(control: AbstractControl<string>): ValidationErrors | null {
-  return new Date(control.value) > new Date() ? null : { past: true };
-}
-
 function percentUpTo100(form: AbstractControl): ValidationErrors | null {
   const { discountKind, discountValue } = form.value;
   return discountKind === 'PERCENT' && discountValue > 100 ? { percent: true } : null;
-}
-
-function startsBeforeItExpires(form: AbstractControl): ValidationErrors | null {
-  const { startsAt, expiresAt } = form.value;
-  return startsAt && expiresAt && new Date(startsAt) >= new Date(expiresAt)
-    ? { period: true }
-    : null;
 }
 
 /** Coupons of the platform or of the seller's shop, depending on the `issuer` in the route data. */

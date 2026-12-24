@@ -397,7 +397,7 @@ public class JdbcOrderRepository implements OrderRepository {
         Map<UUID, List<OrderItem>> itemsByOrder = new HashMap<>();
         jdbcClient.sql("""
                         SELECT order_id, variant_id, product_id, product_slug, product_name, option_label, sku,
-                               unit_price, quantity, image_url
+                               unit_price, quantity, image_url, discount, bundle_id
                         FROM order_items WHERE order_id IN (:ids)
                         ORDER BY position
                         """)
@@ -413,7 +413,9 @@ public class JdbcOrderRepository implements OrderRepository {
                                     rs.getString("sku"),
                                     rs.getBigDecimal("unit_price"),
                                     rs.getInt("quantity"),
-                                    rs.getString("image_url")));
+                                    rs.getString("image_url"),
+                                    rs.getBigDecimal("discount"),
+                                    rs.getObject("bundle_id", UUID.class)));
                 });
         Map<UUID, List<ReturnItem>> returnsByOrder = new HashMap<>();
         List<UUID> withReturn = orders.stream().filter(order -> order.returnRequest() != null).map(Order::id).toList();

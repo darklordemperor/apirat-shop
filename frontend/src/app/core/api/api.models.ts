@@ -474,6 +474,50 @@ export interface ManagedCoupon {
   readonly active: boolean;
 }
 
+/** Enough units of the products, or one of each of them. */
+export type BundleKind = 'QUANTITY' | 'SET';
+
+/** A promotion that lowers the price of what is bought together from one shop. */
+export interface BundleRequest {
+  readonly name: string;
+  readonly kind: BundleKind;
+  /** Empty for all products of the shop. */
+  readonly productIds: readonly string[];
+  /** Null for a set. */
+  readonly minQuantity: number | null;
+  readonly percent: number;
+  readonly startsAt: string | null;
+  readonly expiresAt: string;
+}
+
+export interface Bundle extends BundleRequest {
+  readonly id: string;
+}
+
+export interface ManagedBundle {
+  readonly bundle: Bundle;
+  readonly active: boolean;
+  /** Sold orders it was used in, and what it took off them. */
+  readonly orders: number;
+  readonly discount: number;
+}
+
+/** What one of them takes off a checkout. */
+export interface AppliedBundle {
+  readonly bundleId: string;
+  readonly name: string;
+  readonly discount: number;
+}
+
+/** One that needs a little more: `missing` units, or products of a set. */
+export interface BundleHint {
+  readonly shopId: string;
+  readonly name: string;
+  readonly kind: BundleKind;
+  readonly percent: number;
+  readonly missing: number;
+}
+
 export interface AppliedCoupon {
   readonly code: string;
   readonly issuer: CouponIssuer;
@@ -496,6 +540,7 @@ export interface PreviewRequest {
 
 export interface ShopPreview {
   readonly shopId: string;
+  readonly subtotal: number;
   readonly shippingFee: number;
   readonly weightGrams: number;
   readonly carrier: Carrier;
@@ -504,6 +549,7 @@ export interface ShopPreview {
 }
 
 export interface CheckoutPreview {
+  /** Already without what the `bundles` take off. */
   readonly merchandiseTotal: number;
   readonly shippingTotal: number;
   readonly productDiscount: number;
@@ -512,6 +558,8 @@ export interface CheckoutPreview {
   readonly shops: readonly ShopPreview[];
   readonly appliedCoupons: readonly AppliedCoupon[];
   readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
+  readonly bundles: readonly AppliedBundle[];
+  readonly bundleHints: readonly BundleHint[];
 }
 
 export interface DeliveryAddress {
@@ -599,6 +647,8 @@ export interface OrderItem {
   readonly quantity: number;
   /** As it was at checkout. */
   readonly imageUrl: string | null;
+  /** What a promotion of the shop took off all units together. */
+  readonly discount: number;
 }
 
 export type Carrier =

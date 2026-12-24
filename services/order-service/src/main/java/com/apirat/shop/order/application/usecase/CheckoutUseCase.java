@@ -5,6 +5,7 @@ import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.order.application.port.BlockedSellers;
+import com.apirat.shop.order.application.port.BundleRepository;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
@@ -14,6 +15,7 @@ import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.order.domain.model.Bundle;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
@@ -73,6 +75,7 @@ public class CheckoutUseCase {
     private final CartRepository carts;
     private final CatalogClient catalog;
     private final CouponRepository coupons;
+    private final BundleRepository bundles;
     private final SaleClaims saleClaims;
     private final MembershipClient memberships;
     private final ProcessedEvents processedEvents;
@@ -88,6 +91,7 @@ public class CheckoutUseCase {
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
+            BundleRepository bundles,
             SaleClaims saleClaims,
             MembershipClient memberships,
             ProcessedEvents processedEvents,
@@ -102,6 +106,7 @@ public class CheckoutUseCase {
         this.carts = carts;
         this.catalog = catalog;
         this.coupons = coupons;
+        this.bundles = bundles;
         this.saleClaims = saleClaims;
         this.memberships = memberships;
         this.processedEvents = processedEvents;
@@ -127,7 +132,11 @@ public class CheckoutUseCase {
     }
 
     /** {@code removed} are the requested coupons that do not apply, each with its reason. */
-    public record Preview(Quote quote, List<CouponSelection.Removed> removed) {
+    public record Preview(Quote quote, List<CouponSelection.Removed> removed, List<BundleHint> bundleHints) {
+    }
+
+    /** {@code missing}: see {@link Bundle#missing}. */
+    public record BundleHint(Bundle bundle, int missing) {
     }
 
     /**
@@ -136,12 +145,17 @@ public class CheckoutUseCase {
      */
     public Preview preview(
             String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes, DeliveryWish delivery) {
-        List<ShopLines> shops = ShopLines.group(
-                priceSelectedLines(customerKeycloakSub, variantIds), delivery.zone(), delivery.carriers());
         Instant now = Instant.now(clock);
+        List<PricedLine> unbundled = priceSelectedLines(customerKeycloakSub, variantIds);
+        List<Bundle> running = findBundles(unbundled, now);
+        List<PricedLine> lines = Bundle.apply(running, unbundled);
+        List<ShopLines> shops = ShopLines.group(lines, delivery.zone(), delivery.carriers());
         CouponSelection selection = choose(
                 customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
-        return new Preview(Quote.of(shops, selection.applied()), selection.removed());
+        return new Preview(Quote.of(shops, selection.applied()), selection.removed(), running.stream()
+                .map(bundle -> new BundleHint(bundle, bundle.missing(lines)))
+                .filter(hint -> hint.missing() > 0)
+                .toList());
     }
 
     public Checkout place(String customerKeycloakSub, String idempotencyKey, PlaceCommand command) {
@@ -151,15 +165,16 @@ public class CheckoutUseCase {
             return replay(replayed.get(), fingerprint);
         }
 
+        Instant now = Instant.now(clock);
         Map<UUID, Carrier> carriers = command.delivery().carriers();
+        List<PricedLine> lines = priceSelectedLines(customerKeycloakSub, command.variantIds());
         List<ShopLines> shops = ShopLines.group(
-                priceSelectedLines(customerKeycloakSub, command.variantIds()), command.delivery().zone(), carriers);
+                Bundle.apply(findBundles(lines, now), lines), command.delivery().zone(), carriers);
         if (shops.stream().anyMatch(shop -> carriers.getOrDefault(shop.shopId(), shop.shipping().carrier())
                 != shop.shipping().carrier())) {
             throw new BusinessConflictException(
                     "carrier-unavailable", "A shop no longer offers the chosen carrier; please review the cart");
         }
-        Instant now = Instant.now(clock);
         // Nothing is replaced here: the customer agreed to exactly these coupons
         Choice choice = choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
         CouponSelection selection = choice.selection();
@@ -400,6 +415,10 @@ public class CheckoutUseCase {
             throw new BusinessConflictException("items-unavailable", "Some items are no longer available");
         }
         return selected.stream().map(line -> new PricedLine(variants.get(line.variantId()), line.quantity())).toList();
+    }
+
+    private List<Bundle> findBundles(List<PricedLine> lines, Instant now) {
+        return bundles.findRunning(lines.stream().map(line -> line.variant().shopId()).distinct().toList(), now);
     }
 
     private Checkout replay(PlacedRequest placed, String fingerprint) {

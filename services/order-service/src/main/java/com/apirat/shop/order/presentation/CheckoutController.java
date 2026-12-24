@@ -7,6 +7,7 @@ import com.apirat.shop.order.application.usecase.CheckoutUseCase.DeliveryWish;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase.PlaceCommand;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase.Preview;
+import com.apirat.shop.order.domain.model.BundleKind;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
@@ -15,6 +16,7 @@ import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponSelection;
 import com.apirat.shop.order.domain.model.CouponType;
 import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.Quote;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import com.apirat.shop.order.domain.model.ShippingZone;
@@ -116,6 +118,7 @@ public class CheckoutController {
     ) {
     }
 
+    /** {@code merchandiseTotal} is already without what the {@code bundles} took off. */
     public record PreviewResponse(
             BigDecimal merchandiseTotal,
             BigDecimal shippingTotal,
@@ -124,7 +127,9 @@ public class CheckoutController {
             BigDecimal grandTotal,
             List<ShopPreview> shops,
             List<AppliedCoupon> appliedCoupons,
-            List<CouponSelection.Removed> removedCoupons
+            List<CouponSelection.Removed> removedCoupons,
+            List<PricedLine.BundleShare> bundles,
+            List<BundleHintResponse> bundleHints
     ) {
         static PreviewResponse from(Preview preview) {
             Quote quote = preview.quote();
@@ -136,7 +141,17 @@ public class CheckoutController {
                     quote.grandTotal(),
                     quote.shops().stream().map(ShopPreview::from).toList(),
                     quote.coupons().stream().map(AppliedCoupon::from).toList(),
-                    preview.removed());
+                    preview.removed(),
+                    quote.bundles(),
+                    preview.bundleHints().stream().map(BundleHintResponse::from).toList());
+        }
+    }
+
+    /** A bundle that the customer would get for a little more: {@code missing} units, or products of a set. */
+    public record BundleHintResponse(UUID shopId, String name, BundleKind kind, int percent, int missing) {
+        static BundleHintResponse from(CheckoutUseCase.BundleHint hint) {
+            return new BundleHintResponse(hint.bundle().shopId(), hint.bundle().name(), hint.bundle().kind(),
+                    hint.bundle().percent(), hint.missing());
         }
     }
 

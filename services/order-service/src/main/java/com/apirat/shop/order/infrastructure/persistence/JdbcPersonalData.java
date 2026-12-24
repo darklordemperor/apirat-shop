@@ -28,7 +28,7 @@ public class JdbcPersonalData implements PersonalData {
                            r.refund_amount AS return_refund, r.carrier AS return_carrier,
                            r.tracking_number AS return_tracking_number,
                            (SELECT json_agg(i) FROM (
-                               SELECT product_name, option_label, unit_price, quantity
+                               SELECT product_name, option_label, unit_price, quantity, discount
                                FROM order_items WHERE order_id = o.id ORDER BY position
                            ) i) AS items
                     FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id

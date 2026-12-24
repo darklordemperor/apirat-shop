@@ -54,8 +54,7 @@ public record Order(
             }
         });
         BigDecimal itemsAmount = items.stream()
-                .map(item -> item.unitPrice().multiply(
-                        BigDecimal.valueOf(returned.getOrDefault(item.variantId(), 0))))
+                .map(item -> item.priceOf(returned.getOrDefault(item.variantId(), 0)))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal refund = returned.equals(bought)
                 ? total

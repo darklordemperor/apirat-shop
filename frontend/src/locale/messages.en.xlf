@@ -114,6 +114,10 @@
         <source>คูปองของร้าน</source>
         <target>Shop coupons</target>
       </trans-unit>
+      <trans-unit id="5894061958411279151" datatype="html">
+        <source>โปรโมชันของร้าน</source>
+        <target>Shop promotions</target>
+      </trans-unit>
       <trans-unit id="8724849212867244375" datatype="html">
         <source>การจัดส่ง</source>
         <target>Shipping</target>
@@ -205,6 +209,10 @@
       <trans-unit id="5489782715308064427" datatype="html">
         <source>รายได้</source>
         <target>Earnings</target>
+      </trans-unit>
+      <trans-unit id="8276437701786384670" datatype="html">
+        <source>โปรโมชัน</source>
+        <target>Promotions</target>
       </trans-unit>
       <trans-unit id="478487492268826150" datatype="html">
         <source>พนักงาน</source>
@@ -518,6 +526,10 @@
         <source>รหัสคูปองนี้มีคนใช้แล้ว</source>
         <target>This coupon code is already in use</target>
       </trans-unit>
+      <trans-unit id="8444480794258276631" datatype="html">
+        <source>ร้านมีโปรโมชันที่ยังไม่หมดอายุครบ 20 รายการแล้ว</source>
+        <target>The shop already has 20 promotions that have not ended</target>
+      </trans-unit>
       <trans-unit id="7913046974479102371" datatype="html">
         <source>ใบสมัครนี้ถูกตรวจไปแล้ว กรุณาโหลดหน้าใหม่</source>
         <target>This application was already reviewed. Please reload the page</target>
@@ -717,6 +729,14 @@
       <trans-unit id="398635525981885691" datatype="html">
         <source>ส่วนลดสูงสุด</source>
         <target>Largest discount</target>
+      </trans-unit>
+      <trans-unit id="7340308409879920655" datatype="html">
+        <source>เปอร์เซ็นต์ส่วนลด</source>
+        <target>Percent off</target>
+      </trans-unit>
+      <trans-unit id="5352751514694440207" datatype="html">
+        <source>จำนวนชิ้นขั้นต่ำ</source>
+        <target>Minimum quantity</target>
       </trans-unit>
       <trans-unit id="225235083948229862" datatype="html">
         <source>ยอดขั้นต่ำ</source>
@@ -1638,6 +1658,10 @@
         <source>(กรุงเทพฯ)</source>
         <target>(Bangkok)</target>
       </trans-unit>
+      <trans-unit id="3433848754792756434" datatype="html">
+        <source>โปรโมชัน: <x id="INTERPOLATION"/></source>
+        <target>Promotion: <x id="INTERPOLATION"/></target>
+      </trans-unit>
       <trans-unit id="1769434351329467198" datatype="html">
         <source>ส่วนลดสินค้า</source>
         <target>Product discount</target>
@@ -1853,6 +1877,10 @@
       <trans-unit id="3611394558717572189" datatype="html">
         <source>สั่งเมื่อ <x id="INTERPOLATION"/></source>
         <target>Ordered <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="8263399408869385021" datatype="html">
+        <source>โปรโมชัน −<x id="INTERPOLATION"/></source>
+        <target>Promotion −<x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="2114090394342093435" datatype="html">
         <source>รวมค่าจัดส่ง <x id="INTERPOLATION"/></source>
@@ -2182,6 +2210,10 @@
         <source><x id="INTERPOLATION"/> <x id="INTERPOLATION_1"/> / ชิ้น </source>
         <target><x id="INTERPOLATION"/> <x id="INTERPOLATION_1"/> each </target>
       </trans-unit>
+      <trans-unit id="6787589294087746844" datatype="html">
+        <source>· โปรโมชัน −<x id="INTERPOLATION"/></source>
+        <target>· promotion −<x id="INTERPOLATION"/></target>
+      </trans-unit>
       <trans-unit id="5602815016128386" datatype="html">
         <source>· คืนแล้ว <x id="INTERPOLATION"/> ชิ้น</source>
         <target>· <x id="INTERPOLATION"/> returned</target>
@@ -2253,6 +2285,146 @@
       <trans-unit id="8721722726868444738" datatype="html">
         <source> จาก <x id="INTERPOLATION"/> ชิ้น · <x id="INTERPOLATION_1"/> <x id="INTERPOLATION_2"/> </source>
         <target> of <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> <x id="INTERPOLATION_2"/> </target>
+      </trans-unit>
+      <trans-unit id="6540929391683155033" datatype="html">
+        <source>เอา <x id="INTERPOLATION"/> ออก</source>
+        <target>Remove <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="2423480588053750513" datatype="html">
+        <source>ค้นหาสินค้าของร้านแล้วกดเลือก </source>
+        <target>Search the products of your shop, then select</target>
+      </trans-unit>
+      <trans-unit id="2743443609258903139" datatype="html">
+        <source> เลือก </source>
+        <target>Select</target>
+      </trans-unit>
+      <trans-unit id="1414099170605830440" datatype="html">
+        <source>ซื้อครบชุด ลด <x id="PH"/>%</source>
+        <target>Buy the set, save <x id="PH"/>%</target>
+      </trans-unit>
+      <trans-unit id="3799331902165885991" datatype="html">
+        <source>ซื้อ <x id="PH"/> ชิ้นขึ้นไป ลด <x id="PH_1"/>%</source>
+        <target>Buy <x id="PH"/> or more, save <x id="PH_1"/>%</target>
+      </trans-unit>
+      <trans-unit id="1313983570260066958" datatype="html">
+        <source><x id="PH"/> — เพิ่มสินค้าในชุดอีก <x id="PH_1"/> อย่าง ลด <x id="PH_2"/>%</source>
+        <target><x id="PH"/> — add <x id="PH_1"/> more of the set to save <x id="PH_2"/>%</target>
+      </trans-unit>
+      <trans-unit id="677329504250135155" datatype="html">
+        <source><x id="PH"/> — เพิ่มอีก <x id="PH_1"/> ชิ้น ลด <x id="PH_2"/>%</source>
+        <target><x id="PH"/> — add <x id="PH_1"/> more to save <x id="PH_2"/>%</target>
+      </trans-unit>
+      <trans-unit id="7620502629658490147" datatype="html">
+        <source>สร้างโปรโมชัน</source>
+        <target>Create promotion</target>
+      </trans-unit>
+      <trans-unit id="1517963939951096888" datatype="html">
+        <source>ชื่อที่ลูกค้าเห็น </source>
+        <target>Name that customers see</target>
+      </trans-unit>
+      <trans-unit id="130489317876387673" datatype="html">
+        <source>เช่น ซื้อคู่ถูกกว่า</source>
+        <target>For example: Better together</target>
+      </trans-unit>
+      <trans-unit id="7136881635527833031" datatype="html">
+        <source>กรอกชื่อโปรโมชัน</source>
+        <target>Enter a name</target>
+      </trans-unit>
+      <trans-unit id="6017788764961670003" datatype="html">
+        <source>รูปแบบโปรโมชัน </source>
+        <target>Kind of promotion</target>
+      </trans-unit>
+      <trans-unit id="2280686185504015069" datatype="html">
+        <source>ซื้อครบจำนวน (ชิ้นไหนก็ได้)</source>
+        <target>Enough units (any of the products)</target>
+      </trans-unit>
+      <trans-unit id="6595099800057682345" datatype="html">
+        <source>ซื้อครบชุด (อย่างละ 1 ชิ้น)</source>
+        <target>The whole set (one of each)</target>
+      </trans-unit>
+      <trans-unit id="2485419932399586308" datatype="html">
+        <source>ซื้อตั้งแต่กี่ชิ้น </source>
+        <target>From how many units</target>
+      </trans-unit>
+      <trans-unit id="3613319348375264282" datatype="html">
+        <source>จำนวนเต็ม 2–99</source>
+        <target>A whole number from 2 to 99</target>
+      </trans-unit>
+      <trans-unit id="3263877469438858906" datatype="html">
+        <source>ลดกี่เปอร์เซ็นต์ </source>
+        <target>Percent off</target>
+      </trans-unit>
+      <trans-unit id="4172995297801053648" datatype="html">
+        <source>จำนวนเต็ม 1–90</source>
+        <target>A whole number from 1 to 90</target>
+      </trans-unit>
+      <trans-unit id="8658366901764788061" datatype="html">
+        <source>เริ่มใช้ (ไม่บังคับ) </source>
+        <target>Starts (optional) </target>
+      </trans-unit>
+      <trans-unit id="4727976731082032214" datatype="html">
+        <source>ต้องเริ่มก่อนเวลาหมดอายุ</source>
+        <target>Must start before it expires</target>
+      </trans-unit>
+      <trans-unit id="3405849721552839162" datatype="html">
+        <source>หมดอายุ </source>
+        <target>Expires </target>
+      </trans-unit>
+      <trans-unit id="7764999183188197767" datatype="html">
+        <source>เลือกเวลาในอนาคต</source>
+        <target>Choose a time in the future</target>
+      </trans-unit>
+      <trans-unit id="325967676621610199" datatype="html">
+        <source>สินค้าในชุด 2–5 อย่าง</source>
+        <target>The 2 to 5 products of the set</target>
+      </trans-unit>
+      <trans-unit id="5720128932655043320" datatype="html">
+        <source>สินค้าที่ร่วมรายการ (ไม่เลือก = ทั้งร้าน)</source>
+        <target>Products that take part (none = the whole shop)</target>
+      </trans-unit>
+      <trans-unit id="4631467055759480433" datatype="html">
+        <source> ร้านเป็นผู้ออกส่วนลดนี้ ลดจากราคาขายขณะนั้น (รวมราคา Flash Sale) แล้วจึงคิดคูปอง เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดได้ตลอด </source>
+        <target>The shop pays for this. It comes off the price at that moment, also a flash sale price, and coupons come after it. The terms cannot be changed later, but you can stop and resume it at any time.</target>
+      </trans-unit>
+      <trans-unit id="5322575130391937671" datatype="html">
+        <source>สินค้า <x id="INTERPOLATION"/> อย่าง</source>
+        <target><x id="INTERPOLATION"/> products</target>
+      </trans-unit>
+      <trans-unit id="7027107592371571912" datatype="html">
+        <source>ทั้งร้าน</source>
+        <target>Whole shop</target>
+      </trans-unit>
+      <trans-unit id="6625891681137648352" datatype="html">
+        <source>ใช้ใน <x id="INTERPOLATION"/> คำสั่งซื้อ · ลดไปแล้ว <x id="INTERPOLATION_1"/> · หมดอายุ <x id="INTERPOLATION_2"/></source>
+        <target>Used in <x id="INTERPOLATION"/> orders · <x id="INTERPOLATION_1"/> off so far · ends <x id="INTERPOLATION_2"/></target>
+      </trans-unit>
+      <trans-unit id="2620966149091475944" datatype="html">
+        <source>เริ่มใช้ <x id="INTERPOLATION"/></source>
+        <target>Starts <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="5493947888139236009" datatype="html">
+        <source>ปิดใช้งาน</source>
+        <target>Turn off</target>
+      </trans-unit>
+      <trans-unit id="1185909066254435666" datatype="html">
+        <source>เปิดใช้งาน</source>
+        <target>Turn on</target>
+      </trans-unit>
+      <trans-unit id="4952452620440090888" datatype="html">
+        <source>ยังไม่มีโปรโมชัน</source>
+        <target>No promotions yet</target>
+      </trans-unit>
+      <trans-unit id="5698132597803981850" datatype="html">
+        <source>เลือกสินค้าในชุด 2–5 อย่าง</source>
+        <target>Select 2 to 5 products for the set</target>
+      </trans-unit>
+      <trans-unit id="4910057484369522952" datatype="html">
+        <source>เลือกสินค้าได้ไม่เกิน 50 อย่าง</source>
+        <target>Select at most 50 products</target>
+      </trans-unit>
+      <trans-unit id="8048539401321907222" datatype="html">
+        <source>กรุณากรอกข้อมูลโปรโมชันให้ครบและถูกต้อง</source>
+        <target>Please complete and correct the promotion</target>
       </trans-unit>
       <trans-unit id="7226820822954317559" datatype="html">
         <source>ไม่พบคูปองนี้</source>
@@ -2434,25 +2606,9 @@
         <source>จำนวนเต็ม 1–1,000,000 หรือเว้นว่าง</source>
         <target>A whole number from 1 to 1,000,000, or empty</target>
       </trans-unit>
-      <trans-unit id="8658366901764788061" datatype="html">
-        <source>เริ่มใช้ (ไม่บังคับ) </source>
-        <target>Starts (optional) </target>
-      </trans-unit>
-      <trans-unit id="4727976731082032214" datatype="html">
-        <source>ต้องเริ่มก่อนเวลาหมดอายุ</source>
-        <target>Must start before it expires</target>
-      </trans-unit>
       <trans-unit id="5375844561787443922" datatype="html">
         <source>เว้นว่าง = ใช้ได้ทันที</source>
         <target>Empty = valid at once</target>
-      </trans-unit>
-      <trans-unit id="3405849721552839162" datatype="html">
-        <source>หมดอายุ </source>
-        <target>Expires </target>
-      </trans-unit>
-      <trans-unit id="7764999183188197767" datatype="html">
-        <source>เลือกเวลาในอนาคต</source>
-        <target>Choose a time in the future</target>
       </trans-unit>
       <trans-unit id="4524578318029977035" datatype="html">
         <source>เงื่อนไขแก้ไขไม่ได้หลังสร้าง แต่ปิดหรือเปิดใช้งานคูปองได้ตลอด</source>
@@ -2461,18 +2617,6 @@
       <trans-unit id="812574847569396736" datatype="html">
         <source>ใช้แล้ว <x id="INTERPOLATION"/> / <x id="INTERPOLATION_1"/> · หมดอายุ <x id="INTERPOLATION_2"/> </source>
         <target><x id="INTERPOLATION"/> of <x id="INTERPOLATION_1"/> used · expires <x id="INTERPOLATION_2"/> </target>
-      </trans-unit>
-      <trans-unit id="2620966149091475944" datatype="html">
-        <source>เริ่มใช้ <x id="INTERPOLATION"/></source>
-        <target>Starts <x id="INTERPOLATION"/></target>
-      </trans-unit>
-      <trans-unit id="5493947888139236009" datatype="html">
-        <source>ปิดใช้งาน</source>
-        <target>Turn off</target>
-      </trans-unit>
-      <trans-unit id="1185909066254435666" datatype="html">
-        <source>เปิดใช้งาน</source>
-        <target>Turn on</target>
       </trans-unit>
       <trans-unit id="1411364444241120950" datatype="html">
         <source>ยังไม่มีคูปอง</source>
@@ -3893,6 +4037,18 @@
       <trans-unit id="9178066950264865698" datatype="html">
         <source>ลิงก์อาจพิมพ์ผิด หรือหน้านี้ถูกย้ายไปแล้ว</source>
         <target>The link may be misspelled, or the page has moved</target>
+      </trans-unit>
+      <trans-unit id="7652847225732912033" datatype="html">
+        <source>· รวมสินค้าทุกอย่างในร้าน</source>
+        <target>· any products of the shop count</target>
+      </trans-unit>
+      <trans-unit id="3319077480876729501" datatype="html">
+        <source>· รวมกับสินค้าอื่นที่ร่วมรายการอีก <x id="INTERPOLATION"/> อย่าง</source>
+        <target>· <x id="INTERPOLATION"/> other products count too</target>
+      </trans-unit>
+      <trans-unit id="8503873098092270121" datatype="html">
+        <source>ซื้อพร้อมกับ</source>
+        <target>Buy it with</target>
       </trans-unit>
       <trans-unit id="6314115081466065075" datatype="html">
         <source> ← กลับหน้าร้าน </source>

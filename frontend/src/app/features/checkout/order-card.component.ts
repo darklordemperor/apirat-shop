@@ -52,6 +52,9 @@ import { ParcelProgressComponent } from './parcel-progress.component';
               </a>
               <p class="text-xs text-ink-muted">
                 {{ item.optionLabel }} {{ price(item.unitPrice) }} × {{ item.quantity }}
+                @if (item.discount > 0) {
+                  <span i18n class="discount">โปรโมชัน −{{ price(item.discount) }}</span>
+                }
               </p>
             </div>
           </li>

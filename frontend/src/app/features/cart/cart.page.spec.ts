@@ -112,6 +112,27 @@ describe('CartPageComponent coupons', () => {
     expect(page.error()).toBe('');
   });
 
+  it('shows what promotions take off, and what is missing for another one', async () => {
+    fixture.componentInstance.toggle('v1');
+    fixture.componentInstance.toggle('v1');
+    fixture.componentInstance.applyCoupon('any');
+    fixture.detectChanges();
+    await answerPreview(
+      quote({
+        merchandiseTotal: 90,
+        grandTotal: 130,
+        bundles: [{ bundleId: 'b1', name: 'Pair', discount: 10 }],
+        bundleHints: [{ shopId: 's1', name: 'Three', kind: 'QUANTITY', percent: 15, missing: 2 }],
+      }),
+    );
+    const summary = fixture.nativeElement.querySelector('dl').textContent;
+    expect(summary).toContain('฿100.00');
+    expect(summary).toContain('โปรโมชัน: Pair');
+    expect(summary).toContain('−฿10.00');
+    expect(text('[data-testid=bundle-hints]')).toBe('Three — เพิ่มอีก 2 ชิ้น ลด 15%');
+    expect(text('[data-testid=cart-total]')).toBe('฿130.00');
+  });
+
   it('asks for the price with another carrier, and keeps the old one until then', async () => {
     const select = fixture.nativeElement.querySelector('app-cart-shipping select');
     select.value = 'FLASH_EXPRESS';
@@ -189,6 +210,7 @@ describe('CartPageComponent coupons', () => {
       shops: [
         {
           shopId: 's1',
+          subtotal: 100,
           shippingFee: 40,
           weightGrams: 500,
           carrier: 'THAILAND_POST',
@@ -200,6 +222,8 @@ describe('CartPageComponent coupons', () => {
       ],
       appliedCoupons: [],
       removedCoupons: [],
+      bundles: [],
+      bundleHints: [],
       ...change,
     };
   }

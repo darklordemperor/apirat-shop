@@ -36,6 +36,7 @@ import {
   addressForm,
   THAI_POSTAL_CODE,
 } from '../account/address-fields.component';
+import { describeHint } from '../coupons/bundle-text';
 import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
 import { TIER_NAMES } from '../membership/membership-text';
 import { buyableIds, isBuyable, missingForFree, selectedMerchandise } from './cart-selection';
@@ -180,7 +181,11 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                 @if (shopQuotes().get(shop.shopId); as shipping) {
                   <app-cart-shipping
                     [quote]="shipping"
-                    [missing]="shipping.shippingFee > 0 ? missingForFree(shop, selected()) : null"
+                    [missing]="
+                      shipping.shippingFee > 0
+                        ? missingForFree(shop.freeShippingFrom, shipping.subtotal)
+                        : null
+                    "
                     (carrierChosen)="chooseCarrier(shop.shopId, $event)"
                   />
                 }
@@ -392,7 +397,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
             }
             <dl class="grid grid-cols-2 gap-1 border-t border-border-subtle pt-3">
               <dt i18n class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
-              <dd class="text-right">{{ price(quote()?.merchandiseTotal ?? merchandise()) }}</dd>
+              <dd class="text-right">{{ price(merchandiseBeforeBundles()) }}</dd>
               <dt class="text-ink-muted">
                 <ng-container i18n>ค่าจัดส่ง</ng-container>
                 @if (!postalCode()) {
@@ -403,6 +408,14 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                 {{ quote() ? price(quote()!.shippingTotal) : '–' }}
               </dd>
               @if (quote(); as quote) {
+                @for (bundle of quote.bundles; track bundle.bundleId) {
+                  <dt class="text-ink-muted" data-testid="applied-bundle">
+                    <ng-container i18n>โปรโมชัน: {{ bundle.name }}</ng-container>
+                  </dt>
+                  <dd class="text-right">
+                    <span class="discount">−{{ price(bundle.discount) }}</span>
+                  </dd>
+                }
                 @if (quote.productDiscount > 0) {
                   <dt i18n class="text-ink-muted">ส่วนลดสินค้า</dt>
                   <dd class="text-right">
@@ -421,6 +434,19 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                 {{ price(quote()?.grandTotal ?? merchandise()) }}
               </dd>
             </dl>
+            @if (quote()?.bundleHints?.length) {
+              <ul class="space-y-1 text-xs" data-testid="bundle-hints">
+                @for (hint of quote()!.bundleHints; track $index) {
+                  <li>
+                    <a
+                      [routerLink]="['/shops', hint.shopId]"
+                      class="font-medium text-brand-primary hover:underline"
+                      >{{ describeHint(hint) }}</a
+                    >
+                  </li>
+                }
+              </ul>
+            }
             @if (error()) {
               <p class="text-danger" role="alert">{{ error() }}</p>
             }
@@ -478,6 +504,13 @@ export class CartPageComponent {
     computation: (latest, previous) =>
       latest ?? (this.selected().size > 0 ? previous?.value : undefined),
   });
+  /** The total of order-service no longer has what the promotions took off; the page shows that below it. */
+  readonly merchandiseBeforeBundles = computed(() => {
+    const quote = this.quote();
+    return quote
+      ? quote.bundles.reduce((sum, bundle) => sum + bundle.discount, quote.merchandiseTotal)
+      : this.merchandise();
+  });
   readonly shopQuotes = computed(
     () => new Map(this.quote()?.shops.map((shop) => [shop.shopId, shop])),
   );
@@ -509,6 +542,7 @@ export class CartPageComponent {
   readonly phone = formatPhone;
   readonly reasons = COUPON_REJECTION_LABELS;
   readonly describe = describeCoupon;
+  readonly describeHint = describeHint;
   readonly tiers = TIER_NAMES;
 
   /** An error only hides the list; an address can still be typed. */

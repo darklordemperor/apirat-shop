@@ -10,6 +10,7 @@ const SHIRT: OrderItem = {
   productName: 'Shirt',
   optionLabel: 'M',
   unitPrice: 100,
+  discount: 0,
   quantity: 2,
   imageUrl: null,
 };

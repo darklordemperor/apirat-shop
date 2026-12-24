@@ -242,6 +242,13 @@ const COUPONS = [
   { code: 'HOMESHIP', type: 'SHIPPING', kind: 'PERCENT', value: 100, min: 500, limit: 200, shop: 'seller3' },
 ];
 
+// Promotions of a shop: `units` of the products together, or without it one of each. `percent` off.
+const BUNDLES = [
+  { name: 'ของว่างยกโต๊ะ', shop: 'seller4', products: ['dried-mango', 'cashew-nuts', 'butter-cookies'], units: 3, percent: 10 },
+  { name: 'ชากับน้ำผึ้ง', shop: 'seller4', products: ['thai-tea', 'wild-honey'], percent: 15 },
+  { name: 'เริ่มออกกำลังที่บ้าน', shop: 'seller6', products: ['yoga-mat', 'resistance-bands'], percent: 20 },
+];
+
 // Checkout: customer, days ago, outcome of each order as `seller:outcome`, coupon codes (single-shop orders only).
 // Outcomes that end the whole checkout: OUT_OF_STOCK, PAYMENT_FAILED, PAYMENT_EXPIRED.
 const CHECKOUTS = [
@@ -880,6 +887,25 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
   const total = (checkout, field) => baht(sum(checkout.orders.map((order) => order[field])));
   return (
     insert(
+      'bundles',
+      BUNDLES.map((bundle) => {
+        const shop = shops.find(({ seller }) => seller === bundle.shop);
+        return {
+          id: id(`bundle:${bundle.name}`),
+          shop_id: shop.id,
+          seller_keycloak_sub: shop.owner,
+          name: bundle.name,
+          kind: bundle.units ? 'QUANTITY' : 'SET',
+          product_ids: `{${bundle.products.map((slug) => shop.products.find((product) => product.slug === slug).id).join(',')}}`,
+          min_quantity: bundle.units,
+          percent: bundle.percent,
+          expires_at: ago(-365),
+          created_at: ago(10),
+          updated_at: ago(10),
+        };
+      }),
+    ) +
+    insert(
       'coupons',
       coupons.map((coupon) => ({
         id: coupon.id,
@@ -1155,7 +1181,7 @@ function main() {
     ['user_db', ['users', 'seller_applications', 'subscription_terms']],
     ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews', 'chat_messages']],
     ['inventory_db', ['stock_items']],
-    ['order_db', ['coupons', 'checkouts', 'orders', 'order_items', 'cart_items']],
+    ['order_db', ['bundles', 'coupons', 'checkouts', 'orders', 'order_items', 'cart_items']],
     ['payment_db', ['payments', 'refunds']],
   ]) {
     for (const table of tables) {

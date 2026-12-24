@@ -65,6 +65,20 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await expect(seller.getByText('พร้อมขาย 5')).toBeVisible();
   });
 
+  await test.step('seller sells two of them for less', async () => {
+    await seller.goto('/seller/bundles');
+    await seller.getByLabel('ชื่อที่ลูกค้าเห็น').fill(`Two ${name}`);
+    await seller.getByLabel('หมดอายุ').fill(localTime(120));
+    await seller.getByLabel('ค้นหาสินค้าของร้าน').fill(name);
+    await seller.getByLabel('ค้นหาสินค้าของร้าน').press('Enter');
+    await seller.getByRole('button', { name: `เลือก ${name}`, exact: true }).click();
+    await expect(seller.getByTestId('picked-products')).toContainText(name);
+    await seller.getByRole('button', { name: 'สร้างโปรโมชัน' }).click();
+    await expect(
+      seller.getByTestId('managed-bundle').filter({ hasText: `Two ${name}` }),
+    ).toContainText('ซื้อ 2 ชิ้นขึ้นไป ลด 10%');
+  });
+
   const customer = await signIn(browser, 'customer2');
   const card = customer.getByTestId('product-grid').getByRole('article').filter({ hasText: name });
   await test.step('customer sees the lower price and the pictures, and buys two right now', async () => {
@@ -83,6 +97,7 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
       'aria-pressed',
       'true',
     );
+    await expect(customer.getByTestId('bundles')).toContainText('ซื้อ 2 ชิ้นขึ้นไป ลด 10%');
     await customer.getByLabel('จำนวน').fill('2');
     await customer.getByRole('button', { name: 'ซื้อเลย' }).click();
     await expect(customer).toHaveURL(/\/cart\?only=/);
@@ -90,6 +105,8 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await expect(items.filter({ hasText: name }).getByRole('checkbox')).toBeChecked();
     await expect(items.getByRole('checkbox', { checked: true })).toHaveCount(1);
     await expect(items.filter({ hasText: name })).toContainText('฿300.00');
+    await expect(customer.getByTestId('applied-bundle')).toContainText(`Two ${name}`);
+    await expect(customer.getByText('−฿30.00')).toBeVisible();
   });
 
   let number = '';
@@ -114,7 +131,8 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     const order = customer.getByTestId('order').filter({ hasText: name });
     await order.getByRole('link', { name: 'ใบเสร็จ' }).click();
     await expect(customer.getByRole('heading', { name: 'ใบเสร็จรับเงิน' })).toBeVisible();
-    await expect(customer.getByRole('article')).toContainText('฿300.00');
+    await expect(customer.getByRole('article')).toContainText('โปรโมชัน −฿30.00');
+    await expect(customer.getByRole('article')).toContainText('฿270.00');
     await customer.emulateMedia({ media: 'print' });
     await expect(customer.getByRole('button', { name: 'พิมพ์หรือบันทึก PDF' })).toBeHidden();
     await expect(customer.getByRole('banner')).toBeHidden();

@@ -1,6 +1,7 @@
 package com.apirat.shop.order.infrastructure.config;
 
 import com.apirat.shop.order.application.port.BlockedSellers;
+import com.apirat.shop.order.application.port.BundleRepository;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutRepository;
@@ -12,6 +13,7 @@ import com.apirat.shop.order.application.port.ParcelRepository;
 import com.apirat.shop.order.application.port.SaleClaimRepository;
 import com.apirat.shop.order.application.port.SalesReport;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.ManageBundlesUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
 import com.apirat.shop.order.application.usecase.MoveParcelsUseCase;
@@ -77,6 +79,7 @@ public class OrderUseCaseConfiguration {
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
+            BundleRepository bundles,
             SaleClaims saleClaims,
             MembershipClient memberships,
             ProcessedEvents processedEvents,
@@ -87,7 +90,7 @@ public class OrderUseCaseConfiguration {
             @Value("${app.checkout.stock-window}") Duration stockWindow
     ) {
         return new CheckoutUseCase(
-                checkouts, blockedSellers, carts, catalog, coupons, saleClaims, memberships, processedEvents, outbox,
+                checkouts, blockedSellers, carts, catalog, coupons, bundles, saleClaims, memberships, processedEvents, outbox,
                 transactions, clock, paymentWindow, stockWindow);
     }
 
@@ -99,6 +102,11 @@ public class OrderUseCaseConfiguration {
             Clock clock
     ) {
         return new ManageCouponsUseCase(coupons, catalog, memberships, clock);
+    }
+
+    @Bean
+    public ManageBundlesUseCase manageBundlesUseCase(BundleRepository bundles, CatalogClient catalog, Clock clock) {
+        return new ManageBundlesUseCase(bundles, catalog, clock);
     }
 
     @Bean

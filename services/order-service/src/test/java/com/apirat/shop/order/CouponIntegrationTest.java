@@ -216,12 +216,84 @@ class CouponIntegrationTest {
         assertThat(earnedAfterReturning(shirt, mug, "key-00002", platform)).isEqualTo("90.00 325.00 15.00");
     }
 
+    @Test
+    void aBundleLowersThePriceThatCouponsRefundsAndEarningsStartFrom() throws Exception {
+        UUID shop = UUID.randomUUID();
+        VariantSnapshot shirt = variant(shop, "100.00", "40.00");
+        VariantSnapshot mug = variant(shop, "300.00", "40.00");
+        RequestPostProcessor seller = user("SELLER", "seller-" + shop);
+        addToCart(shirt);
+        addToCart(shirt);
+        addToCart(mug);
+        downstream.ownShopId = shop;
+        String set = "{\"name\":\" Together \",\"kind\":\"SET\",\"productIds\":[\"%s\",\"%s\"],\"percent\":10,%s}"
+                .formatted(shirt.productId(), mug.productId(), "\"expiresAt\":\"2099-01-01T00:00:00Z\"");
+        createBundle(set, user("CUSTOMER", customer)).andExpect(status().isForbidden());
+        createBundle(set.replace("\"SET\"", "\"QUANTITY\""), seller).andExpect(status().isBadRequest());
+        createBundle(set.replace("\"percent\":10", "\"percent\":91"), seller).andExpect(status().isBadRequest());
+        createBundle(set, seller).andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("Together"));
+
+        // Anybody may see it on the pages of these products
+        mockMvc.perform(get("/api/v1/bundles").param("shopId", shop.toString())
+                        .param("productId", mug.productId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].percent").value(10));
+        mockMvc.perform(get("/api/v1/bundles").param("shopId", shop.toString())
+                .param("productId", UUID.randomUUID().toString())).andExpect(jsonPath("$").isEmpty());
+
+        preview(List.of(), shirt)
+                .andExpect(jsonPath("$.merchandiseTotal").value(200.0))
+                .andExpect(jsonPath("$.bundles").isEmpty())
+                .andExpect(jsonPath("$.bundleHints[0].missing").value(1));
+        // One shirt and the mug are a set: 10 and 30 off. The coupon starts from the 460 that are left
+        String coupon = code();
+        shopCoupon(shop, coupon, "PRODUCT", "46");
+        preview(List.of(coupon), shirt, mug)
+                .andExpect(jsonPath("$.merchandiseTotal").value(460.0))
+                .andExpect(jsonPath("$.bundles[0].discount").value(40.0))
+                .andExpect(jsonPath("$.bundleHints").isEmpty())
+                .andExpect(jsonPath("$.grandTotal").value(454.0));
+        UUID checkout = placed(checkout("key-00001", "454.00", List.of(coupon), shirt, mug)
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.orders[0].items[0].discount").value(10.0))
+                .andExpect(jsonPath("$.orders[0].items[1].discount").value(30.0)));
+
+        // A shirt cost 95, of which 90% were paid; the shop earned the rest less 5%, and the delivery
+        assertThat(earnedAfterReturningOne(checkout, shirt)).isEqualTo("85.50 352.07 16.43");
+
+        String own = mockMvc.perform(get("/api/v1/seller/bundles").with(seller))
+                .andExpect(jsonPath("$[0].orders").value(1))
+                .andExpect(jsonPath("$[0].discount").value(40.0))
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String id = jsonMapper.readTree(own).get(0).path("bundle").path("id").asString();
+        stopBundle(id, user("SELLER", "someone-else")).andExpect(status().isNotFound());
+        stopBundle(id, seller).andExpect(status().isNoContent());
+        addToCart(shirt);
+        addToCart(mug);
+        checkout("key-00002", "360.00", List.of(), shirt, mug).andExpect(status().isConflict());
+        checkout("key-00002", "440.00", List.of(), shirt, mug).andExpect(status().isAccepted());
+    }
+
+    private ResultActions createBundle(String body, RequestPostProcessor user) throws Exception {
+        return mockMvc.perform(post("/api/v1/seller/bundles").with(user)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions stopBundle(String id, RequestPostProcessor user) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/bundles/{id}/active", id).with(user)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"));
+    }
+
     /** What the customer gets back for {@code returned}, and what the seller and the platform earn with the rest. */
     private String earnedAfterReturning(VariantSnapshot returned, VariantSnapshot kept, String key, String coupon)
             throws Exception {
         addToCart(returned);
         addToCart(kept);
-        UUID checkout = placed(checkout(key, "400.00", List.of(coupon), returned, kept));
+        return earnedAfterReturningOne(
+                placed(checkout(key, "400.00", List.of(coupon), returned, kept)), returned);
+    }
+
+    private String earnedAfterReturningOne(UUID checkout, VariantSnapshot returned) throws Exception {
         pay(checkout);
         UUID order = orderOf(checkout, returned);
         RequestPostProcessor seller = user("SELLER", returned.sellerKeycloakSub());

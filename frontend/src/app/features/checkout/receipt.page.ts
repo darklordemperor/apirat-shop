@@ -89,13 +89,18 @@ import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status'
                       <ng-container i18n
                         >{{ item.optionLabel }} {{ price(item.unitPrice) }} / ชิ้น
                       </ng-container>
+                      @if (item.discount > 0) {
+                        <ng-container i18n>· โปรโมชัน −{{ price(item.discount) }}</ng-container>
+                      }
                       @if (returned(order, item); as quantity) {
                         <ng-container i18n>· คืนแล้ว {{ quantity }} ชิ้น</ng-container>
                       }
                     </span>
                   </td>
                   <td class="py-2 text-right">{{ item.quantity }}</td>
-                  <td class="py-2 pl-3 text-right">{{ price(item.unitPrice * item.quantity) }}</td>
+                  <td class="py-2 pl-3 text-right">
+                    {{ price(item.unitPrice * item.quantity - item.discount) }}
+                  </td>
                 </tr>
               }
             </tbody>

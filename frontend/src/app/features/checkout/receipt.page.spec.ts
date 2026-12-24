@@ -31,6 +31,7 @@ const ORDER: Order = {
       productName: 'Mug',
       optionLabel: 'White',
       unitPrice: 125,
+      discount: 0,
       quantity: 2,
       imageUrl: null,
     },

@@ -176,6 +176,13 @@ export const routes: Routes = [
           import('./features/coupons/coupons.page').then((m) => m.CouponsPageComponent),
       },
       {
+        path: 'bundles',
+        canActivate: [requireShop('COUPONS')],
+        title: $localize`โปรโมชันของร้าน`,
+        loadComponent: () =>
+          import('./features/coupons/bundles.page').then((m) => m.BundlesPageComponent),
+      },
+      {
         path: 'shipping',
         canActivate: [requireShop()],
         title: $localize`การจัดส่ง`,

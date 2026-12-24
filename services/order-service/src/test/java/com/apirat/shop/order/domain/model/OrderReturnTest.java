@@ -26,6 +26,15 @@ class OrderReturnTest {
     }
 
     @Test
+    void unitsOfABundleAreRefundedForWhatTheyCost() {
+        // Three for 100.00 instead of 110.00
+        OrderItem bundled = item("36.67", 3, "10.01");
+        assertThat(bundled.priceOf(1)).isEqualTo("33.33");
+        assertThat(bundled.priceOf(2)).isEqualTo("66.67");
+        assertThat(bundled.priceOf(3)).isEqualTo("100.00");
+    }
+
+    @Test
     void everythingIsRefundedInFullHoweverItIsNamed() {
         Order order = order("50.00");
         assertThat(request(order, Map.of()).refundAmount()).isEqualTo(order.total());
@@ -61,7 +70,11 @@ class OrderReturnTest {
     }
 
     private static OrderItem item(String price, int quantity) {
+        return item(price, quantity, "0.00");
+    }
+
+    private static OrderItem item(String price, int quantity, String discount) {
         return new OrderItem(UUID.randomUUID(), UUID.randomUUID(), "slug", "Product", "", "SKU",
-                new BigDecimal(price), quantity, null);
+                new BigDecimal(price), quantity, null, new BigDecimal(discount), null);
     }
 }

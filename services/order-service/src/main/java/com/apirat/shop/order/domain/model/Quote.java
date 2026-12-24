@@ -1,8 +1,10 @@
 package com.apirat.shop.order.domain.model;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -27,6 +29,18 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
                         product.getOrDefault(shop.shopId(), BigDecimal.ZERO),
                         shipping.getOrDefault(shop.shopId(), BigDecimal.ZERO)))
                 .toList(), coupons);
+    }
+
+    /** What each bundle took off, in the order of the lines. It is no longer part of the totals. */
+    public List<PricedLine.BundleShare> bundles() {
+        Map<UUID, PricedLine.BundleShare> byId = new LinkedHashMap<>();
+        shops.stream()
+                .flatMap(shop -> shop.lines().lines().stream())
+                .map(PricedLine::share)
+                .filter(Objects::nonNull)
+                .forEach(share -> byId.merge(share.bundleId(), share, (a, b) -> new PricedLine.BundleShare(
+                        a.bundleId(), a.name(), a.discount().add(b.discount()))));
+        return List.copyOf(byId.values());
     }
 
     public BigDecimal merchandiseTotal() {

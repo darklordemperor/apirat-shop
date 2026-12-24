@@ -10,6 +10,7 @@ import {
   Checkout,
   CheckoutPreview,
   CheckoutRequest,
+  BundleRequest,
   CouponRequest,
   AddressRequest,
   PreviewRequest,
@@ -390,6 +391,14 @@ export class ShopApi {
 
   createShopCoupon(terms: CouponRequest): Promise<unknown> {
     return this.send(() => this.http.post('/api/v1/seller/coupons', terms));
+  }
+
+  createBundle(bundle: BundleRequest): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/seller/bundles', bundle));
+  }
+
+  setBundleActive(id: string, active: boolean): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/seller/bundles/${id}/active`, { active }));
   }
 
   setCouponActive(issuer: 'admin' | 'seller', id: string, active: boolean): Promise<unknown> {
