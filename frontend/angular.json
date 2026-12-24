@@ -58,6 +58,7 @@
                 "fonts": true,
                 "styles": { "minify": true, "inlineCritical": false }
               },
+              "sourceMap": { "scripts": true, "styles": false, "hidden": true },
               "localize": true,
               "i18nMissingTranslation": "error",
               "budgets": [

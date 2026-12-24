@@ -77,6 +77,9 @@ tests:
     input_series:
       - series: 'apirat_browser_errors_total{page="cart"}'
         values: 0x20 0+3x30
+      # Never counts as an error of a browser
+      - series: 'apirat_browser_errors_total{page="server/products/:slug"}'
+        values: 0+1x50
       - series: 'apirat_browser_vital_seconds_count{name="TTFB", page="home"}'
         values: 0+10x50
     alert_rule_test:
@@ -87,6 +90,11 @@ tests:
         eval_time: 45m
         exp_alerts:
           - exp_annotations: { summary: "Scripts of the website failed 45 times in 15 minutes; see the log of api-gateway" }
+      - alertname: PagesFailOnServer
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: { page: "server/products/:slug" }
+            exp_annotations: { summary: "Rendering server/products/:slug failed 15 times in 15 minutes; see the log of api-gateway" }
 
   - interval: 1m
     input_series:

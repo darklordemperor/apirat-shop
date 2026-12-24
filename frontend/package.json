@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node move-maps.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "i18n": "node i18n.mjs",

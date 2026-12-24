@@ -10,10 +10,13 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
+import { Failure } from './app/core/browser-reports';
 import { contentSecurityPolicy, NONCE_PLACEHOLDER, SECURITY_HEADERS } from './security-headers';
 import { webManifest } from './manifest';
 import { PageStore, RenderedPage } from './page-store';
 import { robotsTxt, SitemapContent, sitemapXml } from './seo';
+import { ServerFailures } from './server-failures';
+import { SourcePositions } from './source-positions';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -44,6 +47,31 @@ app.use((_req, res, next) => {
  */
 const GATEWAY_ATTEMPTS = 3;
 const gatewayUrl = new URL(process.env['API_GATEWAY_INTERNAL_URL'] ?? 'http://localhost:8080');
+
+const positions = new SourcePositions(join(import.meta.dirname, '../maps'));
+const failures = new ServerFailures(gatewayUrl, positions);
+
+/** Reports of browsers name positions in the built files. Only this server knows where that is in the code. */
+const READ_REPORTS_PER_MINUTE = 60;
+let reportsLeft = READ_REPORTS_PER_MINUTE;
+setInterval(() => (reportsLeft = READ_REPORTS_PER_MINUTE), 60_000).unref();
+app.post(
+  '/api/v1/browser-reports',
+  express.text({ type: 'application/json', limit: '64kb' }),
+  (req, _res, next) => {
+    // Anybody can send them, and it takes a moment. The gateway limits them by address, after this
+    if (typeof req.body === 'string') {
+      if (reportsLeft > 0 && req.body.includes('.js:')) {
+        reportsLeft--;
+        req.body = positions.ofBrowser(req.body);
+      }
+      req.headers['content-length'] = String(Buffer.byteLength(req.body));
+      delete req.headers['transfer-encoding'];
+      delete req.headers['content-encoding'];
+    }
+    next();
+  },
+);
 
 app.use((req, res, next) => {
   if (!/^\/(api|oauth2|login)\//.test(req.url)) {
@@ -90,6 +118,8 @@ app.use((req, res, next) => {
     res.on('close', abort);
     if (req.method === 'GET' || req.method === 'HEAD') {
       upstream.end();
+    } else if (typeof req.body === 'string') {
+      upstream.end(req.body);
     } else {
       // The body leaves only when somebody is there
       upstream.on('socket', (socket) => {
@@ -208,20 +238,26 @@ const pageForBrowsers = (language: 'th' | 'en'): RenderedPage => ({
   ),
 });
 
+/** What the application can ask for while it renders a page here. */
+const requestContext = {
+  publicOrigin,
+  reportFailure: (failure: Failure) => failures.report(failure),
+};
+
 /**
  * Handle all other requests by rendering the Angular application.
  */
 app.use((req, res, next) => {
   if (!isProductionServer || req.method !== 'GET') {
     angularApp
-      .handle(req, { publicOrigin })
+      .handle(req, requestContext)
       .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
       .catch(next);
     return;
   }
   const cookies = req.headers.cookie ?? '';
   const render = async (): Promise<RenderedPage | null> => {
-    const response = await angularApp.handle(req, { publicOrigin });
+    const response = await angularApp.handle(req, requestContext);
     return (
       response && {
         status: response.status,
@@ -243,7 +279,11 @@ app.use((req, res, next) => {
         res,
       );
     })
-    .catch(next);
+    .catch((error: unknown) => {
+      const { message, stack = '' } = error instanceof Error ? error : new Error(String(error));
+      failures.report({ page: 'other', message, stack });
+      next(error);
+    });
 });
 
 /**

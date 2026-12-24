@@ -1,6 +1,13 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ErrorHandler, inject, Injectable, Injector, PLATFORM_ID } from '@angular/core';
+import {
+  ErrorHandler,
+  inject,
+  Injectable,
+  Injector,
+  PLATFORM_ID,
+  REQUEST_CONTEXT,
+} from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 
@@ -9,7 +16,7 @@ const SEND_AFTER_MS = 2_000;
 /** A page that fails again and again says so often enough. */
 const MAX_FAILURES = 10;
 
-interface Failure {
+export interface Failure {
   readonly page: string;
   readonly message: string;
   readonly stack: string;
@@ -30,6 +37,11 @@ export class BrowserReports {
   private readonly document = inject(DOCUMENT);
   // The router reports its errors here too, so it cannot be asked for at the start
   private readonly injector = inject(Injector);
+
+  /** Only while the server renders a page: server.ts sends it, as this ends with the page. */
+  private readonly server = inject(REQUEST_CONTEXT, { optional: true }) as {
+    readonly reportFailure?: (failure: Failure) => void;
+  } | null;
 
   private readonly known = new Set<string>();
   private failures: Failure[] = [];
@@ -69,7 +81,7 @@ export class BrowserReports {
 
   addFailure(error: unknown): void {
     // The shop knows about its own answers
-    if (!this.isBrowser || error instanceof HttpErrorResponse) {
+    if (error instanceof HttpErrorResponse) {
       return;
     }
     const { message, stack } = error instanceof Error ? error : new Error(String(error));
@@ -77,12 +89,17 @@ export class BrowserReports {
       return;
     }
     this.known.add(message);
-    this.failures.push({
+    const failure = {
       page: this.page(),
       message: withoutQueries(message),
       stack: withoutQueries(stack ?? ''),
-    });
-    this.sendSoon();
+    };
+    if (this.isBrowser) {
+      this.failures.push(failure);
+      this.sendSoon();
+    } else {
+      this.server?.reportFailure?.(failure);
+    }
   }
 
   private addVital(vital: Vital): void {
@@ -132,6 +149,10 @@ export class BrowserReports {
   private page(): string {
     let route: ActivatedRouteSnapshot | null = this.injector.get(Router).routerState.snapshot.root;
     const path: string[] = [];
+    if (!route.firstChild) {
+      // Before the first page is known
+      return 'other';
+    }
     while (route) {
       path.push(route.routeConfig?.path ?? '');
       route = route.firstChild;

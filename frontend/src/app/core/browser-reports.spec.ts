@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ErrorHandler } from '@angular/core';
+import { Component, ErrorHandler, PLATFORM_ID, REQUEST_CONTEXT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
@@ -65,6 +65,22 @@ describe('BrowserReports', () => {
     reports.addFailure(new Error('late'));
     vi.advanceTimersByTime(2_000);
     expect(sent()[0].page).toBe('products/:slug');
+  });
+
+  it('hands errors over to the server that renders the page', async () => {
+    const reportFailure = vi.fn();
+    TestBed.overrideProvider(PLATFORM_ID, { useValue: 'server' });
+    TestBed.overrideProvider(REQUEST_CONTEXT, { useValue: { reportFailure } });
+    const handler = TestBed.inject(ErrorHandler);
+    handler.handleError(new Error('before the page is known'));
+    await TestBed.inject(Router).navigateByUrl('/products/red-shoes');
+    handler.handleError(new Error('x is undefined'));
+    vi.advanceTimersByTime(2_000);
+    expect(reportFailure.mock.calls.map(([failure]) => [failure.page, failure.message])).toEqual([
+      ['other', 'before the page is known'],
+      ['products/:slug', 'x is undefined'],
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('stops after ten different errors', () => {
