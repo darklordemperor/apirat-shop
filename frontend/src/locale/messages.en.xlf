@@ -106,6 +106,10 @@
         <source>รีวิวของร้าน</source>
         <target>Shop reviews</target>
       </trans-unit>
+      <trans-unit id="7061019009064081668" datatype="html">
+        <source>คำถามเรื่องสินค้า</source>
+        <target>Product questions</target>
+      </trans-unit>
       <trans-unit id="7236887601151302877" datatype="html">
         <source>รายได้ของร้าน</source>
         <target>Shop earnings</target>
@@ -210,6 +214,10 @@
         <source>รีวิว</source>
         <target>Reviews</target>
       </trans-unit>
+      <trans-unit id="6643224572814645270" datatype="html">
+        <source>คำถาม</source>
+        <target>Questions</target>
+      </trans-unit>
       <trans-unit id="5489782715308064427" datatype="html">
         <source>รายได้</source>
         <target>Earnings</target>
@@ -305,6 +313,10 @@
       <trans-unit id="6183131110444555257" datatype="html">
         <source>คุณรายงานเรื่องนี้ไปแล้ว กรุณารอผู้ดูแลระบบ</source>
         <target>You have reported this already. Please wait for an admin</target>
+      </trans-unit>
+      <trans-unit id="534949835235025563" datatype="html">
+        <source>คุณมีคำถามที่ร้านยังไม่ตอบ 3 ข้อแล้ว กรุณารอคำตอบก่อน</source>
+        <target>3 of your questions are waiting already. Please wait for the shop to answer</target>
       </trans-unit>
       <trans-unit id="7295089523884815926" datatype="html">
         <source>คุณมีรายงานที่รอตรวจ 20 เรื่องแล้ว กรุณารอผู้ดูแลระบบก่อน</source>
@@ -1086,6 +1098,10 @@
         <source>ลบรีวิว</source>
         <target>Delete review</target>
       </trans-unit>
+      <trans-unit id="178654116150814607" datatype="html">
+        <source>ลบคำถาม</source>
+        <target>Delete question</target>
+      </trans-unit>
       <trans-unit id="6731298545323267249" datatype="html">
         <source>ปิดแชต</source>
         <target>Close the chat</target>
@@ -1094,9 +1110,9 @@
         <source>ยกคำรายงานแชต</source>
         <target>Chat report dismissed</target>
       </trans-unit>
-      <trans-unit id="3161788671645238796" datatype="html">
-        <source>ยกคำรายงานสินค้าหรือรีวิว</source>
-        <target>Dismissed a report about a product or review</target>
+      <trans-unit id="5520887256555104968" datatype="html">
+        <source>ยกคำรายงานสินค้า รีวิว หรือคำถาม</source>
+        <target>Dismissed a report about a product, review or question</target>
       </trans-unit>
       <trans-unit id="186425263526588239" datatype="html">
         <source>ให้คืนสินค้า</source>
@@ -1114,9 +1130,9 @@
         <source>ผู้ใช้และใบสมัครร้านค้า</source>
         <target>Users and seller applications</target>
       </trans-unit>
-      <trans-unit id="1736546643942854473" datatype="html">
-        <source>สินค้า รีวิว แชต หมวดหมู่ และ Apirat Mall</source>
-        <target>Products, reviews, chats, categories and Apirat Mall</target>
+      <trans-unit id="5220439461583620772" datatype="html">
+        <source>สินค้า รีวิว คำถาม แชต หมวดหมู่ และ Apirat Mall</source>
+        <target>Products, reviews, questions, chats, categories and Apirat Mall</target>
       </trans-unit>
       <trans-unit id="5617896213174280086" datatype="html">
         <source>เหตุผล: <x id="INTERPOLATION"/></source>
@@ -1298,9 +1314,17 @@
         <source>รีวิวของ </source>
         <target>Review of </target>
       </trans-unit>
+      <trans-unit id="347009423839084907" datatype="html">
+        <source>คำถามเรื่อง </source>
+        <target>Question about </target>
+      </trans-unit>
       <trans-unit id="844938107228787339" datatype="html">
         <source> ร้าน <x id="INTERPOLATION"/> · มีคนรายงาน <x id="INTERPOLATION_1"/> คน ครั้งแรก <x id="INTERPOLATION_2"/> </source>
         <target> Shop <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> reports, the first on <x id="INTERPOLATION_2"/> </target>
+      </trans-unit>
+      <trans-unit id="8976195109223247753" datatype="html">
+        <source>คำตอบจากร้าน</source>
+        <target>Answer from the shop</target>
       </trans-unit>
       <trans-unit id="7329691426432683557" datatype="html">
         <source>ไม่มีเนื้อหาที่ถูกรายงาน</source>
@@ -1313,6 +1337,10 @@
       <trans-unit id="5363889763595034246" datatype="html">
         <source>รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้</source>
         <target>The review will be gone for good, and its author can only write another one after buying the product again</target>
+      </trans-unit>
+      <trans-unit id="8499573968347437436" datatype="html">
+        <source>คำถามและคำตอบจะหายไปถาวร</source>
+        <target>The question and its answer will be gone for good</target>
       </trans-unit>
       <trans-unit id="3603863945222736638" datatype="html">
         <source>ลูกค้าจะไม่เห็นสินค้านี้อีก ยกเลิกระงับได้ที่หน้าสินค้า</source>
@@ -2934,6 +2962,18 @@
         <source>อ่านคำตอบของร้าน <x id="PH"/> ได้ที่หน้า <x id="PH_1"/></source>
         <target>Read the answer of <x id="PH"/> on the page of <x id="PH_1"/></target>
       </trans-unit>
+      <trans-unit id="4409205136835704617" datatype="html">
+        <source>มีคนถามเรื่องสินค้า</source>
+        <target>New question about a product</target>
+      </trans-unit>
+      <trans-unit id="2319505267139911481" datatype="html">
+        <source>ลูกค้าถามเรื่อง <x id="PH"/> ทุกคนจะเห็นเมื่อร้านตอบ</source>
+        <target>A customer asks about <x id="PH"/>. Everybody sees it once your shop has answered</target>
+      </trans-unit>
+      <trans-unit id="3837330631444323147" datatype="html">
+        <source>ร้านตอบคำถามของคุณแล้ว</source>
+        <target>The shop answered your question</target>
+      </trans-unit>
       <trans-unit id="3460993907985012994" datatype="html">
         <source>ของในรายการโปรดกลับมาแล้ว</source>
         <target>Back in stock on your wishlist</target>
@@ -3802,21 +3842,17 @@
         <source>รับคืนแล้ว เมื่อได้ของคืนและตรวจสภาพแล้ว ใส่กลับเข้าสต็อกได้จากคำสั่งซื้อนี้</source>
         <target>Return accepted. When you have the products and checked them, you can put them back into stock from this order</target>
       </trans-unit>
-      <trans-unit id="7945681921949951478" datatype="html">
-        <source>รีวิวที่จะแสดง</source>
-        <target>Reviews to show</target>
+      <trans-unit id="4829286231803972809" datatype="html">
+        <source>คำถามที่จะแสดง</source>
+        <target>Questions to show</target>
       </trans-unit>
-      <trans-unit id="1771975198849665405" datatype="html">
-        <source>รีวิวทั้งหมด</source>
-        <target>All reviews</target>
+      <trans-unit id="4928588635121041847" datatype="html">
+        <source>คำถามทั้งหมด</source>
+        <target>All questions</target>
       </trans-unit>
       <trans-unit id="3991660182408646958" datatype="html">
         <source>ยังไม่ได้ตอบ</source>
         <target>Not answered</target>
-      </trans-unit>
-      <trans-unit id="1621602285727743254" datatype="html">
-        <source>ไม่ได้เขียนข้อความ</source>
-        <target>No text</target>
       </trans-unit>
       <trans-unit id="9182045863521525769" datatype="html">
         <source>คำตอบของร้าน</source>
@@ -3825,6 +3861,50 @@
       <trans-unit id="5361223273413479425" datatype="html">
         <source> แก้คำตอบ </source>
         <target> Edit answer </target>
+      </trans-unit>
+      <trans-unit id="986137021773653495" datatype="html">
+        <source>ตอบคำถามของ <x id="INTERPOLATION"/></source>
+        <target>Answer the question of <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="7568723051741710660" datatype="html">
+        <source>ทุกคนจะเห็นคำถามพร้อมคำตอบนี้</source>
+        <target>Everybody will see the question with this answer</target>
+      </trans-unit>
+      <trans-unit id="1457116624194049925" datatype="html">
+        <source>บันทึกคำตอบ</source>
+        <target>Save answer</target>
+      </trans-unit>
+      <trans-unit id="7932009078224895048" datatype="html">
+        <source>ตอบคำถาม</source>
+        <target>Answer</target>
+      </trans-unit>
+      <trans-unit id="6448222332923154322" datatype="html">
+        <source>ตอบครบทุกคำถามแล้ว</source>
+        <target>All questions are answered</target>
+      </trans-unit>
+      <trans-unit id="6221906677917907174" datatype="html">
+        <source>ยังไม่มีคำถาม</source>
+        <target>No questions yet</target>
+      </trans-unit>
+      <trans-unit id="4545557070332156462" datatype="html">
+        <source>เขียนคำตอบก่อน</source>
+        <target>Write an answer first</target>
+      </trans-unit>
+      <trans-unit id="4151105916139848051" datatype="html">
+        <source>บันทึกคำตอบแล้ว ทุกคนเห็นได้ที่หน้าสินค้า</source>
+        <target>Answer saved. Everybody can see it on the product page</target>
+      </trans-unit>
+      <trans-unit id="7945681921949951478" datatype="html">
+        <source>รีวิวที่จะแสดง</source>
+        <target>Reviews to show</target>
+      </trans-unit>
+      <trans-unit id="1771975198849665405" datatype="html">
+        <source>รีวิวทั้งหมด</source>
+        <target>All reviews</target>
+      </trans-unit>
+      <trans-unit id="1621602285727743254" datatype="html">
+        <source>ไม่ได้เขียนข้อความ</source>
+        <target>No text</target>
       </trans-unit>
       <trans-unit id="1263980941079523939" datatype="html">
         <source> ลบคำตอบ </source>
@@ -3838,10 +3918,6 @@
         <source>คำตอบจะแสดงใต้รีวิวให้ทุกคนเห็น</source>
         <target>Everybody can see the answer below the review</target>
       </trans-unit>
-      <trans-unit id="1457116624194049925" datatype="html">
-        <source>บันทึกคำตอบ</source>
-        <target>Save answer</target>
-      </trans-unit>
       <trans-unit id="3529039508820450739" datatype="html">
         <source>ตอบรีวิว</source>
         <target>Answer review</target>
@@ -3853,10 +3929,6 @@
       <trans-unit id="2922014276434678008" datatype="html">
         <source>ยังไม่มีรีวิว</source>
         <target>No reviews yet</target>
-      </trans-unit>
-      <trans-unit id="4545557070332156462" datatype="html">
-        <source>เขียนคำตอบก่อน</source>
-        <target>Write an answer first</target>
       </trans-unit>
       <trans-unit id="44758143563754736" datatype="html">
         <source>ตอบรีวิวแล้ว ลูกค้าจะได้รับแจ้งเตือน</source>
@@ -4274,6 +4346,58 @@
         <source>ไม่พบสินค้าที่ตรงกับเงื่อนไข</source>
         <target>No products match</target>
       </trans-unit>
+      <trans-unit id="948412431038835215" datatype="html">
+        <source>ถามและตอบ</source>
+        <target>Questions and answers</target>
+      </trans-unit>
+      <trans-unit id="772807917641513273" datatype="html">
+        <source> เข้าสู่ระบบเพื่อถามร้าน </source>
+        <target> Sign in to ask the shop </target>
+      </trans-unit>
+      <trans-unit id="7332586582660434137" datatype="html">
+        <source>คำถามของคุณ</source>
+        <target>Your question</target>
+      </trans-unit>
+      <trans-unit id="2550773433682721676" datatype="html">
+        <source>อยากรู้อะไรเกี่ยวกับสินค้านี้</source>
+        <target>What would you like to know about this product?</target>
+      </trans-unit>
+      <trans-unit id="1355735215062213356" datatype="html">
+        <source>ส่งคำถาม</source>
+        <target>Send question</target>
+      </trans-unit>
+      <trans-unit id="4020968862545524550" datatype="html">
+        <source> ทุกคนจะเห็นคำถามเมื่อร้านตอบ โดยชื่อของคุณจะแสดงแบบย่อ </source>
+        <target> Everybody sees the question once the shop has answered, with your name shortened </target>
+      </trans-unit>
+      <trans-unit id="556231418627128437" datatype="html">
+        <source>คำถามของคุณที่รอคำตอบ</source>
+        <target>Your questions waiting for an answer</target>
+      </trans-unit>
+      <trans-unit id="7616886996837812111" datatype="html">
+        <source>ลบคำถาม <x id="INTERPOLATION"/></source>
+        <target>Delete the question <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="3791112523947918946" datatype="html">
+        <source>ลบ</source>
+        <target>Delete</target>
+      </trans-unit>
+      <trans-unit id="7865298984912049530" datatype="html">
+        <source>โหลดคำถามไม่สำเร็จ</source>
+        <target>Could not load the questions</target>
+      </trans-unit>
+      <trans-unit id="9165658924306669224" datatype="html">
+        <source>เขียนคำถามก่อน</source>
+        <target>Write a question first</target>
+      </trans-unit>
+      <trans-unit id="1542444157509791055" datatype="html">
+        <source>ส่งคำถามแล้ว เราจะแจ้งเตือนเมื่อร้านตอบ</source>
+        <target>Question sent. We will tell you when the shop answers</target>
+      </trans-unit>
+      <trans-unit id="479222056185476866" datatype="html">
+        <source>ลบคำถามแล้ว</source>
+        <target>Question deleted</target>
+      </trans-unit>
       <trans-unit id="9200630524012545755" datatype="html">
         <source>รีวิวจากผู้ซื้อ</source>
         <target>Reviews from buyers</target>
@@ -4325,10 +4449,6 @@
       <trans-unit id="3997519077625418302" datatype="html">
         <source>(แก้ไขแล้ว)</source>
         <target>(edited)</target>
-      </trans-unit>
-      <trans-unit id="8976195109223247753" datatype="html">
-        <source>คำตอบจากร้าน</source>
-        <target>Answer from the shop</target>
       </trans-unit>
       <trans-unit id="1725629993733040519" datatype="html">
         <source> ลบรีวิวนี้ </source>
@@ -4653,6 +4773,10 @@
       <trans-unit id="3523907598498859301" datatype="html">
         <source>รายงานรีวิวนี้</source>
         <target>Report this review</target>
+      </trans-unit>
+      <trans-unit id="4579847096012549655" datatype="html">
+        <source>รายงานคำถามนี้</source>
+        <target>Report this question</target>
       </trans-unit>
       <trans-unit id="8884323284859240288" datatype="html">
         <source>รายงานสินค้านี้</source>

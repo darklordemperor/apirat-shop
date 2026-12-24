@@ -182,6 +182,36 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await customer.getByRole('link', { name }).first().click();
     await expect(customer.getByTestId('review')).toContainText('Answered by the end-to-end test');
   });
+
+  await test.step('customer asks about it, and everybody reads the answer', async () => {
+    await customer.getByLabel('คำถามของคุณ').fill('Is it real?');
+    await customer.getByRole('button', { name: 'ส่งคำถาม' }).click();
+    await expect(customer.getByTestId('waiting-question')).toContainText('Is it real?');
+    await seller.goto('/seller/questions');
+    const question = seller.getByTestId('shop-question').filter({ hasText: name });
+    await question.getByRole('textbox').fill('As real as a test can be');
+    await question.getByRole('button', { name: 'ตอบคำถาม' }).click();
+    await expect(question.getByRole('button', { name: 'แก้คำตอบ' })).toBeVisible();
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto(customer.url());
+    await expect(visitor.getByTestId('question')).toContainText('As real as a test can be');
+  });
+
+  await test.step('customer reports the product, and an admin finds nothing wrong', async () => {
+    await customer.getByRole('button', { name: 'รายงานสินค้านี้' }).click();
+    const form = customer.getByTestId('report-form');
+    await form.getByLabel('มีปัญหาอะไร').selectOption('ข้อมูลไม่ตรงความจริง');
+    await form.getByRole('button', { name: 'ส่งรายงาน' }).click();
+    await expect(customer.getByText('ขอบคุณที่แจ้ง')).toBeVisible();
+    const admin = await signIn(browser, 'admin1');
+    await admin.goto('/admin/content-reports');
+    const report = admin.getByTestId('content-report').filter({ hasText: name });
+    await expect(report).toContainText('ข้อมูลไม่ตรงความจริง');
+    await report.getByRole('button', { name: 'ไม่มีปัญหา' }).click();
+    await report.getByLabel('เหตุผล').fill('It is only a test');
+    await report.getByRole('button', { name: 'ยกคำรายงาน' }).click();
+    await expect(report).toHaveCount(0);
+  });
 });
 
 test('an admin decides about a return that the seller refuses', async ({ browser }, testInfo) => {

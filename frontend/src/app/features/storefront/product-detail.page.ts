@@ -40,6 +40,7 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
 import { RecentlyViewedComponent } from './recently-viewed.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { ProductBundlesComponent } from './product-bundles.component';
+import { ProductQuestionsComponent } from './product-questions.component';
 import { ProductReviewsComponent } from './product-reviews.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
@@ -51,6 +52,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     OnlyCharactersDirective,
     ProductBundlesComponent,
     ProductImageComponent,
+    ProductQuestionsComponent,
     ProductReviewsComponent,
     RatingComponent,
     RecentlyViewedComponent,
@@ -255,6 +257,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
         </div>
       </article>
       <app-product-reviews class="panel mt-4" [productId]="item.id" (changed)="refreshRating()" />
+      <app-product-questions class="panel mt-4" [productId]="item.id" />
       <app-recommendations class="mt-4" [productId]="item.id" />
       <app-recently-viewed class="mt-4" [except]="item.id" />
     } @else if (product.error()) {

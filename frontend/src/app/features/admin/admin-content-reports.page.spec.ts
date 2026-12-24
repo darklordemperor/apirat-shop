@@ -11,6 +11,7 @@ const PRODUCT = {
   productSlug: 'bag',
   shopName: 'Mugs',
   review: null,
+  question: null,
   reports: 2,
   complaints: [{ category: 'FAKE', text: 'Not a real one' }],
   firstReportedAt: '2026-12-23T03:00:00Z',
@@ -63,12 +64,14 @@ describe('AdminContentReportsPageComponent', () => {
     expect(await decide(0, 'ระงับสินค้า', [REVIEW])).toEqual({
       productId: 'p1',
       reviewId: null,
+      questionId: null,
       remove: true,
       reason: 'Looked at it',
     });
     expect(await decide(0, 'ไม่มีปัญหา', [])).toEqual({
       productId: 'p1',
       reviewId: 'r1',
+      questionId: null,
       remove: false,
       reason: 'Looked at it',
     });

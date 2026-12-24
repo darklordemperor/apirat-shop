@@ -43,7 +43,12 @@ describe('ReportContentComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/v1/auth/csrf').flush({});
     const request = http.expectOne('/api/v1/products/p1/reports');
-    expect(request.request.body).toEqual({ reviewId: 'r1', category: 'OFFENSIVE', text: 'Rude' });
+    expect(request.request.body).toEqual({
+      reviewId: 'r1',
+      questionId: null,
+      category: 'OFFENSIVE',
+      text: 'Rude',
+    });
     request.flush(null);
     await vi.waitFor(async () => {
       await fixture.whenStable();

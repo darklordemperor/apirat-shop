@@ -21,9 +21,10 @@ const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   CATEGORY_RENAMED: $localize`เปลี่ยนชื่อหมวดหมู่`,
   CATEGORY_DELETED: $localize`ลบหมวดหมู่`,
   REVIEW_DELETED: $localize`ลบรีวิว`,
+  QUESTION_DELETED: $localize`ลบคำถาม`,
   CHAT_CLOSED: $localize`ปิดแชต`,
   CHAT_REPORT_DISMISSED: $localize`ยกคำรายงานแชต`,
-  CONTENT_REPORT_DISMISSED: $localize`ยกคำรายงานสินค้าหรือรีวิว`,
+  CONTENT_REPORT_DISMISSED: $localize`ยกคำรายงานสินค้า รีวิว หรือคำถาม`,
   RETURN_ACCEPTED: $localize`ให้คืนสินค้า`,
   RETURN_REJECTED: $localize`ไม่ให้คืนสินค้า`,
 };
@@ -43,7 +44,7 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
       (change)="show($any($event.target).value)"
     >
       <option i18n value="user-service">ผู้ใช้และใบสมัครร้านค้า</option>
-      <option i18n value="catalog-service">สินค้า รีวิว แชต หมวดหมู่ และ Apirat Mall</option>
+      <option i18n value="catalog-service">สินค้า รีวิว คำถาม แชต หมวดหมู่ และ Apirat Mall</option>
       <option i18n value="order-service">คำขอคืนสินค้า</option>
     </select>
     @if (actions.error()) {

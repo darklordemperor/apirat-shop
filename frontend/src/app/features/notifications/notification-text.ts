@@ -117,6 +117,15 @@ const TEXTS: Record<NotificationKind, Text> = {
     title: $localize`ร้านตอบรีวิวของคุณแล้ว`,
     body: (shop, products) => $localize`อ่านคำตอบของร้าน ${shop} ได้ที่หน้า ${products}`,
   },
+  PRODUCT_QUESTION: {
+    title: $localize`มีคนถามเรื่องสินค้า`,
+    body: (_, products) => $localize`ลูกค้าถามเรื่อง ${products} ทุกคนจะเห็นเมื่อร้านตอบ`,
+    link: '/seller/questions',
+  },
+  QUESTION_ANSWERED: {
+    title: $localize`ร้านตอบคำถามของคุณแล้ว`,
+    body: (shop, products) => $localize`อ่านคำตอบของร้าน ${shop} ได้ที่หน้า ${products}`,
+  },
   WISH_BACK_IN_STOCK: {
     title: $localize`ของในรายการโปรดกลับมาแล้ว`,
     body: (shop, products) => $localize`${products} จากร้าน ${shop} มีของอีกครั้ง`,

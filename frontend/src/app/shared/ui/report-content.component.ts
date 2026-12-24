@@ -16,7 +16,7 @@ import { ShopButtonComponent } from './shop-button.component';
 
 type Step = 'closed' | 'open' | 'sent';
 
-/** Tells the admins about a product or a review. Admins decide themselves, so they do not see it. */
+/** Tells the admins about a product, a review or a question. Admins decide themselves, so they do not see it. */
 @Component({
   selector: 'app-report-content',
   imports: [ShopButtonComponent],
@@ -74,23 +74,28 @@ type Step = 'closed' | 'open' | 'sent';
 })
 export class ReportContentComponent {
   readonly productId = input.required<string>();
-  /** Left out for the product itself. */
+  /** At most one of these. None is for the product itself. */
   readonly reviewId = input<string | null>(null);
+  readonly questionId = input<string | null>(null);
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(ShopApi);
 
   private readonly target = computed<ReportTarget>(() => ({
     productId: this.productId(),
     reviewId: this.reviewId(),
+    questionId: this.questionId(),
   }));
   /** Starts again with another product. */
   readonly step = linkedSignal<ReportTarget, Step>({
     source: this.target,
     computation: () => 'closed',
   });
-  readonly label = computed(() =>
-    this.reviewId() ? $localize`รายงานรีวิวนี้` : $localize`รายงานสินค้านี้`,
-  );
+  readonly label = computed(() => {
+    if (this.reviewId()) {
+      return $localize`รายงานรีวิวนี้`;
+    }
+    return this.questionId() ? $localize`รายงานคำถามนี้` : $localize`รายงานสินค้านี้`;
+  });
   readonly busy = signal(false);
   readonly error = signal('');
   readonly categories = Object.entries(REPORT_CATEGORIES);

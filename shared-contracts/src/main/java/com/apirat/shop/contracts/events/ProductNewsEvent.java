@@ -27,6 +27,10 @@ public record ProductNewsEvent(
         REVIEWED,
         /** For the customer who wrote the review. */
         REVIEW_REPLIED,
+        /** For the seller. */
+        QUESTION_ASKED,
+        /** For the customer who asked. */
+        QUESTION_ANSWERED,
         /** For customers with the product on their wishlist, like the next one. */
         BACK_IN_STOCK,
         PRICE_DROPPED,

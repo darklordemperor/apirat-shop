@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reviews stay without a name and pictures: other customers rely on them. Chats are deleted for the shop as well. */
+/** Reviews and answered questions stay without a name and pictures: other customers rely on them. Chats are deleted for the shop as well. */
 @Repository
 public class JdbcPersonalData implements PersonalData {
 
@@ -28,6 +28,11 @@ public class JdbcPersonalData implements PersonalData {
                     FROM reviews r JOIN products p ON p.id = r.product_id
                     WHERE r.customer_keycloak_sub = :sub ORDER BY r.created_at
                 ) t),
+                'questions', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT p.name AS product, q.text, q.asked_at, q.answer, q.answered_at
+                    FROM product_questions q JOIN products p ON p.id = q.product_id
+                    WHERE q.customer_keycloak_sub = :sub ORDER BY q.asked_at
+                ) t),
                 'chatMessages', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT s.name AS shop, m.from_shop, m.text, m.sent_at,
                            '/api/v1/conversations/' || c.shop_id || '/pictures/' || m.picture_id AS picture
@@ -40,8 +45,8 @@ public class JdbcPersonalData implements PersonalData {
                     WHERE c.customer_keycloak_sub = :sub AND NOT r.by_shop ORDER BY r.created_at
                 ) t),
                 'contentReports', (SELECT coalesce(json_agg(t), '[]') FROM (
-                    SELECT p.name AS product, r.review_id IS NOT NULL AS about_review, r.category, r.reason, r.status,
-                           r.created_at
+                    SELECT p.name AS product, r.review_id IS NOT NULL AS about_review,
+                           r.question_id IS NOT NULL AS about_question, r.category, r.reason, r.status, r.created_at
                     FROM content_reports r JOIN products p ON p.id = r.product_id
                     WHERE r.reporter_keycloak_sub = :sub ORDER BY r.created_at
                 ) t)
@@ -74,6 +79,12 @@ public class JdbcPersonalData implements PersonalData {
                 DELETE FROM review_pictures i USING reviews r
                 WHERE r.id = i.review_id AND r.customer_keycloak_sub = :sub RETURNING i.id)
             INSERT INTO unused_pictures (picture_id, delete_after) SELECT id, now() FROM removed
+            """,
+            """
+            DELETE FROM product_questions WHERE customer_keycloak_sub = :sub AND answer IS NULL
+            """,
+            """
+            UPDATE product_questions SET customer_name = '' WHERE customer_keycloak_sub = :sub
             """,
             """
             UPDATE reviews SET reviewer_name = '' WHERE customer_keycloak_sub = :sub

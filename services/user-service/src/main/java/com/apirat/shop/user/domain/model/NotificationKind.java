@@ -29,6 +29,10 @@ public enum NotificationKind {
     PRODUCT_REVIEWED,
     /** For the customer who wrote the review. */
     REVIEW_REPLIED,
+    /** For the seller. */
+    PRODUCT_QUESTION,
+    /** For the customer who asked. */
+    QUESTION_ANSWERED,
     WISH_BACK_IN_STOCK,
     WISH_PRICE_DROPPED,
     /** For customers who follow the shop, like the next one. */

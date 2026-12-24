@@ -133,6 +133,23 @@ export interface ShopReview {
   readonly productSlug: string;
 }
 
+/** `answer` is null until the shop answers. */
+export interface Question {
+  readonly id: string;
+  readonly customerName: string;
+  readonly text: string;
+  readonly askedAt: string;
+  readonly answer: string | null;
+  readonly answeredAt: string | null;
+}
+
+export interface ShopQuestion {
+  readonly question: Question;
+  readonly productId: string;
+  readonly productName: string;
+  readonly productSlug: string;
+}
+
 export interface OwnReview {
   /** This customer received the product, so they may write or change a review. */
   readonly allowed: boolean;
@@ -318,6 +335,7 @@ export type AdminActionKind =
   | 'CATEGORY_RENAMED'
   | 'CATEGORY_DELETED'
   | 'REVIEW_DELETED'
+  | 'QUESTION_DELETED'
   | 'CHAT_CLOSED'
   | 'CHAT_REPORT_DISMISSED'
   | 'CONTENT_REPORT_DISMISSED'
@@ -786,6 +804,8 @@ export type NotificationKind =
   | 'STAFF_INVITED'
   | 'PRODUCT_REVIEWED'
   | 'REVIEW_REPLIED'
+  | 'PRODUCT_QUESTION'
+  | 'QUESTION_ANSWERED'
   | 'WISH_BACK_IN_STOCK'
   | 'WISH_PRICE_DROPPED'
   | 'FOLLOWED_NEW_PRODUCT'
@@ -829,19 +849,21 @@ export interface ChatReport {
 
 export type ReportCategory = 'FAKE' | 'PROHIBITED' | 'MISLEADING' | 'OFFENSIVE' | 'SPAM' | 'OTHER';
 
-/** What is reported: a product, or one review of it. */
+/** What is reported: a product, or one review or question about it. */
 export interface ReportTarget {
   readonly productId: string;
   readonly reviewId: string | null;
+  readonly questionId: string | null;
 }
 
-/** All open reports about the same thing. `complaints` has the first ones, and `review` is null for a product. */
+/** All open reports about the same thing. `complaints` has the first ones. A product has neither `review` nor `question`. */
 export interface ContentReport {
   readonly productId: string;
   readonly productName: string;
   readonly productSlug: string;
   readonly shopName: string;
   readonly review: Review | null;
+  readonly question: Question | null;
   readonly reports: number;
   readonly complaints: readonly { readonly category: ReportCategory; readonly text: string }[];
   readonly firstReportedAt: string;

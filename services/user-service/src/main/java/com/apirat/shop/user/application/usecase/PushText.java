@@ -66,6 +66,8 @@ final class PushText {
                     "มีร้านชวนคุณเป็นพนักงาน", "A shop invites you to its staff", "/staff-invitations");
             case PRODUCT_REVIEWED -> new Text("มีรีวิวใหม่", "New review", "/seller/reviews");
             case REVIEW_REPLIED -> new Text("ร้านตอบรีวิวของคุณแล้ว", "The shop replied to your review", product);
+            case PRODUCT_QUESTION -> new Text("มีคนถามเรื่องสินค้า", "New question about a product", "/seller/questions");
+            case QUESTION_ANSWERED -> new Text("ร้านตอบคำถามของคุณแล้ว", "The shop answered your question", product);
             case WISH_BACK_IN_STOCK -> new Text(
                     "ของในรายการโปรดกลับมาแล้ว", "Back in stock from your wishlist", product);
             case WISH_PRICE_DROPPED -> new Text("ของในรายการโปรดลดราคา", "Price drop on your wishlist", product);

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * What is wrong with something that everybody can see. All reports about the same thing are decided together.
- * {@code review} is null when the product itself is reported.
+ * {@code review} and {@code question} are null when the product itself is reported.
  */
 public record ContentReport(
         UUID productId,
@@ -14,6 +14,7 @@ public record ContentReport(
         String productSlug,
         String shopName,
         Review review,
+        Question question,
         int reports,
         List<Complaint> complaints,
         Instant firstReportedAt
@@ -25,7 +26,14 @@ public record ContentReport(
     public record Complaint(Category category, String text) {
     }
 
-    /** {@code reviewId} is null for the product itself. */
-    public record Target(UUID productId, UUID reviewId) {
+    /** Both other ids are null for the product itself, and never given together. */
+    public record Target(UUID productId, UUID reviewId, UUID questionId) {
+
+        public UUID id() {
+            if (reviewId != null) {
+                return reviewId;
+            }
+            return questionId != null ? questionId : productId;
+        }
     }
 }

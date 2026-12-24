@@ -84,6 +84,7 @@ for (const [account, paths] of Object.entries({
     '/seller/bundles',
     '/seller/shop',
     '/seller/reviews',
+    '/seller/questions',
     '/seller/messages',
     '/seller/products/new',
     '/seller/products/csv',

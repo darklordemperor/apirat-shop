@@ -1433,6 +1433,66 @@ class ProductCatalogIntegrationTest {
                         .value(contains("PRODUCT_BLOCKED", "REVIEW_DELETED", "CONTENT_REPORT_DISMISSED")));
     }
 
+    @Test
+    void theShopAnswersQuestionsForEverybody() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Asked about", 0)).path("id").asString();
+        String customer = "customer-" + UUID.randomUUID();
+        String url = "/api/v1/products/" + product + "/questions";
+        ask(url, asSeller(seller), "Mine").andExpect(status().isForbidden());
+        ask(url, asCustomer(seller.sub()), "Mine").andExpect(jsonPath("$.type").value(containsString("own-shop")));
+        ask(url, asCustomer(customer), " ").andExpect(status().isBadRequest());
+        for (String text : List.of(" Is it loud? ", "Which layout?", "Rude words")) {
+            ask(url, asCustomer(customer), text).andExpect(status().isNoContent());
+        }
+        ask(url, asCustomer(customer), "And?").andExpect(jsonPath("$.type").value(containsString("questions-waiting")));
+
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.totalItems").value(0));
+        JsonNode waiting = body(get(url + "/mine").with(asCustomer(customer)));
+        assertThat(waiting.valueStream().map(question -> question.path("text").asString()))
+                .containsExactly("Rude words", "Which layout?", "Is it loud?");
+        String loud = waiting.path(2).path("id").asString();
+        String layout = waiting.path(1).path("id").asString();
+        String rude = waiting.path(0).path("id").asString();
+        mockMvc.perform(delete(url + "/" + layout).with(asCustomer("other-" + customer))).andExpect(status().isNotFound());
+        mockMvc.perform(delete(url + "/" + layout).with(asCustomer(customer))).andExpect(status().isNoContent());
+
+        answer(approvedSeller(), loud, "Not mine").andExpect(status().isNotFound());
+        answer(seller, loud, "A bit").andExpect(status().isNoContent());
+        answer(seller, loud, " No, it is quiet ").andExpect(status().isNoContent());
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].answer").value("No, it is quiet"))
+                .andExpect(jsonPath("$.items[0].customerName").value("c***" + customer.substring(customer.length() - 1)))
+                .andExpect(jsonPath("$.items[0].customerKeycloakSub").doesNotExist());
+        mockMvc.perform(get("/api/v1/seller/questions").param("unanswered", "true").with(asSeller(seller)))
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].productName").value("Asked about"));
+        assertThat(news(product)).containsExactly("QUESTION_ASKED:" + seller.sub(), "QUESTION_ASKED:" + seller.sub(),
+                "QUESTION_ASKED:" + seller.sub(), "QUESTION_ANSWERED:" + customer);
+
+        String question = "{\"questionId\":\"%s\",\"category\":\"OFFENSIVE\"}".formatted(rude);
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/" + product + "/reports").with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content(question)).andExpect(status().isNoContent());
+        assertThat(contentReports(product).getFirst().path("question").path("text").asString()).isEqualTo("Rude words");
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/admin/content-reports/decision").with(asAdmin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":\"%s\",\"questionId\":\"%s\",\"remove\":true,\"reason\":\"Rude\"}"
+                        .formatted(product, rude))).andExpect(status().isNoContent());
+        mockMvc.perform(get(url + "/mine").with(asCustomer(customer))).andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.questions[*].text").value(contains("Is it loud?")));
+    }
+
+    private ResultActions ask(String url, RequestPostProcessor who, String text) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post(url).with(who)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"%s\"}".formatted(text)));
+    }
+
+    private ResultActions answer(Seller seller, String question, String text) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/questions/{id}/answer", question).with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"%s\"}".formatted(text)));
+    }
+
     private List<JsonNode> contentReports(String product) throws Exception {
         return body(get("/api/v1/admin/content-reports").param("size", "50").with(asAdmin())).path("items").valueStream()
                 .filter(report -> report.path("productId").asString().equals(product)).toList();

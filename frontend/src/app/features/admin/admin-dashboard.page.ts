@@ -12,7 +12,7 @@ import { TwoStepHintComponent } from '../account/two-step-hint.component';
       <nav
         aria-label="เมนูผู้ดูแลระบบ"
         i18n-aria-label
-        class="flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap"
+        class="flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap md:flex-wrap md:gap-y-2"
       >
         @for (tab of tabs; track tab.path) {
           <a

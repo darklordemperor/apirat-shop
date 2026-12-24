@@ -286,22 +286,21 @@ export class ShopApi {
   }
 
   reportContent(target: ReportTarget, category: ReportCategory, text: string): Promise<unknown> {
-    const { productId, reviewId } = target;
+    const { productId, reviewId, questionId } = target;
     return this.send(() =>
-      this.http.post(`/api/v1/products/${productId}/reports`, { reviewId, category, text }),
+      this.http.post(`/api/v1/products/${productId}/reports`, {
+        reviewId,
+        questionId,
+        category,
+        text,
+      }),
     );
   }
 
-  /** With `remove` the product is blocked or the review deleted. */
+  /** With `remove` the product is blocked, or the review or question deleted. */
   decideContentReport(target: ReportTarget, remove: boolean, reason: string): Promise<unknown> {
-    const { productId, reviewId } = target;
     return this.send(() =>
-      this.http.post('/api/v1/admin/content-reports/decision', {
-        productId,
-        reviewId,
-        remove,
-        reason,
-      }),
+      this.http.post('/api/v1/admin/content-reports/decision', { ...target, remove, reason }),
     );
   }
 
@@ -379,6 +378,18 @@ export class ShopApi {
   replyToReview(id: string, text: string | null): Promise<unknown> {
     const url = `/api/v1/seller/reviews/${id}/reply`;
     return this.send(() => (text === null ? this.http.delete(url) : this.http.put(url, { text })));
+  }
+
+  askQuestion(productId: string, text: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/products/${productId}/questions`, { text }));
+  }
+
+  deleteQuestion(productId: string, id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/products/${productId}/questions/${id}`));
+  }
+
+  answerQuestion(id: string, text: string): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/seller/questions/${id}/answer`, { text }));
   }
 
   /** `until` is the time of the newest one the user saw. */

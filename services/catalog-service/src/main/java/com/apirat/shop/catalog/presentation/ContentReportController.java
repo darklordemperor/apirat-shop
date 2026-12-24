@@ -8,6 +8,7 @@ import com.apirat.shop.catalog.domain.model.ContentReport;
 import com.apirat.shop.catalog.domain.model.ContentReport.Category;
 import com.apirat.shop.catalog.domain.model.ContentReport.Complaint;
 import com.apirat.shop.catalog.domain.model.ContentReport.Target;
+import com.apirat.shop.catalog.presentation.QuestionController.QuestionResponse;
 import com.apirat.shop.catalog.presentation.ReviewController.ReviewResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -39,13 +40,13 @@ public class ContentReportController {
         this.reports = reports;
     }
 
-    /** Of the product itself, or of the review with the given id. */
+    /** Of the product itself, or of the review or question with the given id. */
     @PostMapping("/api/v1/products/{productId}/reports")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'SELLER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void report(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, @Valid @RequestBody ReportRequest request) {
-        reports.report(jwt.getSubject(), new Target(productId, request.reviewId()),
+        reports.report(jwt.getSubject(), new Target(productId, request.reviewId(), request.questionId()),
                 new Complaint(request.category(), request.text() == null ? "" : request.text().strip()));
     }
 
@@ -60,29 +61,36 @@ public class ContentReportController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decide(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DecisionRequest request) {
-        reports.decide(new Target(request.productId(), request.reviewId()), request.remove(),
-                request.reason().strip(), adminOf(jwt));
+        reports.decide(new Target(request.productId(), request.reviewId(), request.questionId()),
+                request.remove(), request.reason().strip(), adminOf(jwt));
     }
 
-    public record ReportRequest(UUID reviewId, @NotNull Category category, @Size(max = 500) String text) {
+    public record ReportRequest(
+            UUID reviewId, UUID questionId, @NotNull Category category, @Size(max = 500) String text) {
     }
 
     public record DecisionRequest(
             @NotNull UUID productId,
             UUID reviewId,
+            UUID questionId,
             @NotNull Boolean remove,
             @NotBlank @Size(max = 500) String reason
     ) {
     }
 
-    /** {@code review} is null when the product itself is reported, and {@code complaints} has the first ones. */
+    /**
+     * {@code review} and {@code question} are null when the product itself is reported, and {@code complaints} has the
+     * first ones.
+     */
     public record ReportResponse(
             UUID productId, String productName, String productSlug, String shopName, ReviewResponse review,
+            QuestionResponse question,
             int reports, List<Complaint> complaints, Instant firstReportedAt) {
 
         static ReportResponse from(ContentReport report) {
             return new ReportResponse(report.productId(), report.productName(), report.productSlug(), report.shopName(),
                     report.review() == null ? null : ReviewResponse.from(report.review()),
+                    report.question() == null ? null : QuestionResponse.from(report.question()),
                     report.reports(), report.complaints(), report.firstReportedAt());
         }
     }

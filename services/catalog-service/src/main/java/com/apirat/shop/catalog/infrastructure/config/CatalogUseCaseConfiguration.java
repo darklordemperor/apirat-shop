@@ -10,6 +10,7 @@ import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ProductViewCounter;
+import com.apirat.shop.catalog.application.port.QuestionRepository;
 import com.apirat.shop.catalog.application.port.RecommendationReader;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
 import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
@@ -27,6 +28,7 @@ import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageWishlistUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
 import com.apirat.shop.catalog.application.usecase.ProductNews;
+import com.apirat.shop.catalog.application.usecase.ProductQuestionsUseCase;
 import com.apirat.shop.catalog.application.usecase.RecommendProductsUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSaleClaimsUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
@@ -178,18 +180,33 @@ public class CatalogUseCaseConfiguration {
     }
 
     @Bean
+    public ProductQuestionsUseCase productQuestionsUseCase(
+            QuestionRepository questions,
+            BrowseCatalogUseCase catalog,
+            ManageSellerCatalogUseCase sellerCatalog,
+            ProductNews news,
+            AdminActionLog actions,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ProductQuestionsUseCase(questions, catalog, sellerCatalog, news, actions, transactions, clock);
+    }
+
+    @Bean
     public ReportContentUseCase reportContentUseCase(
             ContentReportRepository reports,
             ReviewRepository reviews,
             BrowseCatalogUseCase catalog,
             ModerateProductUseCase moderateProduct,
             ReviewProductUseCase reviewProduct,
+            QuestionRepository questions,
+            ProductQuestionsUseCase productQuestions,
             AdminActionLog actions,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ReportContentUseCase(
-                reports, reviews, catalog, moderateProduct, reviewProduct, actions, transactions, clock);
+        return new ReportContentUseCase(reports, reviews, questions, catalog, moderateProduct, reviewProduct,
+                productQuestions, actions, transactions, clock);
     }
 
     @Bean

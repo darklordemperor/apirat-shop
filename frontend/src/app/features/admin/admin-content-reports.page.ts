@@ -13,7 +13,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { StarsComponent } from '../../shared/ui/stars.component';
 import { ReasonFormComponent } from './reason-form.component';
 
-/** Products and reviews that people reported, longest waiting first. */
+/** Products, reviews and questions that people reported, longest waiting first. */
 @Component({
   selector: 'app-admin-content-reports-page',
   imports: [
@@ -38,6 +38,8 @@ import { ReasonFormComponent } from './reason-form.component';
             <h2 class="font-bold break-words">
               @if (report.review) {
                 <ng-container i18n>รีวิวของ </ng-container>
+              } @else if (report.question) {
+                <ng-container i18n>คำถามเรื่อง </ng-container>
               }
               <a [routerLink]="['/products', report.productSlug]" class="hover:underline">{{
                 report.productName
@@ -55,6 +57,16 @@ import { ReasonFormComponent } from './reason-form.component';
                 </p>
                 <p class="mt-1 break-words whitespace-pre-line">{{ review.text }}</p>
                 <app-review-pictures [urls]="review.imageUrls" />
+              </blockquote>
+            }
+            @if (report.question; as question) {
+              <blockquote class="mt-2 rounded-xl bg-surface-canvas px-3 py-2">
+                <p class="font-semibold">{{ reviewerName(question.customerName) }}</p>
+                <p class="mt-1 break-words whitespace-pre-line">{{ question.text }}</p>
+                @if (question.answer) {
+                  <p i18n class="mt-2 font-semibold">คำตอบจากร้าน</p>
+                  <p class="mt-1 break-words whitespace-pre-line">{{ question.answer }}</p>
+                }
               </blockquote>
             }
             <ul class="mt-2 list-disc space-y-1 pl-5">
@@ -141,16 +153,22 @@ export class AdminContentReportsPageComponent {
   readonly dismissLabel = $localize`ยกคำรายงาน`;
 
   idOf(report: ContentReport): string {
-    return report.review?.id ?? report.productId;
+    return report.review?.id ?? report.question?.id ?? report.productId;
   }
 
   removeLabel(report: ContentReport): string {
-    return report.review ? $localize`ลบรีวิว` : $localize`ระงับสินค้า`;
+    if (report.review) {
+      return $localize`ลบรีวิว`;
+    }
+    return report.question ? $localize`ลบคำถาม` : $localize`ระงับสินค้า`;
   }
 
   warningOf(report: ContentReport): string {
-    return report.review
-      ? $localize`รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้`
+    if (report.review) {
+      return $localize`รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้`;
+    }
+    return report.question
+      ? $localize`คำถามและคำตอบจะหายไปถาวร`
       : $localize`ลูกค้าจะไม่เห็นสินค้านี้อีก ยกเลิกระงับได้ที่หน้าสินค้า`;
   }
 
@@ -159,7 +177,11 @@ export class AdminContentReportsPageComponent {
     this.error.set('');
     try {
       await this.api.decideContentReport(
-        { productId: report.productId, reviewId: report.review?.id ?? null },
+        {
+          productId: report.productId,
+          reviewId: report.review?.id ?? null,
+          questionId: report.question?.id ?? null,
+        },
         this.deciding()?.remove === true,
         reason,
       );

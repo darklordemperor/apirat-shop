@@ -157,6 +157,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/seller/seller-reviews.page').then((m) => m.SellerReviewsPageComponent),
       },
+      {
+        path: 'questions',
+        canActivate: [requireShop('CHAT')],
+        title: $localize`คำถามเรื่องสินค้า`,
+        loadComponent: () =>
+          import('./features/seller/seller-questions.page').then(
+            (m) => m.SellerQuestionsPageComponent,
+          ),
+      },
       { ...chatRoute('shop'), canActivate: [requireShop('CHAT')] },
       {
         path: 'earnings',

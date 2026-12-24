@@ -88,6 +88,8 @@ public class NotificationUseCase {
         NotificationKind kind = switch (event.kind()) {
             case REVIEWED -> NotificationKind.PRODUCT_REVIEWED;
             case REVIEW_REPLIED -> NotificationKind.REVIEW_REPLIED;
+            case QUESTION_ASKED -> NotificationKind.PRODUCT_QUESTION;
+            case QUESTION_ANSWERED -> NotificationKind.QUESTION_ANSWERED;
             case BACK_IN_STOCK -> NotificationKind.WISH_BACK_IN_STOCK;
             case PRICE_DROPPED -> NotificationKind.WISH_PRICE_DROPPED;
             case NEW_PRODUCT -> NotificationKind.FOLLOWED_NEW_PRODUCT;
@@ -96,7 +98,7 @@ public class NotificationUseCase {
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, ProductNewsEvent.TOPIC, Instant.now(clock))) {
                 Stream<String> recipients = event.recipientKeycloakSubs().stream();
-                if (kind == NotificationKind.PRODUCT_REVIEWED) {
+                if (kind == NotificationKind.PRODUCT_REVIEWED || kind == NotificationKind.PRODUCT_QUESTION) {
                     recipients = recipients.flatMap(owner -> ownerAndStaff(owner, ShopPermission.CHAT).stream());
                 }
                 recipients.forEach(recipient -> notifications.insert(new Notification(
