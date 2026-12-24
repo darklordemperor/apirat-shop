@@ -7,6 +7,7 @@ import java.util.UUID;
 
 /**
  * Shop as catalog-service needs it. Seller phone and pickup address stay in user-service on purpose.
+ * {@code holiday} is null when none is planned; it may also be over.
  * The first of the {@code shippingOptions} is the usual one. {@code freeShippingFrom} is the amount from which an order is sent that way for free; null when it never is.
  */
 public record Shop(
@@ -20,6 +21,7 @@ public record Shop(
         boolean mall,
         boolean sellerBlocked,
         int followers,
+        Holiday holiday,
         Instant createdAt
 ) {
 }

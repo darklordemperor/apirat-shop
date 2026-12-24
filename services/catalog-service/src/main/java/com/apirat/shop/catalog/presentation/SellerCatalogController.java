@@ -3,6 +3,7 @@ package com.apirat.shop.catalog.presentation;
 import com.apirat.shop.catalog.application.port.VariantLookup;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.domain.model.Carrier;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
@@ -27,6 +28,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -77,6 +79,19 @@ public class SellerCatalogController {
     public ShopResponse updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ShopProfileRequest request) {
         return ShopResponse.from(sellerCatalog.updateProfile(
                 jwt.getSubject(), request.name().strip(), request.description().strip()));
+    }
+
+    @PutMapping("/shop/holiday")
+    @PreAuthorize("hasRole('SELLER')")
+    public ShopResponse planHoliday(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody HolidayRequest request) {
+        return ShopResponse.from(sellerCatalog.planHoliday(
+                jwt.getSubject(), new Holiday(request.closedFrom(), request.opensOn())));
+    }
+
+    @DeleteMapping("/shop/holiday")
+    @PreAuthorize("hasRole('SELLER')")
+    public ShopResponse cancelHoliday(@AuthenticationPrincipal Jwt jwt) {
+        return ShopResponse.from(sellerCatalog.cancelHoliday(jwt.getSubject()));
     }
 
     @GetMapping("/products")
@@ -226,6 +241,9 @@ public class SellerCatalogController {
             @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal remoteExtra,
             @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal extraKgFee
     ) {
+    }
+
+    public record HolidayRequest(@NotNull LocalDate closedFrom, @NotNull LocalDate opensOn) {
     }
 
     public record ShopProfileRequest(

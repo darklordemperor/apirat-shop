@@ -11,6 +11,7 @@ export function buyableIds(
   only: ReadonlySet<string> | null = null,
 ): string[] {
   return cart.shops
+    .filter((shop) => shop.opensOn === null)
     .flatMap((shop) => shop.items)
     .filter(
       (item) =>

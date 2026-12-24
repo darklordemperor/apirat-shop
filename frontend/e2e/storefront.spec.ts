@@ -49,6 +49,21 @@ test('opens the page of the shop that sells a product', async ({ page }) => {
   await expect(page.getByTestId('product-grid')).toBeVisible();
 });
 
+test('remembers in the browser which products somebody looked at', async ({ page }) => {
+  await page.goto('/products/ceramic-mug');
+  const name = await page.getByRole('heading', { level: 1 }).innerText();
+  // Remembered once the scripts run
+  await page.waitForFunction(() => localStorage.getItem('recently-viewed'));
+  await page.goto('/');
+  const viewed = page.getByTestId('recently-viewed');
+  await expect(viewed).toContainText(name);
+  await viewed.getByRole('button', { name: 'ล้างรายการ' }).click();
+  await expect(viewed).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId('product-grid')).toBeVisible();
+  await expect(viewed).toBeHidden();
+});
+
 test('changes the language and remembers it', async ({ page }) => {
   await page.goto('/?mall=true');
   await page.getByRole('link', { name: 'EN', exact: true }).first().click();

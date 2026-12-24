@@ -10,6 +10,7 @@ import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.InvalidProductException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.exception.SellerBlockedException;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
@@ -24,6 +25,7 @@ import com.apirat.shop.support.port.TransactionRunner;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -104,6 +106,22 @@ public class ManageSellerCatalogUseCase {
                     "mall-name-fixed", "A shop in Apirat Mall cannot change its name");
         }
         return shops.updateProfile(shop.id(), name, description, Instant.now(clock));
+    }
+
+    /** Orders that are paid already still have to be sent in time. */
+    public Shop planHoliday(String sellerSub, Holiday holiday) {
+        LocalDate today = LocalDate.now(clock.withZone(Holiday.ZONE));
+        if (!holiday.opensOn().isAfter(holiday.closedFrom()) || !holiday.opensOn().isAfter(today)
+                || holiday.closedFrom().plusDays(Holiday.MAX_DAYS).isBefore(holiday.opensOn())) {
+            throw new BusinessConflictException("holiday-invalid",
+                    "The shop has to open again after it closes, and within %d days".formatted(Holiday.MAX_DAYS));
+        }
+        return shops.updateHoliday(requireActiveShop(sellerSub).id(), holiday, Instant.now(clock));
+    }
+
+    /** Also opens a shop that is closed right now. */
+    public Shop cancelHoliday(String sellerSub) {
+        return shops.updateHoliday(requireActiveShop(sellerSub).id(), null, Instant.now(clock));
     }
 
     public ProductSearch.Page listProducts(String sellerSub, String text, int page, int size) {

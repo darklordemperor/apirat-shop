@@ -3,6 +3,7 @@ package com.apirat.shop.catalog.application.port;
 import com.apirat.shop.catalog.domain.model.ShippingOption;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -19,7 +20,7 @@ public interface VariantLookup {
      * {@code optionLabel} reads like "Color: Black, Size: M" and is empty for the default variant. {@code price} is what
      * a customer pays now; {@code regularPrice} is the one without the sale, and null when there is no sale.
      * {@code freeShippingFrom} and {@code imageUrl} can be null. {@code saleLimit} is null unless the price is that of a
-     * limited sale.
+     * limited sale. {@code shopOpensOn} is null unless the shop is closed today.
      */
     record VariantSnapshot(
             UUID variantId,
@@ -39,7 +40,8 @@ public interface VariantLookup {
             boolean sellable,
             boolean mall,
             String imageUrl,
-            SaleLimit saleLimit
+            SaleLimit saleLimit,
+            LocalDate shopOpensOn
     ) {
     }
 

@@ -43,7 +43,7 @@ class ShippingFeeTest {
     private static ShopLines lines(String price, Map<UUID, Carrier> carriers) {
         VariantSnapshot variant = new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(), "slug", "Product", "", "SKU",
                 new BigDecimal(price), null, SHOP, "Shop", 100, List.of(USUAL, FAST), new BigDecimal("500"), "seller",
-                true, false, null, null);
+                true, false, null, null, null);
         return ShopLines.group(List.of(new PricedLine(variant, 1)), ShippingZone.BANGKOK_AREA, carriers).getFirst();
     }
 

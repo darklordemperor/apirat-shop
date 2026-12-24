@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.application.port;
 
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
 import java.math.BigDecimal;
@@ -18,6 +19,9 @@ public interface ShopRepository {
     Shop updateShipping(UUID id, List<ShippingOption> options, BigDecimal freeFrom, Instant updatedAt);
 
     Shop updateProfile(UUID id, String name, String description, Instant updatedAt);
+
+    /** {@code holiday} is null for none. */
+    Shop updateHoliday(UUID id, Holiday holiday, Instant updatedAt);
 
     /** Adds the shop to Apirat Mall or takes it out. */
     Shop setMall(UUID id, boolean mall, Instant updatedAt);

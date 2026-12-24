@@ -9,3 +9,8 @@ export function toDateTimeInput(value: string): string {
 export function formatDateTime(value: string): string {
   return new Date(value).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 }
+
+/** For a day without a time, like "2026-12-31". It is the same day everywhere. */
+export function formatDate(day: string): string {
+  return new Date(day).toLocaleDateString(LOCALE, { dateStyle: 'medium', timeZone: 'UTC' });
+}

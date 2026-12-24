@@ -39,6 +39,14 @@ export interface ShippingOption {
   readonly extraKgFee: number;
 }
 
+/** Days without a time, like "2026-12-31". The shop takes orders again on `opensOn`. */
+export interface ShopHoliday {
+  readonly closedFrom: string;
+  readonly opensOn: string;
+  /** Whether it has begun. */
+  readonly closed: boolean;
+}
+
 export interface Shop {
   readonly id: string;
   readonly name: string;
@@ -49,6 +57,7 @@ export interface Shop {
   readonly freeShippingFrom: number | null;
   readonly mall: boolean;
   readonly followers: number;
+  readonly holiday: ShopHoliday | null;
 }
 
 export interface FollowedShop {
@@ -365,6 +374,8 @@ export interface CartShop {
   readonly mall: boolean;
   /** See {@link Shop.freeShippingFrom}. */
   readonly freeShippingFrom: number | null;
+  /** Null unless the shop is closed today. Nobody can order from it until then. */
+  readonly opensOn: string | null;
   readonly items: readonly CartItem[];
 }
 

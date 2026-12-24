@@ -185,6 +185,18 @@ export class ShopApi {
     );
   }
 
+  /** Customers cannot order from `closedFrom` until the day before `opensOn`. */
+  planHoliday(closedFrom: string, opensOn: string): Promise<Shop> {
+    return this.send(() =>
+      this.http.put<Shop>('/api/v1/seller/shop/holiday', { closedFrom, opensOn }),
+    );
+  }
+
+  /** Also opens a shop that is closed right now. */
+  cancelHoliday(): Promise<Shop> {
+    return this.send(() => this.http.delete<Shop>('/api/v1/seller/shop/holiday'));
+  }
+
   createProduct(product: ProductRequest): Promise<SellerProduct> {
     return this.send(() => this.http.post<SellerProduct>('/api/v1/seller/products', product));
   }

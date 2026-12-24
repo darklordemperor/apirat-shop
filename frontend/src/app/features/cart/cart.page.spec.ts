@@ -26,6 +26,7 @@ describe('CartPageComponent coupons', () => {
           shopName: 'Shop',
           mall: true,
           freeShippingFrom: 150,
+          opensOn: null,
           items: [
             {
               variantId: 'v1',

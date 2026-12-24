@@ -21,7 +21,7 @@ import { isBuyable } from './cart-selection';
       ariaLabel="เลือก {{ item.productName }}"
       i18n-ariaLabel
       [checked]="selected()"
-      [disabled]="!buyable(item)"
+      [disabled]="closed() || !buyable(item)"
       (change)="toggled.emit()"
     />
     <app-product-image
@@ -83,6 +83,8 @@ export class CartItemComponent {
   readonly item = input.required<CartItem>();
   readonly selected = input.required<boolean>();
   readonly busy = input.required<boolean>();
+  /** The shop takes no orders today. */
+  readonly closed = input.required<boolean>();
   readonly toggled = output<void>();
   readonly quantityChosen = output<number>();
   readonly removed = output<void>();

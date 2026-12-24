@@ -13,10 +13,11 @@ import { Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ShopHolidayFormComponent } from './shop-holiday-form.component';
 
 @Component({
   selector: 'app-shop-settings-page',
-  imports: [ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [ReactiveFormsModule, RouterLink, ShopButtonComponent, ShopHolidayFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-xl space-y-4">
@@ -79,6 +80,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
             </a>
           </div>
         </form>
+        <app-shop-holiday-form [holiday]="shop.value().holiday" (changed)="shop.set($event)" />
       } @else {
         <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
       }
@@ -104,10 +106,18 @@ export class ShopSettingsPageComponent {
   });
 
   constructor() {
+    // Planning a holiday changes the shop too, but must not undo what the seller is typing here
+    const saved = computed(
+      () => {
+        const shop = this.shop.hasValue() ? this.shop.value() : null;
+        return shop && { name: shop.name, description: shop.description };
+      },
+      { equal: (a, b) => a?.name === b?.name && a?.description === b?.description },
+    );
     effect(() => {
-      if (this.shop.hasValue()) {
-        const { name, description } = this.shop.value();
-        this.form.reset({ name, description });
+      const profile = saved();
+      if (profile) {
+        this.form.reset(profile);
       }
     });
   }

@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.infrastructure.persistence;
 
 import com.apirat.shop.catalog.application.port.ShopRepository;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
@@ -8,6 +9,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,7 +22,8 @@ public class JdbcShopRepository implements ShopRepository {
     private static final String COLUMNS = """
             id, owner_user_id, owner_keycloak_sub, name, description, shipping_options, free_shipping_from,
             is_mall, seller_blocked,
-            (SELECT count(*) FROM shop_followers f WHERE f.shop_id = shops.id) AS followers, created_at
+            (SELECT count(*) FROM shop_followers f WHERE f.shop_id = shops.id) AS followers, closed_from, opens_on,
+            created_at
             """;
 
     private final JdbcClient jdbcClient;
@@ -74,6 +77,23 @@ public class JdbcShopRepository implements ShopRepository {
                         """ + COLUMNS)
                 .param("name", name)
                 .param("description", description)
+                .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
+                .param("id", id)
+                .query(this::mapRow)
+                .single();
+    }
+
+    @Override
+    public Shop updateHoliday(UUID id, Holiday holiday, Instant updatedAt) {
+        return jdbcClient.sql("""
+                        UPDATE shops
+                           SET closed_from = CAST(:closedFrom AS DATE), opens_on = CAST(:opensOn AS DATE),
+                               updated_at = :updatedAt
+                         WHERE id = :id
+                        RETURNING
+                        """ + COLUMNS)
+                .param("closedFrom", holiday == null ? null : holiday.closedFrom())
+                .param("opensOn", holiday == null ? null : holiday.opensOn())
                 .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
                 .param("id", id)
                 .query(this::mapRow)
@@ -157,6 +177,11 @@ public class JdbcShopRepository implements ShopRepository {
         }
     }
 
+    static Holiday holiday(ResultSet rs) throws SQLException {
+        LocalDate closedFrom = rs.getObject("closed_from", LocalDate.class);
+        return closedFrom == null ? null : new Holiday(closedFrom, rs.getObject("opens_on", LocalDate.class));
+    }
+
     private Shop mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new Shop(
                 rs.getObject("id", UUID.class),
@@ -169,6 +194,7 @@ public class JdbcShopRepository implements ShopRepository {
                 rs.getBoolean("is_mall"),
                 rs.getBoolean("seller_blocked"),
                 rs.getInt("followers"),
+                holiday(rs),
                 JdbcTimestamps.instant(rs, "created_at")
         );
     }

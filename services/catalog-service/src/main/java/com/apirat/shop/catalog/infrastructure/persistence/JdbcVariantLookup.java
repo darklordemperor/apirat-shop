@@ -3,10 +3,12 @@ package com.apirat.shop.catalog.infrastructure.persistence;
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CURRENT_PRICE;
 
 import com.apirat.shop.catalog.application.port.VariantLookup;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +39,7 @@ public class JdbcVariantLookup implements VariantLookup {
                                 AS price, v.shop_id, s.name AS shop_name,
                                p.sale_starts_at, p.sale_quantity, p.sale_per_customer,
                                p.weight_grams, s.shipping_options, s.free_shipping_from, s.owner_keycloak_sub, s.is_mall,
+                               s.closed_from, s.opens_on,
                                (v.active AND p.deleted_at IS NULL AND NOT p.blocked AND NOT p.hidden
                                    AND NOT s.seller_blocked)
                                    AS sellable,
@@ -72,6 +75,7 @@ public class JdbcVariantLookup implements VariantLookup {
     private VariantSnapshot mapRow(ResultSet rs, int rowNum) throws SQLException {
         BigDecimal price = rs.getBigDecimal("price");
         BigDecimal regularPrice = rs.getBigDecimal("regular_price");
+        Holiday holiday = JdbcShopRepository.holiday(rs);
         return new VariantSnapshot(
                 rs.getObject("id", UUID.class),
                 rs.getObject("product_id", UUID.class),
@@ -90,6 +94,7 @@ public class JdbcVariantLookup implements VariantLookup {
                 rs.getBoolean("sellable"),
                 rs.getBoolean("is_mall"),
                 rs.getString("image_url"),
-                regularPrice.compareTo(price) > 0 ? mapLimit(rs) : null);
+                regularPrice.compareTo(price) > 0 ? mapLimit(rs) : null,
+                holiday != null && holiday.isOn(LocalDate.now(Holiday.ZONE)) ? holiday.opensOn() : null);
     }
 }

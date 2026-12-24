@@ -249,11 +249,30 @@ class CheckoutIntegrationTest {
         assertThat(claimed(shirt)).isEqualTo(2);
     }
 
+    @Test
+    void nobodyOrdersFromAShopThatIsClosed() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        VariantSnapshot closed = new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug", "Shirt", "", "SKU",
+                shirt.price(), null, shirt.shopId(), "Shop", 500, shirt.shippingOptions(), null,
+                shirt.sellerKeycloakSub(), true, false, null, null, LocalDate.of(2099, 1, 5));
+        downstream.variants.put(closed.variantId(), closed);
+        // It can wait in the cart
+        putIntoCart(customer, closed, 1);
+        mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.shops[0].opensOn").value("2099-01-05"))
+                .andExpect(jsonPath("$.shops[0].items[0].sellable").value(true));
+        buy(customer, closed, "10.00").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("shop-on-holiday")));
+
+        downstream.variants.put(shirt.variantId(), shirt);
+        buy(customer, shirt, "10.00").andExpect(status().isAccepted());
+    }
+
     private VariantSnapshot limited(SaleLimit limit) {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
         VariantSnapshot limited = new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug", "Shirt", "", "SKU",
                 shirt.price(), new BigDecimal("20.00"), shirt.shopId(), "Shop", 500, shirt.shippingOptions(), null,
-                shirt.sellerKeycloakSub(), true, false, null, limit);
+                shirt.sellerKeycloakSub(), true, false, null, limit, null);
         downstream.variants.put(limited.variantId(), limited);
         return limited;
     }
@@ -285,7 +304,7 @@ class CheckoutIntegrationTest {
                 new BigDecimal("50"), new BigDecimal("15"));
         VariantSnapshot heavy = new VariantSnapshot(rice.variantId(), rice.productId(), "slug", "Rice", "", "SKU",
                 rice.price(), null, rice.shopId(), "Shop", 2500, List.of(post, kex), null, rice.sellerKeycloakSub(),
-                true, false, null, null);
+                true, false, null, null, null);
         downstream.variants.put(heavy.variantId(), heavy);
         addToCart(heavy, 1);
         mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
@@ -385,7 +404,7 @@ class CheckoutIntegrationTest {
 
         downstream.variants.put(shirt.variantId(), new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug",
                 "Shirt", "", "SKU", shirt.price(), null, shirt.shopId(), "Shop", 100, shirt.shippingOptions(), null, "seller",
-                false, false, null, null));
+                false, false, null, null, null));
         checkout("key-00001", "15.00", shirt).andExpect(status().isConflict());
         assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Long.class).single()).isZero();
@@ -1209,7 +1228,7 @@ class CheckoutIntegrationTest {
                 new BigDecimal(price), decimal(regularPrice), shopId, "Shop " + shopId, 400,
                 List.of(new ShippingOption(Carrier.OTHER, new BigDecimal(shippingFee), BigDecimal.TEN, BigDecimal.TEN,
                         BigDecimal.ZERO)),
-                decimal(freeShippingFrom), "seller-" + shopId, true, false, "/pictures/" + id, null);
+                decimal(freeShippingFrom), "seller-" + shopId, true, false, "/pictures/" + id, null, null);
         downstream.variants.put(id, variant);
         return variant;
     }

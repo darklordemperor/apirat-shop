@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Review;
 import com.apirat.shop.catalog.domain.model.StoredPicture;
@@ -41,6 +42,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1595,6 +1597,60 @@ class ProductCatalogIntegrationTest {
 
         jdbcClient.sql("UPDATE shops SET seller_blocked = TRUE WHERE id = :id").param("id", seller.shopId()).update();
         renameShop(seller, "New name", "Text").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aShopTakesDaysOff() throws Exception {
+        Seller seller = approvedSeller();
+        JsonNode product = create(seller, keyboard("Holiday", 0));
+        String variant = product.path("variants").get(0).path("id").asString();
+        LocalDate today = LocalDate.now(Holiday.ZONE);
+
+        holiday(seller, today.plusDays(1), today.plusDays(4)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/shops/{id}", seller.shopId()))
+                .andExpect(jsonPath("$.holiday.opensOn").value(today.plusDays(4).toString()))
+                .andExpect(jsonPath("$.holiday.closed").value(false));
+        findVariant(variant).andExpect(jsonPath("$[0].shopOpensOn").isEmpty());
+
+        holiday(seller, today, today.plusDays(4)).andExpect(jsonPath("$.holiday.closed").value(true));
+        findVariant(variant).andExpect(jsonPath("$[0].shopOpensOn").value(today.plusDays(4).toString()))
+                .andExpect(jsonPath("$[0].sellable").value(true));
+        mockMvc.perform(get("/api/v1/products/{id}", product.path("id").asString()))
+                .andExpect(jsonPath("$.shop.holiday.closed").value(true));
+
+        // Backwards, over already, and too long
+        holiday(seller, today.plusDays(4), today.plusDays(4)).andExpect(status().isConflict());
+        holiday(seller, today.minusDays(4), today).andExpect(status().isConflict());
+        holiday(seller, today, today.plusDays(91)).andExpect(status().isConflict());
+
+        mockMvc.perform(delete("/api/v1/seller/shop/holiday").with(asSeller(seller)))
+                .andExpect(jsonPath("$.holiday").isEmpty());
+        findVariant(variant).andExpect(jsonPath("$[0].shopOpensOn").isEmpty());
+    }
+
+    private ResultActions holiday(Seller seller, LocalDate closedFrom, LocalDate opensOn) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/shop/holiday").with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"closedFrom\":\"%s\",\"opensOn\":\"%s\"}".formatted(closedFrom, opensOn)));
+    }
+
+    private ResultActions findVariant(String id) throws Exception {
+        return mockMvc.perform(get("/internal/v1/variants").with(jwt()).param("ids", id));
+    }
+
+    @Test
+    void aBrowserAsksForTheProductsItHasSeen() throws Exception {
+        Seller seller = approvedSeller();
+        String first = create(seller, keyboard("Seen first", 0)).path("id").asString();
+        String second = create(seller, keyboard("Seen second", 1)).path("id").asString();
+        String hidden = create(seller, keyboard("Seen and gone", 2)).path("id").asString();
+        jdbcClient.sql("UPDATE products SET hidden = TRUE WHERE id = CAST(:id AS UUID)").param("id", hidden).update();
+
+        mockMvc.perform(get("/api/v1/products/cards").param("ids", second, hidden, first))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(second))
+                .andExpect(jsonPath("$[1].id").value(first));
+        mockMvc.perform(get("/api/v1/products/cards")).andExpect(status().isBadRequest());
     }
 
     private ResultActions renameShop(Seller seller, String name, String description) throws Exception {

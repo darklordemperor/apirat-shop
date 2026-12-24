@@ -23,6 +23,11 @@ public class RecommendProductsUseCase {
         return productSearch.findOffered(recommendations.findSimilar(productId, LIMIT));
     }
 
+    /** Those of the given products that can be bought, in the same order. */
+    public List<Summary> offeredOf(List<UUID> productIds) {
+        return productSearch.findOffered(productIds);
+    }
+
     public List<Summary> forCustomer(String customerKeycloakSub) {
         return productSearch.findOffered(recommendations.findFor(customerKeycloakSub, LIMIT));
     }

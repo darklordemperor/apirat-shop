@@ -25,6 +25,7 @@ const CART: Cart = {
       shopName: 'A',
       mall: false,
       freeShippingFrom: null,
+      opensOn: null,
       items: [item('a', 0.1), item('b', 0.2)],
     },
     {
@@ -32,6 +33,7 @@ const CART: Cart = {
       shopName: 'B',
       mall: false,
       freeShippingFrom: null,
+      opensOn: null,
       items: [
         item('c', 10),
         item('gone', 5, { sellable: false }),
@@ -50,6 +52,12 @@ describe('cart selection', () => {
   it('starts with only the items that were asked for, and lets the customer change that', () => {
     expect(buyableIds(CART, new Set(), new Set(['b', 'gone']))).toEqual(['b']);
     expect(buyableIds(CART, new Set(['a', 'b']), new Set(['b']))).toEqual(['a']);
+  });
+
+  it('leaves out shops that are closed', () => {
+    const [first, second] = CART.shops;
+    const cart = { shops: [{ ...first, opensOn: '2099-01-05' }, second] };
+    expect(buyableIds(cart, new Set())).toEqual(['c']);
   });
 
   it('tells how much is missing for free shipping', () => {

@@ -23,6 +23,7 @@ import {
   PRODUCT_PAGE_SIZE,
   PRODUCT_SORT_OPTIONS,
 } from './product-sort';
+import { RecentlyViewedComponent } from './recently-viewed.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { SearchBoxComponent } from './search-box.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -35,6 +36,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
     FlashSaleComponent,
     OnlyCharactersDirective,
     ProductGridComponent,
+    RecentlyViewedComponent,
     RecommendationsComponent,
     SearchBoxComponent,
     ShopButtonComponent,
@@ -190,6 +192,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
       }
       <!-- Below the products: only the browser knows whose they are, and above they would push the page down -->
       @if (showsFlashSale()) {
+        <app-recently-viewed />
         <app-recommendations />
       }
     </section>

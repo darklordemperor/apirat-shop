@@ -29,6 +29,7 @@ const PRODUCT: ProductDetail = {
     freeShippingFrom: null,
     mall: false,
     followers: 0,
+    holiday: null,
   },
   ratingAverage: 4.5,
   ratingCount: 2,
@@ -106,6 +107,25 @@ describe('ProductDetailPageComponent', () => {
     expect(price()).toBe('฿1,500.00');
     expect(text()).toContain('W-M');
     expect(text()).toContain('เหลือ 2 ชิ้น');
+  });
+
+  it('cannot be ordered while the shop is closed', async () => {
+    const holiday = { closedFrom: '2026-12-30', opensOn: '2027-01-04', closed: true };
+    http
+      .expectOne('/api/v1/products/tee')
+      .flush({ ...PRODUCT, shop: { ...PRODUCT.shop, holiday } });
+    await vi.waitFor(() =>
+      http
+        .expectOne((r) => r.url === '/api/v1/inventory/availability')
+        .flush([{ variantId: 'v1', available: 2 }]),
+    );
+    noReviews();
+    await fixture.whenStable();
+    expect(text()).toContain('ร้านหยุดพัก');
+    const order: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')].filter(
+      (button) => /ตะกร้า|ซื้อเลย/.test(button.textContent),
+    );
+    expect(order.map((button) => button.disabled)).toEqual([true, true]);
   });
 
   it('shows the picture that was chosen, until another option is', async () => {

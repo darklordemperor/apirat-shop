@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -84,18 +85,20 @@ public class CartController {
 
     /**
      * {@code freeShippingFrom} is null when the shop never sends for free. Customers can buy a part of the cart, so the
-     * preview of the checkout tells the shipping fee.
+     * preview of the checkout tells the shipping fee. {@code opensOn} is null unless the shop is closed today.
      */
     public record CartShopResponse(
             UUID shopId,
             String shopName,
             boolean mall,
             BigDecimal freeShippingFrom,
+            LocalDate opensOn,
             List<CartItemResponse> items
     ) {
         static CartShopResponse from(ShopLines shop, CartView view) {
             return new CartShopResponse(
                     shop.shopId(), shop.shopName(), shop.mall(), shop.freeShippingFrom(),
+                    shop.lines().getFirst().variant().shopOpensOn(),
                     shop.lines().stream()
                             .map(line -> CartItemResponse.from(
                                     line, view.availableOf(line.variant().variantId())))

@@ -65,6 +65,9 @@ public class CheckoutPricing {
         if (variants.size() != selected.size()) {
             throw new BusinessConflictException("items-unavailable", "Some items are no longer available");
         }
+        if (variants.values().stream().anyMatch(variant -> variant.shopOpensOn() != null)) {
+            throw new BusinessConflictException("shop-on-holiday", "A shop is closed for some days; please review the cart");
+        }
         return selected.stream().map(line -> new PricedLine(variants.get(line.variantId()), line.quantity())).toList();
     }
 

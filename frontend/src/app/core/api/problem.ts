@@ -20,6 +20,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'wishlist-full': $localize`รายการโปรดเต็มแล้ว (200 รายการ) กรุณานำบางรายการออกก่อน`,
   'own-shop': $localize`นี่คือร้านของคุณเอง`,
   'shop-closed': $localize`ร้านนี้ปิดให้บริการแล้ว`,
+  'shop-on-holiday': $localize`มีร้านที่หยุดพักอยู่ กรุณานำสินค้าของร้านนั้นออกก่อน`,
+  'holiday-invalid': $localize`วันเปิดอีกครั้งต้องอยู่หลังวันนี้และหลังวันเริ่มหยุด และหยุดได้ไม่เกิน 90 วัน`,
   'chat-unread': $localize`ส่งไปหลายข้อความแล้ว กรุณารอให้อีกฝ่ายอ่านก่อน`,
   'chat-closed': $localize`ผู้ดูแลระบบปิดแชตนี้แล้ว`,
   'already-reported': $localize`รายงานแชตนี้ไปแล้ว กรุณารอผู้ดูแลระบบ`,

@@ -4,6 +4,7 @@ import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.ProductDetail;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.Suggestions;
 import com.apirat.shop.catalog.domain.model.Category;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
@@ -12,6 +13,7 @@ import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -64,6 +66,17 @@ final class CatalogResponses {
         }
     }
 
+    /** {@code closed} tells whether it has begun. */
+    record HolidayResponse(LocalDate closedFrom, LocalDate opensOn, boolean closed) {
+
+        /** Null when there is none, or when it is over. */
+        static HolidayResponse from(Holiday holiday) {
+            LocalDate today = LocalDate.now(Holiday.ZONE);
+            return holiday == null || !holiday.opensOn().isAfter(today) ? null
+                    : new HolidayResponse(holiday.closedFrom(), holiday.opensOn(), holiday.isOn(today));
+        }
+    }
+
     record ShopResponse(
             UUID id,
             String name,
@@ -72,12 +85,13 @@ final class CatalogResponses {
             BigDecimal freeShippingFrom,
             boolean mall,
             int followers,
+            HolidayResponse holiday,
             Instant createdAt
     ) {
         static ShopResponse from(Shop shop) {
             return new ShopResponse(
                     shop.id(), shop.name(), shop.description(), shop.shippingOptions(), shop.freeShippingFrom(),
-                    shop.mall(), shop.followers(), shop.createdAt());
+                    shop.mall(), shop.followers(), HolidayResponse.from(shop.holiday()), shop.createdAt());
         }
     }
 

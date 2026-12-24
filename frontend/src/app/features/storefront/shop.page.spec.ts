@@ -16,6 +16,7 @@ const SHOP = {
   freeShippingFrom: 500,
   mall: true,
   followers: 5,
+  holiday: null,
 };
 const CARD = {
   id: 'p1',
@@ -26,6 +27,7 @@ const CARD = {
   shopName: 'Tech Hub',
   mall: true,
   followers: 5,
+  holiday: null,
   minPrice: 100,
   maxPrice: 100,
   regularMinPrice: 100,

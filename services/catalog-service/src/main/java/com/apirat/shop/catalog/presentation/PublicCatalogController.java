@@ -14,6 +14,7 @@ import com.apirat.shop.catalog.presentation.CatalogResponses.ShopResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.SuggestionsResponse;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -82,6 +83,12 @@ public class PublicCatalogController {
     @GetMapping("/api/v1/products/sitemap")
     public ResponseEntity<Sitemap> getSitemap() {
         return ok(catalog.getSitemap());
+    }
+
+    /** Those that this browser has seen before. It sends the ids, and nobody remembers them here. */
+    @GetMapping("/api/v1/products/cards")
+    public ResponseEntity<List<ProductCardResponse>> getCards(@RequestParam @NotEmpty @Size(max = 12) List<UUID> ids) {
+        return ok(recommendations.offeredOf(ids).stream().map(ProductCardResponse::from).toList());
     }
 
     @GetMapping("/api/v1/products/{idOrSlug}")

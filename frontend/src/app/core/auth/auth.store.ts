@@ -5,6 +5,7 @@ import { catchError, firstValueFrom, of, switchMap, tap } from 'rxjs';
 import { AuthSessionResponse, ShopPermission, ShopRole, StaffMembership } from './auth.models';
 import { endPush } from '../browser-app';
 import { rememberLanguage } from '../language';
+import { RecentlyViewed } from '../recently-viewed';
 
 const ANONYMOUS_SESSION: AuthSessionResponse = {
   authenticated: false,
@@ -16,6 +17,7 @@ export class AuthStore {
   private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
+  private readonly recentlyViewed = inject(RecentlyViewed);
 
   private readonly sessionState = signal<AuthSessionResponse>(ANONYMOUS_SESSION);
   private readonly loadingState = signal<boolean>(false);
@@ -134,6 +136,7 @@ export class AuthStore {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    this.recentlyViewed.clear();
     await endPush().catch(() => undefined);
     await firstValueFrom(
       this.http.get('/api/v1/auth/csrf').pipe(

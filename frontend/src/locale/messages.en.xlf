@@ -278,6 +278,14 @@
         <source>ร้านนี้ปิดให้บริการแล้ว</source>
         <target>This shop has closed</target>
       </trans-unit>
+      <trans-unit id="207668216423685454" datatype="html">
+        <source>มีร้านที่หยุดพักอยู่ กรุณานำสินค้าของร้านนั้นออกก่อน</source>
+        <target>One of the shops is on holiday. Please deselect its products first</target>
+      </trans-unit>
+      <trans-unit id="4563105078343009144" datatype="html">
+        <source>วันเปิดอีกครั้งต้องอยู่หลังวันนี้และหลังวันเริ่มหยุด และหยุดได้ไม่เกิน 90 วัน</source>
+        <target>The shop has to open again after today and after the first day off, within 90 days</target>
+      </trans-unit>
       <trans-unit id="6090185369179599296" datatype="html">
         <source>ส่งไปหลายข้อความแล้ว กรุณารอให้อีกฝ่ายอ่านก่อน</source>
         <target>You have sent several messages. Please wait until the other side has read them</target>
@@ -1673,6 +1681,10 @@
       <trans-unit id="419576398705993263" datatype="html">
         <source> เลือกซื้อสินค้า → </source>
         <target> Browse products → </target>
+      </trans-unit>
+      <trans-unit id="4079362492489301567" datatype="html">
+        <source> ร้านหยุดพัก เปิดอีกครั้ง <x id="INTERPOLATION"/> สินค้าจะรออยู่ในตะกร้า </source>
+        <target> This shop is on holiday and opens again on <x id="INTERPOLATION"/>. The products will wait in your cart </target>
       </trans-unit>
       <trans-unit id="7160406326547405695" datatype="html">
         <source>กำลังดำเนินการ…</source>
@@ -3882,6 +3894,34 @@
         <source>บันทึกการจัดส่งแล้ว</source>
         <target>Shipping saved</target>
       </trans-unit>
+      <trans-unit id="9027255566318678586" datatype="html">
+        <source>โหมดพักร้าน</source>
+        <target>Holiday mode</target>
+      </trans-unit>
+      <trans-unit id="6671011211228535235" datatype="html">
+        <source> ลูกค้ายังเห็นสินค้าแต่สั่งซื้อไม่ได้จนกว่าร้านจะเปิด ส่วนคำสั่งซื้อที่ชำระเงินแล้วยังต้องจัดส่งตามกำหนด </source>
+        <target>Customers still see your products but cannot order until the shop opens again. Orders that are already paid still have to be sent in time.</target>
+      </trans-unit>
+      <trans-unit id="2064397137388468351" datatype="html">
+        <source>หยุดตั้งแต่วันที่ </source>
+        <target>Closed from</target>
+      </trans-unit>
+      <trans-unit id="5204882589559568085" datatype="html">
+        <source>เปิดอีกครั้งวันที่ </source>
+        <target>Opens again on</target>
+      </trans-unit>
+      <trans-unit id="8634055002335253551" datatype="html">
+        <source>บันทึกวันหยุด</source>
+        <target>Save holiday</target>
+      </trans-unit>
+      <trans-unit id="5399640187005237655" datatype="html">
+        <source>เปิดร้านตอนนี้</source>
+        <target>Open the shop now</target>
+      </trans-unit>
+      <trans-unit id="4750001802491459183" datatype="html">
+        <source>ยกเลิกวันหยุด</source>
+        <target>Cancel holiday</target>
+      </trans-unit>
       <trans-unit id="2319696690598822673" datatype="html">
         <source>สินค้าและสต็อก</source>
         <target>Products and stock</target>
@@ -4290,6 +4330,14 @@
         <source>ตรงที่สุด</source>
         <target>Best match</target>
       </trans-unit>
+      <trans-unit id="4218905690630274841" datatype="html">
+        <source>สินค้าที่เพิ่งดู</source>
+        <target>Recently viewed</target>
+      </trans-unit>
+      <trans-unit id="3622778428261256723" datatype="html">
+        <source> ล้างรายการ </source>
+        <target>Clear</target>
+      </trans-unit>
       <trans-unit id="6069395618767871577" datatype="html">
         <source>คุณอาจชอบสินค้าเหล่านี้</source>
         <target>You may also like</target>
@@ -4537,6 +4585,14 @@
       <trans-unit id="7918335478443417869" datatype="html">
         <source> เหลือ <x id="INTERPOLATION"/> จาก <x id="INTERPOLATION_1"/> ชิ้น </source>
         <target> <x id="INTERPOLATION"/> of <x id="INTERPOLATION_1"/> left </target>
+      </trans-unit>
+      <trans-unit id="7052233171619044854" datatype="html">
+        <source> ร้านหยุดพัก ยังสั่งซื้อไม่ได้ เปิดอีกครั้ง <x id="INTERPOLATION"/> </source>
+        <target> This shop is on holiday and takes orders again on <x id="INTERPOLATION"/> </target>
+      </trans-unit>
+      <trans-unit id="5891345467570450344" datatype="html">
+        <source> ร้านจะหยุดพักตั้งแต่ <x id="INTERPOLATION"/> และเปิดอีกครั้ง <x id="INTERPOLATION_1"/> </source>
+        <target> This shop will be on holiday from <x id="INTERPOLATION"/> and opens again on <x id="INTERPOLATION_1"/> </target>
       </trans-unit>
       <trans-unit id="7989263578602235160" datatype="html">
         <source><x id="INTERPOLATION"/> จาก 5 ดาว</source>

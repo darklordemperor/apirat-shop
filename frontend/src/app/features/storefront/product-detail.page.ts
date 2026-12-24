@@ -22,18 +22,21 @@ import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PageMeta } from '../../core/page-meta';
 import { ProductViewsService } from '../../core/product-views';
+import { RecentlyViewed } from '../../core/recently-viewed';
 import { WishlistStore } from '../../core/wishlist.store';
 import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice, formatShipping } from '../../shared/format-price';
 import { CountdownComponent } from '../../shared/ui/countdown.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
+import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { RatingComponent } from '../../shared/ui/rating.component';
 import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { SaleLeftComponent } from '../../shared/ui/sale-left.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { WishButtonComponent } from '../../shared/ui/wish-button.component';
+import { RecentlyViewedComponent } from './recently-viewed.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { ProductBundlesComponent } from './product-bundles.component';
 import { ProductReviewsComponent } from './product-reviews.component';
@@ -49,7 +52,9 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     ProductImageComponent,
     ProductReviewsComponent,
     RatingComponent,
+    RecentlyViewedComponent,
     RecommendationsComponent,
+    ShopHolidayComponent,
     RegularPriceComponent,
     RouterLink,
     SaleLeftComponent,
@@ -175,6 +180,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
               }
             </p>
             <p>{{ shipping(item.shop) }}</p>
+            <app-shop-holiday [holiday]="item.shop.holiday" />
             <a
               i18n
               [routerLink]="['/messages', item.shop.id]"
@@ -212,7 +218,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                 />
                 <app-shop-button
                   i18n
-                  [disabled]="adding() || !available()"
+                  [disabled]="!orderable()"
                   (pressed)="addToCart(quantity.valueAsNumber)"
                 >
                   เพิ่มลงตะกร้า
@@ -220,7 +226,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                 <app-shop-button
                   i18n
                   variant="secondary"
-                  [disabled]="adding() || !available()"
+                  [disabled]="!orderable()"
                   (pressed)="buyNow(quantity.valueAsNumber)"
                 >
                   ซื้อเลย
@@ -247,6 +253,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
       </article>
       <app-product-reviews class="panel mt-4" [productId]="item.id" (changed)="refreshRating()" />
       <app-recommendations class="mt-4" [productId]="item.id" />
+      <app-recently-viewed class="mt-4" [except]="item.id" />
     } @else if (product.error()) {
       <div class="panel mt-3 text-center" role="alert">
         @if (notFound()) {
@@ -341,6 +348,9 @@ export class ProductDetailPageComponent {
     return this.stock.value().find((item) => item.variantId === id)?.available ?? 0;
   });
   readonly adding = signal(false);
+  readonly orderable = computed(
+    () => !this.adding() && !!this.available() && !this.product.value()?.shop.holiday?.closed,
+  );
   readonly added = signal(false);
   readonly cartError = signal('');
 
@@ -353,11 +363,15 @@ export class ProductDetailPageComponent {
     const meta = inject(PageMeta);
     const responseInit = inject(RESPONSE_INIT, { optional: true });
     const views = inject(ProductViewsService);
+    const recentlyViewed = inject(RecentlyViewed);
     const shownId = computed(() => (this.product.hasValue() ? this.product.value().id : undefined));
     effect(() => {
       const id = shownId();
       if (id && this.isBrowser) {
-        void untracked(() => views.record(id));
+        untracked(() => {
+          void views.record(id);
+          recentlyViewed.add(id);
+        });
       }
     });
     effect(() => {

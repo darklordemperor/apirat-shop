@@ -19,6 +19,7 @@ import { formatShipping } from '../../shared/format-price';
 import { FollowButtonComponent } from '../../shared/ui/follow-button.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
 import { ProductGridComponent } from './product-grid.component';
 import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
 import { LOCALE } from '../../core/language';
@@ -32,6 +33,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     ProductGridComponent,
     RouterLink,
     ShopButtonComponent,
+    ShopHolidayComponent,
     SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +54,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
           </h1>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ current.description }}</p>
           <p class="mt-2 text-sm text-ink-muted">{{ shipping(current) }}</p>
+          <app-shop-holiday [holiday]="current.holiday" />
           <div class="mt-3 flex flex-wrap items-center gap-4 text-sm">
             <app-follow-button [shop]="current" />
             <a

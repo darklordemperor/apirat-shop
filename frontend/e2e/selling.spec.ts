@@ -296,6 +296,38 @@ test('a shop sends for free from its amount', async ({ browser }, testInfo) => {
   await expect(amount).toHaveValue('');
 });
 
+test('nobody can order while a shop is on holiday', async ({ browser }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'chromium-desktop',
+    'Changes the shop itself, so one browser does it',
+  );
+  const seller = await signIn(browser, 'seller4');
+  await seller.goto('/seller/shop');
+  const form = seller.getByTestId('holiday-form');
+  await form
+    .getByLabel('เปิดอีกครั้งวันที่')
+    .fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
+  await form.getByRole('button', { name: 'บันทึกวันหยุด' }).click();
+  const open = form.getByRole('button', { name: 'เปิดร้านตอนนี้' });
+  await expect(open).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await seller.getByRole('link', { name: 'ดูหน้าร้านที่ลูกค้าเห็น' }).click();
+  await seller.waitForURL('/shops/*');
+  await visitor.goto(seller.url());
+  await expect(visitor.getByTestId('shop-closed')).toBeVisible();
+  await visitor.getByTestId('product-grid').getByRole('link').first().click();
+  await visitor.waitForURL('/products/*');
+  await expect(visitor.getByTestId('shop-closed')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'ซื้อเลย' })).toBeDisabled();
+
+  await seller.goto('/seller/shop');
+  await open.click();
+  await expect(open).toBeHidden();
+  await visitor.reload();
+  await expect(visitor.getByTestId('shop-closed')).toBeHidden();
+});
+
 /** The projects run at the same time, and a person can work for only one shop. */
 const HELPERS: Record<string, string> = {
   'chromium-desktop': 'customer2',

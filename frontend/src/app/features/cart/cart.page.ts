@@ -25,6 +25,7 @@ import {
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { formatDate } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { addressForm, THAI_POSTAL_CODE } from '../account/address-fields.component';
 import { buyableIds, missingForFree, selectedMerchandise } from './cart-selection';
@@ -94,6 +95,11 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                   <app-mall-badge class="ml-1" />
                 }
               </h2>
+              @if (shop.opensOn; as day) {
+                <p i18n class="mt-1 text-sm font-semibold text-danger" data-testid="shop-closed">
+                  ร้านหยุดพัก เปิดอีกครั้ง {{ date(day) }} สินค้าจะรออยู่ในตะกร้า
+                </p>
+              }
               <ul>
                 @for (item of shop.items; track item.variantId) {
                   <li
@@ -104,6 +110,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                       [item]="item"
                       [selected]="selected().has(item.variantId)"
                       [busy]="busy()"
+                      [closed]="shop.opensOn !== null"
                       (toggled)="toggle(item.variantId)"
                       (quantityChosen)="changeQuantity(item, $event)"
                       (removed)="remove(item)"
@@ -185,6 +192,7 @@ export class CartPageComponent {
   private readonly api = inject(ShopApi);
   private readonly router = inject(Router);
 
+  readonly date = formatDate;
   readonly cart = httpResource<Cart>(() => '/api/v1/cart');
   /** The items that the customer wants to buy right now; null for the whole cart. */
   private readonly only = asSet(inject(ActivatedRoute).snapshot.queryParamMap.get('only'));

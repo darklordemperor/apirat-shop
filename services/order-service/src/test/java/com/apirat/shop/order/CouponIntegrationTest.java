@@ -565,7 +565,7 @@ class CouponIntegrationTest {
         VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "", "SKU",
                 new BigDecimal(price), null, shopId, "Shop", 100,
                 List.of(new ShippingOption(Carrier.OTHER, new BigDecimal(shippingFee), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)), null, "seller-" + shopId,
-                true, false, null, null);
+                true, false, null, null, null);
         downstream.variants.put(id, variant);
         return variant;
     }

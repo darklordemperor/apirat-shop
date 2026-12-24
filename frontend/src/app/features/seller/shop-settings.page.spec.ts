@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -12,6 +13,7 @@ const SHOP = {
     { carrier: 'OTHER', baseFee: 40, upcountryExtra: 0, remoteExtra: 0, extraKgFee: 0 },
   ],
   mall: false,
+  holiday: null,
 };
 
 describe('ShopSettingsPageComponent', () => {
@@ -62,6 +64,25 @@ describe('ShopSettingsPageComponent', () => {
     await fixture.whenStable();
     expect(page.error()).not.toBe('');
     expect(page.form.getRawValue().description).toBe('Long new text');
+  });
+
+  it('plans a holiday without losing what is being typed', async () => {
+    const page = await show(SHOP);
+    page.form.patchValue({ description: 'Half a sen' });
+    const form: HTMLElement = fixture.nativeElement.querySelector('app-shop-holiday-form');
+    const [from, until] = form.querySelectorAll('input');
+    from.value = '2099-12-30';
+    until.value = '2100-01-03';
+    form.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne({ method: 'PUT', url: '/api/v1/seller/shop/holiday' });
+    expect(request.request.body).toEqual({ closedFrom: '2099-12-30', opensOn: '2100-01-03' });
+    request.flush({ ...SHOP, holiday: { ...request.request.body, closed: false } });
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(form.textContent).toContain('ยกเลิกวันหยุด');
+    });
+    expect(page.form.getRawValue().description).toBe('Half a sen');
   });
 
   it('locks the name of a Mall shop', async () => {
