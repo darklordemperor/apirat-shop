@@ -90,7 +90,7 @@ class SharedSessionTest {
         return new SpringApplicationBuilder(ApiGatewayApplication.class)
                 .web(WebApplicationType.REACTIVE)
                 .profiles("local")
-                .run("--server.port=0", "--spring.data.redis.host=" + REDIS.getHost(),
+                .run("--server.port=0", "--management.server.port=0", "--spring.data.redis.host=" + REDIS.getHost(),
                         "--spring.data.redis.port=" + REDIS.getMappedPort(6379), "--spring.data.redis.password=",
                         "--USER_SERVICE_URI=" + userServiceUri, "--KEYCLOAK_INTERNAL_BASE_URL=" + userServiceUri);
     }

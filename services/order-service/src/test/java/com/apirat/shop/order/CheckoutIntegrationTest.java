@@ -37,6 +37,8 @@ import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.SaleLimit;
 import com.apirat.shop.order.domain.model.ShippingOption;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -96,6 +98,8 @@ class CheckoutIntegrationTest {
     private ReturnOrderUseCase returnOrders;
     @Autowired
     private MoveParcelsUseCase parcels;
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     private final String customer = "customer-" + UUID.randomUUID();
 
@@ -152,8 +156,10 @@ class CheckoutIntegrationTest {
         // Later catalog changes must not alter what was agreed
         downstream.variants.remove(shirt.variantId());
 
+        long measured = checkoutsMeasured("PENDING_PAYMENT");
         stockDecided(checkout, true);
         awaitStatus(checkout, "PENDING_PAYMENT");
+        assertThat(checkoutsMeasured("PENDING_PAYMENT")).isGreaterThan(measured);
         assertThat(cartVariantIds()).containsExactly(later.variantId());
         paymentDecided(checkout, true);
         awaitStatus(checkout, "PAID");
@@ -165,6 +171,10 @@ class CheckoutIntegrationTest {
         mockMvc.perform(get("/api/v1/checkout/{id}", checkout).with(asCustomer("someone-else")))
                 .andExpect(status().isNotFound());
         assertThat(publishedStatuses(checkout)).containsExactly("PENDING_STOCK", "PENDING_PAYMENT", "PAID");
+    }
+
+    private long checkoutsMeasured(String status) {
+        return meterRegistry.find("apirat.checkout").tag("status", status).timers().stream().mapToLong(Timer::count).sum();
     }
 
     @Test

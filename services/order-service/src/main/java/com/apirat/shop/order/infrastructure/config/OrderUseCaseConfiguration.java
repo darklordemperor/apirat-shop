@@ -4,6 +4,7 @@ import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.BundleRepository;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
+import com.apirat.shop.order.application.port.CheckoutMetrics;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.InventoryClient;
@@ -84,6 +85,7 @@ public class OrderUseCaseConfiguration {
             MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
+            CheckoutMetrics metrics,
             TransactionRunner transactions,
             Clock clock,
             @Value("${app.checkout.payment-window}") Duration paymentWindow,
@@ -91,7 +93,7 @@ public class OrderUseCaseConfiguration {
     ) {
         return new CheckoutUseCase(
                 checkouts, blockedSellers, carts, catalog, coupons, bundles, saleClaims, memberships, processedEvents, outbox,
-                transactions, clock, paymentWindow, stockWindow);
+                metrics, transactions, clock, paymentWindow, stockWindow);
     }
 
     @Bean

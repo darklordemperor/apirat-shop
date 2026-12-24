@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -102,7 +103,8 @@ public class OutboxPublisher implements AutoCloseable {
         }
 
         List<OutboxRow> rows = jdbcClient.sql("""
-                        SELECT id, event_type, aggregate_type, aggregate_id, CAST(payload AS TEXT) AS payload, trace_parent
+                        SELECT id, event_type, aggregate_type, aggregate_id, CAST(payload AS TEXT) AS payload, trace_parent,
+                               created_at
                         FROM outbox_events
                         WHERE published_at IS NULL
                         ORDER BY created_at, id
@@ -115,7 +117,8 @@ public class OutboxPublisher implements AutoCloseable {
                         rs.getString("aggregate_type"),
                         rs.getString("aggregate_id"),
                         rs.getString("payload"),
-                        rs.getString("trace_parent")))
+                        rs.getString("trace_parent"),
+                        rs.getTimestamp("created_at").getTime()))
                 .list();
 
         int published = 0;
@@ -134,7 +137,9 @@ public class OutboxPublisher implements AutoCloseable {
 
     private boolean send(OutboxRow row) {
         try {
-            kafkaTemplate.send(row.topic(), row.key(), row.payload()).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            ProducerRecord<String, String> event = new ProducerRecord<>(row.topic(), row.key(), row.payload());
+            EventDelays.stamp(event, row.createdAtMillis());
+            kafkaTemplate.send(event).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             log.info("Sent {} of {} {}", row.topic(), row.aggregateType(), row.key());
             return true;
         } catch (InterruptedException ex) {
@@ -147,6 +152,7 @@ public class OutboxPublisher implements AutoCloseable {
     }
 
     private record OutboxRow(
-            UUID id, String topic, String aggregateType, String key, String payload, String traceParent) {
+            UUID id, String topic, String aggregateType, String key, String payload, String traceParent,
+            long createdAtMillis) {
     }
 }

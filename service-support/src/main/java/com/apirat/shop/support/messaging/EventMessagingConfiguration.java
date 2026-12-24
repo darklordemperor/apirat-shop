@@ -2,6 +2,7 @@ package com.apirat.shop.support.messaging;
 
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.propagation.Propagator;
 import java.time.Clock;
@@ -77,6 +78,12 @@ public class EventMessagingConfiguration {
     ) {
         return new DeadLetterInbox(jdbcClient, kafkaTemplate, new TransactionTemplate(transactionManager), clock,
                 consumerGroup, replayWithin);
+    }
+
+    /** Spring Boot hands it to every listener. */
+    @Bean
+    public EventDelays eventDelays(MeterRegistry registry, Clock clock) {
+        return new EventDelays(registry, clock);
     }
 
     @Bean

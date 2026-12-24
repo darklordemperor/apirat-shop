@@ -8,6 +8,7 @@ import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.BundleRepository;
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
+import com.apirat.shop.order.application.port.CheckoutMetrics;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CheckoutRepository.PlacedRequest;
 import com.apirat.shop.order.application.port.CheckoutRepository.Transition;
@@ -80,6 +81,7 @@ public class CheckoutUseCase {
     private final MembershipClient memberships;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
+    private final CheckoutMetrics metrics;
     private final TransactionRunner transactions;
     private final Clock clock;
     private final Duration paymentWindow;
@@ -96,6 +98,7 @@ public class CheckoutUseCase {
             MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
+            CheckoutMetrics metrics,
             TransactionRunner transactions,
             Clock clock,
             Duration paymentWindow,
@@ -111,6 +114,7 @@ public class CheckoutUseCase {
         this.memberships = memberships;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
+        this.metrics = metrics;
         this.transactions = transactions;
         this.clock = clock;
         this.paymentWindow = paymentWindow;
@@ -316,6 +320,7 @@ public class CheckoutUseCase {
     }
 
     private void publish(Checkout checkout, Instant now) {
+        metrics.changed(checkout, now);
         // Later steps know only the order numbers, so this is where both can be found together
         log.info("Checkout {} is {} with orders {}", checkout.id(), checkout.status(),
                 checkout.orders().stream().map(Order::id).toList());

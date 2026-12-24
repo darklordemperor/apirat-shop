@@ -60,6 +60,8 @@ spring:
     gateway:
       server:
         webflux:
+          metrics:
+            enabled: true
           httpclient:
             connect-timeout: 3000
             response-timeout: 5s
@@ -112,10 +114,20 @@ spring:
                 - Path=/api/v1/payments/**,/api/v1/wallet/**,/api/v1/seller/wallet/**,/api/v1/admin/dead-letters/mock-payment-service/**,/api/v1/my-data/mock-payment-service
 
 management:
+  # Not on the port that faces the internet: metrics need no login
+  server:
+    port: ${MANAGEMENT_PORT:8090}
+    address: ${SERVER_ADDRESS:127.0.0.1}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  # Prometheus calculates percentiles from these limits
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s
+        spring.cloud.gateway.requests: 25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s
   observations:
     enable:
       spring.security: false

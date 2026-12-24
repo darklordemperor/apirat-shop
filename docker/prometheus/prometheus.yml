@@ -10,7 +10,6 @@ alerting:
 rule_files:
   - alerts.yml
 
-# The gateway faces the internet, so it does not expose metrics.
 scrape_configs:
   - job_name: apirat-services
     metrics_path: /actuator/prometheus
@@ -21,7 +20,18 @@ scrape_configs:
           - inventory-service:8083
           - order-service:8084
           - mock-payment-service:8085
+          # Not the port that faces the internet
+          - api-gateway:8090
     relabel_configs:
       - source_labels: [__address__]
         regex: "([^:]+):.*"
         target_label: service
+
+  - job_name: infrastructure
+    static_configs:
+      - targets: [postgres-exporter:9187]
+        labels: { service: postgres }
+      - targets: [redis-exporter:9121]
+        labels: { service: redis }
+      - targets: [kafka-exporter:9308]
+        labels: { service: kafka }

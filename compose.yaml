@@ -15,6 +15,8 @@ services:
   postgres:
     image: postgres:18-alpine
     container_name: apirat-shop-postgres
+    # Remembers which queries take the most time
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -335,7 +337,7 @@ services:
       - "127.0.0.1:8080:8080"
     healthcheck:
       <<: *service-health
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health > /dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/actuator/health > /dev/null"]
     environment:
       <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
@@ -380,10 +382,58 @@ services:
     profiles: ["monitoring"]
     image: prom/prometheus:v3.2.1
     container_name: apirat-shop-prometheus
+    depends_on: [postgres-exporter, redis-exporter, kafka-exporter]
     ports:
       - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
     volumes:
       - ./docker/prometheus:/etc/prometheus:ro
+
+  postgres-metrics:
+    profiles: ["monitoring"]
+    image: postgres:18-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "/metrics.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+      METRICS_DB_PASSWORD: ${METRICS_DB_PASSWORD:-metrics_dev}
+    volumes:
+      - ./docker/postgres/metrics.sh:/metrics.sh:ro
+
+  postgres-exporter:
+    profiles: ["monitoring"]
+    image: prometheuscommunity/postgres-exporter:v0.18.1
+    depends_on:
+      postgres-metrics:
+        condition: service_completed_successfully
+    command:
+      - --collector.stat_statements
+      - --collector.stat_statements.include_query
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: metrics
+      DATA_SOURCE_PASS: ${METRICS_DB_PASSWORD:-metrics_dev}
+
+  redis-exporter:
+    profiles: ["monitoring"]
+    image: oliver006/redis_exporter:v1.80.1
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-apirat_redis_dev}
+
+  # Knows how far each service is behind, also when the service itself does not answer
+  kafka-exporter:
+    profiles: ["monitoring"]
+    image: danielqsj/kafka-exporter:v1.9.0
+    # It ends when Kafka does not answer yet
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: ["--kafka.server=kafka:29092"]
 
   alertmanager:
     profiles: ["monitoring"]
@@ -420,12 +470,12 @@ services:
     ports:
       - "127.0.0.1:${LOKI_HOST_PORT:-3100}:3100"
 
-  # Shows one order across all services: http://localhost:3300/d/order
+  # The health of the system: http://localhost:3300/d/health, and one order across all services: http://localhost:3300/d/order
   grafana:
     profiles: ["monitoring"]
     image: grafana/grafana:11.5.2
     container_name: apirat-shop-grafana
-    depends_on: [jaeger, loki]
+    depends_on: [prometheus, jaeger, loki]
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3300}:3000"
     environment:
@@ -436,7 +486,7 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/order.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/health.json
     volumes:
       - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro

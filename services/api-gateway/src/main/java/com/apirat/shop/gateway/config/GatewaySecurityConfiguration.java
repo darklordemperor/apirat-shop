@@ -75,8 +75,8 @@ public class GatewaySecurityConfiguration {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/internal/**").denyAll()
                         .pathMatchers(
-                                "/actuator/health",
-                                "/actuator/health/**",
+                                // These exist only on the management port, which stays inside
+                                "/actuator/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
