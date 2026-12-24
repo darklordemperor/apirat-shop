@@ -136,6 +136,11 @@ jobs:
           npm ci --ignore-scripts
           ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
 
+      - name: Test the alert rules
+        run: >-
+          docker run --rm -v "$PWD/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1
+          test rules /rules/alerts.test.yml
+
       - name: Start the full stack
         run: docker compose --profile app up -d --build --wait --wait-timeout 300
 

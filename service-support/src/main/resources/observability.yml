@@ -18,8 +18,6 @@ management:
         apirat.checkout: 250ms,500ms,1s,2500ms,5s,15s,1m,5m,15m
   observations:
     enable:
-      # The outbox alone is read every second
-      tasks.scheduled.execution: false
       spring.security: false
   tracing:
     sampling:

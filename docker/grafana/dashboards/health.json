@@ -1344,6 +1344,53 @@
         "x": 18,
         "y": 49
       }
+    },
+    {
+      "id": 100,
+      "type": "row",
+      "title": "log ที่ผิดปกติ",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 58
+      },
+      "panels": []
+    },
+    {
+      "id": 101,
+      "type": "logs",
+      "title": "คำเตือนและข้อผิดพลาดของทุกบริการ",
+      "description": "กดที่บรรทัดเพื่อดู trace_id แล้วนำไปค้นในหน้าคำสั่งซื้อ",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 59
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "showLabels": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=~\".+\"} | severity_text=~\"WARN|ERROR\" | line_format \"{{.service_name}}  {{__line__}}\"",
+          "maxLines": 200
+        }
+      ]
     }
   ]
 }

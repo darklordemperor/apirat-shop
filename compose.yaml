@@ -459,7 +459,8 @@ services:
   # let services that run outside of Docker send theirs too.
   jaeger:
     profiles: ["monitoring"]
-    image: jaegertracing/jaeger:2.23.0
+    # Newer versions no longer answer at /api/traces, where Grafana 11 asks for them
+    image: jaegertracing/jaeger:2.20.0
     container_name: apirat-shop-jaeger
     ports:
       - "127.0.0.1:${JAEGER_OTLP_HOST_PORT:-4318}:4318"

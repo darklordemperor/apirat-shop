@@ -131,17 +131,25 @@ management:
   observations:
     enable:
       spring.security: false
-  # Like observability.yml of the other services, but without logs: the gateway decides nothing about an order
+  # Like observability.yml of the other services
   tracing:
     sampling:
       probability: ${TRACING_SAMPLING:1.0}
     export:
       enabled: ${OBSERVABILITY_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OBSERVABILITY_ENABLED:false}
   opentelemetry:
     tracing:
       export:
         otlp:
           endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTLP_LOGS_ENDPOINT:http://localhost:3100/otlp/v1/logs}
   otlp:
     metrics:
       export:

@@ -181,9 +181,7 @@ public class OutboxPublisher implements AutoCloseable {
         List<UUID> sent = new ArrayList<>();
         for (int i = 0; i < answers.size(); i++) {
             if (answers.get(i).isDone() && !answers.get(i).isCompletedExceptionally()) {
-                OutboxRow row = round.get(i);
-                log.info("Sent {} of {} {}", row.topic(), row.aggregateType(), row.key());
-                sent.add(row.id());
+                sent.add(round.get(i).id());
             }
         }
         return sent;
@@ -193,7 +191,8 @@ public class OutboxPublisher implements AutoCloseable {
         ProducerRecord<String, String> event = new ProducerRecord<>(row.topic(), row.key(), row.payload());
         EventDelays.stamp(event, row.createdAtMillis());
         try {
-            return kafkaTemplate.send(event);
+            return kafkaTemplate.send(event).thenRun(traces.inCurrentTrace(
+                    () -> log.info("Sent {} of {} {}", row.topic(), row.aggregateType(), row.key())));
         } catch (RuntimeException ex) {
             return CompletableFuture.failedFuture(ex);
         }

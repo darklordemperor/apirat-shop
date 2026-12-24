@@ -15,6 +15,9 @@ public class EventTraces {
 
     private static final String TRACE_PARENT = "traceparent";
 
+    /** On the span of whatever caused an event. */
+    public static final String HAS_EVENTS = "events";
+
     private final Tracer tracer;
     private final Propagator propagator;
 
@@ -23,7 +26,7 @@ public class EventTraces {
         this.propagator = propagator;
     }
 
-    /** The current trace as a W3C {@code traceparent}, or null outside of one. */
+    /** For an event that is being written: the current trace as a W3C {@code traceparent}, or null outside of one. */
     String current() {
         Span span = tracer.currentSpan();
         if (span == null) {
@@ -31,7 +34,18 @@ public class EventTraces {
         }
         Map<String, String> headers = new HashMap<>();
         propagator.inject(span.context(), headers, Map::put);
+        span.tag(HAS_EVENTS, "true");
         return headers.get(TRACE_PARENT);
+    }
+
+    /** The action, to be run later or by another thread, as a part of the current trace. */
+    Runnable inCurrentTrace(Runnable action) {
+        Span span = tracer.currentSpan();
+        return () -> {
+            try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
+                action.run();
+            }
+        };
     }
 
     /** Runs the action as a part of the given trace, or outside of any when it is null. */

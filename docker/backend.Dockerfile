@@ -4,6 +4,7 @@ WORKDIR /workspace
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
 COPY shared-contracts shared-contracts
+COPY log-export log-export
 COPY service-support service-support
 COPY services services
 

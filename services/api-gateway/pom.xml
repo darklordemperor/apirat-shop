@@ -21,6 +21,10 @@
             <artifactId>shared-contracts</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.apirat.shop</groupId>
+            <artifactId>log-export</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
         </dependency>

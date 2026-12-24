@@ -1,0 +1,259 @@
+# Every alert stays quiet while all is well, and tells the truth afterwards:
+#   docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="apirat-services", service="order-service"}'
+        values: 1x3 0x5
+    alert_rule_test:
+      - alertname: ServiceDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: ServiceDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { job: apirat-services, service: order-service }
+            exp_annotations: { summary: "order-service does not answer" }
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{service="order-service", status="500"}'
+        values: 0x5 0+60x15
+      - series: 'http_server_requests_seconds_count{service="catalog-service", status="200"}'
+        values: 0+600x20
+    alert_rule_test:
+      - alertname: ServerErrors
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: ServerErrors
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service answers with server errors" }
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="1.0"}'
+        values: 0+100x10 1000x20
+      - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="2.5"}'
+        values: 0+100x30
+      - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="+Inf"}'
+        values: 0+100x30
+    alert_rule_test:
+      - alertname: SlowAnswers
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: SlowAnswers
+        eval_time: 25m
+        exp_alerts:
+          - exp_labels: { service: catalog-service }
+            exp_annotations: { summary: "catalog-service is slow: 5 of 100 requests take longer than 2.425s" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="5.0"}'
+        values: 0+10x10 100x30
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="15.0"}'
+        values: 0+10x40
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="+Inf"}'
+        values: 0+10x40
+    alert_rule_test:
+      - alertname: SlowCheckouts
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: SlowCheckouts
+        eval_time: 30m
+        exp_alerts:
+          - exp_labels: {  }
+            exp_annotations: { summary: "Customers wait 14.5s before they can pay" }
+
+  - interval: 1m
+    input_series:
+      - series: 'kafka_consumergroup_lag{consumergroup="order-service", topic="a"}'
+        values: 400x20
+      - series: 'kafka_consumergroup_lag{consumergroup="order-service", topic="b"}'
+        values: 0x5 200x15
+      - series: 'kafka_consumergroup_lag{consumergroup="user-service-live-1", topic="b"}'
+        values: 9000x20
+    alert_rule_test:
+      - alertname: EventsWaitInKafka
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: EventsWaitInKafka
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { consumergroup: order-service }
+            exp_annotations: { summary: "order-service is 600 events behind" }
+
+  - interval: 1m
+    input_series:
+      - series: 'tasks_scheduled_execution_seconds_count{service="payment", code_function="retryDueRefunds", outcome="ERROR"}'
+        values: 0x10 0+1x20
+      - series: 'tasks_scheduled_execution_seconds_count{service="payment", code_function="retryDueRefunds", outcome="SUCCESS"}'
+        values: 0+4x30
+    alert_rule_test:
+      - alertname: JobFailing
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: JobFailing
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: { service: payment, code_function: retryDueRefunds }
+            exp_annotations: { summary: "The job retryDueRefunds of payment fails again and again" }
+
+  - interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_pending{service="order-service"}'
+        values: 0x3 4x5
+    alert_rule_test:
+      - alertname: DatabaseConnectionsUsedUp
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: DatabaseConnectionsUsedUp
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service waits for database connections; look for slow queries on the dashboard" }
+
+  - interval: 1m
+    input_series:
+      - series: 'jvm_memory_usage_after_gc{service="order-service"}'
+        values: 0.5x5 0.9x10
+    alert_rule_test:
+      - alertname: MemoryAlmostFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: MemoryAlmostFull
+        eval_time: 14m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service uses 90% of its memory" }
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="infrastructure", service="postgres"}'
+        values: 1x10
+      - series: 'pg_up{service="postgres"}'
+        values: 1x3 0x7
+      - series: 'kafka_brokers{service="kafka"}'
+        values: 1x10
+      - series: 'redis_up{service="redis"}'
+        values: 1x10
+    alert_rule_test:
+      - alertname: InfrastructureDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: InfrastructureDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: postgres }
+            exp_annotations: { summary: "postgres does not answer" }
+
+  - interval: 1m
+    input_series:
+      - series: 'kafka_brokers{service="kafka"}'
+        values: 1x3 0x7
+    alert_rule_test:
+      - alertname: InfrastructureDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: InfrastructureDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: kafka }
+            exp_annotations: { summary: "kafka does not answer" }
+
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_activity_count{datname="a"}'
+        values: 30x5 50x15
+      - series: 'pg_stat_activity_count{datname="b"}'
+        values: 40x20
+      - series: 'pg_settings_max_connections'
+        values: 100x20
+    alert_rule_test:
+      - alertname: PostgresConnectionsUsedUp
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: PostgresConnectionsUsedUp
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: {  }
+            exp_annotations: { summary: "PostgreSQL has 90% of its connections in use; soon it refuses new ones" }
+
+  - interval: 1m
+    input_series:
+      - series: 'redis_memory_used_bytes{service="redis"}'
+        values: 50x5 90x15
+      - series: 'redis_memory_max_bytes{service="redis"}'
+        values: 100x20
+    alert_rule_test:
+      - alertname: RedisMemoryAlmostFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: RedisMemoryAlmostFull
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { service: redis }
+            exp_annotations: { summary: "Redis uses 90% of its memory; when it is full, nobody can log in" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_outbox_oldest_age_seconds{service="order-service"}'
+        values: 1x3 100x5
+    alert_rule_test:
+      - alertname: OutboxStuck
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: OutboxStuck
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service has not published an event for 100 seconds; check Kafka" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_dead_letters_pending{service="order-service"}'
+        values: 0x3 2x5
+    alert_rule_test:
+      - alertname: DeadLettersWaiting
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: DeadLettersWaiting
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service could not process 2 events; decide in the Admin Console" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_refunds_given_up{service="payment"}'
+        values: 0x3 2x5
+    alert_rule_test:
+      - alertname: RefundsGivenUp
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: RefundsGivenUp
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: payment }
+            exp_annotations: { summary: "2 refunds are still owed after the last automatic retry; the customers can retry them" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_wallets_mismatched{service="payment"}'
+        values: 0x3 1x5
+    alert_rule_test:
+      - alertname: WalletsMismatched
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: WalletsMismatched
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: payment }
+            exp_annotations: { summary: "1 wallets have a balance that is not the sum of their entries" }
