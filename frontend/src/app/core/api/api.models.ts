@@ -727,6 +727,21 @@ export interface OrderDetail {
   readonly shipTo: DeliveryAddress;
 }
 
+export interface TaxInvoiceRequest {
+  readonly name: string;
+  readonly taxId: string;
+  readonly address: string;
+}
+
+/** Simulated. `total` is what the customer paid and kept, with the tax in it. */
+export interface TaxInvoice extends TaxInvoiceRequest {
+  readonly number: string;
+  readonly net: number;
+  readonly vat: number;
+  readonly total: number;
+  readonly issuedAt: string;
+}
+
 export interface Checkout {
   readonly id: string;
   readonly status: OrderStatus;

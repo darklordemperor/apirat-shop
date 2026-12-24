@@ -31,6 +31,7 @@ import {
   Shop,
   StockItem,
   SubscriptionPurchase,
+  TaxInvoiceRequest,
   Units,
   ReportCategory,
   ReportTarget,
@@ -470,6 +471,10 @@ export class ShopApi {
         headers: { 'Idempotency-Key': idempotencyKey },
       }),
     );
+  }
+
+  issueTaxInvoice(orderId: string, request: TaxInvoiceRequest): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/orders/${orderId}/tax-invoice`, request));
   }
 
   /** Replaces an earlier purchase that is still unpaid. Pay it with {@link pay}. */

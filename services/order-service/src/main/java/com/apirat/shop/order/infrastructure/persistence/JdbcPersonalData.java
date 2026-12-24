@@ -34,6 +34,11 @@ public class JdbcPersonalData implements PersonalData {
                     FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
                     WHERE o.customer_keycloak_sub = :sub ORDER BY o.created_at
                 ) t),
+                'taxInvoices', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT i.order_id, i.number, i.buyer_name, i.buyer_tax_id, i.buyer_address, i.total, i.issued_at
+                    FROM tax_invoices i JOIN orders o ON o.id = i.order_id
+                    WHERE o.customer_keycloak_sub = :sub ORDER BY i.issued_at
+                ) t),
                 'cart', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT variant_id, quantity, added_at FROM cart_items
                     WHERE customer_keycloak_sub = :sub ORDER BY added_at
@@ -47,6 +52,10 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM member_coupon_quotas WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            UPDATE tax_invoices i SET buyer_name = '', buyer_tax_id = '', buyer_address = '' FROM orders o
+            WHERE o.id = i.order_id AND o.customer_keycloak_sub = :sub
             """,
             """
             UPDATE order_returns r SET reason = '' FROM orders o

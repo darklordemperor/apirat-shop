@@ -2,6 +2,7 @@ package com.apirat.shop.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -26,6 +27,7 @@ import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -313,6 +315,62 @@ class CouponIntegrationTest {
                         WHERE r.order_id = :order AND e.event_type = :topic
                         """)
                 .param("order", order).param("topic", OrderCompletedEvent.TOPIC).query(String.class).single();
+    }
+
+    @Test
+    void taxInvoicesOfAShopAreNumberedWithoutGaps() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "107.00", "0.00");
+        List<UUID> completed = new ArrayList<>();
+        for (int index = 0; index < 6; index++) {
+            addToCart(shirt);
+            UUID checkout = placed(checkout("key-0000" + index, "107.00", List.of(), shirt));
+            pay(checkout);
+            completed.add(orderOf(checkout, shirt));
+        }
+        UUID first = completed.getFirst();
+        taxInvoice(first, "1101700230708").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("tax-invoice-too-early")));
+        for (UUID order : completed) {
+            shipAndReceive(order, shirt);
+        }
+        taxInvoice(first, "1101700230705").andExpect(status().isBadRequest());
+        String url = "/api/v1/orders/" + first + "/tax-invoice";
+        mockMvc.perform(get(url).with(user("CUSTOMER", customer))).andExpect(status().isNoContent());
+
+        // Everybody at once, and each of them twice
+        try (var executor = Executors.newFixedThreadPool(6)) {
+            List<Callable<Integer>> requests = Stream.concat(completed.stream(), completed.stream())
+                    .<Callable<Integer>>map(order -> () ->
+                            taxInvoice(order, "1101700230708").andReturn().getResponse().getStatus())
+                    .toList();
+            assertThat(executor.invokeAll(requests).stream().map(result -> result.resultNow()).toList())
+                    .containsOnly(200);
+        }
+        assertThat(jdbcClient.sql("SELECT right(number, 7) FROM tax_invoices WHERE shop_id = :shop ORDER BY number")
+                .param("shop", shirt.shopId()).query(String.class).list())
+                .containsExactly("-000001", "-000002", "-000003", "-000004", "-000005", "-000006");
+        mockMvc.perform(get(url).with(user("CUSTOMER", customer)))
+                .andExpect(jsonPath("$.name").value("Buyer Ltd."))
+                .andExpect(jsonPath("$.net").value(100.0))
+                .andExpect(jsonPath("$.vat").value(7.0))
+                .andExpect(jsonPath("$.total").value(107.0));
+        mockMvc.perform(get(url).with(user("CUSTOMER", "someone-else"))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/my-data/order-service").with(user("CUSTOMER", customer)))
+                .andExpect(jsonPath("$.taxInvoices.length()").value(6));
+    }
+
+    private ResultActions taxInvoice(UUID order, String taxId) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/{id}/tax-invoice", order).with(user("CUSTOMER", customer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\" Buyer Ltd. \",\"taxId\":\"%s\",\"address\":\"Bangkok\"}".formatted(taxId)));
+    }
+
+    private void shipAndReceive(UUID order, VariantSnapshot variant) throws Exception {
+        mockMvc.perform(post("/api/v1/seller/orders/{id}/ship", order).with(user("SELLER", variant.sellerKeycloakSub()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"carrier\":\"KEX\",\"trackingNumber\":\"TH0123456789\"}")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/orders/{id}/complete", order).with(user("CUSTOMER", customer)))
+                .andExpect(status().isOk());
     }
 
     private void expectPendingEarnings(VariantSnapshot variant, double amount, double commission) throws Exception {

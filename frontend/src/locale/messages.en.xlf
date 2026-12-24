@@ -62,6 +62,10 @@
         <source>ใบเสร็จรับเงิน</source>
         <target>Receipt</target>
       </trans-unit>
+      <trans-unit id="3224113860101986237" datatype="html">
+        <source>ใบกำกับภาษี</source>
+        <target>Tax invoice</target>
+      </trans-unit>
       <trans-unit id="4308384808287521221" datatype="html">
         <source>สมาชิก</source>
         <target>Membership</target>
@@ -405,6 +409,14 @@
       <trans-unit id="2309979153841298721" datatype="html">
         <source>จำนวนที่เลือกไม่ตรงกับคำสั่งซื้อ กรุณาตรวจสอบอีกครั้ง</source>
         <target>The chosen quantity does not match the order. Please check it again</target>
+      </trans-unit>
+      <trans-unit id="5682269426901654289" datatype="html">
+        <source>ขอใบกำกับภาษีได้หลังจากยืนยันรับสินค้าแล้ว</source>
+        <target>You can ask for a tax invoice once you have confirmed that the order arrived</target>
+      </trans-unit>
+      <trans-unit id="4076839212873782637" datatype="html">
+        <source>คำสั่งซื้อนี้ไม่มียอดที่ชำระ จึงออกใบกำกับภาษีไม่ได้</source>
+        <target>Nothing was paid for this order, so there is no tax invoice</target>
       </trans-unit>
       <trans-unit id="1593010971009478614" datatype="html">
         <source>สินค้าที่เลือกไม่มียอดให้คืนเงิน เพราะส่วนลดครอบคลุมทั้งหมดแล้ว</source>
@@ -2361,6 +2373,70 @@
       <trans-unit id="7187276859399549275" datatype="html">
         <source>ไม่ตอบกลับ</source>
         <target>No answer</target>
+      </trans-unit>
+      <trans-unit id="9178683599185225905" datatype="html">
+        <source>ใบกำกับภาษี (จำลอง)</source>
+        <target>Tax invoice (simulated)</target>
+      </trans-unit>
+      <trans-unit id="7765464780656182756" datatype="html">
+        <source>วันที่ออก</source>
+        <target>Date of issue</target>
+      </trans-unit>
+      <trans-unit id="1363267735578056075" datatype="html">
+        <source>ผู้ซื้อ</source>
+        <target>Buyer</target>
+      </trans-unit>
+      <trans-unit id="6104681612810326602" datatype="html">
+        <source>เลขประจำตัวผู้เสียภาษี <x id="INTERPOLATION"/></source>
+        <target>Tax ID <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="1523593281423808432" datatype="html">
+        <source>มูลค่าก่อนภาษี</source>
+        <target>Before tax</target>
+      </trans-unit>
+      <trans-unit id="714366367825719766" datatype="html">
+        <source>ภาษีมูลค่าเพิ่ม 7%</source>
+        <target>VAT 7%</target>
+      </trans-unit>
+      <trans-unit id="649393536737172876" datatype="html">
+        <source> เอกสารจากระบบร้านค้าจำลอง ไม่มีการชำระเงินจริง ใช้ยื่นภาษีไม่ได้ </source>
+        <target> From a simulated shop. No real payment was made, and no tax office accepts this document. </target>
+      </trans-unit>
+      <trans-unit id="5476788294000674350" datatype="html">
+        <source>ขอใบกำกับภาษี (จำลอง)</source>
+        <target>Ask for a tax invoice (simulated)</target>
+      </trans-unit>
+      <trans-unit id="8421835221945927364" datatype="html">
+        <source> คำสั่งซื้อละ 1 ใบ ออกแล้วแก้ไขไม่ได้ กรุณาตรวจข้อมูลก่อนส่ง และอย่าใช้เลขของคนอื่น </source>
+        <target> One for each order. It cannot be changed afterwards, so please check the details, and never use the number of somebody else. </target>
+      </trans-unit>
+      <trans-unit id="2455145021799049089" datatype="html">
+        <source>ชื่อบุคคลหรือบริษัท</source>
+        <target>Name of the person or company</target>
+      </trans-unit>
+      <trans-unit id="5069681798170141702" datatype="html">
+        <source>กรอกชื่อ</source>
+        <target>Enter the name</target>
+      </trans-unit>
+      <trans-unit id="1120211954394610442" datatype="html">
+        <source>เลขประจำตัวผู้เสียภาษี</source>
+        <target>Tax ID</target>
+      </trans-unit>
+      <trans-unit id="7462491432421241784" datatype="html">
+        <source>เลข 13 หลักไม่ถูกต้อง กรุณาตรวจอีกครั้ง</source>
+        <target>These 13 digits are not a tax ID. Please check them again</target>
+      </trans-unit>
+      <trans-unit id="4829348006307969948" datatype="html">
+        <source>ที่อยู่ในใบกำกับภาษี</source>
+        <target>Address on the tax invoice</target>
+      </trans-unit>
+      <trans-unit id="4144767130017575888" datatype="html">
+        <source>กรอกที่อยู่</source>
+        <target>Enter the address</target>
+      </trans-unit>
+      <trans-unit id="7062780803975923821" datatype="html">
+        <source>ออกใบกำกับภาษี</source>
+        <target>Issue the tax invoice</target>
       </trans-unit>
       <trans-unit id="8721722726868444738" datatype="html">
         <source> จาก <x id="INTERPOLATION"/> ชิ้น · <x id="INTERPOLATION_1"/> <x id="INTERPOLATION_2"/> </source>

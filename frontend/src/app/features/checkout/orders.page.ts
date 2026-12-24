@@ -248,6 +248,14 @@ const TABS: readonly OrderTab[] = [
                     >ใบเสร็จ</a
                   >
                 }
+                @if (order.status === 'COMPLETED') {
+                  <a
+                    i18n
+                    [routerLink]="['/orders', order.id, 'tax-invoice']"
+                    class="font-medium text-brand-primary hover:underline"
+                    >ใบกำกับภาษี</a
+                  >
+                }
               </div>
             }
             @if (reordered(); as result) {

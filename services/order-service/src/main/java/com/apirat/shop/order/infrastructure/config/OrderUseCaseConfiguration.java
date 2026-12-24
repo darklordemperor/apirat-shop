@@ -15,8 +15,10 @@ import com.apirat.shop.order.application.port.ReturnRepository;
 import com.apirat.shop.order.application.port.SaleClaimRepository;
 import com.apirat.shop.order.application.port.SellerEarnings;
 import com.apirat.shop.order.application.port.SalesReport;
+import com.apirat.shop.order.application.port.TaxInvoiceRepository;
 import com.apirat.shop.order.application.usecase.CheckoutPricing;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.IssueTaxInvoiceUseCase;
 import com.apirat.shop.order.application.usecase.ManageBundlesUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
@@ -162,6 +164,12 @@ public class OrderUseCaseConfiguration {
             OrderDeadlines deadlines
     ) {
         return new ReturnOrderUseCase(orders, returns, parcels, lifecycle, actions, outbox, clock, deadlines);
+    }
+
+    @Bean
+    public IssueTaxInvoiceUseCase issueTaxInvoiceUseCase(
+            OrderLifecycleUseCase orders, TaxInvoiceRepository invoices, TransactionRunner transactions, Clock clock) {
+        return new IssueTaxInvoiceUseCase(orders, invoices, transactions, clock);
     }
 
     @Bean
