@@ -11,8 +11,11 @@ import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.ParcelRepository;
+import com.apirat.shop.order.application.port.ReturnRepository;
 import com.apirat.shop.order.application.port.SaleClaimRepository;
+import com.apirat.shop.order.application.port.SellerEarnings;
 import com.apirat.shop.order.application.port.SalesReport;
+import com.apirat.shop.order.application.usecase.CheckoutPricing;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.ManageBundlesUseCase;
 import com.apirat.shop.order.application.usecase.ManageCartUseCase;
@@ -75,15 +78,24 @@ public class OrderUseCaseConfiguration {
     }
 
     @Bean
-    public CheckoutUseCase checkoutUseCase(
-            CheckoutRepository checkouts,
-            BlockedSellers blockedSellers,
+    public CheckoutPricing checkoutPricing(
             CartRepository carts,
             CatalogClient catalog,
             CouponRepository coupons,
             BundleRepository bundles,
+            MembershipClient memberships
+    ) {
+        return new CheckoutPricing(carts, catalog, coupons, bundles, memberships);
+    }
+
+    @Bean
+    public CheckoutUseCase checkoutUseCase(
+            CheckoutRepository checkouts,
+            BlockedSellers blockedSellers,
+            CartRepository carts,
+            CheckoutPricing pricing,
+            CouponRepository coupons,
             SaleClaims saleClaims,
-            MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             CheckoutMetrics metrics,
@@ -93,8 +105,8 @@ public class OrderUseCaseConfiguration {
             @Value("${app.checkout.stock-window}") Duration stockWindow
     ) {
         return new CheckoutUseCase(
-                checkouts, blockedSellers, carts, catalog, coupons, bundles, saleClaims, memberships, processedEvents, outbox,
-                metrics, transactions, clock, paymentWindow, stockWindow);
+                checkouts, blockedSellers, carts, pricing, coupons, saleClaims, processedEvents, outbox, metrics,
+                transactions, clock, paymentWindow, stockWindow);
     }
 
     @Bean
@@ -141,6 +153,7 @@ public class OrderUseCaseConfiguration {
     @Bean
     public ReturnOrderUseCase returnOrderUseCase(
             OrderRepository orders,
+            ReturnRepository returns,
             ParcelRepository parcels,
             OrderLifecycleUseCase lifecycle,
             AdminActionLog actions,
@@ -148,12 +161,13 @@ public class OrderUseCaseConfiguration {
             Clock clock,
             OrderDeadlines deadlines
     ) {
-        return new ReturnOrderUseCase(orders, parcels, lifecycle, actions, outbox, clock, deadlines);
+        return new ReturnOrderUseCase(orders, returns, parcels, lifecycle, actions, outbox, clock, deadlines);
     }
 
     @Bean
     public OrderLifecycleUseCase orderLifecycleUseCase(
             OrderRepository orders,
+            SellerEarnings earnings,
             BlockedSellers blockedSellers,
             CouponRepository coupons,
             SaleClaims saleClaims,
@@ -166,8 +180,8 @@ public class OrderUseCaseConfiguration {
             @Value("${app.order.commission-rate}") BigDecimal commissionRate
     ) {
         return new OrderLifecycleUseCase(
-                orders, blockedSellers, coupons, saleClaims, parcels, processedEvents, outbox, transactions, clock, deadlines,
-                commissionRate);
+                orders, earnings, blockedSellers, coupons, saleClaims, parcels, processedEvents, outbox, transactions, clock,
+                deadlines, commissionRate);
     }
 
     private static RestClient restClient(String service, String baseUrl, ObservationRegistry observations) {

@@ -24,23 +24,15 @@ import {
 } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
-import { formatPrice } from '../../shared/format-price';
-import { formatPhone } from '../../shared/phone-number';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
-import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
-import { ProductImageComponent } from '../../shared/ui/product-image.component';
-import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-import {
-  AddressFieldsComponent,
-  addressForm,
-  THAI_POSTAL_CODE,
-} from '../account/address-fields.component';
-import { describeHint } from '../coupons/bundle-text';
-import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
-import { TIER_NAMES } from '../membership/membership-text';
-import { buyableIds, isBuyable, missingForFree, selectedMerchandise } from './cart-selection';
+import { addressForm, THAI_POSTAL_CODE } from '../account/address-fields.component';
+import { buyableIds, missingForFree, selectedMerchandise } from './cart-selection';
+import { CartAddressComponent } from './cart-address.component';
+import { CartCouponsComponent } from './cart-coupons.component';
+import { CartItemComponent } from './cart-item.component';
 import { CartShippingComponent } from './cart-shipping.component';
+import { CartTotalsComponent } from './cart-totals.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const EMPTY_CART: Cart = { shops: [] };
@@ -53,13 +45,13 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
 @Component({
   selector: 'app-cart-page',
   imports: [
-    AddressFieldsComponent,
+    CartAddressComponent,
+    CartCouponsComponent,
+    CartItemComponent,
     CartShippingComponent,
+    CartTotalsComponent,
     MallBadgeComponent,
-    OnlyCharactersDirective,
-    ProductImageComponent,
     ReactiveFormsModule,
-    RegularPriceComponent,
     RouterLink,
     ShopButtonComponent,
     SkeletonComponent,
@@ -108,71 +100,14 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                     class="mt-3 flex items-start gap-3 border-t border-border-subtle pt-3 text-sm"
                     data-testid="cart-item"
                   >
-                    <input
-                      type="checkbox"
-                      class="mt-1 accent-brand-primary"
-                      ariaLabel="เลือก {{ item.productName }}"
-                      i18n-ariaLabel
-                      [checked]="selected().has(item.variantId)"
-                      [disabled]="!buyable(item)"
-                      (change)="toggle(item.variantId)"
+                    <app-cart-item
+                      [item]="item"
+                      [selected]="selected().has(item.variantId)"
+                      [busy]="busy()"
+                      (toggled)="toggle(item.variantId)"
+                      (quantityChosen)="changeQuantity(item, $event)"
+                      (removed)="remove(item)"
                     />
-                    <app-product-image
-                      class="w-16 shrink-0 text-2xl"
-                      [name]="item.productName"
-                      [url]="item.imageUrl"
-                      [lazy]="true"
-                    />
-                    <div class="min-w-0 flex-1">
-                      <a
-                        [routerLink]="['/products', item.productSlug]"
-                        class="font-semibold hover:underline"
-                      >
-                        {{ item.productName }}
-                      </a>
-                      @if (item.optionLabel) {
-                        <p class="text-xs text-ink-muted">{{ item.optionLabel }}</p>
-                      }
-                      <p class="text-xs text-ink-muted">
-                        <ng-container i18n>{{ price(item.unitPrice) }} / ชิ้น </ng-container>
-                        @if (item.regularPrice; as regular) {
-                          <app-regular-price [amount]="regular" />
-                        }
-                      </p>
-                      @if (!item.sellable) {
-                        <p i18n class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
-                      } @else if (item.available === 0) {
-                        <p i18n class="text-xs font-semibold text-danger">สินค้าหมด</p>
-                      } @else if (item.available !== null && item.available < item.quantity) {
-                        <p i18n class="text-xs font-semibold text-danger">
-                          เหลือ {{ item.available }} ชิ้น กรุณาลดจำนวน
-                        </p>
-                      }
-                      <div class="mt-2 flex items-center gap-3">
-                        <input
-                          appOnly="digits"
-                          type="number"
-                          class="field-input w-20"
-                          min="1"
-                          max="99"
-                          ariaLabel="จำนวน {{ item.productName }}"
-                          i18n-ariaLabel
-                          [value]="item.quantity"
-                          [disabled]="busy()"
-                          (change)="changeQuantity(item, $any($event.target))"
-                        />
-                        <button
-                          i18n
-                          type="button"
-                          class="font-medium text-danger hover:underline"
-                          [disabled]="busy()"
-                          (click)="remove(item)"
-                        >
-                          ลบ
-                        </button>
-                      </div>
-                    </div>
-                    <p class="font-semibold text-brand-primary">{{ price(item.lineTotal) }}</p>
                   </li>
                 }
               </ul>
@@ -198,255 +133,35 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
           <app-skeleton class="panel" shape="lines" [count]="8" />
         }
         <div class="space-y-4" [class.hidden]="!besideReady()">
-          <section class="panel space-y-3 text-sm" aria-labelledby="coupon-heading">
-            <!-- Beside the heading: a line of its own would move the page with every choice -->
-            <div class="flex items-baseline justify-between gap-2">
-              <h2 i18n id="coupon-heading" class="font-bold">คูปองส่วนลด</h2>
-              @if (preview.isLoading()) {
-                <p i18n class="text-xs text-ink-muted" role="status">กำลังคำนวณยอดรวม…</p>
-              }
-            </div>
-            @if (quota.hasValue()) {
-              <p class="text-xs text-ink-muted" data-testid="member-quota">
-                @if (quota.value(); as member) {
-                  <ng-container i18n
-                    >สมาชิก {{ tiers[member.tier] }} · ใช้คูปองสมาชิกแล้ว {{ member.used }} /
-                    {{ member.monthlyQuota }} ครั้งในเดือนนี้</ng-container
-                  >
-                } @else {
-                  <ng-container i18n>คูปองสมาชิกใช้ได้เมื่อ </ng-container>
-                  <a
-                    i18n
-                    routerLink="/membership"
-                    class="font-medium text-brand-primary hover:underline"
-                  >
-                    สมัครสมาชิก
-                  </a>
-                }
-              </p>
-            }
-            <form
-              class="flex gap-2"
-              (submit)="$event.preventDefault(); applyCoupon(code.value); code.value = ''"
-            >
-              <input
-                #code
-                appOnly="code"
-                class="field-input uppercase"
-                aria-label="รหัสคูปอง"
-                i18n-aria-label
-                placeholder="รหัสคูปอง"
-                i18n-placeholder
-                maxlength="20"
-              />
-              <app-shop-button i18n type="submit" variant="secondary">ใช้</app-shop-button>
-            </form>
-            @if (!preview.isLoading() && preview.error()) {
-              <div role="alert">
-                <p class="text-danger">{{ message(preview.error()) }}</p>
-                <div class="mt-1 flex gap-4 font-medium text-brand-primary">
-                  <button i18n type="button" class="hover:underline" (click)="preview.reload()">
-                    ลองใหม่
-                  </button>
-                  @if (couponCodes().length > 0) {
-                    <button
-                      i18n
-                      type="button"
-                      class="hover:underline"
-                      (click)="couponCodes.set([])"
-                    >
-                      ไม่ใช้คูปอง
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-            @if (quote(); as quote) {
-              <ul class="space-y-2" aria-live="polite">
-                @for (coupon of quote.appliedCoupons; track coupon.code) {
-                  <li class="flex items-start justify-between gap-2" data-testid="applied-coupon">
-                    <span>
-                      <span class="font-semibold">{{ coupon.code }}</span>
-                      −{{ price(coupon.discount) }}
-                      @if (coupon.replacement) {
-                        <span i18n class="block text-xs text-ink-muted">
-                          ระบบเลือกคูปองแพลตฟอร์มที่คุ้มที่สุดให้แทนคูปองร้าน
-                        </span>
-                      }
-                    </span>
-                    @if (!coupon.replacement) {
-                      <button
-                        i18n
-                        type="button"
-                        class="font-medium text-danger hover:underline"
-                        ariaLabel="เอาคูปอง {{ coupon.code }} ออก"
-                        i18n-ariaLabel
-                        (click)="removeCoupon(coupon.code)"
-                      >
-                        เอาออก
-                      </button>
-                    }
-                  </li>
-                }
-                @for (coupon of quote.removedCoupons; track coupon.code) {
-                  <li class="flex items-start justify-between gap-2" data-testid="removed-coupon">
-                    <span>
-                      <span class="font-semibold line-through">{{ coupon.code }}</span>
-                      <span class="block text-xs text-danger">{{ reasons[coupon.reason] }}</span>
-                    </span>
-                    <button
-                      i18n
-                      type="button"
-                      class="font-medium text-danger hover:underline"
-                      ariaLabel="เอาคูปอง {{ coupon.code }} ออก"
-                      i18n-ariaLabel
-                      (click)="removeCoupon(coupon.code)"
-                    >
-                      เอาออก
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-            @if (offers().length > 0) {
-              <ul class="max-h-56 space-y-2 overflow-y-auto border-t border-border-subtle pt-3">
-                @for (coupon of offers(); track coupon.id) {
-                  <li class="flex items-center justify-between gap-2" data-testid="coupon-offer">
-                    <span>
-                      <span class="font-semibold">{{ coupon.code }}</span>
-                      <span class="block text-xs text-ink-muted">
-                        @if (coupon.issuer === 'SHOP') {
-                          <ng-container i18n>คูปองร้าน</ng-container>
-                        } @else {
-                          <ng-container i18n>คูปองแพลตฟอร์ม</ng-container>
-                        }
-                        ·
-                        {{ describe(coupon) }}
-                      </span>
-                    </span>
-                    <button
-                      i18n
-                      type="button"
-                      class="shrink-0 font-medium text-brand-primary hover:underline"
-                      ariaLabel="ใช้คูปอง {{ coupon.code }}"
-                      i18n-ariaLabel
-                      (click)="applyCoupon(coupon.code)"
-                    >
-                      ใช้
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
+          <app-cart-coupons
+            [quote]="quote()"
+            [offers]="offers()"
+            [quota]="quota.hasValue() ? quota.value() : undefined"
+            [loading]="preview.isLoading()"
+            [error]="preview.error()"
+            [chosen]="couponCodes().length > 0"
+            (applied)="applyCoupon($event)"
+            (removed)="removeCoupon($event)"
+            (cleared)="couponCodes.set([])"
+            (retried)="preview.reload()"
+          />
 
           <form class="panel space-y-3 text-sm" [formGroup]="address" (ngSubmit)="checkout()">
             <h2 i18n class="font-bold">ที่อยู่จัดส่ง</h2>
-            @if (savedAddresses().length > 0) {
-              <fieldset class="space-y-2">
-                <legend i18n class="sr-only">เลือกที่อยู่</legend>
-                @for (item of savedAddresses(); track item.id) {
-                  <label class="flex items-start gap-2" data-testid="address-choice">
-                    <input
-                      type="radio"
-                      name="saved-address"
-                      class="mt-1 accent-brand-primary"
-                      [checked]="chosenAddress()?.id === item.id"
-                      (change)="chosenAddressId.set(item.id)"
-                    />
-                    <span class="min-w-0">
-                      <span class="font-medium">{{ item.recipientName }}</span>
-                      <span class="text-ink-muted"> · {{ phone(item.phone) }}</span>
-                      <span class="block break-words text-ink-muted"
-                        >{{ item.address }} {{ item.postalCode }}</span
-                      >
-                    </span>
-                  </label>
-                }
-                <label class="flex items-start gap-2">
-                  <input
-                    type="radio"
-                    name="saved-address"
-                    class="mt-1 accent-brand-primary"
-                    [checked]="!chosenAddress()"
-                    (change)="chosenAddressId.set('')"
-                  />
-                  <ng-container i18n>ส่งไปที่อยู่อื่น</ng-container>
-                </label>
-              </fieldset>
-            }
-            @if (chosenAddress()?.postalCode === null) {
-              <p i18n class="text-danger" role="alert">
-                ที่อยู่นี้ยังไม่มีรหัสไปรษณีย์ ซึ่งใช้คิดค่าจัดส่ง
-                <a routerLink="/account/addresses" class="font-semibold underline">เพิ่มรหัสไปรษณีย์</a>
-              </p>
-            }
-            @if (!chosenAddress()) {
-              <app-address-fields [form]="address" />
-              @if (canSaveAddress()) {
-                <label class="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    class="accent-brand-primary"
-                    [checked]="saveAddress()"
-                    (change)="saveAddress.set(!saveAddress())"
-                  />
-                  <ng-container i18n>บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป</ng-container>
-                </label>
-              }
-            }
-            <dl class="grid grid-cols-2 gap-1 border-t border-border-subtle pt-3">
-              <dt i18n class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
-              <dd class="text-right">{{ price(merchandiseBeforeBundles()) }}</dd>
-              <dt class="text-ink-muted">
-                <ng-container i18n>ค่าจัดส่ง</ng-container>
-                @if (!postalCode()) {
-                  <ng-container i18n>(กรุงเทพฯ)</ng-container>
-                }
-              </dt>
-              <dd class="text-right" data-testid="shipping-total">
-                {{ quote() ? price(quote()!.shippingTotal) : '–' }}
-              </dd>
-              @if (quote(); as quote) {
-                @for (bundle of quote.bundles; track bundle.bundleId) {
-                  <dt class="text-ink-muted" data-testid="applied-bundle">
-                    <ng-container i18n>โปรโมชัน: {{ bundle.name }}</ng-container>
-                  </dt>
-                  <dd class="text-right">
-                    <span class="discount">−{{ price(bundle.discount) }}</span>
-                  </dd>
-                }
-                @if (quote.productDiscount > 0) {
-                  <dt i18n class="text-ink-muted">ส่วนลดสินค้า</dt>
-                  <dd class="text-right">
-                    <span class="discount">−{{ price(quote.productDiscount) }}</span>
-                  </dd>
-                }
-                @if (quote.shippingDiscount > 0) {
-                  <dt i18n class="text-ink-muted">ส่วนลดค่าส่ง</dt>
-                  <dd class="text-right">
-                    <span class="discount">−{{ price(quote.shippingDiscount) }}</span>
-                  </dd>
-                }
-              }
-              <dt i18n class="font-bold">รวมทั้งหมด</dt>
-              <dd data-testid="cart-total" class="text-right text-lg font-bold text-brand-primary">
-                {{ price(quote()?.grandTotal ?? merchandise()) }}
-              </dd>
-            </dl>
-            @if (quote()?.bundleHints?.length) {
-              <ul class="space-y-1 text-xs" data-testid="bundle-hints">
-                @for (hint of quote()!.bundleHints; track $index) {
-                  <li>
-                    <a
-                      [routerLink]="['/shops', hint.shopId]"
-                      class="font-medium text-brand-primary hover:underline"
-                      >{{ describeHint(hint) }}</a
-                    >
-                  </li>
-                }
-              </ul>
-            }
+            <app-cart-address
+              [form]="address"
+              [saved]="savedAddresses()"
+              [chosen]="chosenAddress()"
+              [canSave]="canSaveAddress()"
+              [(save)]="saveAddress"
+              (idChosen)="chosenAddressId.set($event)"
+            />
+            <app-cart-totals
+              [quote]="quote()"
+              [count]="selected().size"
+              [merchandise]="merchandise()"
+              [toBangkok]="!postalCode()"
+            />
             @if (error()) {
               <p class="text-danger" role="alert">{{ error() }}</p>
             }
@@ -504,13 +219,6 @@ export class CartPageComponent {
     computation: (latest, previous) =>
       latest ?? (this.selected().size > 0 ? previous?.value : undefined),
   });
-  /** The total of order-service no longer has what the promotions took off; the page shows that below it. */
-  readonly merchandiseBeforeBundles = computed(() => {
-    const quote = this.quote();
-    return quote
-      ? quote.bundles.reduce((sum, bundle) => sum + bundle.discount, quote.merchandiseTotal)
-      : this.merchandise();
-  });
   readonly shopQuotes = computed(
     () => new Map(this.quote()?.shops.map((shop) => [shop.shopId, shop])),
   );
@@ -535,15 +243,8 @@ export class CartPageComponent {
 
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly price = formatPrice;
   readonly missingForFree = missingForFree;
-  readonly buyable = isBuyable;
   readonly message = problemMessage;
-  readonly phone = formatPhone;
-  readonly reasons = COUPON_REJECTION_LABELS;
-  readonly describe = describeCoupon;
-  readonly describeHint = describeHint;
-  readonly tiers = TIER_NAMES;
 
   /** An error only hides the list; an address can still be typed. */
   private readonly addressBook = httpResource<readonly SavedAddress[]>(
@@ -616,12 +317,7 @@ export class CartPageComponent {
     this.couponCodes.update((codes) => codes.filter((other) => other !== code));
   }
 
-  async changeQuantity(item: CartItem, input: HTMLInputElement): Promise<void> {
-    const quantity = input.valueAsNumber;
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-      input.value = String(item.quantity);
-      return;
-    }
+  async changeQuantity(item: CartItem, quantity: number): Promise<void> {
     await this.run(() => this.api.setCartQuantity(item.variantId, quantity));
     this.cart.reload();
   }

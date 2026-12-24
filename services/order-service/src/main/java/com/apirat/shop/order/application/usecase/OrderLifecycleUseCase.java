@@ -10,10 +10,11 @@ import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.order.application.port.BlockedSellers;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.OrderRepository;
-import com.apirat.shop.order.application.port.OrderRepository.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
 import com.apirat.shop.order.application.port.ParcelRepository;
+import com.apirat.shop.order.application.port.SellerEarnings;
+import com.apirat.shop.order.application.port.SellerEarnings.Earnings;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.CancelReason;
@@ -53,6 +54,7 @@ public class OrderLifecycleUseCase {
             Set.of(OrderStatus.SHIPPED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURN_DISPUTED);
 
     private final OrderRepository orders;
+    private final SellerEarnings earnings;
     private final BlockedSellers blockedSellers;
     private final CouponRepository coupons;
     private final SaleClaims saleClaims;
@@ -66,6 +68,7 @@ public class OrderLifecycleUseCase {
 
     public OrderLifecycleUseCase(
             OrderRepository orders,
+            SellerEarnings earnings,
             BlockedSellers blockedSellers,
             CouponRepository coupons,
             SaleClaims saleClaims,
@@ -78,6 +81,7 @@ public class OrderLifecycleUseCase {
             BigDecimal commissionRate
     ) {
         this.orders = orders;
+        this.earnings = earnings;
         this.blockedSellers = blockedSellers;
         this.coupons = coupons;
         this.saleClaims = saleClaims;
@@ -149,7 +153,7 @@ public class OrderLifecycleUseCase {
 
     /** What the seller will get when the paid orders are completed. */
     public Earnings getPendingEarnings(String sellerKeycloakSub) {
-        return orders.sumPendingEarnings(sellerKeycloakSub, commissionRate);
+        return earnings.pendingOf(sellerKeycloakSub, commissionRate);
     }
 
     public Order cancel(
@@ -232,9 +236,9 @@ public class OrderLifecycleUseCase {
         log.info("Order {} is COMPLETED", orderId);
         Order order = orders.findById(orderId).orElseThrow();
         OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
-        Earnings earnings = orders.findEarnings(orderId, commissionRate);
+        Earnings earned = earnings.ofOrder(orderId, commissionRate);
         outbox.append(OrderCompletedEvent.TOPIC, "order", orderId.toString(), now, new OrderCompletedEvent(
-                orderId, order.sellerKeycloakSub(), earnings.sellerAmount(), earnings.commission(), now));
+                orderId, order.sellerKeycloakSub(), earned.sellerAmount(), earned.commission(), now));
         return true;
     }
 

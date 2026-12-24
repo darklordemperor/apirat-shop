@@ -1526,57 +1526,21 @@
         <source>บัญชีของคุณ</source>
         <target>your account</target>
       </trans-unit>
-      <trans-unit id="1947984357920309867" datatype="html">
-        <source>จัดส่งโดย </source>
-        <target>Sent with </target>
+      <trans-unit id="921184818428651379" datatype="html">
+        <source>เลือกที่อยู่</source>
+        <target>Choose an address</target>
       </trans-unit>
-      <trans-unit id="142140814527207674" datatype="html">
-        <source>น้ำหนักรวม <x id="INTERPOLATION"/> </source>
-        <target>Total weight <x id="INTERPOLATION"/> </target>
+      <trans-unit id="9071640942845848675" datatype="html">
+        <source>ส่งไปที่อยู่อื่น</source>
+        <target>Send to another address</target>
       </trans-unit>
-      <trans-unit id="8490894923163010885" datatype="html">
-        <source>· ซื้อเพิ่มอีก <x id="INTERPOLATION"/> ส่งฟรี</source>
-        <target>· Spend <x id="INTERPOLATION"/> more for free shipping</target>
+      <trans-unit id="28947359798474944" datatype="html">
+        <source> ที่อยู่นี้ยังไม่มีรหัสไปรษณีย์ ซึ่งใช้คิดค่าจัดส่ง <x id="START_LINK"/>เพิ่มรหัสไปรษณีย์<x id="CLOSE_LINK"/></source>
+        <target> This address has no postal code yet, which is needed for the shipping fee <x id="START_LINK"/>Add postal code<x id="CLOSE_LINK"/></target>
       </trans-unit>
-      <trans-unit id="3637231205019910208" datatype="html">
-        <source>ส่งฟรี</source>
-        <target>Free shipping</target>
-      </trans-unit>
-      <trans-unit id="2941475149349321668" datatype="html">
-        <source>ลองใหม่</source>
-        <target>Try again</target>
-      </trans-unit>
-      <trans-unit id="1589666250600628145" datatype="html">
-        <source>ยังไม่มีสินค้าในตะกร้า</source>
-        <target>Your cart is empty</target>
-      </trans-unit>
-      <trans-unit id="419576398705993263" datatype="html">
-        <source> เลือกซื้อสินค้า → </source>
-        <target> Browse products → </target>
-      </trans-unit>
-      <trans-unit id="4221335134182420298" datatype="html">
-        <source>เลือก <x id="INTERPOLATION"/></source>
-        <target>Select <x id="INTERPOLATION"/></target>
-      </trans-unit>
-      <trans-unit id="7634352891613741559" datatype="html">
-        <source><x id="INTERPOLATION"/> / ชิ้น </source>
-        <target><x id="INTERPOLATION"/> each </target>
-      </trans-unit>
-      <trans-unit id="7315122666621480142" datatype="html">
-        <source>สินค้านี้หยุดขายแล้ว</source>
-        <target>This product is no longer sold</target>
-      </trans-unit>
-      <trans-unit id="1097156182682460571" datatype="html">
-        <source>สินค้าหมด</source>
-        <target>Sold out</target>
-      </trans-unit>
-      <trans-unit id="5395417989778664798" datatype="html">
-        <source> เหลือ <x id="INTERPOLATION"/> ชิ้น กรุณาลดจำนวน </source>
-        <target> Only <x id="INTERPOLATION"/> left. Please choose fewer </target>
-      </trans-unit>
-      <trans-unit id="2588456113118583580" datatype="html">
-        <source>จำนวน <x id="INTERPOLATION"/></source>
-        <target>Quantity of <x id="INTERPOLATION"/></target>
+      <trans-unit id="2558202532567772593" datatype="html">
+        <source>บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป</source>
+        <target>Save this address for next time</target>
       </trans-unit>
       <trans-unit id="5632412794625908494" datatype="html">
         <source>คูปองส่วนลด</source>
@@ -1630,21 +1594,45 @@
         <source> ใช้ </source>
         <target> Apply </target>
       </trans-unit>
-      <trans-unit id="921184818428651379" datatype="html">
-        <source>เลือกที่อยู่</source>
-        <target>Choose an address</target>
+      <trans-unit id="4221335134182420298" datatype="html">
+        <source>เลือก <x id="INTERPOLATION"/></source>
+        <target>Select <x id="INTERPOLATION"/></target>
       </trans-unit>
-      <trans-unit id="9071640942845848675" datatype="html">
-        <source>ส่งไปที่อยู่อื่น</source>
-        <target>Send to another address</target>
+      <trans-unit id="7634352891613741559" datatype="html">
+        <source><x id="INTERPOLATION"/> / ชิ้น </source>
+        <target><x id="INTERPOLATION"/> each </target>
       </trans-unit>
-      <trans-unit id="28947359798474944" datatype="html">
-        <source> ที่อยู่นี้ยังไม่มีรหัสไปรษณีย์ ซึ่งใช้คิดค่าจัดส่ง <x id="START_LINK"/>เพิ่มรหัสไปรษณีย์<x id="CLOSE_LINK"/></source>
-        <target> This address has no postal code yet, which is needed for the shipping fee <x id="START_LINK"/>Add postal code<x id="CLOSE_LINK"/></target>
+      <trans-unit id="7315122666621480142" datatype="html">
+        <source>สินค้านี้หยุดขายแล้ว</source>
+        <target>This product is no longer sold</target>
       </trans-unit>
-      <trans-unit id="2558202532567772593" datatype="html">
-        <source>บันทึกที่อยู่นี้ไว้ใช้ครั้งต่อไป</source>
-        <target>Save this address for next time</target>
+      <trans-unit id="1097156182682460571" datatype="html">
+        <source>สินค้าหมด</source>
+        <target>Sold out</target>
+      </trans-unit>
+      <trans-unit id="5395417989778664798" datatype="html">
+        <source> เหลือ <x id="INTERPOLATION"/> ชิ้น กรุณาลดจำนวน </source>
+        <target> Only <x id="INTERPOLATION"/> left. Please choose fewer </target>
+      </trans-unit>
+      <trans-unit id="2588456113118583580" datatype="html">
+        <source>จำนวน <x id="INTERPOLATION"/></source>
+        <target>Quantity of <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="1947984357920309867" datatype="html">
+        <source>จัดส่งโดย </source>
+        <target>Sent with </target>
+      </trans-unit>
+      <trans-unit id="142140814527207674" datatype="html">
+        <source>น้ำหนักรวม <x id="INTERPOLATION"/> </source>
+        <target>Total weight <x id="INTERPOLATION"/> </target>
+      </trans-unit>
+      <trans-unit id="8490894923163010885" datatype="html">
+        <source>· ซื้อเพิ่มอีก <x id="INTERPOLATION"/> ส่งฟรี</source>
+        <target>· Spend <x id="INTERPOLATION"/> more for free shipping</target>
+      </trans-unit>
+      <trans-unit id="3637231205019910208" datatype="html">
+        <source>ส่งฟรี</source>
+        <target>Free shipping</target>
       </trans-unit>
       <trans-unit id="8322922519240515851" datatype="html">
         <source>สินค้า <x id="INTERPOLATION"/> รายการ</source>
@@ -1673,6 +1661,18 @@
       <trans-unit id="1348728761257478349" datatype="html">
         <source>รวมทั้งหมด</source>
         <target>Total</target>
+      </trans-unit>
+      <trans-unit id="2941475149349321668" datatype="html">
+        <source>ลองใหม่</source>
+        <target>Try again</target>
+      </trans-unit>
+      <trans-unit id="1589666250600628145" datatype="html">
+        <source>ยังไม่มีสินค้าในตะกร้า</source>
+        <target>Your cart is empty</target>
+      </trans-unit>
+      <trans-unit id="419576398705993263" datatype="html">
+        <source> เลือกซื้อสินค้า → </source>
+        <target> Browse products → </target>
       </trans-unit>
       <trans-unit id="7160406326547405695" datatype="html">
         <source>กำลังดำเนินการ…</source>
@@ -3266,34 +3266,6 @@
         <source> ไม่บังคับ สูงสุด <x id="INTERPOLATION"/> รูป แสดงต่อจากรูปสินค้าตามลำดับที่เพิ่ม </source>
         <target>Optional, up to <x id="INTERPOLATION"/> pictures. They follow the product picture in the order in which they were added</target>
       </trans-unit>
-      <trans-unit id="4458094376693246830" datatype="html">
-        <source>ตัวเลือกสินค้า</source>
-        <target>Product options</target>
-      </trans-unit>
-      <trans-unit id="6148373346345556357" datatype="html">
-        <source>เช่น สี: ดำ, ขาว — ไม่ต้องเพิ่มถ้าสินค้ามีแบบเดียว</source>
-        <target>e.g. Color: black, white — not needed if there is only one variant</target>
-      </trans-unit>
-      <trans-unit id="2768473059597854119" datatype="html">
-        <source> + เพิ่มตัวเลือก </source>
-        <target> + Add option </target>
-      </trans-unit>
-      <trans-unit id="3924771759093988281" datatype="html">
-        <source>ชื่อตัวเลือก </source>
-        <target>Name of the option </target>
-      </trans-unit>
-      <trans-unit id="3904206094539731997" datatype="html">
-        <source>สี</source>
-        <target>Color</target>
-      </trans-unit>
-      <trans-unit id="613743972518734755" datatype="html">
-        <source>ค่า (คั่นด้วยจุลภาค) </source>
-        <target>Values (separated by commas) </target>
-      </trans-unit>
-      <trans-unit id="1073316757895175355" datatype="html">
-        <source>ดำ, ขาว</source>
-        <target>black, white</target>
-      </trans-unit>
       <trans-unit id="4880677615352903583" datatype="html">
         <source>รูปของแต่ละ<x id="INTERPOLATION"/></source>
         <target>Pictures for each <x id="INTERPOLATION"/></target>
@@ -3318,62 +3290,6 @@
         <source> มีได้ไม่เกิน <x id="INTERPOLATION"/> แบบต่อสินค้า กรุณาลดจำนวนค่า </source>
         <target> A product can have at most <x id="INTERPOLATION"/> variants. Please use fewer values </target>
       </trans-unit>
-      <trans-unit id="3824574705914092639" datatype="html">
-        <source>ลดราคาตามช่วงเวลา</source>
-        <target>Sale for a limited time</target>
-      </trans-unit>
-      <trans-unit id="2629224124954502084" datatype="html">
-        <source>เริ่มลดราคา </source>
-        <target>Sale starts </target>
-      </trans-unit>
-      <trans-unit id="4797317182221557653" datatype="html">
-        <source>สิ้นสุด </source>
-        <target>Ends </target>
-      </trans-unit>
-      <trans-unit id="2298957435814982668" datatype="html">
-        <source>ขายราคานี้ทั้งหมดกี่ชิ้น </source>
-        <target>Units sold at this price </target>
-      </trans-unit>
-      <trans-unit id="6380815026878208115" datatype="html">
-        <source>ซื้อได้คนละไม่เกินกี่ชิ้น </source>
-        <target>Units per person </target>
-      </trans-unit>
-      <trans-unit id="4163922658978663621" datatype="html">
-        <source>ถ้าจำกัดจำนวน สินค้าจะขึ้นแถว Flash Sale ในหน้าแรก และกลับเป็นราคาปกติทันทีที่ขายครบ </source>
-        <target>With a limited number of units, the product appears under Flash Sale on the home page, and returns to the regular price as soon as they are sold </target>
-      </trans-unit>
-      <trans-unit id="463625387863237185" datatype="html">
-        <source>ตอนนี้มีคนสั่งแล้ว <x id="INTERPOLATION"/> ชิ้น</source>
-        <target><x id="INTERPOLATION"/> units ordered so far</target>
-      </trans-unit>
-      <trans-unit id="6653123453985379662" datatype="html">
-        <source> ใส่ราคาลดเฉพาะแบบที่ต้องการลด หน้าร้านจะกลับเป็นราคาปกติเองเมื่อสิ้นสุด </source>
-        <target> Enter a sale price only for the variants on sale. The shop returns to the regular price by itself when the sale ends </target>
-      </trans-unit>
-      <trans-unit id="4562977829121819156" datatype="html">
-        <source>แบบมาตรฐาน</source>
-        <target>Standard variant</target>
-      </trans-unit>
-      <trans-unit id="8398170857766504741" datatype="html">
-        <source>SKU เช่น MUG-RED</source>
-        <target>SKU, e.g. MUG-RED</target>
-      </trans-unit>
-      <trans-unit id="6096528137446845679" datatype="html">
-        <source>ราคา (บาท)</source>
-        <target>Price (baht)</target>
-      </trans-unit>
-      <trans-unit id="8247517064482616866" datatype="html">
-        <source>ราคา <x id="INTERPOLATION"/></source>
-        <target>Price of <x id="INTERPOLATION"/></target>
-      </trans-unit>
-      <trans-unit id="8683213502618308311" datatype="html">
-        <source>ราคาลด (บาท)</source>
-        <target>Sale price (baht)</target>
-      </trans-unit>
-      <trans-unit id="5689291495659563930" datatype="html">
-        <source>ราคาลด <x id="INTERPOLATION"/></source>
-        <target>Sale price of <x id="INTERPOLATION"/></target>
-      </trans-unit>
       <trans-unit id="5575558745485300568" datatype="html">
         <source>บันทึกสินค้า</source>
         <target>Save product</target>
@@ -3381,10 +3297,6 @@
       <trans-unit id="2979114940908058478" datatype="html">
         <source>ต้องเปิดขายอย่างน้อย 1 แบบ และทุกตัวเลือกต้องมีค่า</source>
         <target>At least 1 variant must be for sale, and every option needs a value</target>
-      </trans-unit>
-      <trans-unit id="8616013806305978578" datatype="html">
-        <source>เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP</source>
-        <target>This picture cannot be opened. Please use a JPEG, PNG or WebP file</target>
       </trans-unit>
       <trans-unit id="7477999750663303840" datatype="html">
         <source>ดูสินค้า</source>
@@ -3426,6 +3338,38 @@
         <source> แสดงสินค้าที่มีคนดูมากที่สุดไม่เกิน 50 อย่าง นับการดูครั้งเดียวต่อสินค้าต่อการเข้าชม ไม่นับคนของร้าน และไม่เก็บว่าใครดู ส่วน &quot;ซื้อ&quot; คือจำนวนคำสั่งซื้อที่มีสินค้านั้น </source>
         <target>Shows up to 50 products with the most views. A product counts once per visit, shop staff do not count, and nobody is recorded. &quot;Bought&quot; is the number of orders with the product.</target>
       </trans-unit>
+      <trans-unit id="4458094376693246830" datatype="html">
+        <source>ตัวเลือกสินค้า</source>
+        <target>Product options</target>
+      </trans-unit>
+      <trans-unit id="6148373346345556357" datatype="html">
+        <source>เช่น สี: ดำ, ขาว — ไม่ต้องเพิ่มถ้าสินค้ามีแบบเดียว</source>
+        <target>e.g. Color: black, white — not needed if there is only one variant</target>
+      </trans-unit>
+      <trans-unit id="2768473059597854119" datatype="html">
+        <source> + เพิ่มตัวเลือก </source>
+        <target> + Add option </target>
+      </trans-unit>
+      <trans-unit id="3924771759093988281" datatype="html">
+        <source>ชื่อตัวเลือก </source>
+        <target>Name of the option </target>
+      </trans-unit>
+      <trans-unit id="3904206094539731997" datatype="html">
+        <source>สี</source>
+        <target>Color</target>
+      </trans-unit>
+      <trans-unit id="613743972518734755" datatype="html">
+        <source>ค่า (คั่นด้วยจุลภาค) </source>
+        <target>Values (separated by commas) </target>
+      </trans-unit>
+      <trans-unit id="1073316757895175355" datatype="html">
+        <source>ดำ, ขาว</source>
+        <target>black, white</target>
+      </trans-unit>
+      <trans-unit id="8616013806305978578" datatype="html">
+        <source>เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP</source>
+        <target>This picture cannot be opened. Please use a JPEG, PNG or WebP file</target>
+      </trans-unit>
       <trans-unit id="3891630989355355304" datatype="html">
         <source>สต็อก: <x id="INTERPOLATION"/></source>
         <target>Stock: <x id="INTERPOLATION"/></target>
@@ -3445,6 +3389,10 @@
       <trans-unit id="3419461380365581439" datatype="html">
         <source> กำลังเปิดสต็อก กดเพื่อโหลดใหม่ </source>
         <target> The stock is being set up. Press to load it again </target>
+      </trans-unit>
+      <trans-unit id="4562977829121819156" datatype="html">
+        <source>แบบมาตรฐาน</source>
+        <target>Standard variant</target>
       </trans-unit>
       <trans-unit id="4388302244964608584" datatype="html">
         <source>บันทึกสต็อกแล้ว</source>
@@ -3513,6 +3461,38 @@
       <trans-unit id="1595836280633842982" datatype="html">
         <source>แพลตฟอร์ม</source>
         <target>Platform</target>
+      </trans-unit>
+      <trans-unit id="3824574705914092639" datatype="html">
+        <source>ลดราคาตามช่วงเวลา</source>
+        <target>Sale for a limited time</target>
+      </trans-unit>
+      <trans-unit id="2629224124954502084" datatype="html">
+        <source>เริ่มลดราคา </source>
+        <target>Sale starts </target>
+      </trans-unit>
+      <trans-unit id="4797317182221557653" datatype="html">
+        <source>สิ้นสุด </source>
+        <target>Ends </target>
+      </trans-unit>
+      <trans-unit id="2298957435814982668" datatype="html">
+        <source>ขายราคานี้ทั้งหมดกี่ชิ้น </source>
+        <target>Units sold at this price </target>
+      </trans-unit>
+      <trans-unit id="6380815026878208115" datatype="html">
+        <source>ซื้อได้คนละไม่เกินกี่ชิ้น </source>
+        <target>Units per person </target>
+      </trans-unit>
+      <trans-unit id="4163922658978663621" datatype="html">
+        <source>ถ้าจำกัดจำนวน สินค้าจะขึ้นแถว Flash Sale ในหน้าแรก และกลับเป็นราคาปกติทันทีที่ขายครบ </source>
+        <target>With a limited number of units, the product appears under Flash Sale on the home page, and returns to the regular price as soon as they are sold </target>
+      </trans-unit>
+      <trans-unit id="463625387863237185" datatype="html">
+        <source>ตอนนี้มีคนสั่งแล้ว <x id="INTERPOLATION"/> ชิ้น</source>
+        <target><x id="INTERPOLATION"/> units ordered so far</target>
+      </trans-unit>
+      <trans-unit id="6653123453985379662" datatype="html">
+        <source> ใส่ราคาลดเฉพาะแบบที่ต้องการลด หน้าร้านจะกลับเป็นราคาปกติเองเมื่อสิ้นสุด </source>
+        <target> Enter a sale price only for the variants on sale. The shop returns to the regular price by itself when the sale ends </target>
       </trans-unit>
       <trans-unit id="4325416272346415297" datatype="html">
         <source>กราฟยอดขายรายวัน <x id="INTERPOLATION"/></source>
@@ -4089,6 +4069,26 @@
       <trans-unit id="4152522397160936987" datatype="html">
         <source>ยังไม่มีการเปลี่ยนแปลง</source>
         <target>Nothing changed yet</target>
+      </trans-unit>
+      <trans-unit id="8398170857766504741" datatype="html">
+        <source>SKU เช่น MUG-RED</source>
+        <target>SKU, e.g. MUG-RED</target>
+      </trans-unit>
+      <trans-unit id="6096528137446845679" datatype="html">
+        <source>ราคา (บาท)</source>
+        <target>Price (baht)</target>
+      </trans-unit>
+      <trans-unit id="8247517064482616866" datatype="html">
+        <source>ราคา <x id="INTERPOLATION"/></source>
+        <target>Price of <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="8683213502618308311" datatype="html">
+        <source>ราคาลด (บาท)</source>
+        <target>Sale price (baht)</target>
+      </trans-unit>
+      <trans-unit id="5689291495659563930" datatype="html">
+        <source>ราคาลด <x id="INTERPOLATION"/></source>
+        <target>Sale price of <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="4496440076384058069" datatype="html">
         <source>จบใน </source>

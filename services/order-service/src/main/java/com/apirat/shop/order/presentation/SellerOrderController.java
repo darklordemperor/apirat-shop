@@ -1,6 +1,6 @@
 package com.apirat.shop.order.presentation;
 
-import com.apirat.shop.order.application.port.OrderRepository.Earnings;
+import com.apirat.shop.order.application.port.SellerEarnings.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.SalesReport.OrderRow;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;

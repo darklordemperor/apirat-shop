@@ -53,10 +53,10 @@ public class JdbcSalesReport implements SalesReport {
                 ) days
                 LEFT JOIN (
                     SELECT o.id, CAST(o.created_at AT TIME ZONE :zone AS DATE) AS day,
-                    """ + JdbcOrderRepository.PRODUCTS_SOLD + """
+                    """ + JdbcSellerEarnings.PRODUCTS_SOLD + """
                            AS sales
                     FROM orders o
-                    """ + JdbcOrderRepository.DISCOUNTS_AND_RETURNS + "WHERE " + SOLD + """
+                    """ + JdbcSellerEarnings.DISCOUNTS_AND_RETURNS + "WHERE " + SOLD + """
                 ) sold ON sold.day = days.day
                 GROUP BY days.day
                 ORDER BY days.day
@@ -103,7 +103,7 @@ public class JdbcSalesReport implements SalesReport {
                            sum(quantity) AS units
                     FROM order_items WHERE order_id = o.id
                 ) i
-                """ + JdbcOrderRepository.DISCOUNTS_AND_RETURNS + "WHERE " + PLACED + """
+                """ + JdbcSellerEarnings.DISCOUNTS_AND_RETURNS + "WHERE " + PLACED + """
                 ORDER BY o.created_at, o.id
                 LIMIT :limit
                 """, sellerKeycloakSub, from, to, zone)

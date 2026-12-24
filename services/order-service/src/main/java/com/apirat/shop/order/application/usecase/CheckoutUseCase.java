@@ -5,15 +5,12 @@ import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.order.application.port.BlockedSellers;
-import com.apirat.shop.order.application.port.BundleRepository;
 import com.apirat.shop.order.application.port.CartRepository;
-import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutMetrics;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CheckoutRepository.PlacedRequest;
 import com.apirat.shop.order.application.port.CheckoutRepository.Transition;
 import com.apirat.shop.order.application.port.CouponRepository;
-import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.Bundle;
@@ -21,11 +18,7 @@ import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Checkout;
-import com.apirat.shop.order.domain.model.Coupon;
-import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponSelection;
-import com.apirat.shop.order.domain.model.MemberBenefits;
-import com.apirat.shop.order.domain.model.Membership;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
@@ -33,7 +26,6 @@ import com.apirat.shop.order.domain.model.Quote;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import com.apirat.shop.order.domain.model.ShippingZone;
 import com.apirat.shop.order.domain.model.ShopLines;
-import com.apirat.shop.order.domain.model.VariantSnapshot;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -44,8 +36,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collection;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +44,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,11 +63,9 @@ public class CheckoutUseCase {
     private final CheckoutRepository checkouts;
     private final BlockedSellers blockedSellers;
     private final CartRepository carts;
-    private final CatalogClient catalog;
+    private final CheckoutPricing pricing;
     private final CouponRepository coupons;
-    private final BundleRepository bundles;
     private final SaleClaims saleClaims;
-    private final MembershipClient memberships;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final CheckoutMetrics metrics;
@@ -91,11 +78,9 @@ public class CheckoutUseCase {
             CheckoutRepository checkouts,
             BlockedSellers blockedSellers,
             CartRepository carts,
-            CatalogClient catalog,
+            CheckoutPricing pricing,
             CouponRepository coupons,
-            BundleRepository bundles,
             SaleClaims saleClaims,
-            MembershipClient memberships,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             CheckoutMetrics metrics,
@@ -107,11 +92,9 @@ public class CheckoutUseCase {
         this.checkouts = checkouts;
         this.blockedSellers = blockedSellers;
         this.carts = carts;
-        this.catalog = catalog;
+        this.pricing = pricing;
         this.coupons = coupons;
-        this.bundles = bundles;
         this.saleClaims = saleClaims;
-        this.memberships = memberships;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.metrics = metrics;
@@ -150,11 +133,11 @@ public class CheckoutUseCase {
     public Preview preview(
             String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes, DeliveryWish delivery) {
         Instant now = Instant.now(clock);
-        List<PricedLine> unbundled = priceSelectedLines(customerKeycloakSub, variantIds);
-        List<Bundle> running = findBundles(unbundled, now);
+        List<PricedLine> unbundled = pricing.priceSelectedLines(customerKeycloakSub, variantIds);
+        List<Bundle> running = pricing.findBundles(unbundled, now);
         List<PricedLine> lines = Bundle.apply(running, unbundled);
         List<ShopLines> shops = ShopLines.group(lines, delivery.zone(), delivery.carriers());
-        CouponSelection selection = choose(
+        CouponSelection selection = pricing.choose(
                 customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
         return new Preview(Quote.of(shops, selection.applied()), selection.removed(), running.stream()
                 .map(bundle -> new BundleHint(bundle, bundle.missing(lines)))
@@ -171,19 +154,19 @@ public class CheckoutUseCase {
 
         Instant now = Instant.now(clock);
         Map<UUID, Carrier> carriers = command.delivery().carriers();
-        List<PricedLine> lines = priceSelectedLines(customerKeycloakSub, command.variantIds());
+        List<PricedLine> lines = pricing.priceSelectedLines(customerKeycloakSub, command.variantIds());
         List<ShopLines> shops = ShopLines.group(
-                Bundle.apply(findBundles(lines, now), lines), command.delivery().zone(), carriers);
+                Bundle.apply(pricing.findBundles(lines, now), lines), command.delivery().zone(), carriers);
         if (shops.stream().anyMatch(shop -> carriers.getOrDefault(shop.shopId(), shop.shipping().carrier())
                 != shop.shipping().carrier())) {
             throw new BusinessConflictException(
                     "carrier-unavailable", "A shop no longer offers the chosen carrier; please review the cart");
         }
         // Nothing is replaced here: the customer agreed to exactly these coupons
-        Choice choice = choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
+        CheckoutPricing.Choice choice = pricing.choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
         CouponSelection selection = choice.selection();
         if (!selection.removed().isEmpty()) {
-            throw couponUnavailable(selection.removed().getFirst().code());
+            throw CheckoutPricing.couponUnavailable(selection.removed().getFirst().code());
         }
         Checkout checkout = Checkout.place(
                 customerKeycloakSub, Quote.of(shops, selection.applied()), command.shippingAddress(), now);
@@ -196,7 +179,7 @@ public class CheckoutUseCase {
             boolean stored = checkouts.insert(checkout, idempotencyKey, fingerprint);
             if (stored) {
                 saleClaims.take(checkout, shops);
-                redeem(checkout, choice);
+                pricing.redeem(checkout, choice);
                 publish(checkout, checkout.createdAt());
             }
             return stored;
@@ -348,84 +331,6 @@ public class CheckoutUseCase {
         });
     }
 
-    /** {@code membership} is null when the customer has none or when no coupon asked for one. */
-    private record Choice(CouponSelection selection, Membership membership) {
-    }
-
-    private Choice choose(
-            String customerKeycloakSub,
-            List<String> couponCodes,
-            List<Coupon> replacements,
-            List<ShopLines> shops,
-            Instant now
-    ) {
-        List<String> codes = normalized(couponCodes);
-        Map<String, Coupon> known = coupons.findByCodes(codes).stream()
-                .collect(Collectors.toMap(Coupon::code, Function.identity()));
-        Membership membership = needsMembership(known.values(), replacements)
-                ? memberships.findOwnMembership().orElse(null)
-                : null;
-        MemberBenefits benefits = membership == null ? MemberBenefits.NONE : MemberBenefits.of(
-                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
-        return new Choice(
-                CouponSelection.select(codes, known, replacements, shops, benefits,
-                        coupons.findUsedUpBy(customerKeycloakSub), now), membership);
-    }
-
-    /** Asks user-service only when the answer matters, so other checkouts work without it. */
-    private static boolean needsMembership(Collection<Coupon> requested, List<Coupon> replacements) {
-        return requested.stream().anyMatch(Coupon::membersOnly)
-                || requested.stream().anyMatch(coupon -> coupon.issuer() == CouponIssuer.SHOP)
-                && replacements.stream().anyMatch(Coupon::membersOnly);
-    }
-
-    /** Quota first, then always by coupon id, so two checkouts taking the same coupons cannot deadlock. */
-    private void redeem(Checkout checkout, Choice choice) {
-        int memberCoupons = choice.selection().memberCoupons();
-        if (memberCoupons > 0
-                && !coupons.takeMemberQuota(checkout.customerKeycloakSub(), choice.membership(), memberCoupons)) {
-            throw new BusinessConflictException(
-                    "member-coupons-used-up", "The member coupons of this month are used up; please review the cart");
-        }
-        choice.selection().applied().stream()
-                .sorted(Comparator.comparing(use -> use.coupon().id().toString()))
-                .forEach(use -> {
-                    Instant quotaPeriod = use.coupon().membersOnly() ? choice.membership().periodStart() : null;
-                    if (!coupons.redeem(checkout.id(), use, quotaPeriod, checkout.createdAt())) {
-                        throw couponUnavailable(use.coupon().code());
-                    }
-                });
-    }
-
-    private static BusinessConflictException couponUnavailable(String code) {
-        return new BusinessConflictException(
-                "coupon-unavailable", "Coupon %s can no longer be used; please review the cart".formatted(code));
-    }
-
-    private static List<String> normalized(List<String> couponCodes) {
-        return couponCodes.stream().map(ManageCouponsUseCase::normalizeCode).distinct().toList();
-    }
-
-    private List<PricedLine> priceSelectedLines(String customerKeycloakSub, Set<UUID> variantIds) {
-        List<CartLine> selected = carts.findLines(customerKeycloakSub).stream()
-                .filter(line -> variantIds.contains(line.variantId()))
-                .toList();
-        if (selected.size() != variantIds.size()) {
-            throw new BusinessConflictException("cart-changed", "Some items are no longer in the cart");
-        }
-        Map<UUID, VariantSnapshot> variants = catalog.findVariants(variantIds).stream()
-                .filter(VariantSnapshot::sellable)
-                .collect(Collectors.toMap(VariantSnapshot::variantId, Function.identity()));
-        if (variants.size() != selected.size()) {
-            throw new BusinessConflictException("items-unavailable", "Some items are no longer available");
-        }
-        return selected.stream().map(line -> new PricedLine(variants.get(line.variantId()), line.quantity())).toList();
-    }
-
-    private List<Bundle> findBundles(List<PricedLine> lines, Instant now) {
-        return bundles.findRunning(lines.stream().map(line -> line.variant().shopId()).distinct().toList(), now);
-    }
-
     private Checkout replay(PlacedRequest placed, String fingerprint) {
         if (!placed.requestFingerprint().equals(fingerprint)) {
             throw new BusinessConflictException(
@@ -438,7 +343,7 @@ public class CheckoutUseCase {
         ShippingAddress address = command.shippingAddress();
         String canonical = String.join("\u0000",
                 command.variantIds().stream().map(UUID::toString).sorted().collect(Collectors.joining(",")),
-                String.join(",", normalized(command.couponCodes())),
+                String.join(",", CheckoutPricing.normalized(command.couponCodes())),
                 command.expectedTotal().stripTrailingZeros().toPlainString(),
                 address.recipientName(), address.phone(), address.address(),
                 new TreeMap<>(command.delivery().carriers()).toString());

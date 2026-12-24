@@ -8,6 +8,7 @@ import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.OrderRepository.OrderPage;
 import com.apirat.shop.order.application.port.ParcelRepository;
+import com.apirat.shop.order.application.port.ReturnRepository;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.Order;
@@ -40,6 +41,7 @@ public class ReturnOrderUseCase {
     private static final Logger log = LoggerFactory.getLogger(ReturnOrderUseCase.class);
 
     private final OrderRepository orders;
+    private final ReturnRepository returns;
     private final ParcelRepository parcels;
     private final OrderLifecycleUseCase lifecycle;
     private final AdminActionLog actions;
@@ -49,6 +51,7 @@ public class ReturnOrderUseCase {
 
     public ReturnOrderUseCase(
             OrderRepository orders,
+            ReturnRepository returns,
             ParcelRepository parcels,
             OrderLifecycleUseCase lifecycle,
             AdminActionLog actions,
@@ -57,6 +60,7 @@ public class ReturnOrderUseCase {
             OrderDeadlines deadlines
     ) {
         this.orders = orders;
+        this.returns = returns;
         this.parcels = parcels;
         this.lifecycle = lifecycle;
         this.actions = actions;
@@ -66,7 +70,7 @@ public class ReturnOrderUseCase {
     }
 
     public OrderPage listDisputed(int page, int size) {
-        return orders.findDisputedReturns(Math.max(0, page), Math.clamp(size, 1, 50));
+        return returns.findDisputed(Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
     /**
@@ -84,7 +88,7 @@ public class ReturnOrderUseCase {
         Order order = lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
         return lifecycle.change(orderId, OrderStatus.RETURN_REQUESTED, () -> {
             Instant now = Instant.now(clock);
-            return orders.requestReturn(orderId, order.requestReturn(
+            return returns.request(orderId, order.requestReturn(
                             wanted, reason, refundToWallet, simulatedRefundOutcome.name(), now))
                     && publish(orderId, Change.RETURN_REQUESTED, now);
         });
@@ -106,7 +110,7 @@ public class ReturnOrderUseCase {
             throw new BusinessConflictException("return-not-accepted", "The return is not accepted");
         }
         return lifecycle.change(orderId, current -> false, () -> {
-            orders.saveReturnShipment(orderId, shipment);
+            returns.saveShipment(orderId, shipment);
             parcels.start(orderId, true, Instant.now(clock));
             return true;
         });
@@ -129,7 +133,7 @@ public class ReturnOrderUseCase {
         }
         return lifecycle.change(orderId, current -> false, () -> {
             Instant now = Instant.now(clock);
-            if (!orders.restock(orderId, quantities, now)) {
+            if (!returns.restock(orderId, quantities, now)) {
                 throw new BusinessConflictException("already-restocked", "The seller already did this for the order");
             }
             outbox.append(ReturnRestockedEvent.TOPIC, "order", orderId.toString(), now, new ReturnRestockedEvent(
@@ -146,7 +150,7 @@ public class ReturnOrderUseCase {
         lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
         return lifecycle.change(orderId, OrderStatus.RETURN_DISPUTED, () -> {
             Instant now = Instant.now(clock);
-            return orders.refuseReturn(orderId, refusal, now)
+            return returns.refuse(orderId, refusal, now)
                     && publish(orderId, Change.RETURN_REFUSED, now);
         });
     }
@@ -163,7 +167,7 @@ public class ReturnOrderUseCase {
                     : lifecycle.complete(
                             orderId, Set.of(OrderStatus.RETURN_DISPUTED), Reason.RETURN_REJECTED_BY_ADMIN);
             if (decided) {
-                orders.saveReturnDecision(orderId, reason);
+                returns.saveDecision(orderId, reason);
                 String number = orderId.toString().substring(0, 8).toUpperCase(Locale.ROOT);
                 actions.append(admin, refund ? "RETURN_ACCEPTED" : "RETURN_REJECTED",
                         new Target(orderId, number + " " + order.shopName()), reason, Instant.now(clock));
@@ -182,7 +186,7 @@ public class ReturnOrderUseCase {
     /** {@code reason} is null when the seller accepted. */
     private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
         Instant now = Instant.now(clock);
-        if (!orders.acceptReturn(orderId, from, now)) {
+        if (!returns.accept(orderId, from, now)) {
             return false;
         }
         log.info("Order {} is RETURNED", orderId);

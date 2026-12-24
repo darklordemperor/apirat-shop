@@ -19,7 +19,7 @@ describe('ProductEditorPageComponent', () => {
     page.updateRow(row, { sku: 'MUG' });
     page.updateRow(row, { price: '100' });
     const picture = new Blob(['jpeg'], { type: 'image/jpeg' });
-    page.newPicture.set({ file: picture, url: 'blob:preview' });
+    page.pictures['main'].set({ file: picture, url: 'blob:preview' });
 
     const answer = async (url: string, method: string, body: object, status = 200) => {
       http.expectOne('/api/v1/auth/csrf').flush({});
@@ -57,15 +57,17 @@ describe('ProductEditorPageComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
-    page.addGroup();
-    page.updateGroup(0, { name: 'สี', valuesText: 'ดำ, ขาว' });
+    page.groupDrafts.set([{ name: 'สี', valuesText: 'ดำ, ขาว' }]);
     const file = new Blob(['jpeg'], { type: 'image/jpeg' });
-    page['optionPictureEdits'].set({
+    page.pictures['optionEdits'].set({
       ดำ: { file, url: 'blob:1' },
       แดง: { file, url: 'blob:2' },
       ขาว: null,
     });
-    expect([page.optionPictureUrl('ดำ'), page.optionPictureUrl('ขาว')]).toEqual(['blob:1', null]);
+    expect([page.pictures.optionUrl('ดำ'), page.pictures.optionUrl('ขาว')]).toEqual([
+      'blob:1',
+      null,
+    ]);
 
     const saving = page.save();
     http.expectOne('/api/v1/auth/csrf').flush({});
@@ -90,11 +92,14 @@ describe('ProductEditorPageComponent', () => {
     const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
     page.updateRow(page.rows()[0], { price: '100' });
     page.updateRow(page.rows()[0], { salePrice: '79.5' });
-    page.saleStartsAt.set('2026-12-24T09:00');
-    page.saleEndsAt.set('2026-12-25T09:00');
-    page.saleQuantity.set('50');
+    const sale = {
+      ...page.sale(),
+      startsAt: '2026-12-24T09:00',
+      endsAt: '2026-12-25T09:00',
+      quantity: '50',
+    };
     const saved = async (onSale: boolean, method: string, url: string) => {
-      page.onSale.set(onSale);
+      page.sale.set({ ...sale, active: onSale });
       const saving = page.save();
       http.expectOne('/api/v1/auth/csrf').flush({});
       const request = http.expectOne({ method, url });
@@ -131,12 +136,12 @@ describe('ProductEditorPageComponent', () => {
     const product = '/api/v1/seller/products/p1';
     const file = new Blob(['jpeg'], { type: 'image/jpeg' });
     page['saved'] = { id: 'p1', version: 0 } as never;
-    page['morePictures'].set([
+    page.pictures['more'].set([
       { url: '/api/v1/products/pictures/old' },
       { file, url: 'blob:1' },
       { file, url: 'blob:2' },
     ]);
-    page.removePicture(0);
+    page.pictures.remove(0);
 
     const first = page.save();
     await answer('PUT', product, { id: 'p1', version: 1 });
@@ -145,13 +150,13 @@ describe('ProductEditorPageComponent', () => {
     await answer('POST', `${product}/pictures`, {}, 503);
     await first;
     expect(page.error()).not.toBe('');
-    expect(page.moreUrls()).toEqual(['/new1', 'blob:2']);
+    expect(page.pictures.moreUrls()).toEqual(['/new1', 'blob:2']);
 
     const second = page.save();
     await answer('PUT', product, { id: 'p1', version: 2 });
     await answer('POST', `${product}/pictures`, { imageUrl: '/new2' });
     await second;
-    expect(page.moreUrls()).toEqual(['/new1', '/new2']);
+    expect(page.pictures.moreUrls()).toEqual(['/new1', '/new2']);
     expect(navigate).toHaveBeenCalledOnce();
   });
 
@@ -161,9 +166,9 @@ describe('ProductEditorPageComponent', () => {
     });
     const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
 
-    await page.choosePicture(new File(['text'], 'notes.txt', { type: 'text/plain' }));
+    await page.pictures.choose(new File(['text'], 'notes.txt', { type: 'text/plain' }));
 
-    expect(page.newPicture()).toBeNull();
+    expect(page.pictures.mainUrl()).toBeNull();
     expect(page.error()).toContain('JPEG');
   });
 });
