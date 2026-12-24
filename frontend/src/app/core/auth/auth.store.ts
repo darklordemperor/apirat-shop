@@ -6,6 +6,7 @@ import { AuthSessionResponse, ShopPermission, ShopRole, StaffMembership } from '
 import { endPush } from '../browser-app';
 import { rememberLanguage } from '../language';
 import { RecentSearches } from '../recent-searches';
+import { ComparedProducts } from '../compared-products';
 import { RecentlyViewed } from '../recently-viewed';
 
 const ANONYMOUS_SESSION: AuthSessionResponse = {
@@ -20,6 +21,7 @@ export class AuthStore {
   private readonly document = inject(DOCUMENT);
   private readonly recentlyViewed = inject(RecentlyViewed);
   private readonly recentSearches = inject(RecentSearches);
+  private readonly comparedProducts = inject(ComparedProducts);
 
   private readonly sessionState = signal<AuthSessionResponse>(ANONYMOUS_SESSION);
   private readonly loadingState = signal<boolean>(false);
@@ -140,6 +142,7 @@ export class AuthStore {
     }
     this.recentlyViewed.clear();
     this.recentSearches.clear();
+    this.comparedProducts.clear();
     await endPush().catch(() => undefined);
     await firstValueFrom(
       this.http.get('/api/v1/auth/csrf').pipe(

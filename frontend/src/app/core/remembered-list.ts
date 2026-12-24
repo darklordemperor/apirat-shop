@@ -22,6 +22,12 @@ export abstract class RememberedList {
     this.write(() => localStorage.setItem(this.key, JSON.stringify(items)));
   }
 
+  remove(removed: string): void {
+    const items = this.read().filter((item) => item !== removed);
+    this.itemsState.set(items);
+    this.write(() => localStorage.setItem(this.key, JSON.stringify(items)));
+  }
+
   /** Also on logout: the next user must not see them. */
   clear(): void {
     this.itemsState.set([]);

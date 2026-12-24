@@ -3,11 +3,12 @@ export interface SitemapContent {
   readonly shops: readonly { readonly id: string; readonly updatedAt: string }[];
 }
 
-/** Pages that need a login are useless in search results. "/sell" covers "/seller" as well. */
+/** Pages that need a login, or a choice, are useless in search results. "/sell" covers "/seller" as well. */
 export function robotsTxt(origin: string): string {
   const closed = [
     '/admin',
     '/sell',
+    '/compare',
     '/cart',
     '/checkout',
     '/orders',

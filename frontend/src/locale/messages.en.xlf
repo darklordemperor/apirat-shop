@@ -46,6 +46,10 @@
         <source>แชต</source>
         <target>Chat</target>
       </trans-unit>
+      <trans-unit id="1767211129090406675" datatype="html">
+        <source>เปรียบเทียบสินค้า</source>
+        <target>Compare products</target>
+      </trans-unit>
       <trans-unit id="1292463225948140979" datatype="html">
         <source>ตะกร้าสินค้า</source>
         <target>Shopping cart</target>
@@ -4614,6 +4618,70 @@
         <source>ราคาลด <x id="INTERPOLATION"/></source>
         <target>Sale price of <x id="INTERPOLATION"/></target>
       </trans-unit>
+      <trans-unit id="1514021134609252051" datatype="html">
+        <source>เปรียบเทียบได้ครั้งละ <x id="INTERPOLATION"/> ชิ้น</source>
+        <target>You can compare <x id="INTERPOLATION"/> products at a time</target>
+      </trans-unit>
+      <trans-unit id="5913449451943991762" datatype="html">
+        <source>✓ อยู่ในรายการเปรียบเทียบ</source>
+        <target>✓ In your comparison</target>
+      </trans-unit>
+      <trans-unit id="8593723414599940707" datatype="html">
+        <source>เปรียบเทียบสินค้านี้</source>
+        <target>Compare this product</target>
+      </trans-unit>
+      <trans-unit id="792375584599024431" datatype="html">
+        <source> ดูการเปรียบเทียบ (<x id="INTERPOLATION"/>) </source>
+        <target> See the comparison (<x id="INTERPOLATION"/>) </target>
+      </trans-unit>
+      <trans-unit id="7913555967668848577" datatype="html">
+        <source> ล้างทั้งหมด </source>
+        <target> Clear all </target>
+      </trans-unit>
+      <trans-unit id="9190280346548499563" datatype="html">
+        <source> ยังไม่มีสินค้า กด “เปรียบเทียบสินค้านี้” ในหน้าสินค้าได้สูงสุด <x id="INTERPOLATION"/> ชิ้น </source>
+        <target> Nothing here yet. Press “Compare this product” on up to <x id="INTERPOLATION"/> product pages </target>
+      </trans-unit>
+      <trans-unit id="1399360616906065151" datatype="html">
+        <source>เลือกสินค้า</source>
+        <target>Find products</target>
+      </trans-unit>
+      <trans-unit id="2030357549574904711" datatype="html">
+        <source>โหลดสินค้าไม่สำเร็จ</source>
+        <target>The product could not be loaded</target>
+      </trans-unit>
+      <trans-unit id="6407361680469734903" datatype="html">
+        <source>นำออก: <x id="INTERPOLATION"/></source>
+        <target>Remove: <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="4533404155795354216" datatype="html">
+        <source>นำออก</source>
+        <target>Remove</target>
+      </trans-unit>
+      <trans-unit id="8239874577391007037" datatype="html">
+        <source>ถูกที่สุด</source>
+        <target>Lowest price</target>
+      </trans-unit>
+      <trans-unit id="6703291489787451673" datatype="html">
+        <source>คะแนน</source>
+        <target>Rating</target>
+      </trans-unit>
+      <trans-unit id="6784928898498939465" datatype="html">
+        <source>แบบเดียว</source>
+        <target>One kind only</target>
+      </trans-unit>
+      <trans-unit id="5383040234497622488" datatype="html">
+        <source>สั่งจองล่วงหน้า เริ่มส่ง <x id="INTERPOLATION"/></source>
+        <target>Pre-order, sent from <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="3468498157489402464" datatype="html">
+        <source>มีของ</source>
+        <target>Yes</target>
+      </trans-unit>
+      <trans-unit id="1658263192978043915" datatype="html">
+        <source> สินค้า <x id="INTERPOLATION"/> ชิ้นไม่มีขายแล้ว </source>
+        <target> <x id="INTERPOLATION"/> of the products are no longer sold </target>
+      </trans-unit>
       <trans-unit id="4496440076384058069" datatype="html">
         <source>จบใน </source>
         <target>Ends in </target>
@@ -4709,10 +4777,6 @@
       <trans-unit id="5756929501312919240" datatype="html">
         <source>สินค้าอาจถูกลบหรือปิดการขายแล้ว</source>
         <target>It may have been deleted or is no longer sold</target>
-      </trans-unit>
-      <trans-unit id="2030357549574904711" datatype="html">
-        <source>โหลดสินค้าไม่สำเร็จ</source>
-        <target>The product could not be loaded</target>
       </trans-unit>
       <trans-unit id="8843634049835973623" datatype="html">
         <source>จำนวนต้องอยู่ระหว่าง 1–99 ชิ้น</source>

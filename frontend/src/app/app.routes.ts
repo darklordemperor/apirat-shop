@@ -35,6 +35,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/storefront/shop.page').then((m) => m.ShopPageComponent),
   },
   {
+    path: 'compare',
+    title: $localize`เปรียบเทียบสินค้า`,
+    loadComponent: () =>
+      import('./features/storefront/compare.page').then((m) => m.ComparePageComponent),
+  },
+  {
     path: 'cart',
     title: $localize`ตะกร้าสินค้า`,
     canActivate: [requireRole('CUSTOMER')],

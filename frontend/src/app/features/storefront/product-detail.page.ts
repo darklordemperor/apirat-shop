@@ -37,6 +37,7 @@ import { RegularPriceComponent } from '../../shared/ui/regular-price.component';
 import { SaleLeftComponent } from '../../shared/ui/sale-left.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { WishButtonComponent } from '../../shared/ui/wish-button.component';
+import { CompareButtonComponent } from './compare-button.component';
 import { RecentlyViewedComponent } from './recently-viewed.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { ProductBundlesComponent } from './product-bundles.component';
@@ -47,6 +48,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 @Component({
   selector: 'app-product-detail-page',
   imports: [
+    CompareButtonComponent,
     CountdownComponent,
     MallBadgeComponent,
     OnlyCharactersDirective,
@@ -269,6 +271,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
               }
             </div>
           }
+          <app-compare-button [slug]="item.slug" />
           <app-product-bundles [shopId]="item.shop.id" [productId]="item.id" />
         </div>
 
