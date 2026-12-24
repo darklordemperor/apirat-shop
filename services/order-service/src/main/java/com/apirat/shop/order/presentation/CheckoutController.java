@@ -20,6 +20,7 @@ import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.Quote;
 import com.apirat.shop.order.domain.model.ShippingAddress;
 import com.apirat.shop.order.domain.model.ShippingZone;
+import com.apirat.shop.order.domain.model.ShopLines;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -76,7 +77,8 @@ public class CheckoutController {
     public PreviewResponse preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewRequest request) {
         return PreviewResponse.from(
                 checkouts.preview(jwt.getSubject(), request.variantIds(), orNone(request.couponCodes()),
-                        Boolean.TRUE.equals(request.usePoints()), wish(request.postalCode(), request.carriers())));
+                        Boolean.TRUE.equals(request.usePoints()),
+                        wish(request.postalCode(), request.carriers(), request.apart())));
     }
 
     @GetMapping("/api/v1/checkout/{id}")
@@ -100,11 +102,12 @@ public class CheckoutController {
             String phone,
             @NotBlank @Size(max = 500) String address,
             @NotNull @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE) String postalCode,
-            @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers
+            @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
+            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart
     ) {
         PlaceCommand toCommand() {
             return new PlaceCommand(variantIds, orNone(couponCodes), expectedTotal, Boolean.TRUE.equals(usePoints),
-                    ShippingAddress.of(recipientName, phone, address, postalCode), wish(postalCode, carriers));
+                    ShippingAddress.of(recipientName, phone, address, postalCode), wish(postalCode, carriers, apart));
         }
     }
 
@@ -117,7 +120,8 @@ public class CheckoutController {
             @Size(max = MAX_PREVIEWED_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
             Boolean usePoints,
             @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE) String postalCode,
-            @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers
+            @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
+            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart
     ) {
     }
 
@@ -166,7 +170,7 @@ public class CheckoutController {
         }
     }
 
-    /** {@code shipsOn} is null when the shop has everything. */
+    /** {@code shipsOn} is null when the shop has everything, {@code parcels} unless it has only a part. */
     public record ShopPreview(
             UUID shopId,
             String shopName,
@@ -178,7 +182,8 @@ public class CheckoutController {
             int weightGrams,
             LocalDate shipsOn,
             Carrier carrier,
-            List<CarrierFee> carriers
+            List<CarrierFee> carriers,
+            ParcelChoice parcels
     ) {
         static ShopPreview from(Quote.ShopQuote shop) {
             return new ShopPreview(shop.lines().shopId(), shop.lines().shopName(), shop.lines().subtotal(),
@@ -186,7 +191,16 @@ public class CheckoutController {
                     shop.lines().weightGrams(), shop.lines().shipsOn(), shop.lines().shipping().carrier(),
                     shop.lines().shippingOptions().stream()
                             .map(option -> new CarrierFee(option.carrier(), shop.lines().shippingFee(option)))
-                            .toList());
+                            .toList(),
+                    shop.lines().canSendApart() ? ParcelChoice.of(shop.lines()) : null);
+        }
+    }
+
+    /** What the delivery costs when all is sent together, and when pre-orders are sent {@code apart}. */
+    public record ParcelChoice(boolean apart, BigDecimal feeTogether, BigDecimal feeApart) {
+        static ParcelChoice of(ShopLines lines) {
+            return new ParcelChoice(
+                    lines.apart(), lines.sentApart(false).shippingFee(), lines.sentApart(true).shippingFee());
         }
     }
 
@@ -208,8 +222,9 @@ public class CheckoutController {
         }
     }
 
-    private static DeliveryWish wish(String postalCode, Map<UUID, Carrier> carriers) {
-        return new DeliveryWish(ShippingZone.of(postalCode), carriers == null ? Map.of() : carriers);
+    private static DeliveryWish wish(String postalCode, Map<UUID, Carrier> carriers, Set<UUID> apart) {
+        return new DeliveryWish(ShippingZone.of(postalCode), carriers == null ? Map.of() : carriers,
+                apart == null ? Set.of() : apart);
     }
 
     private static List<String> orNone(List<String> couponCodes) {

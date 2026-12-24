@@ -28,6 +28,42 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
                     .subtract(productDiscount).subtract(shippingDiscount).subtract(pointsDiscount);
         }
 
+        /**
+         * One for each parcel. Discounts are split by what each part costs; the shares add up exactly, and none is
+         * more than the amount it reduces.
+         */
+        public List<ShopQuote> parcels() {
+            List<ShopLines> parts = lines.parcels();
+            if (parts.size() == 1) {
+                return List.of(this);
+            }
+            ShopLines now = parts.getFirst();
+            ShopLines later = parts.getLast();
+            BigDecimal product = share(productDiscount, now.subtotal(), lines.subtotal(), 2);
+            BigDecimal shipping = share(shippingDiscount, now.shippingFee(), lines.shippingFee(), 2);
+            BigDecimal laterPaid = later.subtotal().subtract(productDiscount.subtract(product));
+            // Points are whole, so rounding could give the later part more than it costs
+            BigDecimal laterPoints = pointsDiscount
+                    .subtract(share(pointsDiscount, now.subtotal().subtract(product), productsWithCoupon(), 0))
+                    .min(laterPaid.setScale(0, RoundingMode.DOWN));
+            return List.of(
+                    new ShopQuote(now, product, shipping, pointsDiscount.subtract(laterPoints)),
+                    new ShopQuote(later, productDiscount.subtract(product), shippingDiscount.subtract(shipping),
+                            laterPoints));
+        }
+
+        /** The most points it can take: they are whole in each of its orders. */
+        private BigDecimal wholeBaht() {
+            return parcels().stream()
+                    .map(parcel -> parcel.productsWithCoupon().setScale(0, RoundingMode.DOWN))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        private static BigDecimal share(BigDecimal discount, BigDecimal part, BigDecimal whole, int scale) {
+            return whole.signum() == 0
+                    ? BigDecimal.ZERO : discount.multiply(part).divide(whole, scale, RoundingMode.DOWN);
+        }
+
         private BigDecimal productsWithCoupon() {
             return lines.subtotal().subtract(productDiscount);
         }
@@ -60,7 +96,7 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
             // Rounding may give a shop more than its share, but never more than its products cost
             BigDecimal share = BigDecimal.valueOf(used).multiply(runningBase).divide(base, 0, RoundingMode.DOWN)
                     .subtract(allocated)
-                    .min(shop.productsWithCoupon().setScale(0, RoundingMode.DOWN));
+                    .min(shop.wholeBaht());
             changed.add(new ShopQuote(shop.lines(), shop.productDiscount(), shop.shippingDiscount(), share));
             allocated = allocated.add(share);
         }
@@ -70,6 +106,7 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
     /** What the customer earns with the orders when nothing is returned. */
     public int pointsEarned() {
         return shops.stream()
+                .flatMap(shop -> shop.parcels().stream())
                 .mapToInt(shop -> pointsFor(shop.productsWithCoupon().subtract(shop.pointsDiscount())))
                 .sum();
     }

@@ -5,7 +5,6 @@ import com.apirat.shop.order.application.port.SaleClaimRepository;
 import com.apirat.shop.order.application.port.SaleClaimRepository.Quota;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.model.Checkout;
-import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.SaleLimit;
 import com.apirat.shop.order.domain.model.ShopLines;
@@ -13,6 +12,7 @@ import com.apirat.shop.support.port.EventOutbox;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,20 +37,22 @@ public class SaleClaims {
     }
 
     void take(Checkout checkout, List<ShopLines> shops) {
-        Map<UUID, UUID> orderOfShop = checkout.orders().stream().collect(Collectors.toMap(Order::shopId, Order::id));
+        Map<UUID, UUID> orderOfVariant = new HashMap<>();
+        checkout.orders().forEach(order ->
+                order.items().forEach(item -> orderOfVariant.put(item.variantId(), order.id())));
         shops.stream()
-                .flatMap(shop -> wanted(orderOfShop.get(shop.shopId()), shop.lines()))
+                .flatMap(shop -> wanted(orderOfVariant, shop.lines()))
                 .sorted(Comparator.comparing(wanted -> wanted.productId().toString()))
                 .forEach(wanted -> take(checkout, wanted));
     }
 
-    private static Stream<Wanted> wanted(UUID orderId, List<PricedLine> lines) {
-        // The variants of a product share the limits
+    private static Stream<Wanted> wanted(Map<UUID, UUID> orderOfVariant, List<PricedLine> lines) {
+        // The variants of a product share the limits, and are in the same order
         Map<UUID, List<PricedLine>> byProduct = lines.stream()
                 .filter(line -> line.variant().saleLimit() != null)
                 .collect(Collectors.groupingBy(line -> line.variant().productId()));
         return byProduct.entrySet().stream().map(product -> new Wanted(
-                orderId,
+                orderOfVariant.get(product.getValue().getFirst().variant().variantId()),
                 product.getKey(),
                 product.getValue().getFirst().variant().saleLimit(),
                 product.getValue().stream().mapToInt(PricedLine::quantity).sum()));

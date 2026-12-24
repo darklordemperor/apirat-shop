@@ -126,11 +126,12 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                   <app-cart-shipping
                     [quote]="shipping"
                     [missing]="
-                      shipping.shippingFee > 0
+                      shipping.shippingFee > 0 && !shipping.parcels?.apart
                         ? missingForFree(shop.freeShippingFrom, shipping.subtotal)
                         : null
                     "
                     (carrierChosen)="chooseCarrier(shop.shopId, $event)"
+                    (apartChosen)="sendApart(shop.shopId, $event)"
                   />
                 }
               </div>
@@ -223,6 +224,7 @@ export class CartPageComponent {
             usePoints: this.usePoints(),
             postalCode: this.postalCode(),
             carriers: this.carriers(),
+            apart: this.apart(),
           }
         : undefined;
     },
@@ -285,6 +287,8 @@ export class CartPageComponent {
     return code && THAI_POSTAL_CODE.test(code) ? code : undefined;
   });
   private readonly carriers = signal<ChosenCarriers>({});
+  /** Shops that send pre-orders later than the rest. */
+  private readonly apart = signal<readonly string[]>([]);
   /** Coupons, addresses and prices show up together, once: each of them would move the ones below it. */
   readonly besideReady = linkedSignal<boolean, boolean>({
     source: () =>
@@ -316,6 +320,13 @@ export class CartPageComponent {
 
   chooseCarrier(shopId: string, carrier: Carrier): void {
     this.carriers.update((carriers) => ({ ...carriers, [shopId]: carrier }));
+  }
+
+  sendApart(shopId: string, wanted: boolean): void {
+    this.apart.update((shops) => [
+      ...shops.filter((other) => other !== shopId),
+      ...(wanted ? [shopId] : []),
+    ]);
   }
 
   /** The latest coupon goes first, so it wins over an earlier one of the same type. */
@@ -364,6 +375,7 @@ export class CartPageComponent {
       address,
       postalCode,
       carriers: Object.fromEntries(quote.shops.map((shop) => [shop.shopId, shop.carrier])),
+      apart: quote.shops.filter((shop) => shop.parcels?.apart).map((shop) => shop.shopId),
     };
     const serialized = JSON.stringify(request);
     if (this.attempt.request !== serialized) {

@@ -1790,9 +1790,17 @@
         <source>น้ำหนักรวม <x id="INTERPOLATION"/> </source>
         <target>Total weight <x id="INTERPOLATION"/> </target>
       </trans-unit>
-      <trans-unit id="465924719017059013" datatype="html">
-        <source> ร้านส่งทุกชิ้นที่เลือกพร้อมกัน ตั้งแต่ <x id="INTERPOLATION"/> </source>
-        <target> The shop sends everything you selected together, from <x id="INTERPOLATION"/> </target>
+      <trans-unit id="3289234679988488584" datatype="html">
+        <source>สินค้าที่มีอยู่ส่งก่อน สินค้าสั่งจองเริ่มส่ง <x id="INTERPOLATION"/></source>
+        <target>Products in stock are sent first, pre-orders from <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="3519257522401167063" datatype="html">
+        <source>ร้านส่งทุกชิ้นที่เลือกพร้อมกัน ตั้งแต่ <x id="INTERPOLATION"/></source>
+        <target>The shop sends everything you chose together, from <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="7942078093899432735" datatype="html">
+        <source>แยกส่งสินค้าที่มีอยู่ก่อน เป็น 2 พัสดุ ค่าส่งรวม <x id="INTERPOLATION"/> (ส่งพร้อมกัน <x id="INTERPOLATION_1"/>)</source>
+        <target>Send products in stock first, as 2 parcels: <x id="INTERPOLATION"/> delivery in total (<x id="INTERPOLATION_1"/> together)</target>
       </trans-unit>
       <trans-unit id="8490894923163010885" datatype="html">
         <source>· ซื้อเพิ่มอีก <x id="INTERPOLATION"/> ส่งฟรี</source>

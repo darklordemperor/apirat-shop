@@ -581,6 +581,8 @@ export interface PreviewRequest {
   /** Without it the fees are those for Bangkok. */
   readonly postalCode?: string;
   readonly carriers: ChosenCarriers;
+  /** Shops that send what they have now, and pre-orders later. */
+  readonly apart: readonly string[];
 }
 
 export interface ShopPreview {
@@ -593,6 +595,12 @@ export interface ShopPreview {
   readonly carrier: Carrier;
   /** What the order of this shop would cost with each carrier. */
   readonly carriers: readonly { readonly carrier: Carrier; readonly fee: number }[];
+  /** Null unless the shop has only a part of it now. */
+  readonly parcels: {
+    readonly apart: boolean;
+    readonly feeTogether: number;
+    readonly feeApart: number;
+  } | null;
 }
 
 export interface CheckoutPreview {
@@ -636,6 +644,7 @@ export interface AddressRequest extends DeliveryAddress {
 
 export interface CheckoutRequest extends AddressRequest {
   readonly carriers: ChosenCarriers;
+  readonly apart: readonly string[];
   readonly variantIds: readonly string[];
   readonly couponCodes: readonly string[];
   readonly expectedTotal: number;

@@ -60,6 +60,7 @@ describe('CartPageComponent coupons', () => {
       couponCodes: [],
       usePoints: false,
       carriers: {},
+      apart: [],
     });
   });
 
@@ -145,6 +146,50 @@ describe('CartPageComponent coupons', () => {
     const asked = await answerPreview(quote({ shippingTotal: 60, grandTotal: 160 }));
     expect(asked).toMatchObject({ carriers: { s1: 'FLASH_EXPRESS' } });
     expect(text('[data-testid=cart-total]')).toBe('฿160.00');
+  });
+
+  it('sends pre-orders apart when the customer wants it', async () => {
+    const withParcels = (apart: boolean, fee: number): object => {
+      const base = quote({ shippingTotal: fee, grandTotal: 100 + fee }) as { shops: object[] };
+      const parcels = { apart, feeTogether: 40, feeApart: 80 };
+      return {
+        ...base,
+        shops: [{ ...base.shops[0], shippingFee: fee, shipsOn: '2027-02-01', parcels }],
+      };
+    };
+    const page = fixture.componentInstance;
+    page.preview.reload();
+    fixture.detectChanges();
+    await answerPreview(withParcels(false, 40));
+    expect(text('[data-testid=ships-on]')).toContain('พร้อมกัน');
+    expect(text('[data-testid=send-apart]')).toContain('฿80.00');
+
+    fixture.nativeElement.querySelector('[data-testid=send-apart] input').click();
+    fixture.detectChanges();
+    expect(await answerPreview(withParcels(true, 80))).toMatchObject({ apart: ['s1'] });
+    expect(text('[data-testid=ships-on]')).toContain('ส่งก่อน');
+    expect(text('[data-testid=cart-shipping]')).not.toContain('ซื้อเพิ่มอีก');
+    expect(text('[data-testid=cart-total]')).toBe('฿180.00');
+
+    page['addressBook'].set([
+      {
+        id: 'home',
+        isDefault: true,
+        recipientName: 'A',
+        phone: '0812345678',
+        address: 'A',
+        postalCode: '10110',
+      },
+    ]);
+    fixture.detectChanges();
+    await answerPreview(withParcels(true, 80));
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const placing = page.checkout();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const placed = http.expectOne('/api/v1/checkout');
+    expect(placed.request.body).toMatchObject({ apart: ['s1'], expectedTotal: 180 });
+    placed.flush({ id: 'c1' });
+    await placing;
   });
 
   it('delivers to the default address unless another one is chosen', async () => {

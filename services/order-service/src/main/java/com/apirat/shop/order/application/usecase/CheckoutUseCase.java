@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -107,8 +108,11 @@ public class CheckoutUseCase {
         this.stockWindow = stockWindow;
     }
 
-    /** How to send the orders; {@code carriers} is by shop, and a shop without a choice uses its usual one. */
-    public record DeliveryWish(ShippingZone zone, Map<UUID, Carrier> carriers) {
+    /**
+     * How to send the orders; {@code carriers} is by shop, and a shop without a choice uses its usual one. The shops in
+     * {@code apart} send what they have now, and pre-orders later.
+     */
+    public record DeliveryWish(ShippingZone zone, Map<UUID, Carrier> carriers, Set<UUID> apart) {
     }
 
     /** {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. */
@@ -154,7 +158,7 @@ public class CheckoutUseCase {
         List<PricedLine> unbundled = pricing.priceSelectedLines(customerKeycloakSub, variantIds);
         List<Bundle> running = pricing.findBundles(unbundled, now);
         List<PricedLine> lines = Bundle.apply(running, unbundled);
-        List<ShopLines> shops = ShopLines.group(lines, delivery.zone(), delivery.carriers());
+        List<ShopLines> shops = ShopLines.group(lines, delivery.zone(), delivery.carriers(), delivery.apart());
         CouponSelection selection = pricing.choose(
                 customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
         Quote quote = Quote.of(shops, selection.applied());
@@ -177,7 +181,8 @@ public class CheckoutUseCase {
         Map<UUID, Carrier> carriers = command.delivery().carriers();
         List<PricedLine> lines = pricing.priceSelectedLines(customerKeycloakSub, command.variantIds());
         List<ShopLines> shops = ShopLines.group(
-                Bundle.apply(pricing.findBundles(lines, now), lines), command.delivery().zone(), carriers);
+                Bundle.apply(pricing.findBundles(lines, now), lines), command.delivery().zone(), carriers,
+                command.delivery().apart());
         if (shops.stream().anyMatch(shop -> carriers.getOrDefault(shop.shopId(), shop.shipping().carrier())
                 != shop.shipping().carrier())) {
             throw new BusinessConflictException(
@@ -370,7 +375,7 @@ public class CheckoutUseCase {
                 String.join(",", CheckoutPricing.normalized(command.couponCodes())),
                 command.expectedTotal().stripTrailingZeros().toPlainString(),
                 address.recipientName(), address.phone(), address.address(),
-                new TreeMap<>(command.delivery().carriers()).toString(),
+                new TreeMap<>(command.delivery().carriers()) + new TreeSet<>(command.delivery().apart()).toString(),
                 String.valueOf(command.usePoints()));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,7 +45,8 @@ class ShippingFeeTest {
         VariantSnapshot variant = new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(), "slug", "Product", "", "SKU",
                 new BigDecimal(price), null, SHOP, "Shop", 100, List.of(USUAL, FAST), new BigDecimal("500"), "seller",
                 true, false, null, null, null, null);
-        return ShopLines.group(List.of(new PricedLine(variant, 1)), ShippingZone.BANGKOK_AREA, carriers).getFirst();
+        return ShopLines.group(List.of(new PricedLine(variant, 1)), ShippingZone.BANGKOK_AREA, carriers, Set.of())
+                .getFirst();
     }
 
     private static ShippingOption option(Carrier carrier, String fee) {

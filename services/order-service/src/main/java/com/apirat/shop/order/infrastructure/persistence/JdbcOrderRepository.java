@@ -54,7 +54,7 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     List<Order> findByCheckout(UUID checkoutId) {
-        return rows.withItems(jdbcClient.sql(OrderRows.SELECT + "WHERE o.checkout_id = :id ORDER BY o.shop_name, o.id")
+        return rows.withItems(jdbcClient.sql(OrderRows.SELECT + "WHERE o.checkout_id = :id ORDER BY o.shop_name, o.ships_on NULLS FIRST, o.id")
                 .param("id", checkoutId)
                 .query(rows::mapOrder)
                 .list());

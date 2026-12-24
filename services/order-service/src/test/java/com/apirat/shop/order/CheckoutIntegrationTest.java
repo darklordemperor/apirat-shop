@@ -743,6 +743,47 @@ class CheckoutIntegrationTest {
     }
 
     @Test
+    void aShopSendsWhatItHasFirstWhenTheCustomerWantsIt() throws Exception {
+        LocalDate shipsOn = LocalDate.now(ZoneId.of("Asia/Bangkok")).plusDays(20);
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "30.00");
+        VariantSnapshot ahead = new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(), "ahead", "Ahead", "", "SKU",
+                new BigDecimal("50.00"), null, shirt.shopId(), shirt.shopName(), 100, shirt.shippingOptions(), null,
+                shirt.sellerKeycloakSub(), true, false, null, null, null, shipsOn);
+        downstream.variants.put(ahead.variantId(), ahead);
+        addToCart(ahead, 1);
+        addToCart(shirt, 1);
+        String together = body("180.00", shirt, ahead);
+        String apart = body("210.00", shirt, ahead)
+                .replace("\"postalCode\"", "\"apart\":[\"%s\"],\"postalCode\"".formatted(shirt.shopId()));
+        mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON).content(together))
+                .andExpect(jsonPath("$.grandTotal").value(180.0))
+                .andExpect(jsonPath("$.shops[0].parcels.apart").value(false))
+                .andExpect(jsonPath("$.shops[0].parcels.feeTogether").value(30.0))
+                .andExpect(jsonPath("$.shops[0].parcels.feeApart").value(60.0));
+        mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON).content(apart))
+                .andExpect(jsonPath("$.grandTotal").value(210.0))
+                .andExpect(jsonPath("$.shops.length()").value(1))
+                .andExpect(jsonPath("$.shops[0].parcels.apart").value(true));
+
+        UUID checkout = placed(checkoutBody("key-00001", apart).andExpect(status().isAccepted()));
+        checkoutBody("key-00001", together).andExpect(status().isConflict());
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        paymentDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        mockMvc.perform(get("/api/v1/checkout/{id}", checkout).with(asCustomer(customer)))
+                .andExpect(jsonPath("$.orders.length()").value(2))
+                .andExpect(jsonPath("$.orders[0].items[0].variantId").value(shirt.variantId().toString()))
+                .andExpect(jsonPath("$.orders[0].delivery.shipsOn").isEmpty())
+                .andExpect(jsonPath("$.orders[0].total").value(130.0))
+                .andExpect(jsonPath("$.orders[1].items[0].variantId").value(ahead.variantId().toString()))
+                .andExpect(jsonPath("$.orders[1].delivery.shipsOn").value(shipsOn.toString()))
+                .andExpect(jsonPath("$.orders[1].total").value(80.0));
+    }
+
+    @Test
     void overdueOrdersAreCancelledOrCompletedByTheClock() throws Exception {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
         UUID unshipped = paidOrder(shirt, "key-00001");

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One purchase with one payment, split into one order per shop.
+ * One purchase with one payment, split into one order per shop, or two where pre-orders are sent apart.
  */
 public record Checkout(
         UUID id,
@@ -33,6 +33,7 @@ public record Checkout(
     ) {
         UUID checkoutId = UUID.randomUUID();
         List<Order> orders = quote.shops().stream()
+                .flatMap(shop -> shop.parcels().stream())
                 .map(shop -> new Order(
                         UUID.randomUUID(),
                         checkoutId,
