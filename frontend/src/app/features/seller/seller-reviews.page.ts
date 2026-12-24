@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Page, ShopReview } from '../../core/api/api.models';
+import { ReviewPicturesComponent } from '../../shared/ui/review-pictures.component';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatDateTime } from '../../shared/format-date-time';
@@ -11,7 +12,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
 
 @Component({
   selector: 'app-seller-reviews-page',
-  imports: [RouterLink, ShopButtonComponent, StarsComponent],
+  imports: [ReviewPicturesComponent, RouterLink, ShopButtonComponent, StarsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -59,6 +60,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
                   <ng-container i18n>ไม่ได้เขียนข้อความ</ng-container>
                 }
               </p>
+              <app-review-pictures [urls]="item.review.imageUrls" />
               @if (item.review.sellerReply && editingId() !== item.review.id) {
                 <div class="mt-2 rounded-xl bg-surface-canvas px-3 py-2">
                   <p i18n class="font-semibold">คำตอบของร้าน</p>

@@ -123,10 +123,15 @@ public class JdbcProductPictures implements ProductPictures {
         // Deleted and hidden products stay visible: orders still show them
         return jdbcClient.sql("""
                         SELECT i.id, i.content_type, i.has_small
-                        FROM product_pictures i
+                        FROM (
+                            SELECT id, product_id, content_type, has_small FROM product_pictures WHERE id = :id
+                            UNION ALL
+                            SELECT r.id, v.product_id, r.content_type, r.has_small
+                            FROM review_pictures r JOIN reviews v ON v.id = r.review_id WHERE r.id = :id
+                        ) i
                         JOIN products p ON p.id = i.product_id
                         JOIN shops s ON s.id = p.shop_id
-                        WHERE i.id = :id AND NOT p.blocked AND NOT s.seller_blocked
+                        WHERE NOT p.blocked AND NOT s.seller_blocked
                         """)
                 .param("id", pictureId)
                 .query(StoredPicture.class)

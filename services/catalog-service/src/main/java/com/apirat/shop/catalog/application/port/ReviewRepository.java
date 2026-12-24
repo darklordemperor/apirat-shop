@@ -2,6 +2,7 @@ package com.apirat.shop.catalog.application.port;
 
 import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Review;
+import com.apirat.shop.catalog.domain.model.StoredPicture;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -28,10 +29,16 @@ public interface ReviewRepository {
     /** Null takes the reply away. Returns false when the review is gone. */
     boolean setReply(UUID id, String reply, Instant repliedAt);
 
-    /** Replaces an earlier review of the same customer, which keeps its id, its first date and the reply. */
+    /** Replaces an earlier review of the same customer, which keeps its id, its first date, the reply and pictures. */
     void save(Review review);
 
-    void delete(UUID id);
+    void addPicture(UUID id, StoredPicture picture, Instant now);
+
+    /** Returns false when the review has no such picture. */
+    boolean removePicture(UUID id, UUID pictureId, Instant now);
+
+    /** With its pictures. */
+    void delete(UUID id, Instant now);
 
     Rating findRating(UUID productId);
 

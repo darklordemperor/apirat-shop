@@ -75,7 +75,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'csv-stock-invalid': $localize`opening_stock ต้องเป็นจำนวนเต็ม 0–1,000,000`,
   'csv-time-invalid': $localize`เวลาของการลดราคาต้องเขียนแบบ 2027-01-31 18:00`,
   'picture-too-large': $localize`รูปต้องมีขนาดไม่เกิน 1 MB`,
-  'pictures-full': $localize`รูปเพิ่มเติมครบจำนวนแล้ว กรุณาลบบางรูปก่อน`,
+  'pictures-full': $localize`รูปครบจำนวนแล้ว กรุณาลบบางรูปก่อน`,
   'picture-type': $localize`รูปต้องเป็นไฟล์ JPEG, PNG หรือ WebP`,
   'stock-changed': $localize`สต็อกเปลี่ยนไปแล้วระหว่างที่แก้ไข กรุณาโหลดหน้าใหม่`,
   'stock-reserved': $localize`จำนวนต้องไม่น้อยกว่าที่ถูกจองไว้ในคำสั่งซื้อ`,

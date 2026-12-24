@@ -115,6 +115,7 @@ export interface Review {
   /** What the shop answered, if it did. */
   readonly sellerReply: string | null;
   readonly sellerRepliedAt: string | null;
+  readonly imageUrls: readonly string[];
 }
 
 export interface ShopReview {

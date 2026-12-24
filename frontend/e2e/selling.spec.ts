@@ -34,9 +34,9 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await seller.getByLabel('รายละเอียด').fill('Created by the end-to-end test');
     await seller.getByLabel('รูปสินค้า').setInputFiles(join(PICTURES, 'ceramic-mug.webp'));
     await seller
-      .getByLabel('เพิ่มรูปเพิ่มเติม')
+      .getByLabel('+ เพิ่มรูป')
       .setInputFiles(['ceramic-mug.webp', 'desk-lamp.webp'].map((file) => join(PICTURES, file)));
-    await expect(seller.getByRole('button', { name: /ลบรูปเพิ่มเติมที่/ })).toHaveCount(2);
+    await expect(seller.getByRole('button', { name: /ลบรูปที่/ })).toHaveCount(2);
     await seller.getByPlaceholder('SKU').fill(name.replaceAll(' ', '-'));
     await seller.getByPlaceholder('ราคา (บาท)').fill('200');
     await seller.getByLabel('ลดราคาตามช่วงเวลา').check();

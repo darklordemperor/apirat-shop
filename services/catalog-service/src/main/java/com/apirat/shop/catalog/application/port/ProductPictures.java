@@ -26,6 +26,6 @@ public interface ProductPictures {
     /** The product has no picture afterwards. */
     void remove(UUID productId, Instant now);
 
-    /** Empty for unknown pictures and when an admin blocked the product or the seller. */
+    /** Also for pictures of reviews. Empty for unknown pictures and when an admin blocked the product or the seller. */
     Optional<StoredPicture> findVisible(UUID pictureId);
 }

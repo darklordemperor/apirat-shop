@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
 import com.apirat.shop.catalog.domain.model.PictureFile;
+import com.apirat.shop.catalog.domain.model.Review;
 import com.apirat.shop.catalog.domain.model.StoredPicture;
 import com.apirat.shop.catalog.infrastructure.storage.S3PictureStorage;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
@@ -1023,6 +1024,52 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$.ratingAverage").isEmpty()).andExpect(jsonPath("$.ratingCount").value(0));
     }
 
+    @Test
+    void reviewsShowThePicturesOfTheirCustomers() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Pictured", 0)).path("id").asString();
+        String customer = "customer-" + UUID.randomUUID();
+        String url = "/api/v1/products/" + product + "/reviews";
+        completeOrder(customer, seller, product);
+        String mine = url + "/mine";
+        sendPicture(mine, asCustomer(customer), picture(20, 20)).andExpect(status().isNotFound());
+        writeReview(url, customer, 5, "Look").andExpect(jsonPath("$.imageUrls").isEmpty());
+        for (int i = 0; i < Review.MAX_PICTURES; i++) {
+            sendPicture(mine, asCustomer(customer), picture(1000, 900)).andExpect(status().isNoContent());
+        }
+        sendPicture(mine, asCustomer(customer), picture(20, 20)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("pictures-full")));
+        sendPicture(mine, asCustomer(customer), "<svg/>".getBytes(StandardCharsets.UTF_8))
+                .andExpect(status().isBadRequest());
+
+        List<String> urls = pictureUrlsOf(url);
+        assertThat(urls).hasSize(Review.MAX_PICTURES);
+        // Changing the text keeps them
+        writeReview(url, customer, 4, "Look again").andExpect(jsonPath("$.imageUrls.length()").value(4));
+        listShopReviews(seller, false).andExpect(jsonPath("$.items[0].review.imageUrls.length()").value(4));
+        mockMvc.perform(get(urls.getFirst()).param("size", "small")).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG));
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.reviews[0].pictures[0]").value(urls.getFirst()));
+
+        String second = mine + "/pictures/" + pictureId(urls.get(1));
+        mockMvc.perform(delete(second).with(asCustomer("somebody-else"))).andExpect(status().isNotFound());
+        mockMvc.perform(delete(second).with(asCustomer(customer))).andExpect(status().isNoContent());
+        mockMvc.perform(get(urls.get(1))).andExpect(status().isNotFound());
+        assertThat(pictureUrlsOf(url)).containsExactly(urls.get(0), urls.get(2), urls.get(3));
+
+        mockMvc.perform(delete(mine).with(asCustomer(customer))).andExpect(status().isNoContent());
+        mockMvc.perform(get(urls.getFirst())).andExpect(status().isNotFound());
+        assertThat(jdbcClient.sql("SELECT count(*) FROM unused_pictures WHERE picture_id IN (:ids)")
+                .param("ids", urls.stream().map(ProductCatalogIntegrationTest::pictureId).map(UUID::fromString).toList())
+                .query(Long.class).single()).isEqualTo(4);
+    }
+
+    private List<String> pictureUrlsOf(String reviewsUrl) throws Exception {
+        return jsonMapper.readTree(mockMvc.perform(get(reviewsUrl)).andReturn().getResponse().getContentAsString())
+                .path("items").path(0).path("imageUrls").valueStream().map(JsonNode::asString).toList();
+    }
+
     private ResultActions writeReview(String url, String customer, int stars, String text) throws Exception {
         return mockMvc.perform(put(url + "/mine")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
@@ -1081,6 +1128,7 @@ class ProductCatalogIntegrationTest {
         String url = "/api/v1/products/" + product + "/reviews";
         completeOrder(customer, seller, product);
         writeReview(url, customer, 5, "Great").andExpect(status().isOk());
+        sendPicture(url + "/mine", asCustomer(customer), picture(20, 20)).andExpect(status().isNoContent());
         mockMvc.perform(put("/api/v1/wishlist/{id}", product).with(asCustomer(customer)))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
@@ -1093,7 +1141,8 @@ class ProductCatalogIntegrationTest {
         await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
         mockMvc.perform(get(url))
                 .andExpect(jsonPath("$.items[0].text").value("Great"))
-                .andExpect(jsonPath("$.items[0].reviewerName").value(""));
+                .andExpect(jsonPath("$.items[0].reviewerName").value(""))
+                .andExpect(jsonPath("$.items[0].imageUrls").isEmpty());
         mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.wishlist").isEmpty());
         writeReview(url, customer, 1, "Again").andExpect(status().isConflict());

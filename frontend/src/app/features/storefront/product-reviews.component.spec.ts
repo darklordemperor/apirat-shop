@@ -15,6 +15,7 @@ const REVIEW = {
   updatedAt: '2026-12-02T00:00:00Z',
   sellerReply: 'Thank <i>you</i>',
   sellerRepliedAt: '2026-12-03T00:00:00Z',
+  imageUrls: ['/api/v1/products/pictures/a', '/api/v1/products/pictures/b'],
 };
 
 describe('ProductReviewsComponent', () => {
@@ -53,6 +54,7 @@ describe('ProductReviewsComponent', () => {
       'Thank <i>you</i>',
     );
     expect(review.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('4 จาก 5 ดาว');
+    expect(review.querySelectorAll('a[target="_blank"] img')).toHaveLength(2);
     expect(page.querySelector('form')).toBeNull();
     expect(page.textContent).not.toContain('ลบรีวิวนี้');
   });
@@ -77,6 +79,44 @@ describe('ProductReviewsComponent', () => {
     request.flush({});
     await saving;
     expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('sends chosen pictures after the review, and keeps those that could not be sent', async () => {
+    await open('CUSTOMER');
+    const own = { allowed: true, review: REVIEW };
+    http.expectOne('/api/v1/products/p1/reviews/mine').flush(own);
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    // Without a canvas in the test, the file is chosen already
+    const file = new Blob(['x'], { type: 'image/jpeg' });
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no picture')));
+    await component.addPictures([new File([file], 'broken.txt')]);
+    expect(component.error()).not.toBe('');
+    component['pictures'].update((pictures) => [...pictures, { url: 'blob:1', file }]);
+    component.removePicture(0);
+    expect(component.pictureUrls()).toEqual(['/api/v1/products/pictures/b', 'blob:1']);
+
+    const saving = component.save('Good');
+    const answer = async (method: string, url: string, status = 200) => {
+      await vi.waitFor(() => http.expectOne('/api/v1/auth/csrf').flush({}));
+      const request = await vi.waitFor(() => http.expectOne({ method, url }));
+      request.flush({}, { status, statusText: 'x' });
+    };
+    await answer('PUT', '/api/v1/products/p1/reviews/mine');
+    await answer('DELETE', '/api/v1/products/p1/reviews/mine/pictures/a');
+    await answer('POST', '/api/v1/products/p1/reviews/mine/pictures', 503);
+    await saving;
+    expect(component.error()).not.toBe('');
+    await vi.waitFor(() =>
+      http.expectOne('/api/v1/products/p1/reviews/mine').flush({
+        allowed: true,
+        review: { ...REVIEW, imageUrls: ['/api/v1/products/pictures/b'] },
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(component.pictureUrls()).toEqual(['/api/v1/products/pictures/b', 'blob:1']),
+    );
+    vi.unstubAllGlobals();
   });
 
   it('tells customers who did not buy the product why there is no form', async () => {

@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reviews stay without a name: other customers rely on them. Chats are deleted for the shop as well. */
+/** Reviews stay without a name and pictures: other customers rely on them. Chats are deleted for the shop as well. */
 @Repository
 public class JdbcPersonalData implements PersonalData {
 
@@ -22,7 +22,9 @@ public class JdbcPersonalData implements PersonalData {
                     WHERE f.customer_keycloak_sub = :sub ORDER BY f.followed_at
                 ) t),
                 'reviews', (SELECT coalesce(json_agg(t), '[]') FROM (
-                    SELECT p.name AS product, r.stars, r.text, r.seller_reply, r.created_at, r.updated_at
+                    SELECT p.name AS product, r.stars, r.text, r.seller_reply, r.created_at, r.updated_at,
+                           ARRAY(SELECT '/api/v1/products/pictures/' || i.id FROM review_pictures i
+                                 WHERE i.review_id = r.id ORDER BY i.added_at, i.id) AS pictures
                     FROM reviews r JOIN products p ON p.id = r.product_id
                     WHERE r.customer_keycloak_sub = :sub ORDER BY r.created_at
                 ) t),
@@ -52,6 +54,12 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM conversations WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            WITH removed AS (
+                DELETE FROM review_pictures i USING reviews r
+                WHERE r.id = i.review_id AND r.customer_keycloak_sub = :sub RETURNING i.id)
+            INSERT INTO unused_pictures (picture_id, delete_after) SELECT id, now() FROM removed
             """,
             """
             UPDATE reviews SET reviewer_name = '' WHERE customer_keycloak_sub = :sub

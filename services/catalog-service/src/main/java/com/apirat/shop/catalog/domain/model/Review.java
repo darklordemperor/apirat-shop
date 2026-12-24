@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.domain.model;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -17,8 +18,11 @@ public record Review(
         Instant createdAt,
         Instant updatedAt,
         String sellerReply,
-        Instant sellerRepliedAt
+        Instant sellerRepliedAt,
+        List<UUID> pictureIds
 ) {
+
+    public static final int MAX_PICTURES = 4;
 
     /** Shows that it is a person without telling who: usernames can be real names or email addresses. */
     public static String shortened(String username) {

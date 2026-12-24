@@ -9,7 +9,7 @@ import java.util.UUID;
 public interface PictureStorage {
 
     /**
-     * Not part of a transaction. The file is deleted after a while when no product and no message uses it by then.
+     * Not part of a transaction. The file is deleted after a while when nothing uses it by then.
      * {@code withSmall} also makes a copy for lists, if the picture is large enough.
      */
     StoredPicture save(PictureFile file, boolean withSmall);

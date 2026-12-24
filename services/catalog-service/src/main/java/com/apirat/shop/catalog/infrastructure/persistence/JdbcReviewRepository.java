@@ -3,24 +3,30 @@ package com.apirat.shop.catalog.infrastructure.persistence;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
 import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Review;
+import com.apirat.shop.catalog.domain.model.StoredPicture;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcReviewRepository implements ReviewRepository {
 
-    private static final String SELECT = """
-            SELECT id, product_id, customer_keycloak_sub, reviewer_name, stars, text, created_at, updated_at,
-                   seller_reply, seller_replied_at
-            FROM reviews
+    private static final String COLUMNS = """
+            r.id, r.product_id, r.customer_keycloak_sub, r.reviewer_name, r.stars, r.text, r.created_at, r.updated_at,
+            r.seller_reply, r.seller_replied_at,
+            ARRAY(SELECT i.id FROM review_pictures i WHERE i.review_id = r.id ORDER BY i.added_at, i.id) AS picture_ids
             """;
+
+    private static final String SELECT = "SELECT " + COLUMNS + " FROM reviews r ";
 
     private static final String OF_SHOP = """
             FROM reviews r JOIN products p ON p.id = r.product_id
@@ -28,9 +34,11 @@ public class JdbcReviewRepository implements ReviewRepository {
             """;
 
     private final JdbcClient jdbcClient;
+    private final UnusedPictures files;
 
-    public JdbcReviewRepository(JdbcClient jdbcClient) {
+    public JdbcReviewRepository(JdbcClient jdbcClient, UnusedPictures files) {
         this.jdbcClient = jdbcClient;
+        this.files = files;
     }
 
     @Override
@@ -107,7 +115,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                 .query(Long.class)
                 .single();
         return new ShopReviewPage(
-                jdbcClient.sql("SELECT r.*, p.name AS product_name, p.slug AS product_slug " + OF_SHOP
+                jdbcClient.sql("SELECT " + COLUMNS + ", p.name AS product_name, p.slug AS product_slug " + OF_SHOP
                                 + "ORDER BY r.created_at DESC, r.id LIMIT :limit OFFSET :offset")
                         .param("shopId", shopId)
                         .param("unansweredOnly", unansweredOnly)
@@ -151,7 +159,41 @@ public class JdbcReviewRepository implements ReviewRepository {
     }
 
     @Override
-    public void delete(UUID id) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addPicture(UUID id, StoredPicture picture, Instant now) {
+        files.use(picture.id());
+        jdbcClient.sql("""
+                        INSERT INTO review_pictures (id, review_id, content_type, has_small, added_at)
+                        VALUES (:id, :reviewId, :contentType, :hasSmall, :now)
+                        """)
+                .param("id", picture.id())
+                .param("reviewId", id)
+                .param("contentType", picture.contentType())
+                .param("hasSmall", picture.hasSmall())
+                .param("now", JdbcTimestamps.toUtc(now))
+                .update();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean removePicture(UUID id, UUID pictureId, Instant now) {
+        List<UUID> removed = jdbcClient.sql(
+                        "DELETE FROM review_pictures WHERE id = :pictureId AND review_id = :id RETURNING id")
+                .param("pictureId", pictureId)
+                .param("id", id)
+                .query(UUID.class)
+                .list();
+        files.release(removed, now);
+        return !removed.isEmpty();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void delete(UUID id, Instant now) {
+        files.release(jdbcClient.sql("DELETE FROM review_pictures WHERE review_id = :id RETURNING id")
+                .param("id", id)
+                .query(UUID.class)
+                .list(), now);
         jdbcClient.sql("DELETE FROM reviews WHERE id = :id").param("id", id).update();
     }
 
@@ -193,6 +235,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "updated_at"),
                 rs.getString("seller_reply"),
-                rs.getObject("seller_replied_at") == null ? null : JdbcTimestamps.instant(rs, "seller_replied_at"));
+                rs.getObject("seller_replied_at") == null ? null : JdbcTimestamps.instant(rs, "seller_replied_at"),
+                List.of((UUID[]) rs.getArray("picture_ids").getArray()));
     }
 }

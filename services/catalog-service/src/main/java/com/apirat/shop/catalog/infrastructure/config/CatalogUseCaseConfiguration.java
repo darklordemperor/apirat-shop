@@ -118,13 +118,14 @@ public class CatalogUseCaseConfiguration {
     public ReviewProductUseCase reviewProductUseCase(
             ReviewRepository reviews,
             BrowseCatalogUseCase catalog,
+            PictureStorage storage,
             ProductNews news,
             ProcessedEvents processedEvents,
             AdminActionLog actions,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ReviewProductUseCase(reviews, catalog, news, processedEvents, actions, transactions, clock);
+        return new ReviewProductUseCase(reviews, catalog, storage, news, processedEvents, actions, transactions, clock);
     }
 
     @Bean

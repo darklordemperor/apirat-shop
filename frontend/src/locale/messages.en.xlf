@@ -482,9 +482,9 @@
         <source>รูปต้องมีขนาดไม่เกิน 1 MB</source>
         <target>A picture can have at most 1 MB</target>
       </trans-unit>
-      <trans-unit id="1373040890231366661" datatype="html">
-        <source>รูปเพิ่มเติมครบจำนวนแล้ว กรุณาลบบางรูปก่อน</source>
-        <target>There is no room for more pictures. Please delete some first</target>
+      <trans-unit id="6560216598381099009" datatype="html">
+        <source>รูปครบจำนวนแล้ว กรุณาลบบางรูปก่อน</source>
+        <target>There are as many pictures as possible. Please remove some first</target>
       </trans-unit>
       <trans-unit id="1610215969432836601" datatype="html">
         <source>รูปต้องเป็นไฟล์ JPEG, PNG หรือ WebP</source>
@@ -2834,29 +2834,17 @@
         <source>กรุณากรอกเหตุผล</source>
         <target>Please enter a reason</target>
       </trans-unit>
-      <trans-unit id="2006010401920092425" datatype="html">
-        <source>รูปเพิ่มเติม</source>
-        <target>More pictures</target>
-      </trans-unit>
-      <trans-unit id="2245545533324298499" datatype="html">
-        <source>ไม่บังคับ สูงสุด <x id="INTERPOLATION"/> รูป แสดงต่อจากรูปสินค้าตามลำดับที่เพิ่ม</source>
-        <target>Optional, up to <x id="INTERPOLATION"/>. Shown after the product picture in the order you add them</target>
-      </trans-unit>
-      <trans-unit id="4664290413894549744" datatype="html">
-        <source>ลบรูปเพิ่มเติมที่ <x id="INTERPOLATION"/></source>
-        <target>Delete extra picture <x id="INTERPOLATION"/></target>
+      <trans-unit id="6016422700906357337" datatype="html">
+        <source>ลบรูปที่ <x id="INTERPOLATION"/></source>
+        <target>Remove picture <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="5883700580641422124" datatype="html">
         <source> ลบรูป </source>
         <target> Delete picture </target>
       </trans-unit>
-      <trans-unit id="5223990731410394349" datatype="html">
-        <source>+ เพิ่มรูป </source>
-        <target>+ Add picture </target>
-      </trans-unit>
-      <trans-unit id="3092485890977637319" datatype="html">
-        <source>เพิ่มรูปเพิ่มเติม</source>
-        <target>Add another picture</target>
+      <trans-unit id="5528509701653691703" datatype="html">
+        <source>+ เพิ่มรูป</source>
+        <target>+ Add pictures</target>
       </trans-unit>
       <trans-unit id="6997172429268060393" datatype="html">
         <source>เปลี่ยนรูป</source>
@@ -3005,6 +2993,14 @@
       <trans-unit id="4139947579616440571" datatype="html">
         <source> JPEG, PNG หรือ WebP ระบบจะตัดเป็นสี่เหลี่ยมจัตุรัสจากกลางภาพ </source>
         <target> JPEG, PNG or WebP. It is cut to a square from the middle </target>
+      </trans-unit>
+      <trans-unit id="2006010401920092425" datatype="html">
+        <source>รูปเพิ่มเติม</source>
+        <target>More pictures</target>
+      </trans-unit>
+      <trans-unit id="8550104048169144789" datatype="html">
+        <source> ไม่บังคับ สูงสุด <x id="INTERPOLATION"/> รูป แสดงต่อจากรูปสินค้าตามลำดับที่เพิ่ม </source>
+        <target>Optional, up to <x id="INTERPOLATION"/> pictures. They follow the product picture in the order in which they were added</target>
       </trans-unit>
       <trans-unit id="4458094376693246830" datatype="html">
         <source>ตัวเลือกสินค้า</source>
@@ -3802,6 +3798,10 @@
         <source>เล่าให้คนอื่นฟังว่าสินค้าเป็นอย่างไร (ไม่บังคับ)</source>
         <target>Tell others about the product (optional)</target>
       </trans-unit>
+      <trans-unit id="4063699113695613749" datatype="html">
+        <source> แนบรูปได้สูงสุด <x id="INTERPOLATION"/> รูป (ไม่บังคับ) ทุกคนจะเห็นรูปนี้ </source>
+        <target>You can add up to <x id="INTERPOLATION"/> pictures (optional). Everybody will see them</target>
+      </trans-unit>
       <trans-unit id="5080522684728237103" datatype="html">
         <source>บันทึกรีวิว</source>
         <target>Save review</target>
@@ -4113,6 +4113,10 @@
       <trans-unit id="2437547258026799082" datatype="html">
         <source>ราคาปกติ </source>
         <target>Regular price </target>
+      </trans-unit>
+      <trans-unit id="6538978962569350468" datatype="html">
+        <source>รูปจากรีวิว <x id="INTERPOLATION"/></source>
+        <target>Picture <x id="INTERPOLATION"/> of the review</target>
       </trans-unit>
       <trans-unit id="7918335478443417869" datatype="html">
         <source> เหลือ <x id="INTERPOLATION"/> จาก <x id="INTERPOLATION_1"/> ชิ้น </source>

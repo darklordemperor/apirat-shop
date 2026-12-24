@@ -3,8 +3,10 @@ package com.apirat.shop.catalog.presentation;
 import static com.apirat.shop.support.web.AdminActionController.adminOf;
 
 import com.apirat.shop.catalog.application.port.ReviewRepository.ReviewPage;
+import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ReviewProductUseCase;
 import com.apirat.shop.catalog.application.usecase.ReviewProductUseCase.OwnReview;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Review;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -12,16 +14,20 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -76,6 +82,23 @@ public class ReviewController {
         reviews.deleteOwn(jwt.getSubject(), productId);
     }
 
+    @PostMapping(path = OF_PRODUCT + "/mine/pictures",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void addPicture(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, InputStream body)
+            throws IOException {
+        reviews.addPicture(jwt.getSubject(), productId, body.readNBytes(PictureFile.MAX_BYTES + 1));
+    }
+
+    @DeleteMapping(OF_PRODUCT + "/mine/pictures/{pictureId}")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePicture(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, @PathVariable UUID pictureId) {
+        reviews.removePicture(jwt.getSubject(), productId, pictureId);
+    }
+
     @DeleteMapping("/api/v1/admin/reviews/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -96,11 +119,12 @@ public class ReviewController {
 
     public record ReviewResponse(
             UUID id, String reviewerName, int stars, String text, Instant createdAt, Instant updatedAt,
-            String sellerReply, Instant sellerRepliedAt) {
+            String sellerReply, Instant sellerRepliedAt, List<String> imageUrls) {
 
         static ReviewResponse from(Review review) {
             return new ReviewResponse(review.id(), review.reviewerName(), review.stars(), review.text(),
-                    review.createdAt(), review.updatedAt(), review.sellerReply(), review.sellerRepliedAt());
+                    review.createdAt(), review.updatedAt(), review.sellerReply(), review.sellerRepliedAt(),
+                    review.pictureIds().stream().map(id -> ManageSellerCatalogUseCase.PICTURE_PATH + id).toList());
         }
     }
 

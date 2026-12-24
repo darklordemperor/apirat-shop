@@ -153,10 +153,18 @@ interface MorePicture {
 
         <app-more-pictures
           class="panel"
+          [max]="maxMorePictures"
           [urls]="moreUrls()"
           (added)="addPictures($event)"
           (removed)="removePicture($event)"
-        />
+        >
+          <div>
+            <h2 i18n class="font-bold">รูปเพิ่มเติม</h2>
+            <p i18n class="text-xs text-ink-muted">
+              ไม่บังคับ สูงสุด {{ maxMorePictures }} รูป แสดงต่อจากรูปสินค้าตามลำดับที่เพิ่ม
+            </p>
+          </div>
+        </app-more-pictures>
 
         <div class="panel space-y-3">
           <div class="flex items-center justify-between gap-3">
@@ -406,6 +414,8 @@ interface MorePicture {
   `,
 })
 export class ProductEditorPageComponent {
+  /** As in catalog-service. */
+  readonly maxMorePictures = 8;
   private readonly api = inject(ShopApi);
   private readonly router = inject(Router);
 

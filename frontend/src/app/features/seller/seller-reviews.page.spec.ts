@@ -14,6 +14,7 @@ const REVIEW = {
   updatedAt: '2026-12-01T00:00:00Z',
   sellerReply: null,
   sellerRepliedAt: null,
+  imageUrls: [],
 };
 
 describe('SellerReviewsPageComponent', () => {

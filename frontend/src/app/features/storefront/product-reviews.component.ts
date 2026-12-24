@@ -3,6 +3,8 @@ import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
@@ -14,18 +16,41 @@ import { OwnReview, Page, Review } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ownReviewUrl, ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
+import { MorePicturesComponent } from '../seller/more-pictures.component';
 import { formatDateTime } from '../../shared/format-date-time';
 import { reviewerName } from '../../shared/reviewer-name';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { StarsComponent } from '../../shared/ui/stars.component';
 import { ReasonFormComponent } from '../admin/reason-form.component';
+import { ReviewPicturesComponent } from '../../shared/ui/review-pictures.component';
+import { shrinkPicture } from '../../shared/shrink-picture';
 
 const STARS = [1, 2, 3, 4, 5];
+/** As in catalog-service. */
+const MAX_PICTURES = 4;
+const LONGEST_SIDE = 1600;
+
+/** One that is chosen but not sent yet has a file. Its address takes memory until it is released. */
+interface ReviewPicture {
+  readonly url: string;
+  readonly file?: Blob;
+}
+
+interface SavedPictures {
+  readonly productId: string;
+  readonly urls: readonly string[];
+}
 
 /** The reviews of a product, and the form of a customer who received it. */
 @Component({
   selector: 'app-product-reviews',
-  imports: [ReasonFormComponent, ShopButtonComponent, StarsComponent],
+  imports: [
+    MorePicturesComponent,
+    ReasonFormComponent,
+    ReviewPicturesComponent,
+    ShopButtonComponent,
+    StarsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -78,6 +103,16 @@ const STARS = [1, 2, 3, 4, 5];
             i18n-placeholder
             [value]="own.value().review?.text ?? ''"
           ></textarea>
+          <app-more-pictures
+            [max]="maxPictures"
+            [urls]="pictureUrls()"
+            (added)="addPictures($event)"
+            (removed)="removePicture($event)"
+          >
+            <p i18n class="text-xs text-ink-muted">
+              แนบรูปได้สูงสุด {{ maxPictures }} รูป (ไม่บังคับ) ทุกคนจะเห็นรูปนี้
+            </p>
+          </app-more-pictures>
           <div class="flex flex-wrap items-center gap-2">
             <app-shop-button type="submit" [disabled]="busy()">
               @if (own.value().review) {
@@ -122,6 +157,7 @@ const STARS = [1, 2, 3, 4, 5];
             @if (review.text) {
               <p class="mt-1 break-words whitespace-pre-line">{{ review.text }}</p>
             }
+            <app-review-pictures [urls]="review.imageUrls" />
             @if (review.sellerReply && review.sellerRepliedAt) {
               <div class="mt-2 rounded-xl bg-surface-canvas px-3 py-2" data-testid="seller-reply">
                 <p class="flex flex-wrap items-baseline gap-x-2">
@@ -205,6 +241,19 @@ export class ProductReviewsComponent {
   readonly stars = linkedSignal(() =>
     this.own.hasValue() ? (this.own.value().review?.stars ?? 0) : 0,
   );
+  /** What the form shows. Nothing is sent before the customer saves. */
+  private readonly pictures = linkedSignal<SavedPictures, readonly ReviewPicture[]>({
+    source: () => ({ productId: this.productId(), urls: this.savedPictures() }),
+    computation: ({ productId, urls }, previous) => [
+      ...urls.map((url) => ({ url })),
+      // Those that could not be sent can be tried again
+      ...(previous?.source.productId === productId
+        ? previous.value.filter((picture) => picture.file)
+        : []),
+    ],
+  });
+  readonly pictureUrls = computed(() => this.pictures().map((picture) => picture.url));
+  readonly maxPictures = MAX_PICTURES;
   readonly deletingId = signal('');
   readonly busy = signal(false);
   readonly notice = signal('');
@@ -213,14 +262,37 @@ export class ProductReviewsComponent {
   readonly dateTime = formatDateTime;
   readonly reviewerName = reviewerName;
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.pictures().forEach(release));
+  }
+
+  async addPictures(files: readonly File[]): Promise<void> {
+    this.error.set('');
+    for (const file of files) {
+      try {
+        const picture = await shrinkPicture(file, LONGEST_SIDE);
+        const added = { file: picture, url: URL.createObjectURL(picture) };
+        this.pictures.update((pictures) => [...pictures, added]);
+      } catch {
+        this.error.set($localize`เปิดไฟล์นี้ไม่ได้ กรุณาเลือกรูปอื่น`);
+      }
+    }
+  }
+
+  removePicture(index: number): void {
+    release(this.pictures()[index]);
+    this.pictures.update((pictures) => pictures.filter((_, i) => i !== index));
+  }
+
   async save(text: string): Promise<void> {
     if (this.stars() === 0) {
       this.error.set($localize`เลือกจำนวนดาวก่อน`);
       return;
     }
-    await this.run($localize`บันทึกรีวิวแล้ว ขอบคุณ`, () =>
-      this.api.saveReview(this.productId(), this.stars(), text.trim()),
-    );
+    await this.run($localize`บันทึกรีวิวแล้ว ขอบคุณ`, async () => {
+      await this.api.saveReview(this.productId(), this.stars(), text.trim());
+      await this.savePictures();
+    });
   }
 
   async removeOwn(): Promise<void> {
@@ -230,6 +302,37 @@ export class ProductReviewsComponent {
   async removeAsAdmin(review: Review, reason: string): Promise<void> {
     await this.run($localize`ลบรีวิวแล้ว`, () => this.api.deleteReviewAsAdmin(review.id, reason));
     this.deletingId.set('');
+  }
+
+  /** The pictures the server has. */
+  private savedPictures(): readonly string[] {
+    return this.own.hasValue() ? (this.own.value().review?.imageUrls ?? []) : [];
+  }
+
+  private async savePictures(): Promise<void> {
+    const kept = this.pictureUrls();
+    try {
+      for (const url of this.savedPictures().filter((saved) => !kept.includes(saved))) {
+        await this.api.removeReviewPicture(this.productId(), url);
+      }
+      for (const picture of this.pictures()) {
+        if (picture.file) {
+          await this.api.addReviewPicture(this.productId(), picture.file);
+          this.forgetPicture(picture);
+        }
+      }
+    } catch (error) {
+      // The review itself is saved: show what the server has, and why the rest is missing
+      this.reviews.reload();
+      this.own.reload();
+      throw error;
+    }
+  }
+
+  /** It comes back from the server with its real address. */
+  private forgetPicture(picture: ReviewPicture): void {
+    release(picture);
+    this.pictures.update((pictures) => pictures.filter((other) => other !== picture));
   }
 
   private async run(notice: string, action: () => Promise<unknown>): Promise<void> {
@@ -248,5 +351,11 @@ export class ProductReviewsComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+}
+
+function release(picture: ReviewPicture): void {
+  if (picture.file) {
+    URL.revokeObjectURL(picture.url);
   }
 }

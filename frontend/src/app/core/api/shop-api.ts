@@ -271,6 +271,19 @@ export class ShopApi {
     return this.send(() => this.http.put(ownReviewUrl(productId), { stars, text }));
   }
 
+  addReviewPicture(productId: string, picture: Blob): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`${ownReviewUrl(productId)}/pictures`, picture, {
+        headers: { 'Content-Type': picture.type },
+      }),
+    );
+  }
+
+  removeReviewPicture(productId: string, imageUrl: string): Promise<unknown> {
+    const pictureId = imageUrl.split('/').at(-1);
+    return this.send(() => this.http.delete(`${ownReviewUrl(productId)}/pictures/${pictureId}`));
+  }
+
   deleteOwnReview(productId: string): Promise<unknown> {
     return this.send(() => this.http.delete(ownReviewUrl(productId)));
   }

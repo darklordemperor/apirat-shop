@@ -1,11 +1,14 @@
 package com.apirat.shop.catalog.application.usecase;
 
+import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
 import com.apirat.shop.catalog.application.port.ReviewRepository.ReviewPage;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.ProductDetail;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Review;
+import com.apirat.shop.catalog.domain.model.StoredPicture;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
@@ -16,6 +19,7 @@ import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,6 +28,7 @@ public class ReviewProductUseCase {
 
     private final ReviewRepository reviews;
     private final BrowseCatalogUseCase catalog;
+    private final PictureStorage storage;
     private final ProductNews news;
     private final ProcessedEvents processedEvents;
     private final AdminActionLog actions;
@@ -33,6 +38,7 @@ public class ReviewProductUseCase {
     public ReviewProductUseCase(
             ReviewRepository reviews,
             BrowseCatalogUseCase catalog,
+            PictureStorage storage,
             ProductNews news,
             ProcessedEvents processedEvents,
             AdminActionLog actions,
@@ -41,6 +47,7 @@ public class ReviewProductUseCase {
     ) {
         this.reviews = reviews;
         this.catalog = catalog;
+        this.storage = storage;
         this.news = news;
         this.processedEvents = processedEvents;
         this.actions = actions;
@@ -83,7 +90,7 @@ public class ReviewProductUseCase {
         change(productId, () -> {
             boolean first = reviews.findByCustomer(customerKeycloakSub, productId).isEmpty();
             reviews.save(new Review(UUID.randomUUID(), productId, customerKeycloakSub, Review.shortened(username),
-                    stars, text, now, now, null, null));
+                    stars, text, now, now, null, null, List.of()));
             if (first) {
                 news.tell(product.shop().ownerKeycloakSub(), Kind.REVIEWED, product.product(), product.shop(), now);
             }
@@ -93,7 +100,24 @@ public class ReviewProductUseCase {
 
     public void deleteOwn(String customerKeycloakSub, UUID productId) {
         reviews.findByCustomer(customerKeycloakSub, productId)
-                .ifPresent(review -> change(productId, () -> reviews.delete(review.id())));
+                .ifPresent(review -> change(productId, () -> reviews.delete(review.id(), Instant.now(clock))));
+    }
+
+    public void addPicture(String customerKeycloakSub, UUID productId, byte[] content) {
+        PictureFile file = PictureFile.check(content);
+        requireRoomForPicture(customerKeycloakSub, productId);
+        StoredPicture picture = storage.save(file, true);
+        change(productId, () -> reviews.addPicture(
+                requireRoomForPicture(customerKeycloakSub, productId).id(), picture, Instant.now(clock)));
+    }
+
+    public void removePicture(String customerKeycloakSub, UUID productId, UUID pictureId) {
+        change(productId, () -> {
+            if (!reviews.removePicture(
+                    requireOwn(customerKeycloakSub, productId).id(), pictureId, Instant.now(clock))) {
+                throw new ResourceNotFoundException("Picture not found");
+            }
+        });
     }
 
     /** The customer can review the product again only after buying it again. */
@@ -102,11 +126,25 @@ public class ReviewProductUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
         ProductDetail product = catalog.getProduct(review.productId().toString());
         change(review.productId(), () -> {
-            reviews.delete(reviewId);
+            reviews.delete(reviewId, Instant.now(clock));
             reviews.removePurchase(review.customerKeycloakSub(), review.productId());
             actions.append(admin, "REVIEW_DELETED",
                     new Target(reviewId, product.product().name()), reason, Instant.now(clock));
         });
+    }
+
+    private Review requireRoomForPicture(String customerKeycloakSub, UUID productId) {
+        Review review = requireOwn(customerKeycloakSub, productId);
+        if (review.pictureIds().size() >= Review.MAX_PICTURES) {
+            throw new BusinessConflictException(
+                    "pictures-full", "A review can have at most %d pictures".formatted(Review.MAX_PICTURES));
+        }
+        return review;
+    }
+
+    private Review requireOwn(String customerKeycloakSub, UUID productId) {
+        return reviews.findByCustomer(customerKeycloakSub, productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
     }
 
     private boolean mayReview(String customerKeycloakSub, ProductDetail product) {
