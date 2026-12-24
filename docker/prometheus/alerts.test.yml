@@ -56,6 +56,25 @@ tests:
 
   - interval: 1m
     input_series:
+      - series: 'patroni_primary{service="postgres"}'
+        values: 1x20
+      - series: 'patroni_primary{service="postgres-standby"}'
+        values: 0x5 stale
+      - series: 'patroni_postgres_streaming{service="postgres"}'
+        values: 0x20
+      - series: 'patroni_postgres_streaming{service="postgres-standby"}'
+        values: 1x5 stale
+    alert_rule_test:
+      - alertname: DatabaseStandbyMissing
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: DatabaseStandbyMissing
+        eval_time: 10m
+        exp_alerts:
+          - exp_annotations: { summary: "PostgreSQL runs without a standby; see: docker compose exec postgres patronictl list" }
+
+  - interval: 1m
+    input_series:
       - series: 'apirat_browser_errors_total{page="cart"}'
         values: 0x20 0+3x30
       - series: 'apirat_browser_vital_seconds_count{name="TTFB", page="home"}'

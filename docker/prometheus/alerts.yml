@@ -89,6 +89,12 @@ groups:
         for: 1m
         annotations:
           summary: "{{ $labels.service }} does not answer"
+      # Says nothing where there never was one
+      - alert: DatabaseStandbyMissing
+        expr: sum(patroni_primary) == 1 unless sum(patroni_postgres_streaming) >= 1
+        for: 3m
+        annotations:
+          summary: "PostgreSQL runs without a standby; see: docker compose exec postgres patronictl list"
       - alert: PostgresConnectionsUsedUp
         expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
         for: 5m

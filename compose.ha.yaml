@@ -2,13 +2,57 @@
 #
 #   docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
 #
-# It needs about 3 GB more memory. PostgreSQL, Kafka, Keycloak and the storage still run once.
+# It needs about 3 GB more memory. Kafka, Keycloak and the storage still run once.
+#
+# The data stays when you change between this and the setup with one of each. Before you go back, `postgres` has to be
+# the main one (README.md, "Run everything twice").
 x-twice: &twice
   container_name: !reset null
   # Two containers cannot share a port of the computer
   ports: !reset []
   deploy:
     replicas: 2
+
+x-postgres: &postgres
+  image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}postgres-ha:${IMAGE_TAG:-latest}
+  build:
+    context: .
+    dockerfile: docker/postgres-ha.Dockerfile
+  command: !reset []
+  depends_on:
+    etcd:
+      condition: service_healthy
+  # Ready when it is the main one, or when it follows the main one
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8008/readiness > /dev/null"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+
+x-postgres-environment: &postgres-environment
+  PGUSER: postgres
+  POSTGRES_DB: postgres
+  POSTGRES_USER: postgres
+  KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_svc_dev}
+  USER_DB_PASSWORD: ${USER_DB_PASSWORD:-user_svc_dev}
+  CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_svc_dev}
+  INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory_svc_dev}
+  ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_svc_dev}
+  PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_svc_dev}
+  PATRONI_ETCD3_HOSTS: etcd:2379
+  PATRONI_SUPERUSER_USERNAME: postgres
+  PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+  PATRONI_REPLICATION_USERNAME: replicator
+  PATRONI_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-replicator_dev}
+  # Everybody in the network may ask for the state, but only patronictl may change it
+  PATRONI_RESTAPI_USERNAME: patroni
+  PATRONI_RESTAPI_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-replicator_dev}
+
+# Programs that find the main one by themselves
+x-postgres-client: &postgres-client
+  PGHOST: postgres,postgres-standby
+  PGTARGETSESSIONATTRS: read-write
+  PGCONNECT_TIMEOUT: 3
 
 x-redis: &redis
   image: redis:8-alpine
@@ -40,6 +84,59 @@ x-sentinel: &sentinel
     retries: 12
 
 services:
+  # Knows which PostgreSQL is the main one. While it is away everything goes on, but nobody takes over
+  etcd:
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}postgres-ha:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/postgres-ha.Dockerfile
+    entrypoint:
+      - etcd
+      - --data-dir=/var/lib/etcd
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      # Patroni writes every few seconds
+      - --auto-compaction-retention=1h
+      - --log-level=warn
+    healthcheck:
+      test: ["CMD-SHELL", "etcdctl endpoint health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - etcd_data:/var/lib/etcd
+
+  postgres:
+    <<: *postgres
+    environment:
+      <<: *postgres-environment
+      PATRONI_NAME: postgres
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: postgres:5432
+      PATRONI_RESTAPI_CONNECT_ADDRESS: postgres:8008
+
+  # Has all the data too, and takes over by itself
+  postgres-standby:
+    <<: *postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *postgres-environment
+      PATRONI_NAME: postgres-standby
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: postgres-standby:5432
+      PATRONI_RESTAPI_CONNECT_ADDRESS: postgres-standby:8008
+    volumes:
+      - postgres_standby_data:/var/lib/postgresql
+
+  backup:
+    environment: *postgres-client
+  postgres-metrics:
+    environment: *postgres-client
+
+  keycloak:
+    environment:
+      KC_DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/keycloak_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
+
   redis:
     <<: *redis
     ports: !reset []
@@ -64,14 +161,24 @@ services:
 
   user-service:
     <<: *twice
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/user_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   catalog-service:
     <<: *twice
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/catalog_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   inventory-service:
     <<: *twice
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/inventory_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   order-service:
     <<: *twice
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/order_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   mock-payment-service:
     <<: *twice
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/payment_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
 
   api-gateway:
     <<: *twice
@@ -101,3 +208,7 @@ services:
       - "127.0.0.1:4200:4200"
     volumes:
       - ./docker/caddy/balancer.Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  etcd_data:
+  postgres_standby_data:

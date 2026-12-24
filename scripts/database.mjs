@@ -12,7 +12,7 @@ import { createReadStream, existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { DOCKER } from './docker.mjs';
+import { DOCKER, mainDatabase } from './docker.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Database and owner, as in docker/postgres/init-multi-db.sh. */
@@ -27,9 +27,12 @@ const DATABASES = {
 const NAMES = Object.keys(DATABASES);
 const BACKUPS = join(ROOT, 'backups');
 
+let service;
 /** Runs a program in the container of PostgreSQL; `input` is a stream. Returns what it printed. */
-const run = (command, streams) =>
-  compose(['exec', '-T', 'postgres', ...command], command[0], streams);
+const run = (command, streams) => {
+  service ??= mainDatabase(ROOT);
+  return compose(['exec', '-T', service, ...command], command[0], streams);
+};
 
 async function compose(args, name, { input } = {}) {
   const child = spawn(DOCKER, ['compose', ...args], { cwd: ROOT });

@@ -1,0 +1,41 @@
+# Two PostgreSQL, of which one takes all writes. The names, addresses and passwords come from compose.ha.yaml.
+scope: apirat-shop
+
+bootstrap:
+  # Kept in etcd after the first start. Later changes: patronictl edit-config
+  dcs:
+    # A main one that says nothing for 20 seconds is replaced. One that is stopped in an orderly way, at once
+    ttl: 20
+    loop_wait: 5
+    retry_timeout: 5
+    # What a customer was told to be saved is on both, so nothing of it is lost when the other one takes over. Without
+    # a standby the main one goes on alone
+    synchronous_mode: true
+    # The main one also goes on while etcd is away, as long as it reaches the other one
+    failsafe_mode: true
+    postgresql:
+      use_pg_rewind: true
+      parameters:
+        max_connections: 200
+        shared_preload_libraries: pg_stat_statements
+  initdb:
+    - encoding: UTF8
+    - auth-host: scram-sha-256
+    - auth-local: trust
+  post_bootstrap: sh /init-multi-db.sh
+
+postgresql:
+  listen: 0.0.0.0:5432
+  data_dir: /var/lib/postgresql/18/docker
+  bin_dir: /usr/local/bin
+  # Otherwise a new standby waits for minutes before it starts to copy
+  basebackup:
+    checkpoint: fast
+  pg_hba:
+    - local all all trust
+    - host all all 127.0.0.1/32 trust
+    - host replication replicator all scram-sha-256
+    - host all all all scram-sha-256
+
+restapi:
+  listen: 0.0.0.0:8008

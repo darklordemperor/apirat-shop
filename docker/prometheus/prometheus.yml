@@ -36,6 +36,14 @@ scrape_configs:
       - targets: [kafka-exporter:9308]
         labels: { service: kafka }
 
+  # Only with compose.ha.yaml: Patroni knows whether there is a standby
+  - job_name: postgres-ha
+    dns_sd_configs:
+      - { names: [postgres, postgres-standby], type: A, port: 8008, refresh_interval: 10s }
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: service
+
   # Only with the profile "backup"
   - job_name: backup
     metrics_path: /metrics

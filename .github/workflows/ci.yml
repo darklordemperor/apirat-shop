@@ -28,7 +28,7 @@ jobs:
 
       - name: Verify line endings on shell scripts
         run: |
-          ! grep -rn $'\r' mvnw docker/postgres/init-multi-db.sh
+          ! grep -rn $'\r' mvnw docker/postgres/*.sh
 
       - name: Build and verify all Maven modules
         env:

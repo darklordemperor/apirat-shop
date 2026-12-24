@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { DOCKER } from './docker.mjs';
+import { DOCKER, mainDatabase } from './docker.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REALM = 'apirat-shop';
@@ -37,10 +37,12 @@ function compose(service, command, input) {
   return result.stdout;
 }
 
+const DATABASE = mainDatabase(ROOT);
+
 /** One transaction; the first error undoes all of it. */
 const sql = (database, text) =>
   compose(
-    'postgres',
+    DATABASE,
     ['psql', '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1', '-qAt', '-1', '-f', '-'],
     text,
   );
