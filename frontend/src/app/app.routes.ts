@@ -164,6 +164,13 @@ export const routes: Routes = [
           import('./features/seller/seller-orders.page').then((m) => m.SellerOrdersPageComponent),
       },
       {
+        path: 'orders/ship',
+        canActivate: [requireShop('ORDERS')],
+        title: $localize`จัดส่งหลายรายการ`,
+        loadComponent: () =>
+          import('./features/seller/ship-orders.page').then((m) => m.ShipOrdersPageComponent),
+      },
+      {
         path: 'reviews',
         canActivate: [requireShop('CHAT')],
         title: $localize`รีวิวของร้าน`,

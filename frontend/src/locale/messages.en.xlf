@@ -110,6 +110,10 @@
         <source>คำสั่งซื้อของร้าน</source>
         <target>Shop orders</target>
       </trans-unit>
+      <trans-unit id="8530496134230859289" datatype="html">
+        <source>จัดส่งหลายรายการ</source>
+        <target>Ship many orders</target>
+      </trans-unit>
       <trans-unit id="7268006315701165855" datatype="html">
         <source>รีวิวของร้าน</source>
         <target>Shop reviews</target>
@@ -3958,6 +3962,10 @@
         <source>ดาวน์โหลดรายการเดินบัญชี</source>
         <target>Download the account history</target>
       </trans-unit>
+      <trans-unit id="8860117803018863828" datatype="html">
+        <source> จัดส่งหลายรายการและพิมพ์ใบปะหน้า → </source>
+        <target>Ship many and print labels →</target>
+      </trans-unit>
       <trans-unit id="3909641356301843901" datatype="html">
         <source> จัดส่งถึง <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> </source>
         <target> Deliver to <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> </target>
@@ -4161,6 +4169,54 @@
       <trans-unit id="6801521213162366037" datatype="html">
         <source> แสดง <x id="INTERPOLATION"/> ใบแรก ดูทั้งหมดได้ในไฟล์ CSV </source>
         <target>The first <x id="INTERPOLATION"/> are shown. The CSV file has all of them</target>
+      </trans-unit>
+      <trans-unit id="4040791440904288667" datatype="html">
+        <source> ← คำสั่งซื้อของร้าน </source>
+        <target>← Shop orders</target>
+      </trans-unit>
+      <trans-unit id="2138806828265182209" datatype="html">
+        <source> พิมพ์ใบปะหน้าก่อน แล้วใส่เลขพัสดุ วางเลขหลายบรรทัดในช่องแรกได้ ระบบจะเติมช่องถัดไปที่เลือกไว้ให้ </source>
+        <target>Print the labels first, then enter the tracking numbers. Paste several lines into the first field to fill in the next chosen ones too</target>
+      </trans-unit>
+      <trans-unit id="3114820480408431525" datatype="html">
+        <source>เลือกทั้งหมด</source>
+        <target>Select all</target>
+      </trans-unit>
+      <trans-unit id="1754214567530998320" datatype="html">
+        <source>ขนส่งของรายการที่ร้านเลือกเองได้</source>
+        <target>Carrier where the shop may choose</target>
+      </trans-unit>
+      <trans-unit id="2422924160421306718" datatype="html">
+        <source> พิมพ์ใบปะหน้า (<x id="INTERPOLATION"/>) </source>
+        <target>Print labels (<x id="INTERPOLATION"/>)</target>
+      </trans-unit>
+      <trans-unit id="2406955594484267819" datatype="html">
+        <source> จัดส่งที่เลือก (<x id="INTERPOLATION"/>) </source>
+        <target>Ship selected (<x id="INTERPOLATION"/>)</target>
+      </trans-unit>
+      <trans-unit id="9035248224630561684" datatype="html">
+        <source> ต้องส่งภายใน <x id="INTERPOLATION"/> </source>
+        <target>Send by <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="5112604029031521453" datatype="html">
+        <source> ยังมีอีก <x id="INTERPOLATION"/> รายการ จะแสดงหลังจากส่งรายการเหล่านี้ </source>
+        <target><x id="INTERPOLATION"/> more are waiting. They appear after these were sent</target>
+      </trans-unit>
+      <trans-unit id="2092086763754442493" datatype="html">
+        <source>ไม่มีคำสั่งซื้อที่ต้องจัดส่ง</source>
+        <target>No orders to ship</target>
+      </trans-unit>
+      <trans-unit id="8026481353234546307" datatype="html">
+        <source>ผู้ส่ง</source>
+        <target>From</target>
+      </trans-unit>
+      <trans-unit id="6306015207533165647" datatype="html">
+        <source>ผู้รับ</source>
+        <target>To</target>
+      </trans-unit>
+      <trans-unit id="1615283144575617263" datatype="html">
+        <source>จัดส่งแล้ว <x id="count"/> รายการ</source>
+        <target><x id="count"/> orders shipped</target>
       </trans-unit>
       <trans-unit id="2550832083073175204" datatype="html">
         <source>บริษัทขนส่ง </source>

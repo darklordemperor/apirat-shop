@@ -34,6 +34,11 @@ public class JdbcOrderRepository implements OrderRepository {
             WHERE (starts_with(CAST(o.id AS TEXT), :text) OR c.recipient_phone = :text)
             """;
 
+    private static final String NEWEST = "o.created_at DESC";
+    /** As in OrderDeadlines. */
+    private static final String MOST_URGENT = """
+            greatest(o.status_changed_at, CAST(o.ships_on AS TIMESTAMP) AT TIME ZONE 'Asia/Bangkok')""";
+
     private final JdbcClient jdbcClient;
     private final OrderRows rows;
 
@@ -57,19 +62,26 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public OrderPage findForCustomer(String customerKeycloakSub, OrderFilter filter, int page, int size) {
-        return findPage(FOR_CUSTOMER + NUMBER, params(customerKeycloakSub, filter), filter.statuses(), page, size);
+        return findPage(FOR_CUSTOMER + NUMBER, params(customerKeycloakSub, filter), filter.statuses(), NEWEST, page, size);
     }
 
     @Override
     public OrderPage findForSeller(String sellerKeycloakSub, OrderFilter filter, int page, int size) {
-        return findPage(FOR_SELLER + NUMBER, params(sellerKeycloakSub, filter), filter.statuses(), page, size);
+        return findPage(FOR_SELLER + NUMBER, params(sellerKeycloakSub, filter), filter.statuses(), NEWEST, page, size);
+    }
+
+    @Override
+    public OrderPage findToShip(String sellerKeycloakSub, int limit) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("sub", sellerKeycloakSub);
+        return findPage(FOR_SELLER, params, Set.of(OrderStatus.PAID), MOST_URGENT, 0, limit);
     }
 
     @Override
     public OrderPage findAll(Set<OrderStatus> statuses, String numberOrPhone, int page, int size) {
         Map<String, Object> params = new HashMap<>();
         params.put("text", numberOrPhone == null ? "" : numberOrPhone);
-        return findPage(FOR_ADMIN, params, statuses, page, size);
+        return findPage(FOR_ADMIN, params, statuses, NEWEST, page, size);
     }
 
     private static Map<String, Object> params(String keycloakSub, OrderFilter filter) {
@@ -81,7 +93,8 @@ public class JdbcOrderRepository implements OrderRepository {
 
     /** Only fixed SQL fragments are concatenated; every user value is a bound parameter. */
     private OrderPage findPage(
-            String condition, Map<String, Object> params, Set<OrderStatus> statuses, int page, int size) {
+            String condition, Map<String, Object> params, Set<OrderStatus> statuses, String orderBy, int page,
+            int size) {
         String where = condition;
         if (!statuses.isEmpty()) {
             where += "AND o.status IN (:statuses) ";
@@ -92,7 +105,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 .query(Long.class)
                 .single();
         List<Order> orders = jdbcClient.sql(
-                        OrderRows.SELECT + where + "ORDER BY o.created_at DESC, o.id LIMIT :limit OFFSET :offset")
+                        OrderRows.SELECT + where + "ORDER BY " + orderBy + ", o.id LIMIT :limit OFFSET :offset")
                 .params(params)
                 .param("limit", size)
                 .param("offset", (long) page * size)

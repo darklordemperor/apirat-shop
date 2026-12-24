@@ -722,6 +722,12 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.items[0].deadline")
                         .value(shipsOn.plusDays(7).atStartOfDay(ZoneId.of("Asia/Bangkok")).toInstant().toString()));
 
+        // Today's order is more urgent, although it is newer
+        VariantSnapshot ready = variant(shirt.shopId(), "10.00", "0.00");
+        UUID today = paidOrder(ready, "key-today");
+        mockMvc.perform(get("/api/v1/seller/orders/to-ship").with(asSeller(shirt.sellerKeycloakSub())))
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].order.id").value(today.toString()));
         jdbcClient.sql("UPDATE orders SET ships_on = :day WHERE id = :id")
                 .param("day", shipsOn.minusDays(28)).param("id", order).update();
         orderLifecycle.cancelUnshipped();

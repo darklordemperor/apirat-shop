@@ -105,6 +105,11 @@ public class OrderLifecycleUseCase {
         return orders.findForSeller(sellerKeycloakSub, filter, Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
+    /** What a seller can send in one go. */
+    public OrderPage listToShip(String sellerKeycloakSub) {
+        return orders.findToShip(sellerKeycloakSub, 50);
+    }
+
     public OrderPage listForAdmin(Set<OrderStatus> statuses, String numberOrPhone, int page, int size) {
         String text = numberOrPhone == null ? null : numberOrPhone.strip().toLowerCase(Locale.ROOT);
         return orders.findAll(statuses, text, Math.max(0, page), Math.clamp(size, 1, 50));

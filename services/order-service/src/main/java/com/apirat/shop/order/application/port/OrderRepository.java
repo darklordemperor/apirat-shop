@@ -53,6 +53,9 @@ public interface OrderRepository {
     /** Orders of a customer that still have to be delivered, or for which money has to go back. */
     int countOpen(String customerKeycloakSub);
 
+    /** Paid orders that a seller has to send, the most urgent first. */
+    OrderPage findToShip(String sellerKeycloakSub, int limit);
+
     /**
      * No statuses means all of them. {@code number} is the beginning of the order id, as shown to customers and
      * sellers; null when it does not matter.

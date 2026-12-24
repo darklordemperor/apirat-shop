@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   OrderItem,
   OrderStatus,
@@ -26,6 +27,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
   imports: [
     OrderCardComponent,
     ReasonFormComponent,
+    RouterLink,
     ShipmentFormComponent,
     ShopButtonComponent,
     SkeletonComponent,
@@ -34,7 +36,16 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 i18n class="text-xl font-bold text-ink-primary">คำสั่งซื้อของร้าน</h1>
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 i18n class="text-xl font-bold text-ink-primary">คำสั่งซื้อของร้าน</h1>
+        <a
+          i18n
+          routerLink="/seller/orders/ship"
+          class="text-sm font-medium text-brand-primary hover:underline"
+        >
+          จัดส่งหลายรายการและพิมพ์ใบปะหน้า →
+        </a>
+      </div>
       <form
         class="flex flex-wrap gap-2"
         role="search"

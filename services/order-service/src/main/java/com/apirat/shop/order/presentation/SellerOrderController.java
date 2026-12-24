@@ -71,6 +71,11 @@ public class SellerOrderController {
                 orders.listForSeller(jwt.getSubject(), new OrderFilter(status, number), page, size), this::toResponse);
     }
 
+    @GetMapping("/to-ship")
+    public OrderPageResponse<SellerOrderResponse> listToShip(@AuthenticationPrincipal Jwt jwt) {
+        return OrderPageResponse.from(orders.listToShip(jwt.getSubject()), this::toResponse);
+    }
+
     @GetMapping("/pending-earnings")
     @PreAuthorize("hasAuthority('SHOP_REPORTS')")
     public Earnings getPendingEarnings(@AuthenticationPrincipal Jwt jwt) {
