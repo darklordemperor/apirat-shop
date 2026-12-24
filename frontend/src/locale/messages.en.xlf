@@ -2570,6 +2570,22 @@
         <source>การชำระเงินถูกปฏิเสธ ยังไม่มีการเก็บเงิน เลือกแพ็กเกจเพื่อลองใหม่ได้</source>
         <target>The payment was declined and nothing was charged. Choose a plan to try again</target>
       </trans-unit>
+      <trans-unit id="6161944957514301023" datatype="html">
+        <source>ตั้งค่าการแจ้งเตือน</source>
+        <target>Notification settings</target>
+      </trans-unit>
+      <trans-unit id="5064690358029057416" datatype="html">
+        <source>ส่งอีเมลเมื่อชำระเงินแล้ว ร้านส่งของ และคืนเงิน</source>
+        <target>Email me when I paid, when the shop sent it and when I was refunded</target>
+      </trans-unit>
+      <trans-unit id="6140082320882337845" datatype="html">
+        <source>ภาษาของอีเมล</source>
+        <target>Language of the emails</target>
+      </trans-unit>
+      <trans-unit id="4465039916042721072" datatype="html">
+        <source>บันทึกแล้ว</source>
+        <target>Saved</target>
+      </trans-unit>
       <trans-unit id="6714858685909757709" datatype="html">
         <source>ร้านส่งสินค้าแล้ว</source>
         <target>The shop has sent your order</target>

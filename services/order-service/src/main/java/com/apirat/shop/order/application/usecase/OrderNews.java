@@ -28,6 +28,11 @@ final class OrderNews {
                         .map(item -> new OrderChangedEvent.Item(item.productId(), item.productName()))
                         .distinct()
                         .toList(),
+                switch (change) {
+                    case PAID -> order.total();
+                    case REFUNDED -> order.returnAccepted() ? order.returnRequest().refundAmount() : order.total();
+                    default -> null;
+                },
                 now));
     }
 

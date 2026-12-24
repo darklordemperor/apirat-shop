@@ -8,8 +8,10 @@ import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.support.web.RequestContextInterceptor;
 import com.apirat.shop.user.application.port.DeliveryAddressRepository;
 import com.apirat.shop.user.application.port.IdentityProvider;
+import com.apirat.shop.user.application.port.Mailer;
 import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.application.port.OpenBusiness;
+import com.apirat.shop.user.application.port.OrderEmailQueue;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
 import com.apirat.shop.user.application.port.ShopStaffRepository;
 import com.apirat.shop.user.application.port.SubscriptionRepository;
@@ -18,6 +20,8 @@ import com.apirat.shop.user.application.usecase.DeleteAccountUseCase;
 import com.apirat.shop.user.application.usecase.ManageAddressesUseCase;
 import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
+import com.apirat.shop.user.application.usecase.OrderEmailText;
+import com.apirat.shop.user.application.usecase.OrderEmailUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.application.usecase.ShopStaffUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
@@ -30,6 +34,7 @@ import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -96,15 +101,28 @@ public class UserUseCaseConfiguration {
     }
 
     @Bean
+    public OrderEmailUseCase orderEmailUseCase(
+            OrderEmailQueue queue,
+            UserAccountRepository users,
+            Mailer mailer,
+            @Value("${app.site-url}") String siteUrl,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new OrderEmailUseCase(queue, users, mailer, new OrderEmailText(siteUrl), transactions, clock);
+    }
+
+    @Bean
     public NotificationUseCase notificationUseCase(
             NotificationRepository notifications,
             UserAccountRepository users,
             ShopStaffRepository staff,
+            OrderEmailUseCase emails,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new NotificationUseCase(notifications, users, staff, processedEvents, transactions, clock);
+        return new NotificationUseCase(notifications, users, staff, emails, processedEvents, transactions, clock);
     }
 
     @Bean

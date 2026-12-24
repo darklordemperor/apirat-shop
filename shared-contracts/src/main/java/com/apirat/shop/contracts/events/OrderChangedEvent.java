@@ -1,5 +1,6 @@
 package com.apirat.shop.contracts.events;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -9,6 +10,7 @@ import java.util.UUID;
  * {@link OrderCancelledEvent}, {@link OrderReturnedEvent} and {@link OrderCompletedEvent} for that.
  * {@code reason} says why the platform did it, and is null for what the customer or the seller did themselves.
  * {@code items} are those it is about: of an order that is returned in part, only the returned ones or only the others.
+ * {@code amount} is what was paid or refunded, and null for everything else and in events from before it was added.
  */
 public record OrderChangedEvent(
         UUID orderId,
@@ -18,6 +20,7 @@ public record OrderChangedEvent(
         Change change,
         Reason reason,
         List<Item> items,
+        BigDecimal amount,
         Instant changedAt
 ) {
 

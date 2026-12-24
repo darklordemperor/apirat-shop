@@ -775,6 +775,12 @@ export interface ChatThread {
   readonly messages: readonly ChatMessage[];
 }
 
+/** What a user is told outside of the shop. */
+export interface MessageSettings {
+  readonly orderEmails: boolean;
+  readonly language: 'th' | 'en';
+}
+
 export interface AppNotification {
   readonly id: string;
   readonly kind: NotificationKind;

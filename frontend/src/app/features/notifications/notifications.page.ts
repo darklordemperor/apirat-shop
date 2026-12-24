@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppNotification, Page } from '../../core/api/api.models';
+import { MessageSettingsComponent } from './message-settings.component';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { NotificationStore } from '../../core/notification.store';
@@ -20,11 +21,12 @@ import { notificationText } from './notification-text';
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [RouterLink, ShopButtonComponent, SkeletonComponent],
+  imports: [MessageSettingsComponent, RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
       <h1 i18n class="text-xl font-bold text-ink-primary">การแจ้งเตือน</h1>
+      <app-message-settings />
       @if (notifications.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(notifications.error()) }}</p>
       } @else if (notifications.hasValue()) {

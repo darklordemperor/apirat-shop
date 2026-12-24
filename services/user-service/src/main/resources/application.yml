@@ -27,6 +27,20 @@ spring:
         max.block.ms: 5000
         request.timeout.ms: 5000
         delivery.timeout.ms: 10000
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp:
+        auth: ${SMTP_SECURE:false}
+        starttls.enable: ${SMTP_SECURE:false}
+        starttls.required: ${SMTP_SECURE:false}
+        # An email is sent while a database connection is held
+        connectiontimeout: 5000
+        timeout: 5000
+        writetimeout: 5000
   security:
     oauth2:
       resourceserver:
@@ -35,6 +49,10 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/apirat-shop/protocol/openid-connect/certs}
 
 app:
+  # Where the links in emails lead
+  site-url: ${PUBLIC_BASE_URL:http://localhost:4200}
+  mail:
+    from: ${MAIL_FROM:no-reply@apirat.local}
   outbox:
     poll-interval-ms: 1000
   subscription:
@@ -64,6 +82,10 @@ app:
     client-secret: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:apirat-user-admin-dev-secret}
 
 management:
+  # Without a mail server everything else still works
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:

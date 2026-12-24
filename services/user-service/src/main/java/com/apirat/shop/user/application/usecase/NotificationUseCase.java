@@ -27,6 +27,7 @@ public class NotificationUseCase {
     private final NotificationRepository notifications;
     private final UserAccountRepository users;
     private final ShopStaffRepository staff;
+    private final OrderEmailUseCase emails;
     private final ProcessedEvents processedEvents;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -35,6 +36,7 @@ public class NotificationUseCase {
             NotificationRepository notifications,
             UserAccountRepository users,
             ShopStaffRepository staff,
+            OrderEmailUseCase emails,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
@@ -42,6 +44,7 @@ public class NotificationUseCase {
         this.notifications = notifications;
         this.users = users;
         this.staff = staff;
+        this.emails = emails;
         this.processedEvents = processedEvents;
         this.transactions = transactions;
         this.clock = clock;
@@ -66,6 +69,7 @@ public class NotificationUseCase {
     public void onOrderChanged(UUID eventId, OrderChangedEvent event) {
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, OrderChangedEvent.TOPIC, Instant.now(clock))) {
+                emails.onOrderChanged(event);
                 forCustomer(event).forEach(kind -> notifyOf(event, event.customerKeycloakSub(), kind));
                 List<String> shop = forSeller(event).isEmpty()
                         ? List.of()

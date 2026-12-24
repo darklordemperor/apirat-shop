@@ -1,6 +1,8 @@
 package com.apirat.shop.user.infrastructure.persistence;
 
 import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.domain.model.Language;
+import com.apirat.shop.user.domain.model.MessageSettings;
 import com.apirat.shop.user.domain.model.UserAccount;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,6 +10,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -116,6 +119,24 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
     @Override
     public List<String> findAdmins() {
         return jdbcClient.sql("SELECT keycloak_sub FROM users WHERE is_admin").query(String.class).list();
+    }
+
+    @Override
+    public MessageSettings findMessageSettings(UUID id) {
+        return jdbcClient.sql("SELECT order_emails, language FROM users WHERE id = :id")
+                .param("id", id)
+                .query((rs, rowNum) -> new MessageSettings(rs.getBoolean("order_emails"),
+                        Language.valueOf(rs.getString("language").toUpperCase(Locale.ROOT))))
+                .single();
+    }
+
+    @Override
+    public void updateMessageSettings(UUID id, MessageSettings settings) {
+        jdbcClient.sql("UPDATE users SET order_emails = :orderEmails, language = :language WHERE id = :id")
+                .param("orderEmails", settings.orderEmails())
+                .param("language", settings.language().name().toLowerCase(Locale.ROOT))
+                .param("id", id)
+                .update();
     }
 
     @Override

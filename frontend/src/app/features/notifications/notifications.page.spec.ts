@@ -27,6 +27,9 @@ describe('notifications', () => {
     bell.detectChanges();
     fixture.detectChanges();
     http.expectOne('/api/v1/notifications/unread-count').flush({ unread: 1 });
+    http
+      .expectOne('/api/v1/users/me/message-settings')
+      .flush({ orderEmails: true, language: 'th' });
     const news = { orderId: 'o1', shopName: 'Shop', productName: 'Mug', otherProducts: 0 };
     http.expectOne('/api/v1/notifications?page=0').flush({
       items: [

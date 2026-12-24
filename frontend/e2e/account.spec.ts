@@ -1,23 +1,12 @@
 import { APIRequestContext, expect, Page } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { newestMail } from './mail';
 import { test } from './test';
 
-// Emails of the development system end up in Mailpit instead of a real mailbox.
-const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://localhost:8025';
-
-/** The link in the newest email with this subject; emails arrive a moment after the page says so. */
+/** The link in the newest email with this subject. */
 async function linkFrom(request: APIRequestContext, email: string, subject: string) {
-  let link = '';
-  await expect(async () => {
-    const query = encodeURIComponent(`to:"${email}" subject:"${subject}"`);
-    const found = await (await request.get(`${MAILPIT}/api/v1/search?query=${query}`)).json();
-    const mail = await (
-      await request.get(`${MAILPIT}/api/v1/message/${found.messages[0].ID}`)
-    ).json();
-    link = mail.Text.match(/https?:\/\/\S+/)[0];
-  }).toPass({ timeout: 20_000 });
-  return link;
+  return (await newestMail(request, email, `subject:"${subject}"`)).match(/https?:\/\/\S+/)![0];
 }
 
 async function openLogin(page: Page) {

@@ -6,6 +6,7 @@ import {
   BillingPeriod,
   ChatMessage,
   ChatThread,
+  MessageSettings,
   Checkout,
   CheckoutPreview,
   CheckoutRequest,
@@ -236,6 +237,10 @@ export class ShopApi {
     return this.send(() =>
       this.http.post(`${chat}/pictures`, picture, { headers: { 'Content-Type': picture.type } }),
     );
+  }
+
+  changeMessageSettings(settings: MessageSettings): Promise<unknown> {
+    return this.send(() => this.http.put('/api/v1/users/me/message-settings', settings));
   }
 
   reportChat(chat: string, reason: string): Promise<unknown> {

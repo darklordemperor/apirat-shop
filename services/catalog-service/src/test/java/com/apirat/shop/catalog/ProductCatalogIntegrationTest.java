@@ -1083,7 +1083,8 @@ class ProductCatalogIntegrationTest {
         send(OrderChangedEvent.TOPIC, seller, new EventEnvelope<>(
                 eventId, OrderChangedEvent.TOPIC, 1, Instant.now(), null, new OrderChangedEvent(
                         UUID.randomUUID(), customer, seller.sub(), "Shop", OrderChangedEvent.Change.COMPLETED, null,
-                        List.of(new OrderChangedEvent.Item(UUID.fromString(product), "Reviewed")), Instant.now())));
+                        List.of(new OrderChangedEvent.Item(UUID.fromString(product), "Reviewed")), null,
+                        Instant.now())));
         await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
     }
 

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +19,7 @@ import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
 import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
+import com.apirat.shop.user.UserServiceTestConfiguration.FakeMailer;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -63,6 +65,8 @@ class NotificationIntegrationTest {
     private JsonMapper jsonMapper;
     @Autowired
     private NotificationUseCase notifications;
+    @Autowired
+    private FakeMailer mailer;
 
     @Test
     void customerAndSellerHearOnlyWhatTheyDidNotDoThemselves() throws Exception {
@@ -143,6 +147,52 @@ class NotificationIntegrationTest {
         assertThat(other.getContentAsString()).doesNotContain("event:");
     }
 
+    @Test
+    void customersGetEmailsAboutTheirOrdersUntilTheySwitchThemOff() throws Exception {
+        String address = customer + "@apirat.local";
+        signIn(customer, "CUSTOMER");
+        mailer.refused = address;
+        publish(UUID.randomUUID(), Change.PAID, null, 1);
+        await().atMost(Duration.ofSeconds(30)).until(() -> attempts() == 1);
+        assertThat(mailer.sentTo(address)).isEmpty();
+
+        // Tried again a minute later
+        mailer.refused = "";
+        jdbcClient.sql("UPDATE waiting_emails SET next_attempt_at = now() WHERE recipient_keycloak_sub = :sub")
+                .param("sub", customer).update();
+        await().atMost(Duration.ofSeconds(30)).until(() -> mailer.sentTo(address).size() == 1);
+        assertThat(mailer.sentTo(address).getFirst().subject()).contains("ชำระเงิน", order.toString().substring(0, 8).toUpperCase());
+        assertThat(mailer.sentTo(address).getFirst().text())
+                .contains("Shop", "Mug และอีก", "฿1,234.50", "http://localhost:4200/orders");
+
+        changeSettings(true, "en").andExpect(status().isNoContent());
+        publish(UUID.randomUUID(), Change.DELIVERED, null, 2);
+        publish(UUID.randomUUID(), Change.SHIPPED, null, 3);
+        await().atMost(Duration.ofSeconds(30)).until(() -> mailer.sentTo(address).size() == 2);
+        assertThat(mailer.sentTo(address).getLast().subject()).contains("on its way");
+
+        changeSettings(false, "en").andExpect(status().isNoContent());
+        changeSettings(false, "de").andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/users/me/message-settings").with(as(customer, "CUSTOMER")))
+                .andExpect(jsonPath("$.orderEmails").value(false)).andExpect(jsonPath("$.language").value("en"));
+        publish(UUID.randomUUID(), Change.REFUNDED, null, 4);
+        awaitUnread(customer, 3);
+        await().atMost(Duration.ofSeconds(30)).until(() -> attempts() == null);
+        assertThat(mailer.sentTo(address)).hasSize(2);
+    }
+
+    /** Of the only email that waits, or null. */
+    private Integer attempts() {
+        return jdbcClient.sql("SELECT attempts FROM waiting_emails WHERE recipient_keycloak_sub = :sub")
+                .param("sub", customer).query(Integer.class).optional().orElse(null);
+    }
+
+    private ResultActions changeSettings(boolean orderEmails, String language) throws Exception {
+        return mockMvc.perform(put("/api/v1/users/me/message-settings").with(as(customer, "CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orderEmails\":%b,\"language\":\"%s\"}".formatted(orderEmails, language)));
+    }
+
     private void signIn(String sub, String role) throws Exception {
         mockMvc.perform(get("/api/v1/users/me").with(jwt()
                         .authorities(new SimpleGrantedAuthority("ROLE_" + role))
@@ -212,7 +262,7 @@ class NotificationIntegrationTest {
         OrderChangedEvent event = new OrderChangedEvent(order, customer, seller, "Shop", change, reason,
                 List.of(new OrderChangedEvent.Item(UUID.randomUUID(), "Mug"),
                         new OrderChangedEvent.Item(UUID.randomUUID(), "Tee")),
-                START.plusSeconds(second));
+                change == Change.PAID ? new BigDecimal("1234.50") : null, START.plusSeconds(second));
         kafkaTemplate.send(OrderChangedEvent.TOPIC, order.toString(), jsonMapper.writeValueAsString(
                 new EventEnvelope<>(eventId, OrderChangedEvent.TOPIC, 1, Instant.now(), null, event))).join();
     }

@@ -163,6 +163,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      PUBLIC_BASE_URL: http://localhost:4200
       KEYCLOAK_INTERNAL_BASE_URL: http://keycloak:8080
       KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:-apirat-user-admin-dev-secret}
       ORDER_SERVICE_URI: http://order-service:8084
@@ -391,12 +394,14 @@ services:
     volumes:
       - ./docker/prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
 
-  # The mailbox of everybody: Keycloak and the alerts send here, and nothing leaves this computer
+  # The mailbox of everybody: Keycloak, the shop and the alerts send here, and nothing leaves this computer
   mailpit:
     image: axllent/mailpit:v1.34.1
     container_name: apirat-shop-mailpit
     ports:
       - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
+      # For services that run outside of Docker
+      - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
 
   # Traces and logs are for development: they are gone when the containers are removed. The ports of Jaeger and Loki
   # let services that run outside of Docker send theirs too.

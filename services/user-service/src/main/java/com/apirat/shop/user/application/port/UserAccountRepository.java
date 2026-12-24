@@ -1,5 +1,6 @@
 package com.apirat.shop.user.application.port;
 
+import com.apirat.shop.user.domain.model.MessageSettings;
 import com.apirat.shop.user.domain.model.UserAccount;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +26,10 @@ public interface UserAccountRepository {
     List<String> findAdmins();
 
     UserAccount updateBlocked(UUID id, boolean blocked, Instant updatedAt);
+
+    MessageSettings findMessageSettings(UUID id);
+
+    void updateMessageSettings(UUID id, MessageSettings settings);
 
     /** Newest first. */
     UserPage search(UserFilter filter, int page, int size);

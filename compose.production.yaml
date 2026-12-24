@@ -73,6 +73,13 @@ services:
     <<: *private
     environment:
       DB_PASSWORD: ${USER_DB_PASSWORD:?run scripts/production.mjs}
+      PUBLIC_BASE_URL: https://${SHOP_HOST:?run scripts/production.mjs}
+      SMTP_HOST: ${SMTP_HOST:?run scripts/production.mjs}
+      SMTP_PORT: ${SMTP_PORT:?run scripts/production.mjs}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURE: "true"
+      MAIL_FROM: ${MAIL_FROM:?run scripts/production.mjs}
       KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
       KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:?run scripts/production.mjs}
 

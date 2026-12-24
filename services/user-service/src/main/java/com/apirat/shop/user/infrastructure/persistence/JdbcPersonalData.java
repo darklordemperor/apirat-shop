@@ -17,7 +17,7 @@ public class JdbcPersonalData implements PersonalData {
     private static final String EXPORT = """
             SELECT json_build_object(
                 'profile', (SELECT row_to_json(t) FROM (
-                    SELECT username, email, display_name, created_at FROM users WHERE keycloak_sub = :sub
+                    SELECT username, email, display_name, order_emails, language, created_at FROM users WHERE keycloak_sub = :sub
                 ) t),
                 'addresses', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT a.recipient_name, a.phone, a.address, a.postal_code, a.is_default, a.created_at
@@ -58,6 +58,9 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM notifications WHERE recipient_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM waiting_emails WHERE recipient_keycloak_sub = :sub
             """,
             """
             UPDATE users SET username = 'deleted-' || id, email = '', display_name = '', deleted_at = now()

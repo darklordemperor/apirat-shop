@@ -1,12 +1,14 @@
 package com.apirat.shop.user;
 
 import com.apirat.shop.user.application.port.IdentityProvider;
+import com.apirat.shop.user.application.port.Mailer;
 import com.apirat.shop.user.application.port.OpenBusiness;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -43,6 +45,34 @@ class UserServiceTestConfiguration {
     @Primary
     FakeOpenBusiness fakeOpenBusiness() {
         return new FakeOpenBusiness();
+    }
+
+    @Bean
+    @Primary
+    FakeMailer fakeMailer() {
+        return new FakeMailer();
+    }
+
+    static class FakeMailer implements Mailer {
+
+        record Mail(String to, String subject, String text) {
+        }
+
+        final List<Mail> sent = new CopyOnWriteArrayList<>();
+        /** The mail server does not take what is for this address. */
+        volatile String refused = "";
+
+        @Override
+        public void send(String to, String subject, String text) {
+            if (to.equals(refused)) {
+                throw new MailNotSentException(new IllegalStateException("Not today"));
+            }
+            sent.add(new Mail(to, subject, text));
+        }
+
+        List<Mail> sentTo(String address) {
+            return sent.stream().filter(mail -> mail.to().equals(address)).toList();
+        }
     }
 
     static class FakeOpenBusiness implements OpenBusiness {

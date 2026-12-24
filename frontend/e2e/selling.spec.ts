@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { newestMail } from './mail';
 import { signIn } from './sign-in';
 import { test } from './test';
 
@@ -119,6 +120,11 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await expect(customer.getByRole('banner')).toBeHidden();
     await customer.emulateMedia({ media: null });
     number = (await customer.getByRole('article').innerText()).match(/[0-9A-F]{8}/)![0];
+  });
+
+  await test.step('customer gets an email about it', async () => {
+    const mail = await newestMail(customer.request, 'customer2@', `"${name}"`);
+    expect(mail).toContain('ยอดเงิน: ฿');
   });
 
   await test.step('customer puts the same order into the cart again', async () => {
