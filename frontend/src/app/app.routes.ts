@@ -283,6 +283,14 @@ export const routes: Routes = [
           import('./features/admin/admin-returns.page').then((m) => m.AdminReturnsPageComponent),
       },
       {
+        path: 'chat-reports',
+        title: $localize`แชตที่ถูกรายงาน`,
+        loadComponent: () =>
+          import('./features/admin/admin-chat-reports.page').then(
+            (m) => m.AdminChatReportsPageComponent,
+          ),
+      },
+      {
         path: 'actions',
         title: $localize`ประวัติการทำงานของผู้ดูแล`,
         loadComponent: () =>

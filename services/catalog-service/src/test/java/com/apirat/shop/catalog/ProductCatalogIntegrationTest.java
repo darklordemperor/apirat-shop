@@ -1268,6 +1268,87 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$.totalItems").value(0));
     }
 
+    @Test
+    void adminsReadAndCloseOnlyChatsThatWereReported() throws Exception {
+        Seller seller = approvedSeller();
+        String customer = "customer-" + UUID.randomUUID();
+        String ofCustomer = "/api/v1/conversations/" + seller.shopId();
+        report(ofCustomer, asCustomer(customer), "Nothing there").andExpect(status().isNotFound());
+        write(ofCustomer, asCustomer(customer), "Hello", null).andExpect(status().isNoContent());
+        sendPicture(ofCustomer, asCustomer(customer), picture(30, 20)).andExpect(status().isNoContent());
+        String ofShop = "/api/v1/seller/conversations/" + body(get("/api/v1/seller/conversations")
+                .with(asSeller(seller))).path("items").path(0).path("id").asString();
+        write(ofShop, asSeller(seller), "Pay me outside the shop", null).andExpect(status().isNoContent());
+        assertThat(reportsOf(customer)).isEmpty();
+
+        report(ofCustomer, asCustomer(customer), " ").andExpect(status().isBadRequest());
+        report(ofCustomer, asCustomer(customer), "Fraud").andExpect(status().isNoContent());
+        report(ofCustomer, asCustomer(customer), "Fraud")
+                .andExpect(jsonPath("$.type").value(containsString("already-reported")));
+        report(ofShop, asSeller(approvedSeller()), "Not my chat").andExpect(status().isNotFound());
+        mockMvc.perform(get(ofCustomer + "/messages").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.reported").value(true));
+        mockMvc.perform(get(ofShop + "/messages").with(asSeller(seller)))
+                .andExpect(jsonPath("$.reported").value(false));
+
+        // What they write later stays between them
+        write(ofCustomer, asCustomer(customer), "Private", null).andExpect(status().isNoContent());
+        JsonNode reported = reportsOf(customer).getFirst();
+        assertThat(reported.path("shopName").asString()).isEqualTo("Shop");
+        assertThat(reported.path("byShop").asBoolean()).isFalse();
+        String url = "/api/v1/admin/chat-reports/" + reported.path("id").asString();
+        mockMvc.perform(get(url + "/messages").with(asSeller(seller))).andExpect(status().isForbidden());
+        JsonNode messages = body(get(url + "/messages").with(asAdmin()));
+        assertThat(messages.valueStream().map(message -> message.path("text").asString()))
+                .containsExactly("Hello", "", "Pay me outside the shop");
+        mockMvc.perform(get(url + "/messages").param("before", messages.path(1).path("id").asString()).with(asAdmin()))
+                .andExpect(jsonPath("$.length()").value(1));
+        String picture = url + "/pictures/" + messages.path(1).path("pictureId").asString();
+        mockMvc.perform(get(picture).with(asAdmin())).andExpect(status().isOk());
+
+        decideReport(url, false).andExpect(status().isNoContent());
+        decideReport(url, false).andExpect(status().isNotFound());
+        mockMvc.perform(get(url + "/messages").with(asAdmin())).andExpect(status().isNotFound());
+        mockMvc.perform(get(picture).with(asAdmin())).andExpect(status().isNotFound());
+        write(ofShop, asSeller(seller), "Still open", null).andExpect(status().isNoContent());
+
+        // Closing answers the reports of both sides
+        report(ofCustomer, asCustomer(customer), "Again").andExpect(status().isNoContent());
+        report(ofShop, asSeller(seller), "Rude").andExpect(status().isNoContent());
+        assertThat(reportsOf(customer)).hasSize(2);
+        decideReport("/api/v1/admin/chat-reports/" + reportsOf(customer).getFirst().path("id").asString(), true)
+                .andExpect(status().isNoContent());
+        assertThat(reportsOf(customer)).isEmpty();
+        for (ResultActions refused : List.of(write(ofCustomer, asCustomer(customer), "x", null),
+                write(ofShop, asSeller(seller), "x", null), report(ofShop, asSeller(seller), "x"),
+                sendPicture(ofCustomer, asCustomer(customer), picture(30, 20)))) {
+            refused.andExpect(jsonPath("$.type").value(containsString("chat-closed")));
+        }
+        mockMvc.perform(get(ofCustomer + "/messages").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.open").value(false)).andExpect(jsonPath("$.closedByAdmin").value(true));
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.chatReports[*].status").value(contains("DISMISSED", "CLOSED_CHAT")));
+        mockMvc.perform(get("/api/v1/admin/actions/catalog-service").param("size", "2").with(asAdmin()))
+                .andExpect(jsonPath("$.items[*].action").value(contains("CHAT_CLOSED", "CHAT_REPORT_DISMISSED")))
+                .andExpect(jsonPath("$.items[0].targetName").value("Shop – " + customer));
+    }
+
+    private List<JsonNode> reportsOf(String customer) throws Exception {
+        return body(get("/api/v1/admin/chat-reports").param("size", "50").with(asAdmin())).path("items").valueStream()
+                .filter(report -> report.path("customerName").asString().equals(customer)).toList();
+    }
+
+    private ResultActions report(String thread, RequestPostProcessor who, String reason) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post(thread + "/report").with(who)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"%s\"}".formatted(reason)));
+    }
+
+    private ResultActions decideReport(String url, boolean closeChat) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post(url + "/decision").with(asAdmin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"closeChat\":%b,\"reason\":\"Read it\"}".formatted(closeChat)));
+    }
+
     private ResultActions write(String thread, RequestPostProcessor who, String text, String productId)
             throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.post(thread + "/messages").with(who)

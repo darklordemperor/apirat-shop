@@ -20,6 +20,7 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { LiveUpdates } from '../../core/live-updates';
 import { NotificationStore } from '../../core/notification.store';
+import { ReasonFormComponent } from '../admin/reason-form.component';
 import { formatDateTime } from '../../shared/format-date-time';
 import { shrinkPicture } from '../../shared/shrink-picture';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -35,7 +36,7 @@ const LONGEST_SIDE = 1280;
 @Component({
   selector: 'app-chat-thread',
   host: { class: 'block' },
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [ReasonFormComponent, RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel flex h-[calc(100dvh-20rem)] min-h-96 flex-col p-0 text-sm">
@@ -54,7 +55,30 @@ const LONGEST_SIDE = 1280;
             <a [routerLink]="['/shops', id()]" class="hover:underline">{{ name() }}</a>
           }
         </h2>
+        @if (reported()) {
+          <p i18n class="ml-auto shrink-0 text-xs text-ink-muted">รายงานแล้ว รอผู้ดูแลระบบ</p>
+        } @else if (canReport() && !reporting()) {
+          <button
+            i18n
+            type="button"
+            class="ml-auto shrink-0 py-1 text-xs text-ink-muted hover:text-danger hover:underline"
+            (click)="reporting.set(true)"
+          >
+            รายงานแชต
+          </button>
+        }
       </header>
+      @if (reporting()) {
+        <app-reason-form
+          class="border-b border-border-subtle px-4 py-3"
+          [warning]="reportWarning"
+          [confirmLabel]="reportLabel"
+          [placeholder]="reportPlaceholder"
+          [busy]="sending()"
+          (confirmed)="report($event)"
+          (cancelled)="reporting.set(false)"
+        />
+      }
 
       <div
         #scroller
@@ -131,7 +155,11 @@ const LONGEST_SIDE = 1280;
           <p class="mb-2 text-danger" role="alert">{{ error() }}</p>
         }
         @if (loaded() && !open()) {
-          <p i18n class="text-ink-muted">ร้านนี้ปิดให้บริการแล้ว ส่งข้อความไม่ได้</p>
+          @if (closedByAdmin()) {
+            <p i18n class="text-ink-muted">ผู้ดูแลระบบปิดแชตนี้แล้ว ส่งข้อความไม่ได้</p>
+          } @else {
+            <p i18n class="text-ink-muted">ร้านนี้ปิดให้บริการแล้ว ส่งข้อความไม่ได้</p>
+          }
         } @else {
           @if (product.hasValue()) {
             <p class="mb-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
@@ -214,6 +242,12 @@ export class ChatThreadComponent {
 
   readonly name = signal('');
   readonly open = signal(true);
+  readonly closedByAdmin = signal(false);
+  readonly reported = signal(false);
+  readonly reporting = signal(false);
+  readonly reportWarning = $localize`ผู้ดูแลระบบจะอ่านข้อความและรูปทั้งหมดในแชตนี้จนถึงตอนนี้ อีกฝ่ายจะไม่รู้ว่าคุณรายงาน`;
+  readonly reportLabel = $localize`ส่งรายงาน`;
+  readonly reportPlaceholder = $localize`เกิดอะไรขึ้น`;
   readonly loaded = signal(false);
   readonly messages = signal<readonly ChatMessage[]>([]);
   readonly hasOlder = signal(false);
@@ -230,6 +264,11 @@ export class ChatThreadComponent {
       this.messages()
         .filter((item) => item.fromShop === this.isShop && item.id <= this.otherReadId())
         .at(-1)?.id,
+  );
+
+  /** The other side wrote something, and it can still go on. */
+  readonly canReport = computed(
+    () => !this.closedByAdmin() && this.messages().some((item) => item.fromShop !== this.isShop),
   );
 
   constructor() {
@@ -288,6 +327,11 @@ export class ChatThreadComponent {
     await this.sendNow((chat) => this.api.sendChatPicture(chat, picture));
   }
 
+  async report(reason: string): Promise<void> {
+    await this.sendNow((chat) => this.api.reportChat(chat, reason));
+    this.reporting.set(false);
+  }
+
   pictureUrl(id: string): string {
     return `${this.chat()}/pictures/${id}`;
   }
@@ -317,6 +361,9 @@ export class ChatThreadComponent {
   private async start(): Promise<void> {
     this.name.set('');
     this.open.set(true);
+    this.closedByAdmin.set(false);
+    this.reported.set(false);
+    this.reporting.set(false);
     this.loaded.set(false);
     this.messages.set([]);
     this.hasOlder.set(false);
@@ -380,6 +427,8 @@ export class ChatThreadComponent {
     }
     this.name.set(thread.name);
     this.open.set(thread.open);
+    this.closedByAdmin.set(thread.closedByAdmin);
+    this.reported.set(thread.reported);
     this.otherReadId.set(thread.otherReadId);
     this.loaded.set(true);
     // Two requests can bring the same messages

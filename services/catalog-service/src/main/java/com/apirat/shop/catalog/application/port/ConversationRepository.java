@@ -22,7 +22,11 @@ public interface ConversationRepository {
     /** Whoever writes has read everything before. */
     void add(UUID conversationId, boolean fromShop, NewMessage message, Instant now);
 
-    boolean hasPicture(UUID conversationId, UUID pictureId);
+    /** Among the messages up to the one with the id {@code until}. */
+    boolean hasPicture(UUID conversationId, UUID pictureId, long until);
+
+    /** Nobody can write in it any more. */
+    void close(UUID id, Instant now);
 
     /** How many messages of one side the other has not read. */
     long countUnread(Conversation conversation, boolean fromShop);

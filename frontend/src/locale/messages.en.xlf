@@ -170,6 +170,10 @@
         <source>คำขอคืนสินค้า</source>
         <target>Return requests</target>
       </trans-unit>
+      <trans-unit id="7793930332446053918" datatype="html">
+        <source>แชตที่ถูกรายงาน</source>
+        <target>Reported chats</target>
+      </trans-unit>
       <trans-unit id="6035166811700216054" datatype="html">
         <source>ประวัติการทำงานของผู้ดูแล</source>
         <target>Admin history</target>
@@ -269,6 +273,14 @@
       <trans-unit id="6090185369179599296" datatype="html">
         <source>ส่งไปหลายข้อความแล้ว กรุณารอให้อีกฝ่ายอ่านก่อน</source>
         <target>You have sent several messages. Please wait until the other side has read them</target>
+      </trans-unit>
+      <trans-unit id="2248131045758147714" datatype="html">
+        <source>ผู้ดูแลระบบปิดแชตนี้แล้ว</source>
+        <target>An admin closed this chat</target>
+      </trans-unit>
+      <trans-unit id="5014778454310585531" datatype="html">
+        <source>รายงานแชตนี้ไปแล้ว กรุณารอผู้ดูแลระบบ</source>
+        <target>You have reported this chat. Please wait for an admin</target>
       </trans-unit>
       <trans-unit id="5654796389607744546" datatype="html">
         <source>ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน</source>
@@ -1034,6 +1046,14 @@
         <source>ลบรีวิว</source>
         <target>Delete review</target>
       </trans-unit>
+      <trans-unit id="6731298545323267249" datatype="html">
+        <source>ปิดแชต</source>
+        <target>Close the chat</target>
+      </trans-unit>
+      <trans-unit id="6297672302163748598" datatype="html">
+        <source>ยกคำรายงานแชต</source>
+        <target>Chat report dismissed</target>
+      </trans-unit>
       <trans-unit id="186425263526588239" datatype="html">
         <source>ให้คืนสินค้า</source>
         <target>Accept return</target>
@@ -1050,9 +1070,9 @@
         <source>ผู้ใช้และใบสมัครร้านค้า</source>
         <target>Users and seller applications</target>
       </trans-unit>
-      <trans-unit id="8725316944535609023" datatype="html">
-        <source>สินค้า รีวิว หมวดหมู่ และ Apirat Mall</source>
-        <target>Products, reviews, categories and Apirat Mall</target>
+      <trans-unit id="1736546643942854473" datatype="html">
+        <source>สินค้า รีวิว แชต หมวดหมู่ และ Apirat Mall</source>
+        <target>Products, reviews, chats, categories and Apirat Mall</target>
       </trans-unit>
       <trans-unit id="5617896213174280086" datatype="html">
         <source>เหตุผล: <x id="INTERPOLATION"/></source>
@@ -1185,6 +1205,50 @@
       <trans-unit id="4296239364947231947" datatype="html">
         <source>ยืนยันลบหมวดหมู่</source>
         <target>Confirm deletion of the category</target>
+      </trans-unit>
+      <trans-unit id="4561741087536020465" datatype="html">
+        <source>ร้านเป็นผู้รายงาน</source>
+        <target>Reported by the shop</target>
+      </trans-unit>
+      <trans-unit id="181319744662135315" datatype="html">
+        <source>ลูกค้าเป็นผู้รายงาน</source>
+        <target>Reported by the customer</target>
+      </trans-unit>
+      <trans-unit id="5139463870125483628" datatype="html">
+        <source> ดูข้อความก่อนหน้า </source>
+        <target> Show earlier messages </target>
+      </trans-unit>
+      <trans-unit id="8394493694440105303" datatype="html">
+        <source>รูปภาพ เปิดดูขนาดเต็ม</source>
+        <target>Picture, open in full size</target>
+      </trans-unit>
+      <trans-unit id="9102903409862842008" datatype="html">
+        <source> อ่านแชต </source>
+        <target>Read the chat</target>
+      </trans-unit>
+      <trans-unit id="5037103383737184882" datatype="html">
+        <source> ปิดแชตนี้ </source>
+        <target>Close this chat</target>
+      </trans-unit>
+      <trans-unit id="1390769281879680448" datatype="html">
+        <source> ไม่มีปัญหา </source>
+        <target>Nothing wrong</target>
+      </trans-unit>
+      <trans-unit id="3591100515923704266" datatype="html">
+        <source>ไม่มีแชตที่ถูกรายงาน</source>
+        <target>No chats are reported</target>
+      </trans-unit>
+      <trans-unit id="4578408208093054030" datatype="html">
+        <source>ลูกค้าและร้านจะส่งข้อความในแชตนี้ไม่ได้อีก แต่ยังอ่านของเดิมได้ เปิดใหม่ไม่ได้</source>
+        <target>The customer and the shop can still read this chat but not write in it. It cannot be opened again</target>
+      </trans-unit>
+      <trans-unit id="5922791884671443301" datatype="html">
+        <source>แชตใช้ต่อได้ตามปกติ และผู้ดูแลระบบจะอ่านแชตนี้ไม่ได้อีก</source>
+        <target>The chat goes on as usual, and admins can no longer read it</target>
+      </trans-unit>
+      <trans-unit id="8600950101765749742" datatype="html">
+        <source>ยกคำรายงาน</source>
+        <target>Dismiss the report</target>
       </trans-unit>
       <trans-unit id="5514192871479194955" datatype="html">
         <source>เมนูผู้ดูแลระบบ</source>
@@ -1602,17 +1666,17 @@
         <source> ← แชต </source>
         <target> ← Chats </target>
       </trans-unit>
-      <trans-unit id="5139463870125483628" datatype="html">
-        <source> ดูข้อความก่อนหน้า </source>
-        <target> Show earlier messages </target>
+      <trans-unit id="6677957498902954228" datatype="html">
+        <source>รายงานแล้ว รอผู้ดูแลระบบ</source>
+        <target>Reported, waiting for an admin</target>
+      </trans-unit>
+      <trans-unit id="7426103498523551073" datatype="html">
+        <source> รายงานแชต </source>
+        <target>Report chat</target>
       </trans-unit>
       <trans-unit id="3896338352881563236" datatype="html">
         <source>คุณ:</source>
         <target>You:</target>
-      </trans-unit>
-      <trans-unit id="8394493694440105303" datatype="html">
-        <source>รูปภาพ เปิดดูขนาดเต็ม</source>
-        <target>Picture, open in full size</target>
       </trans-unit>
       <trans-unit id="3625616021968354469" datatype="html">
         <source>· อ่านแล้ว</source>
@@ -1621,6 +1685,10 @@
       <trans-unit id="4177758788131942074" datatype="html">
         <source>ยังไม่มีข้อความ เริ่มทักได้เลย</source>
         <target>No messages yet. Say hello!</target>
+      </trans-unit>
+      <trans-unit id="5173232293464484087" datatype="html">
+        <source>ผู้ดูแลระบบปิดแชตนี้แล้ว ส่งข้อความไม่ได้</source>
+        <target>An admin closed this chat, so nobody can write any more</target>
       </trans-unit>
       <trans-unit id="2379358214505710822" datatype="html">
         <source>ร้านนี้ปิดให้บริการแล้ว ส่งข้อความไม่ได้</source>
@@ -1657,6 +1725,18 @@
       <trans-unit id="1699229473929034065" datatype="html">
         <source>ข้อความถึงร้าน</source>
         <target>Message to the shop</target>
+      </trans-unit>
+      <trans-unit id="6865647066724293684" datatype="html">
+        <source>ผู้ดูแลระบบจะอ่านข้อความและรูปทั้งหมดในแชตนี้จนถึงตอนนี้ อีกฝ่ายจะไม่รู้ว่าคุณรายงาน</source>
+        <target>An admin will read all messages and pictures of this chat up to now. The other side is not told that you reported it</target>
+      </trans-unit>
+      <trans-unit id="8332549290303966695" datatype="html">
+        <source>ส่งรายงาน</source>
+        <target>Send report</target>
+      </trans-unit>
+      <trans-unit id="200579829437802538" datatype="html">
+        <source>เกิดอะไรขึ้น</source>
+        <target>What happened?</target>
       </trans-unit>
       <trans-unit id="8772038909977579106" datatype="html">
         <source>เปิดไฟล์นี้ไม่ได้ กรุณาเลือกรูปอื่น</source>

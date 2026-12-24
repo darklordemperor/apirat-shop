@@ -5,6 +5,7 @@ import com.apirat.shop.catalog.application.port.ConversationRepository.SummaryPa
 import com.apirat.shop.catalog.application.usecase.ChatUseCase;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase.Range;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase.Thread;
+import com.apirat.shop.catalog.application.usecase.ReportChatUseCase;
 import com.apirat.shop.catalog.domain.model.ChatMessage;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import jakarta.validation.Valid;
@@ -40,9 +41,11 @@ public class ChatController {
     private static final String OF_SHOP = "/api/v1/seller/conversations";
 
     private final ChatUseCase chat;
+    private final ReportChatUseCase reports;
 
-    public ChatController(ChatUseCase chat) {
+    public ChatController(ChatUseCase chat, ReportChatUseCase reports) {
         this.chat = chat;
+        this.reports = reports;
     }
 
     @GetMapping(OF_CUSTOMER)
@@ -104,6 +107,15 @@ public class ChatController {
         chat.markReadByCustomer(jwt.getSubject(), shopId, request.until());
     }
 
+    /** Asks an admin to read the conversation. */
+    @PostMapping(OF_CUSTOMER + "/{shopId}/report")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reportAsCustomer(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, @Valid @RequestBody ReportRequest request) {
+        reports.reportAsCustomer(jwt.getSubject(), shopId, request.reason().strip());
+    }
+
     @GetMapping(OF_SHOP)
     @PreAuthorize("hasAuthority('SHOP_CHAT')")
     public ConversationPageResponse listOfShop(
@@ -157,13 +169,21 @@ public class ChatController {
         chat.markReadByShop(jwt.getSubject(), id, request.until());
     }
 
+    @PostMapping(OF_SHOP + "/{id}/report")
+    @PreAuthorize("hasAuthority('SHOP_CHAT')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reportAsShop(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReportRequest request) {
+        reports.reportAsShop(jwt.getSubject(), id, request.reason().strip());
+    }
+
     private static String name(Jwt jwt) {
         String username = jwt.getClaimAsString("preferred_username");
         return username == null || username.isBlank() ? jwt.getSubject() : username;
     }
 
     /** Only the browser of the one who asked may keep it. */
-    private static ResponseEntity<byte[]> picture(PictureFile picture) {
+    static ResponseEntity<byte[]> picture(PictureFile picture) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate().immutable())
                 .contentType(MediaType.parseMediaType(picture.contentType()))
@@ -178,10 +198,21 @@ public class ChatController {
     public record ReadRequest(@NotNull Long until) {
     }
 
+    public record ReportRequest(@NotBlank @Size(max = 500) String reason) {
+    }
+
     /** {@code open} is false when no more can be written. */
-    public record ThreadResponse(String name, boolean open, long otherReadId, List<ChatMessage> messages) {
+    public record ThreadResponse(
+            String name,
+            boolean open,
+            boolean closedByAdmin,
+            boolean reported,
+            long otherReadId,
+            List<ChatMessage> messages
+    ) {
         static ThreadResponse from(Thread thread) {
-            return new ThreadResponse(thread.name(), thread.open(), thread.otherReadId(), thread.messages());
+            return new ThreadResponse(thread.name(), thread.open(), thread.closedByAdmin(), thread.reported(),
+                    thread.otherReadId(), thread.messages());
         }
     }
 

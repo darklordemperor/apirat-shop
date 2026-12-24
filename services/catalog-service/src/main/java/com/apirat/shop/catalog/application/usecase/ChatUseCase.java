@@ -1,7 +1,8 @@
 package com.apirat.shop.catalog.application.usecase;
 
-import com.apirat.shop.catalog.application.port.ConversationRepository.NewMessage;
+import com.apirat.shop.catalog.application.port.ChatReportRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
+import com.apirat.shop.catalog.application.port.ConversationRepository.NewMessage;
 import com.apirat.shop.catalog.application.port.ConversationRepository.SummaryPage;
 import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductRepository;
@@ -34,6 +35,7 @@ public class ChatUseCase {
     private static final int MAX_UNREAD = 30;
 
     private final ConversationRepository conversations;
+    private final ChatReportRepository reports;
     private final ShopRepository shops;
     private final ProductRepository products;
     private final ManageSellerCatalogUseCase sellerCatalog;
@@ -44,6 +46,7 @@ public class ChatUseCase {
 
     public ChatUseCase(
             ConversationRepository conversations,
+            ChatReportRepository reports,
             ShopRepository shops,
             ProductRepository products,
             ManageSellerCatalogUseCase sellerCatalog,
@@ -53,6 +56,7 @@ public class ChatUseCase {
             Clock clock
     ) {
         this.conversations = conversations;
+        this.reports = reports;
         this.shops = shops;
         this.products = products;
         this.sellerCatalog = sellerCatalog;
@@ -64,9 +68,17 @@ public class ChatUseCase {
 
     /**
      * {@code name} is the one of the other side, who has read the messages up to {@code otherReadId}. {@code open} is
-     * false when no more can be written.
+     * false when no more can be written, {@code closedByAdmin} when that is why. {@code reported} is true while an admin
+     * has not decided about a report of this side.
      */
-    public record Thread(String name, boolean open, long otherReadId, List<ChatMessage> messages) {
+    public record Thread(
+            String name,
+            boolean open,
+            boolean closedByAdmin,
+            boolean reported,
+            long otherReadId,
+            List<ChatMessage> messages
+    ) {
     }
 
     /** Which messages to read: those after one, those before one, or with neither the newest. */
@@ -86,16 +98,29 @@ public class ChatUseCase {
     public Thread readAsCustomer(String customerSub, UUID shopId, Range range) {
         Shop shop = requireShop(shopId);
         return conversations.find(shopId, customerSub)
-                .map(conversation -> new Thread(
-                        shop.name(), !shop.sellerBlocked(), conversation.shopReadId(), read(conversation.id(), range)))
-                .orElseGet(() -> new Thread(shop.name(), !shop.sellerBlocked(), 0, List.of()));
+                .map(conversation -> thread(shop.name(), shop, conversation, false, range))
+                .orElseGet(() -> new Thread(shop.name(), !shop.sellerBlocked(), false, false, 0, List.of()));
     }
 
     public Thread readAsShop(String sellerSub, UUID conversationId, Range range) {
         Shop shop = sellerCatalog.getShop(sellerSub);
         Conversation conversation = requireOwn(shop, conversations.findById(conversationId));
-        return new Thread(conversation.customerName(), !shop.sellerBlocked(), conversation.customerReadId(),
-                read(conversationId, range));
+        return thread(conversation.customerName(), shop, conversation, true, range);
+    }
+
+    private Thread thread(String name, Shop shop, Conversation conversation, boolean toShop, Range range) {
+        return new Thread(
+                name,
+                !shop.sellerBlocked() && !conversation.closed(),
+                conversation.closed(),
+                reports.isReported(conversation.id(), toShop),
+                toShop ? conversation.customerReadId() : conversation.shopReadId(),
+                read(conversation.id(), range));
+    }
+
+    /** Everybody who works for the shop may see it. */
+    Conversation requireOfShop(String sellerSub, UUID conversationId) {
+        return requireOwn(sellerCatalog.getShop(sellerSub), conversations.findById(conversationId));
     }
 
     /** {@code productId} is what the customer was looking at, or null. */
@@ -106,7 +131,7 @@ public class ChatUseCase {
     public void sendPictureAsCustomer(String customerSub, String customerName, UUID shopId, byte[] content) {
         PictureFile file = PictureFile.check(content);
         requireWritable(customerSub, shopId);
-        conversations.find(shopId, customerSub).ifPresent(conversation -> countUnread(conversation, false));
+        conversations.find(shopId, customerSub).ifPresent(conversation -> checkCanWrite(conversation, false));
         StoredPicture picture = storage.save(file, false);
         sendAsCustomer(customerSub, customerName, shopId, new NewMessage("", picture.id(), null));
     }
@@ -117,7 +142,7 @@ public class ChatUseCase {
 
     public void sendPictureAsShop(String sellerSub, UUID conversationId, byte[] content) {
         PictureFile file = PictureFile.check(content);
-        countUnread(requireOwn(
+        checkCanWrite(requireOwn(
                 sellerCatalog.requireActiveShop(sellerSub), conversations.findById(conversationId)), true);
         StoredPicture picture = storage.save(file, false);
         sendAsShop(sellerSub, conversationId, new NewMessage("", picture.id(), null));
@@ -128,8 +153,7 @@ public class ChatUseCase {
     }
 
     public PictureFile pictureForShop(String sellerSub, UUID conversationId, UUID pictureId) {
-        return picture(Optional.of(
-                requireOwn(sellerCatalog.getShop(sellerSub), conversations.findById(conversationId))), pictureId);
+        return picture(Optional.of(requireOfShop(sellerSub, conversationId)), pictureId);
     }
 
     public void markReadByCustomer(String customerSub, UUID shopId, long until) {
@@ -166,7 +190,7 @@ public class ChatUseCase {
     }
 
     private void send(Conversation conversation, Shop shop, boolean fromShop, NewMessage message, Instant now) {
-        long unread = countUnread(conversation, fromShop);
+        long unread = checkCanWrite(conversation, fromShop);
         conversations.add(conversation.id(), fromShop, message, now);
         tellOpenPages(conversation, shop, now);
         if (unread == 0) {
@@ -186,12 +210,20 @@ public class ChatUseCase {
         });
     }
 
+    void tellOpenPages(Conversation conversation, Instant now) {
+        tellOpenPages(conversation, requireShop(conversation.shopId()), now);
+    }
+
     private void tellOpenPages(Conversation conversation, Shop shop, Instant now) {
         outbox.append(ChatChangedEvent.TOPIC, "conversation", conversation.id().toString(), now, new ChatChangedEvent(
                 conversation.customerKeycloakSub(), shop.ownerKeycloakSub(), shop.id(), conversation.id()));
     }
 
-    private long countUnread(Conversation conversation, boolean fromShop) {
+    /** Returns how many messages the other side has not read. */
+    private long checkCanWrite(Conversation conversation, boolean fromShop) {
+        if (conversation.closed()) {
+            throw new BusinessConflictException("chat-closed", "An admin closed the conversation");
+        }
         long unread = conversations.countUnread(conversation, fromShop);
         if (unread >= MAX_UNREAD) {
             throw new BusinessConflictException("chat-unread", "The other side has to read first");
@@ -201,7 +233,7 @@ public class ChatUseCase {
 
     private PictureFile picture(Optional<Conversation> conversation, UUID pictureId) {
         return conversation
-                .filter(found -> conversations.hasPicture(found.id(), pictureId))
+                .filter(found -> conversations.hasPicture(found.id(), pictureId, Long.MAX_VALUE))
                 .flatMap(found -> storage.read(pictureId, false))
                 .orElseThrow(() -> new ResourceNotFoundException("Picture not found"));
     }

@@ -219,6 +219,22 @@ test('many products with one file, and a chat about one of them', async ({ brows
       customer.getByTestId('chat-message').filter({ hasText: `${name} is 70 cm` }),
     ).toBeVisible({ timeout: 10_000 });
   });
+
+  await test.step('customer reports the chat, and an admin reads it', async () => {
+    await customer.getByRole('button', { name: 'รายงานแชต' }).click();
+    await customer.getByLabel('เหตุผล').fill(`Report ${name}`);
+    await customer.getByRole('button', { name: 'ส่งรายงาน' }).click();
+    await expect(customer.getByText('รายงานแล้ว รอผู้ดูแลระบบ')).toBeVisible();
+    const admin = await signIn(browser, 'admin1');
+    await admin.goto('/admin/chat-reports');
+    const report = admin.getByTestId('chat-report').filter({ hasText: `Report ${name}` });
+    await report.getByRole('button', { name: 'อ่านแชต' }).click();
+    await expect(report.getByText(`${name} is 70 cm`)).toBeVisible();
+    await report.getByRole('button', { name: 'ไม่มีปัญหา' }).click();
+    await report.getByLabel('เหตุผล').fill('Nothing wrong');
+    await report.getByRole('button', { name: 'ยกคำรายงาน' }).click();
+    await expect(report).toHaveCount(0);
+  });
 });
 
 test('a shop sends for free from its amount', async ({ browser }, testInfo) => {

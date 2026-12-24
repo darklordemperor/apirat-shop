@@ -21,6 +21,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'own-shop': $localize`นี่คือร้านของคุณเอง`,
   'shop-closed': $localize`ร้านนี้ปิดให้บริการแล้ว`,
   'chat-unread': $localize`ส่งไปหลายข้อความแล้ว กรุณารอให้อีกฝ่ายอ่านก่อน`,
+  'chat-closed': $localize`ผู้ดูแลระบบปิดแชตนี้แล้ว`,
+  'already-reported': $localize`รายงานแชตนี้ไปแล้ว กรุณารอผู้ดูแลระบบ`,
   'cart-full': $localize`ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน`,
   'coupon-unavailable': $localize`คูปองที่เลือกใช้ไม่ได้แล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง`,
   'member-coupons-used-up': $localize`ใช้คูปองสมาชิกของเดือนนี้ครบแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง`,

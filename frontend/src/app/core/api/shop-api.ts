@@ -4,6 +4,7 @@ import { firstValueFrom, Observable, retry, switchMap, throwError, timer } from 
 import { ShopPermission } from '../auth/auth.models';
 import {
   BillingPeriod,
+  ChatMessage,
   ChatThread,
   Checkout,
   CheckoutPreview,
@@ -234,6 +235,24 @@ export class ShopApi {
   sendChatPicture(chat: string, picture: Blob): Promise<unknown> {
     return this.send(() =>
       this.http.post(`${chat}/pictures`, picture, { headers: { 'Content-Type': picture.type } }),
+    );
+  }
+
+  reportChat(chat: string, reason: string): Promise<unknown> {
+    return this.send(() => this.http.post(`${chat}/report`, { reason }));
+  }
+
+  reportedMessages(reportId: string, before?: number): Promise<readonly ChatMessage[]> {
+    return firstValueFrom(
+      this.http.get<readonly ChatMessage[]>(`/api/v1/admin/chat-reports/${reportId}/messages`, {
+        params: before === undefined ? {} : { before },
+      }),
+    );
+  }
+
+  decideChatReport(reportId: string, closeChat: boolean, reason: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/admin/chat-reports/${reportId}/decision`, { closeChat, reason }),
     );
   }
 

@@ -81,6 +81,35 @@ describe('ChatThreadComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/messages/shop-1');
   });
 
+  it('asks the admins to read the chat', async () => {
+    http.expectOne('/api/v1/products/mug').flush({ id: 'mug', name: 'Mug' });
+    const thread = { name: 'Mugs', open: true, closedByAdmin: false, otherReadId: 0 };
+    http
+      .expectOne(`${CHAT}/messages`)
+      .flush({ ...thread, reported: false, messages: [message(1, true, 'Pay me elsewhere')] });
+    await settle();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http.expectOne(`${CHAT}/read`).flush(null);
+    await harness.fixture.whenStable();
+    const element = harness.routeNativeElement!;
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent.trim() === 'รายงานแชต')!
+      .click();
+    await harness.fixture.whenStable();
+    element.querySelector<HTMLInputElement>('app-reason-form input')!.value = ' Fraud ';
+    element.querySelector('app-reason-form form')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const report = http.expectOne(`${CHAT}/report`);
+    expect(report.request.body).toEqual({ reason: 'Fraud' });
+    report.flush(null);
+    await settle();
+    http.expectOne(`${CHAT}/messages?after=1`).flush({ ...thread, reported: true, messages: [] });
+    await settle();
+    await harness.fixture.whenStable();
+    expect(text()).toContain('รายงานแล้ว');
+    expect(element.querySelector('app-reason-form')).toBeNull();
+  });
+
   it('cannot write to a closed shop', async () => {
     http.expectOne('/api/v1/products/mug').flush({ id: 'mug', name: 'Mug' });
     http

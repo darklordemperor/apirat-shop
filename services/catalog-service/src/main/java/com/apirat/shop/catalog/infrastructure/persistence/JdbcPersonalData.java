@@ -33,6 +33,11 @@ public class JdbcPersonalData implements PersonalData {
                            '/api/v1/conversations/' || c.shop_id || '/pictures/' || m.picture_id AS picture
                     FROM conversations c JOIN chat_messages m ON m.conversation_id = c.id JOIN shops s ON s.id = c.shop_id
                     WHERE c.customer_keycloak_sub = :sub ORDER BY m.id
+                ) t),
+                'chatReports', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT s.name AS shop, r.reason, r.status, r.created_at
+                    FROM chat_reports r JOIN conversations c ON c.id = r.conversation_id JOIN shops s ON s.id = c.shop_id
+                    WHERE c.customer_keycloak_sub = :sub AND NOT r.by_shop ORDER BY r.created_at
                 ) t)
             )::text
             """;

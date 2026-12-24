@@ -309,6 +309,8 @@ export type AdminActionKind =
   | 'CATEGORY_RENAMED'
   | 'CATEGORY_DELETED'
   | 'REVIEW_DELETED'
+  | 'CHAT_CLOSED'
+  | 'CHAT_REPORT_DISMISSED'
   | 'RETURN_ACCEPTED'
   | 'RETURN_REJECTED';
 
@@ -752,10 +754,23 @@ export interface ChatMessage {
   readonly sentAt: string;
 }
 
+/** A chat that a customer or a shop asked the admins to look at. */
+export interface ChatReport {
+  readonly id: string;
+  readonly shopName: string;
+  readonly customerName: string;
+  readonly byShop: boolean;
+  readonly reason: string;
+  readonly createdAt: string;
+}
+
 /** The other side has read the messages up to `otherReadId`. `open` is false when no more can be written. */
 export interface ChatThread {
   readonly name: string;
   readonly open: boolean;
+  readonly closedByAdmin: boolean;
+  /** This side has reported it, and no admin has decided yet. */
+  readonly reported: boolean;
   readonly otherReadId: number;
   readonly messages: readonly ChatMessage[];
 }

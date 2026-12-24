@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.infrastructure.config;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
+import com.apirat.shop.catalog.application.port.ChatReportRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
 import com.apirat.shop.catalog.application.port.MallApplicationRepository;
 import com.apirat.shop.catalog.application.port.PictureStorage;
@@ -28,6 +29,7 @@ import com.apirat.shop.catalog.application.usecase.ReplicateSaleClaimsUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateStockUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplyToReviewUseCase;
+import com.apirat.shop.catalog.application.usecase.ReportChatUseCase;
 import com.apirat.shop.catalog.application.usecase.ReviewProductUseCase;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
@@ -92,6 +94,7 @@ public class CatalogUseCaseConfiguration {
     @Bean
     public ChatUseCase chatUseCase(
             ConversationRepository conversations,
+            ChatReportRepository reports,
             ShopRepository shops,
             ProductRepository products,
             ManageSellerCatalogUseCase sellerCatalog,
@@ -100,7 +103,21 @@ public class CatalogUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock
     ) {
-        return new ChatUseCase(conversations, shops, products, sellerCatalog, storage, outbox, transactions, clock);
+        return new ChatUseCase(
+                conversations, reports, shops, products, sellerCatalog, storage, outbox, transactions, clock);
+    }
+
+    @Bean
+    public ReportChatUseCase reportChatUseCase(
+            ChatReportRepository reports,
+            ConversationRepository conversations,
+            ChatUseCase chat,
+            PictureStorage storage,
+            AdminActionLog actions,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ReportChatUseCase(reports, conversations, chat, storage, actions, transactions, clock);
     }
 
     @Bean

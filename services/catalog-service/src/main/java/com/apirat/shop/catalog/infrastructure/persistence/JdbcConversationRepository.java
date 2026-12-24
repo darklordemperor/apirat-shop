@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcConversationRepository implements ConversationRepository {
 
     private static final String COLUMNS =
-            "id, shop_id, customer_keycloak_sub, customer_name, customer_read_id, shop_read_id";
+            "id, shop_id, customer_keycloak_sub, customer_name, customer_read_id, shop_read_id, "
+                    + "closed_at IS NOT NULL AS closed";
     private static final String SELECT_MESSAGES = """
             SELECT m.id, m.from_shop, m.text, p.name AS product_name, p.slug AS product_slug,
                    m.picture_id, m.sent_at
@@ -143,15 +144,25 @@ public class JdbcConversationRepository implements ConversationRepository {
     }
 
     @Override
-    public boolean hasPicture(UUID conversationId, UUID pictureId) {
+    public boolean hasPicture(UUID conversationId, UUID pictureId, long until) {
         return jdbcClient.sql("""
                         SELECT EXISTS (
-                            SELECT 1 FROM chat_messages WHERE conversation_id = :id AND picture_id = :pictureId)
+                            SELECT 1 FROM chat_messages
+                            WHERE conversation_id = :id AND picture_id = :pictureId AND id <= :until)
                         """)
                 .param("id", conversationId)
                 .param("pictureId", pictureId)
+                .param("until", until)
                 .query(Boolean.class)
                 .single();
+    }
+
+    @Override
+    public void close(UUID id, Instant now) {
+        jdbcClient.sql("UPDATE conversations SET closed_at = :now WHERE id = :id")
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", id)
+                .update();
     }
 
     @Override
