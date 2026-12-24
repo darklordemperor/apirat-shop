@@ -129,7 +129,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
               <a
                 i18n
                 routerLink="/seller/products/new"
-                class="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
+                class="rounded-xl bg-brand-fill px-4 py-2 text-sm font-semibold text-white"
               >
                 + เพิ่มสินค้า
               </a>

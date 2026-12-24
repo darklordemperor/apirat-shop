@@ -53,6 +53,11 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "scripts": true,
+                "fonts": true,
+                "styles": { "minify": true, "inlineCritical": false }
+              },
               "localize": true,
               "i18nMissingTranslation": "error",
               "budgets": [

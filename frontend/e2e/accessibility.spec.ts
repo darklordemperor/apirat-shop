@@ -21,7 +21,23 @@ async function expectNoViolations(page: Page, path: string): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
-  const found = violations.flatMap(({ id, nodes }) =>
+  // The dark mode changes nothing but colours
+  await page.evaluate(() => {
+    document.documentElement.dataset['theme'] = 'dark';
+  });
+  // Not all animations: what shows that something loads never ends. Safari keeps finished ones in the list, and draws no
+  // new frame for them, which is why this asks by the clock
+  await page.waitForFunction(
+    () =>
+      !document
+        .getAnimations()
+        .some((one) => one instanceof CSSTransition && one.playState === 'running'),
+    undefined,
+    { polling: 100 },
+  );
+  const dark = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+  await page.evaluate(() => delete document.documentElement.dataset['theme']);
+  const found = [...violations, ...dark.violations].flatMap(({ id, nodes }) =>
     nodes.map((node) => `${path}: ${id}: ${node.target.join(' ')}: ${node.failureSummary}`),
   );
   expect.soft(found).toEqual([]);

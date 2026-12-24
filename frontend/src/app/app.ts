@@ -8,6 +8,7 @@ import { AuthStore } from './core/auth/auth.store';
 import { LANGUAGE, linkTo } from './core/language';
 import { NotificationBellComponent } from './shared/ui/notification-bell.component';
 import { ShopButtonComponent } from './shared/ui/shop-button.component';
+import { ThemeButtonComponent } from './shared/ui/theme-button.component';
 
 /** Outlines on a 24 x 24 grid. */
 const ICONS = {
@@ -33,6 +34,7 @@ interface SellerLink {
     RouterLink,
     RouterLinkActive,
     ShopButtonComponent,
+    ThemeButtonComponent,
   ],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

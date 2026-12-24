@@ -1,16 +1,50 @@
 @import 'tailwindcss';
 
+/* The system decides until somebody presses the button for it: see core/theme.ts. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not([data-theme='light'] *) {
+      @slot;
+    }
+  }
+  &:is([data-theme='dark'] *) {
+    @slot;
+  }
+}
+
 @theme {
-  --color-brand-primary: #881337;
+  /* Text, borders and drawings */
+  --color-brand-primary: light-dark(#881337, #fdba8c);
+  /* Areas with white text on them */
+  --color-brand-fill: light-dark(#881337, #9b1c3f);
   /* A background for text in brand-primary; too light to be a text color */
-  --color-brand-accent: #fed7aa;
+  --color-brand-accent: light-dark(#fed7aa, #55202f);
   /* Errors and removing things; never for branding */
-  --color-danger: #d11f1f;
-  --color-surface-canvas: #fdf8f6;
-  --color-surface-card: #ffffff;
-  --color-ink-primary: #3b0a1a;
-  --color-ink-muted: #6b5560;
-  --color-border-subtle: #f1e2dc;
+  --color-danger: light-dark(#d11f1f, #ff9b94);
+  --color-surface-canvas: light-dark(#fdf8f6, #1a0d12);
+  --color-surface-card: light-dark(#ffffff, #27151b);
+  --color-ink-primary: light-dark(#3b0a1a, #f8e9e4);
+  --color-ink-muted: light-dark(#6b5560, #c9b0b8);
+  --color-border-subtle: light-dark(#f1e2dc, #4a323b);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Receipts */
+@media print {
+  :root {
+    color-scheme: light !important;
+  }
 }
 
 @utility field-input {
@@ -24,7 +58,7 @@
 
 @utility field-select {
   @apply field-input cursor-pointer appearance-none bg-no-repeat pr-9 hover:border-brand-primary;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b5560' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a8089' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-position: right 0.75rem center;
   background-size: 1rem;
 }

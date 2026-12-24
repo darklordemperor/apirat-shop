@@ -4,12 +4,12 @@
     data-testid="top-header"
     [class]="
       isWorkspaceSidebarMode()
-        ? 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs md:hidden print:hidden'
-        : 'sticky top-0 z-30 bg-brand-primary text-white shadow-xs print:hidden'
+        ? 'sticky top-0 z-30 bg-brand-fill text-white shadow-xs md:hidden print:hidden'
+        : 'sticky top-0 z-30 bg-brand-fill text-white shadow-xs print:hidden'
     "
   >
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-      <a routerLink="/" class="flex items-center gap-2 text-lg font-bold tracking-tight">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 md:gap-4">
+      <a routerLink="/" class="flex items-center gap-2 font-bold tracking-tight whitespace-nowrap sm:text-lg">
         <span>Apirat Shop</span>
       </a>
 
@@ -28,7 +28,8 @@
         }
       </nav>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2 whitespace-nowrap sm:gap-2.5">
+        <app-theme-button class="text-white/90" />
         <a
           [href]="otherLanguageUrl()"
           [attr.hreflang]="otherLanguage"
@@ -106,7 +107,8 @@
 
         <div class="border-t border-border-subtle pt-4 text-xs text-ink-muted">
           <div class="flex items-center justify-between gap-2">
-            <p class="truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+            <p class="min-w-0 flex-1 truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+            <app-theme-button class="text-brand-primary" />
             <app-notification-bell class="text-brand-primary" />
           </div>
           <a

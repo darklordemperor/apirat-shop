@@ -80,7 +80,7 @@ const LONGEST_SIDE = 1280;
             <div class="max-w-[85%]">
               <div
                 class="rounded-2xl px-3 py-2 break-words whitespace-pre-line"
-                [class]="mine ? 'bg-brand-primary text-white' : 'bg-surface-canvas'"
+                [class]="mine ? 'bg-brand-fill text-white' : 'bg-surface-canvas'"
               >
                 @if (item.productName) {
                   <a

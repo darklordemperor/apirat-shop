@@ -44,7 +44,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
   template: `
     <section class="space-y-6">
       <!-- Brand fill #2: Promotional Hero Banner -->
-      <div class="rounded-2xl bg-brand-primary p-6 text-white shadow-sm md:p-8">
+      <div class="rounded-2xl bg-brand-fill p-6 text-white shadow-sm md:p-8">
         <h1 i18n class="text-2xl font-bold tracking-tight md:text-3xl">
           ช้อปหลายร้านในที่เดียวกับ Apirat Shop
         </h1>

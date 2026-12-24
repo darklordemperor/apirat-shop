@@ -9,7 +9,7 @@ import { FollowingStore } from '../../core/following.store';
     <button
       type="button"
       class="rounded-xl border border-brand-primary px-3 py-1.5 text-sm font-semibold"
-      [class]="followed() ? 'text-brand-primary' : 'bg-brand-primary text-white'"
+      [class]="followed() ? 'text-brand-primary' : 'bg-brand-fill text-white'"
       [attr.aria-pressed]="followed()"
       (click)="following.toggle(shop())"
     >

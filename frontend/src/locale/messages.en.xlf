@@ -4122,6 +4122,10 @@
         <source><x id="INTERPOLATION"/> จาก 5 ดาว</source>
         <target><x id="INTERPOLATION"/> out of 5 stars</target>
       </trans-unit>
+      <trans-unit id="5769945970533080395" datatype="html">
+        <source>สลับโหมดสว่าง/มืด</source>
+        <target>Switch between light and dark</target>
+      </trans-unit>
       <trans-unit id="6099353990978523440" datatype="html">
         <source>รายการโปรด: <x id="INTERPOLATION"/></source>
         <target>Wishlist: <x id="INTERPOLATION"/></target>

@@ -162,13 +162,18 @@ app.use((req, res, next) => {
   angularApp
     .handle(req, { publicOrigin })
     .then(async (response) =>
-      response ? writeResponseToNodeResponse(await withPolicy(response), res) : next(),
+      response
+        ? writeResponseToNodeResponse(await finish(response, req.headers.cookie ?? ''), res)
+        : next(),
     )
     .catch(next);
 });
 
-/** Gives every page its own nonce, and the policy that allows only scripts with it. */
-async function withPolicy(response: Response): Promise<Response> {
+/**
+ * Gives every page its own nonce, and the policy that allows only scripts with it. Also the colours that somebody chose
+ * (see core/theme.ts): set by a script, they would flash first.
+ */
+async function finish(response: Response, cookies: string): Promise<Response> {
   if (!isProductionServer || !response.headers.get('Content-Type')?.startsWith('text/html')) {
     return response;
   }
@@ -176,7 +181,10 @@ async function withPolicy(response: Response): Promise<Response> {
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, keycloakOrigin));
   headers.delete('Content-Length');
-  const html = (await response.text()).replaceAll(NONCE_PLACEHOLDER, nonce);
+  const theme = /(?:^|;\s*)theme=(light|dark)(?:;|$)/.exec(cookies)?.[1];
+  const html = (await response.text())
+    .replaceAll(NONCE_PLACEHOLDER, nonce)
+    .replace('<html', theme ? `<html data-theme="${theme}"` : '<html');
   return new Response(html, { status: response.status, headers });
 }
 
