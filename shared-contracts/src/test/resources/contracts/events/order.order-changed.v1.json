@@ -1,0 +1,16 @@
+{
+  "orderId": "00000000-0000-0000-0000-000000000006",
+  "customerKeycloakSub": "customer-sub",
+  "sellerKeycloakSub": "seller-sub",
+  "shopName": "ร้านตัวอย่าง",
+  "change": "CANCELLED",
+  "reason": "NOT_SHIPPED",
+  "items": [
+    {
+      "productId": "00000000-0000-0000-0000-000000000007",
+      "productName": "เสื้อยืด"
+    }
+  ],
+  "amount": 99.95,
+  "changedAt": "2026-12-24T03:00:00.123456Z"
+}

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Item;
@@ -72,7 +73,9 @@ class InventoryServiceIntegrationTest {
         mockMvc.perform(get("/api/v1/inventory/availability").param("variantIds", variant.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(header().exists(HttpHeaderNames.X_REQUEST_ID))
-                .andExpect(jsonPath("$[0].available").value(0));
+                .andExpect(jsonPath("$[0].available").value(0))
+                .andDo(result -> ContractSamples.assertAnswers(
+                        "http/inventory-availability", result.getResponse().getContentAsString()));
 
         setStock(variant, variant.sellerSub(), 5, 0).andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(5));

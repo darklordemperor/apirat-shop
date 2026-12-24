@@ -1,0 +1,15 @@
+{
+  "checkoutId": "00000000-0000-0000-0000-000000000004",
+  "customerKeycloakSub": "customer-sub",
+  "status": "PENDING_STOCK",
+  "totalAmount": 1234.5,
+  "items": [
+    {
+      "variantId": "00000000-0000-0000-0000-000000000005",
+      "quantity": 2,
+      "orderId": "00000000-0000-0000-0000-000000000006"
+    }
+  ],
+  "paymentExpiresAt": "2026-12-24T03:00:00.123456Z",
+  "changedAt": "2026-12-24T03:00:00.123456Z"
+}

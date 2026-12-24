@@ -17,12 +17,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.catalog.application.port.VariantLookup;
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
+import com.apirat.shop.catalog.domain.model.Carrier;
 import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Review;
 import com.apirat.shop.catalog.domain.model.StoredPicture;
 import com.apirat.shop.catalog.infrastructure.storage.S3PictureStorage;
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
@@ -306,7 +309,15 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$[0].price").value(1990.0))
                 .andExpect(jsonPath("$[0].sellerKeycloakSub").value(seller.sub()))
                 .andExpect(jsonPath("$[0].mall").value(false))
-                .andExpect(jsonPath("$[0].sellable").value(true));
+                .andExpect(jsonPath("$[0].sellable").value(true))
+                .andDo(result -> ContractSamples.assertAnswers(
+                        "http/catalog-variants", result.getResponse().getContentAsString()));
+        ContractSamples.assertSends("http/catalog-variants", VariantLookup.VariantSnapshot[].class);
+        String carriers = ContractSamples.read("http/catalog-variants");
+        assertThat(Carrier.values()).as("Each one is known to order-service").allSatisfy(
+                carrier -> assertThat(carriers).contains('"' + carrier.name() + '"'));
+        mockMvc.perform(get("/api/v1/seller/shop").with(asSeller(seller))).andDo(result ->
+                ContractSamples.assertAnswers("http/catalog-own-shop", result.getResponse().getContentAsString()));
         mockMvc.perform(get("/api/v1/seller/products/variants").param("ids", variantId).with(asSeller(seller)))
                 .andExpect(jsonPath("$[0].productName").value("Lookup"))
                 .andExpect(jsonPath("$[0].optionLabel").value("Color: Black"));

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import java.math.BigDecimal;
@@ -172,7 +173,11 @@ class SubscriptionIntegrationTest {
     }
 
     private ResultActions membership() throws Exception {
-        return mockMvc.perform(get("/internal/v1/memberships/me").with(asCustomer()));
+        return mockMvc.perform(get("/internal/v1/memberships/me").with(asCustomer())).andDo(result -> {
+            if (result.getResponse().getStatus() == 200) {
+                ContractSamples.assertAnswers("http/user-membership", result.getResponse().getContentAsString());
+            }
+        });
     }
 
     private ResultActions startPurchase(String tier, String period) throws Exception {

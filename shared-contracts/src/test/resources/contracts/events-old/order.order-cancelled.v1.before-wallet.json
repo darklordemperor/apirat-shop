@@ -1,0 +1,13 @@
+{
+  "orderId": "00000000-0000-0000-0000-000000000006",
+  "checkoutId": "00000000-0000-0000-0000-000000000004",
+  "refundAmount": 99.95,
+  "items": [
+    {
+      "variantId": "00000000-0000-0000-0000-000000000005",
+      "quantity": 2
+    }
+  ],
+  "simulatedRefundOutcome": "SUCCESS",
+  "cancelledAt": "2026-12-24T03:00:00.123456Z"
+}

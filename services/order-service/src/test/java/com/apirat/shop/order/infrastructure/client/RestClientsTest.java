@@ -9,10 +9,13 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.application.port.DownstreamUnavailableException;
 import com.apirat.shop.order.domain.model.MemberTier;
 import com.apirat.shop.order.domain.model.Membership;
+import com.apirat.shop.order.domain.model.VariantSnapshot;
+import com.apirat.shop.order.presentation.InternalOrderController;
 import com.apirat.shop.support.web.RequestContextInterceptor;
 import java.time.Instant;
 import java.util.List;
@@ -56,13 +59,19 @@ class RestClientsTest {
     }
 
     @Test
+    void theOtherServicesPromiseEverythingThatIsRead() {
+        ContractSamples.assertReads("http/catalog-variants", VariantSnapshot[].class);
+        ContractSamples.assertReads("http/user-membership", Membership.class);
+        ContractSamples.assertReads("http/inventory-availability", RestInventoryClient.Availability[].class);
+        ContractSamples.assertSends("http/order-open-count", InternalOrderController.CountResponse.class);
+    }
+
+    @Test
     void relaysUserTokenAndRequestIdToCatalog() {
         server.expect(requestTo("http://service/internal/v1/variants?ids=" + FIRST + "&ids=" + SECOND))
                 .andExpect(header("Authorization", "Bearer user-token"))
                 .andExpect(header(HttpHeaderNames.X_REQUEST_ID, "req-12345678"))
-                .andRespond(withSuccess("""
-                        [{"variantId":"%s","productName":"Shirt","price":10.50,"weightGrams":500,"sellable":true,"mall":true}]
-                        """.formatted(FIRST), MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(ContractSamples.read("http/catalog-variants"), MediaType.APPLICATION_JSON));
 
         var variants = new RestCatalogClient(restClient).findVariants(List.of(FIRST, SECOND));
         assertThat(variants).singleElement()
@@ -74,7 +83,7 @@ class RestClientsTest {
     void tellsASellerWithoutAShopFromACatalogFailure() {
         String uri = "http://service/api/v1/seller/shop";
         server.expect(requestTo(uri)).andRespond(withSuccess(
-                "{\"id\":\"%s\",\"name\":\"Shop\"}".formatted(FIRST), MediaType.APPLICATION_JSON));
+                ContractSamples.read("http/catalog-own-shop"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(uri)).andRespond(withResourceNotFound());
         server.expect(requestTo(uri)).andRespond(withServerError());
 
@@ -88,10 +97,7 @@ class RestClientsTest {
     void readsTheMembershipOrNoneFromAnEmptyAnswer() {
         String uri = "http://service/internal/v1/memberships/me";
         server.expect(requestTo(uri)).andExpect(header("Authorization", "Bearer user-token"))
-                .andRespond(withSuccess("""
-                        {"tier":"SILVER","monthlyQuota":4,"periodStart":"2027-01-01T00:00:00.123456Z",
-                         "periodEnd":"2027-02-01T00:00:00.123456Z"}
-                        """, MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(ContractSamples.read("http/user-membership"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(uri)).andRespond(withNoContent());
         server.expect(requestTo(uri)).andRespond(withServerError());
 
@@ -106,7 +112,7 @@ class RestClientsTest {
     void readsAvailabilityAndWrapsFailures() {
         String uri = "http://service/api/v1/inventory/availability?variantIds=" + FIRST;
         server.expect(requestTo(uri)).andRespond(withSuccess(
-                "[{\"variantId\":\"%s\",\"available\":3}]".formatted(FIRST), MediaType.APPLICATION_JSON));
+                ContractSamples.read("http/inventory-availability"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(uri)).andRespond(withServerError());
 
         RestInventoryClient inventory = new RestInventoryClient(restClient);

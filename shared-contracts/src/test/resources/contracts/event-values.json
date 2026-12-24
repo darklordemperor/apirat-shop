@@ -1,0 +1,52 @@
+{
+  "CheckoutStatusChangedEvent.Status": [
+    "PENDING_STOCK",
+    "PENDING_PAYMENT",
+    "PAID",
+    "CANCELLED"
+  ],
+  "OrderCancelledEvent.RefundOutcome": [
+    "SUCCESS",
+    "FAILURE",
+    "TIMEOUT"
+  ],
+  "OrderChangedEvent.Change": [
+    "PAID",
+    "SHIPPED",
+    "DELIVERED",
+    "COMPLETED",
+    "CANCELLED",
+    "RETURN_REQUESTED",
+    "RETURN_REFUSED",
+    "RETURNED",
+    "RETURN_DELIVERED",
+    "REFUNDED"
+  ],
+  "OrderChangedEvent.Reason": [
+    "NOT_SHIPPED",
+    "SELLER_BLOCKED",
+    "NOT_CONFIRMED",
+    "RETURN_NOT_ANSWERED",
+    "RETURN_ACCEPTED_BY_ADMIN",
+    "RETURN_REJECTED_BY_ADMIN"
+  ],
+  "ProductNewsEvent.Kind": [
+    "REVIEWED",
+    "REVIEW_REPLIED",
+    "QUESTION_ASKED",
+    "QUESTION_ANSWERED",
+    "BACK_IN_STOCK",
+    "PRICE_DROPPED",
+    "NEW_PRODUCT",
+    "SALE_STARTED"
+  ],
+  "RefundStatusChangedEvent.Status": [
+    "PROCESSING",
+    "SUCCEEDED",
+    "FAILED"
+  ],
+  "SubscriptionPurchaseChangedEvent.Status": [
+    "OPENED",
+    "CANCELLED"
+  ]
+}

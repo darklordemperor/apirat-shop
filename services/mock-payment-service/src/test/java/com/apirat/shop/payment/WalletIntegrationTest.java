@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
@@ -295,6 +296,7 @@ class WalletIntegrationTest {
     private void expectBalance(String expected) throws Exception {
         String body = mockMvc.perform(get("/api/v1/wallet").with(user("CUSTOMER", customer)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        ContractSamples.assertAnswers("http/payment-wallet", body);
         assertThat(jsonMapper.readTree(body).path("balance").decimalValue()).isEqualByComparingTo(expected);
     }
 

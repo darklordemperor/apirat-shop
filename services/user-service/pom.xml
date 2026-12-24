@@ -20,6 +20,13 @@
             <groupId>com.apirat.shop</groupId>
             <artifactId>shared-contracts</artifactId>
         </dependency>
+        <!-- What the services send each other, see ContractSamples -->
+        <dependency>
+            <groupId>com.apirat.shop</groupId>
+            <artifactId>shared-contracts</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.apirat.shop</groupId>
             <artifactId>service-support</artifactId>

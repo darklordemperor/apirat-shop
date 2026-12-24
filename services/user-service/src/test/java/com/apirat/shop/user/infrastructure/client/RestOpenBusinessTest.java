@@ -6,6 +6,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.user.application.port.OpenBusiness.OpenBusinessUnknownException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -20,9 +21,9 @@ class RestOpenBusinessTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         RestOpenBusiness openBusiness = new RestOpenBusiness(builder.build(), builder.build());
         server.expect(requestTo("http://service/internal/v1/orders/open/count"))
-                .andRespond(withSuccess("{\"count\":2}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(ContractSamples.read("http/order-open-count"), MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://service/api/v1/wallet"))
-                .andRespond(withSuccess("{\"balance\":12.50}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(ContractSamples.read("http/payment-wallet"), MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://service/api/v1/wallet")).andRespond(withServerError());
 
         assertThat(openBusiness.countOpenOrders()).isEqualTo(2);

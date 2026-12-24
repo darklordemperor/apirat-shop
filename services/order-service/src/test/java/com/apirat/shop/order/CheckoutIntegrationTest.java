@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
@@ -983,7 +984,9 @@ class CheckoutIntegrationTest {
 
     private void expectOpenOrders(int count) throws Exception {
         mockMvc.perform(get("/internal/v1/orders/open/count").with(asCustomer(customer)))
-                .andExpect(jsonPath("$.count").value(count));
+                .andExpect(jsonPath("$.count").value(count))
+                .andDo(result -> ContractSamples.assertAnswers(
+                        "http/order-open-count", result.getResponse().getContentAsString()));
     }
 
     private String addressOf(UUID order) {

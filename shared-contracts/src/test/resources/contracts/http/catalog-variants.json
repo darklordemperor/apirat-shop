@@ -1,0 +1,78 @@
+[
+  {
+    "variantId": "00000000-0000-0000-0000-000000000001",
+    "productId": "00000000-0000-0000-0000-000000000007",
+    "productSlug": "t-shirt",
+    "productName": "เสื้อยืด",
+    "optionLabel": "สี: แดง",
+    "sku": "TS-RED-M",
+    "price": 10.5,
+    "regularPrice": 12,
+    "shopId": "00000000-0000-0000-0000-000000000002",
+    "shopName": "ร้านตัวอย่าง",
+    "weightGrams": 500,
+    "shippingOptions": [
+      {
+        "carrier": "THAILAND_POST",
+        "baseFee": 30,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      },
+      {
+        "carrier": "FLASH_EXPRESS",
+        "baseFee": 31,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      },
+      {
+        "carrier": "J_AND_T",
+        "baseFee": 32,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      },
+      {
+        "carrier": "KEX",
+        "baseFee": 33,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      },
+      {
+        "carrier": "SPX",
+        "baseFee": 34,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      },
+      {
+        "carrier": "OTHER",
+        "baseFee": 35,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      },
+      {
+        "carrier": "SHOP",
+        "baseFee": 36,
+        "upcountryExtra": 10,
+        "remoteExtra": 50.5,
+        "extraKgFee": 15
+      }
+    ],
+    "freeShippingFrom": 500,
+    "sellerKeycloakSub": "seller-sub",
+    "sellable": true,
+    "mall": true,
+    "imageUrl": "/api/v1/products/x/pictures/y",
+    "saleLimit": {
+      "startsAt": "2026-12-24T03:00:00.123456Z",
+      "quantity": 50,
+      "perCustomer": 2
+    },
+    "shopOpensOn": "2027-01-05",
+    "preorderShipsOn": "2027-01-31"
+  }
+]

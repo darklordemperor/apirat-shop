@@ -79,6 +79,13 @@
             </dependency>
             <dependency>
                 <groupId>com.apirat.shop</groupId>
+                <artifactId>shared-contracts</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.apirat.shop</groupId>
                 <artifactId>log-export</artifactId>
                 <version>${project.version}</version>
             </dependency>
