@@ -6,10 +6,9 @@
 #
 # The data stays when you change between this and the setup with one of each. Before you go back, `postgres` has to be
 # the main one (README.md, "Run everything twice").
+# Two containers cannot share a name or a port of the computer. Each service takes both away by itself (`!reset`),
+# because older versions of Docker Compose (5.1 on GitHub) forget that when it comes from up here.
 x-twice: &twice
-  container_name: !reset null
-  # Two containers cannot share a port of the computer
-  ports: !reset []
   deploy:
     replicas: 2
 
@@ -18,7 +17,6 @@ x-postgres: &postgres
   build:
     context: .
     dockerfile: docker/postgres-ha.Dockerfile
-  command: !reset []
   depends_on:
     etcd:
       condition: service_healthy
@@ -58,8 +56,6 @@ x-postgres-client: &postgres-client
 # published when two have it
 x-kafka: &kafka
   image: apache/kafka:3.9.2
-  container_name: !reset null
-  ports: !reset []
   healthcheck:
     test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
     interval: 10s
@@ -86,7 +82,6 @@ x-kafka-environment: &kafka-environment
 x-redis: &redis
   image: redis:8-alpine
   entrypoint: ["sh", "/redis.sh"]
-  command: !reset []
   volumes:
     - ./docker/redis/redis.sh:/redis.sh:ro
 
@@ -137,6 +132,7 @@ services:
 
   postgres:
     <<: *postgres
+    command: !reset []
     environment:
       <<: *postgres-environment
       PATRONI_NAME: postgres
@@ -164,6 +160,8 @@ services:
 
   kafka:
     <<: *kafka
+    container_name: !reset null
+    ports: !reset []
     environment:
       <<: *kafka-environment
       KAFKA_NODE_ID: 1
@@ -192,12 +190,15 @@ services:
   # The balancer has their port. They find each other through the database, and logins that are under way are on both
   keycloak:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       KC_CACHE: ispn
       KC_DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/keycloak_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
 
   redis:
     <<: *redis
+    command: !reset []
     ports: !reset []
     environment: *redis-environment
 
@@ -220,32 +221,44 @@ services:
 
   user-service:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/user_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   catalog-service:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/catalog_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   inventory-service:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/inventory_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   order-service:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/order_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   mock-payment-service:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/payment_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
 
   api-gateway:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     depends_on:
       redis-sentinel-1:
         condition: service_healthy
@@ -259,6 +272,8 @@ services:
 
   frontend:
     <<: *twice
+    container_name: !reset null
+    ports: !reset []
     environment:
       TRUSTED_PROXY_HOPS: 1
 
