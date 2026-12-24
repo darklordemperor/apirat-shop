@@ -9,6 +9,7 @@ import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.application.port.MembershipClient;
+import com.apirat.shop.order.application.port.OrderBooks;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.ParcelRepository;
 import com.apirat.shop.order.application.port.PointsRepository;
@@ -29,6 +30,7 @@ import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SaleClaims;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
+import com.apirat.shop.order.application.usecase.SendBooksUseCase;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
 import com.apirat.shop.support.web.RequestContextInterceptor;
@@ -168,6 +170,18 @@ public class OrderUseCaseConfiguration {
             OrderDeadlines deadlines
     ) {
         return new ReturnOrderUseCase(orders, returns, parcels, lifecycle, points, actions, outbox, clock, deadlines);
+    }
+
+    @Bean
+    public SendBooksUseCase sendBooksUseCase(
+            OrderBooks books,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock,
+            @Value("${app.books.look-back}") Duration lookBack,
+            @Value("${app.books.settle-within}") Duration settleWithin
+    ) {
+        return new SendBooksUseCase(books, outbox, transactions, clock, lookBack, settleWithin);
     }
 
     @Bean

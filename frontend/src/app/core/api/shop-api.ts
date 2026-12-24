@@ -109,6 +109,17 @@ export class ShopApi {
     );
   }
 
+  /** Compares money and stock with the orders now, instead of at night. */
+  checkBooks(): Promise<{ readonly checkouts: number }> {
+    return this.send(() =>
+      this.http.post<{ readonly checkouts: number }>('/api/v1/admin/books/checks', {}),
+    );
+  }
+
+  settleBookDifference(service: string, id: string, note: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/admin/books/${service}/${id}/settle`, { note }));
+  }
+
   /** Blocking needs a reason, which other admins can read later. */
   setUserBlocked(id: string, blocked: boolean, reason?: string): Promise<unknown> {
     return this.send(() => this.http.patch(`/api/v1/admin/users/${id}/block`, { blocked, reason }));

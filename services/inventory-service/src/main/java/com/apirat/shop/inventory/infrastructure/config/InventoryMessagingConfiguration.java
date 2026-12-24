@@ -2,6 +2,7 @@ package com.apirat.shop.inventory.infrastructure.config;
 
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
@@ -36,6 +37,8 @@ public class InventoryMessagingConfiguration {
                 topic(CheckoutStatusChangedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(ReturnRestockedEvent.TOPIC),
                 topic(ReturnRestockedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(OrderBooksEvent.TOPIC),
+                topic(OrderBooksEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderCancelledEvent.TOPIC),
                 topic(OrderCancelledEvent.TOPIC + DeadLetters.SUFFIX));
     }

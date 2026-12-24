@@ -1,12 +1,15 @@
 package com.apirat.shop.inventory.infrastructure.config;
 
 import com.apirat.shop.inventory.application.port.ReservationRepository;
+import com.apirat.shop.inventory.application.port.StockBooks;
 import com.apirat.shop.inventory.application.port.StockHistory;
 import com.apirat.shop.inventory.application.port.StockRepository;
+import com.apirat.shop.inventory.application.usecase.CompareBooksUseCase;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
 import com.apirat.shop.inventory.application.usecase.ProductStockAnnouncer;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
 import com.apirat.shop.inventory.application.usecase.StockMover;
+import com.apirat.shop.support.port.BookDifferences;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -52,5 +55,16 @@ public class InventoryUseCaseConfiguration {
     ) {
         return new ReserveStockUseCase(
                 stock, mover, announcer, reservations, processedEvents, outbox, transactions, clock);
+    }
+
+    @Bean
+    public CompareBooksUseCase compareBooksUseCase(
+            StockBooks books,
+            BookDifferences differences,
+            ProcessedEvents processedEvents,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new CompareBooksUseCase(books, differences, processedEvents, transactions, clock);
     }
 }

@@ -43,6 +43,7 @@ export class AdminDashboardPageComponent {
     { path: '/admin/chat-reports', label: $localize`แชตที่ถูกรายงาน` },
     { path: '/admin/coupons', label: $localize`คูปอง` },
     { path: '/admin/actions', label: $localize`ประวัติการจัดการ` },
+    { path: '/admin/books', label: $localize`ตรวจยอด` },
     { path: '/admin/dead-letters', label: $localize`เหตุการณ์ล้มเหลว` },
   ];
 }

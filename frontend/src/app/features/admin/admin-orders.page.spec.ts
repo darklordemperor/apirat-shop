@@ -1,15 +1,32 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { AdminOrdersPageComponent } from './admin-orders.page';
 
 describe('AdminOrdersPageComponent', () => {
-  it('finds orders by number or phone, however it was written', async () => {
+  function open(q?: string) {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(q ? { q } : {}) } },
+        },
+      ],
     });
+    return TestBed.createComponent(AdminOrdersPageComponent);
+  }
+
+  it('begins with the order that another page links to', () => {
+    expect(open('A1B2C3D4').componentInstance.query()).toBe('A1B2C3D4');
+  });
+
+  it('finds orders by number or phone, however it was written', async () => {
+    const fixture = open();
     const http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(AdminOrdersPageComponent);
     const page = fixture.componentInstance;
     const params = () => {
       fixture.detectChanges();

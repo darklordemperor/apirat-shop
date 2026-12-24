@@ -3,10 +3,12 @@ package com.apirat.shop.payment.infrastructure.messaging;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.OrderReturnedEvent;
 import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
+import com.apirat.shop.payment.application.usecase.CompareBooksUseCase;
 import com.apirat.shop.payment.application.usecase.ManageWalletUseCase;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
 import com.apirat.shop.payment.application.usecase.RefundOrderUseCase;
@@ -35,21 +37,26 @@ public class CheckoutEventsListener {
     };
     private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<OrderBooksEvent>> ORDER_BOOKS = new TypeReference<>() {
+    };
 
     private final ProcessPaymentUseCase processPayment;
     private final RefundOrderUseCase refundOrder;
     private final ManageWalletUseCase wallets;
+    private final CompareBooksUseCase compareBooks;
     private final JsonMapper jsonMapper;
 
     public CheckoutEventsListener(
             ProcessPaymentUseCase processPayment,
             RefundOrderUseCase refundOrder,
             ManageWalletUseCase wallets,
+            CompareBooksUseCase compareBooks,
             JsonMapper jsonMapper
     ) {
         this.processPayment = processPayment;
         this.refundOrder = refundOrder;
         this.wallets = wallets;
+        this.compareBooks = compareBooks;
         this.jsonMapper = jsonMapper;
     }
 
@@ -76,6 +83,11 @@ public class CheckoutEventsListener {
     @KafkaListener(topics = OrderCompletedEvent.TOPIC)
     public void onOrderCompleted(String message) {
         handle(message, ORDER_COMPLETED, wallets::onOrderCompleted);
+    }
+
+    @KafkaListener(topics = OrderBooksEvent.TOPIC)
+    public void onOrderBooks(String message) {
+        handle(message, ORDER_BOOKS, compareBooks::onOrderBooks);
     }
 
     @KafkaListener(topics = AccountDeletedEvent.TOPIC)

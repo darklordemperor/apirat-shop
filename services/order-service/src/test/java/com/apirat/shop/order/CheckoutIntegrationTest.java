@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
@@ -35,6 +36,7 @@ import com.apirat.shop.order.application.usecase.CheckoutUseCase;
 import com.apirat.shop.order.application.usecase.MoveParcelsUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
+import com.apirat.shop.order.application.usecase.SendBooksUseCase;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.SaleLimit;
 import com.apirat.shop.order.domain.model.ShippingOption;
@@ -100,6 +102,8 @@ class CheckoutIntegrationTest {
     private ReturnOrderUseCase returnOrders;
     @Autowired
     private MoveParcelsUseCase parcels;
+    @Autowired
+    private SendBooksUseCase sendBooks;
     @Autowired
     private MeterRegistry meterRegistry;
 
@@ -1125,6 +1129,68 @@ class CheckoutIntegrationTest {
         await().atMost(TIMEOUT).until(() -> !isBlocked(seller));
         orderLifecycle.onUserBlocked(UUID.randomUUID(), new UserBlockedEvent(UUID.randomUUID(), seller, true, now));
         assertThat(isBlocked(seller)).isFalse();
+    }
+
+    @Test
+    void theOtherServicesAreToldOnceADayWhatTheyShouldHaveRecorded() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "20.00", "10.00");
+        addToCart(shirt, 2);
+        addToCart(mug, 1);
+        UUID checkout = placed(checkout("key-00009", "270.00", shirt, mug));
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        paymentDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        sellerShips(orderOf(checkout, shirt), shirt.sellerKeycloakSub()).andExpect(status().isOk());
+        orderAction("complete", orderOf(checkout, shirt), asCustomer(customer)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", orderOf(checkout, mug)).with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"simulatedRefundOutcome\":\"FAILURE\"}"))
+                .andExpect(status().isOk());
+        UUID abandoned = awaitingPayment(mug);
+        cancelCheckout(abandoned, customer).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/admin/books/checks").with(asSeller("seller"))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/admin/books/checks").with(asAdmin())).andExpect(status().isAccepted());
+        assertThat(statement(checkout)).as("changed a moment ago").isEmpty();
+
+        jdbcClient.sql("""
+                        UPDATE checkouts SET updated_at = updated_at - INTERVAL '2 hours'
+                        WHERE customer_keycloak_sub = :sub
+                        """).param("sub", customer).update();
+        jdbcClient.sql("""
+                        UPDATE orders SET updated_at = updated_at - INTERVAL '2 hours'
+                        WHERE customer_keycloak_sub = :sub
+                        """).param("sub", customer).update();
+        assertThat(sendBooks.sendDaily()).isPositive();
+        assertThat(sendBooks.sendDaily()).as("another instance").isZero();
+        assertThat(statement(checkout)).singleElement().satisfies(sent -> {
+            assertThat(sent.paid()).isTrue();
+            assertThat(sent.amount()).isEqualByComparingTo("270");
+            assertThat(sent.orders()).hasSize(2);
+            assertThat(sent.orders()).filteredOn(order -> !order.cancelled()).singleElement().satisfies(order -> {
+                assertThat(order.sold()).isEqualByComparingTo("240");
+                assertThat(order.refund()).isNull();
+                assertThat(order.items()).containsExactly(new OrderBooksEvent.Item(shirt.variantId(), 2));
+            });
+            assertThat(sent.orders()).filteredOn(OrderBooksEvent.Order::cancelled).singleElement().satisfies(order -> {
+                assertThat(order.refund()).isEqualByComparingTo("30");
+                assertThat(order.refunded()).isFalse();
+                assertThat(order.sold()).isNull();
+            });
+        });
+        assertThat(statement(abandoned)).singleElement().satisfies(sent -> {
+            assertThat(sent.paid()).isFalse();
+            assertThat(sent.orders()).allSatisfy(order -> assertThat(order.refund()).isNull());
+        });
+    }
+
+    private List<OrderBooksEvent.Checkout> statement(UUID checkout) {
+        return jdbcClient.sql("SELECT payload -> 'payload' FROM outbox_events WHERE event_type = :topic")
+                .param("topic", OrderBooksEvent.TOPIC).query(String.class).list().stream()
+                .flatMap(payload -> jsonMapper.readValue(payload, OrderBooksEvent.class).checkouts().stream())
+                .filter(sent -> sent.checkoutId().equals(checkout))
+                .toList();
     }
 
     private boolean isBlocked(String seller) {

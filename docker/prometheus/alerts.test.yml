@@ -298,6 +298,39 @@ tests:
 
   - interval: 1m
     input_series:
+      - series: 'apirat_stock_mismatched{service="inventory-service"}'
+        values: 0x3 1x5
+      - series: 'apirat_books_differences{service="mock-payment-service", instance="a"}'
+        values: 0x3 2x5
+      - series: 'apirat_books_differences{service="mock-payment-service", instance="b"}'
+        values: 0x3 2x5
+      - series: 'apirat_books_last_check_age_seconds{service="inventory-service"}'
+        values: 172680+60x5
+    alert_rule_test:
+      - alertname: StockMismatched
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: inventory-service }
+            exp_annotations: { summary: "1 variants have a stock that does not fit their reservations or their history" }
+      - alertname: BooksDiffer
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: BooksDiffer
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: mock-payment-service }
+            exp_annotations: { summary: "mock-payment-service recorded 2 things otherwise than the orders say; see Admin Console, books" }
+      - alertname: BooksNotCompared
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: BooksNotCompared
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: inventory-service }
+            exp_annotations: { summary: "inventory-service was last compared with the orders 2d 0h 3m 0s ago" }
+
+  - interval: 1m
+    input_series:
       - series: 'apirat_wallets_mismatched{service="payment"}'
         values: 0x3 1x5
     alert_rule_test:

@@ -372,6 +372,18 @@ export interface DeadLetter {
   readonly failedAt: string;
 }
 
+/** Money or units that a service recorded otherwise than the orders say. Null means nothing. */
+export interface BookDifference {
+  readonly id: string;
+  readonly checkoutId: string;
+  readonly kind: string;
+  /** The order; or the variant for stock, and the checkout for a payment. */
+  readonly referenceId: string;
+  readonly expected: string | null;
+  readonly found: string | null;
+  readonly foundAt: string;
+}
+
 export interface VariantAvailability {
   readonly variantId: string;
   readonly available: number;

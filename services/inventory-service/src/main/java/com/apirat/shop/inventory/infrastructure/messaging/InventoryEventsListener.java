@@ -3,10 +3,12 @@ package com.apirat.shop.inventory.infrastructure.messaging;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import com.apirat.shop.inventory.application.usecase.CompareBooksUseCase;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
 import com.apirat.shop.support.messaging.PersonalDataEraser;
@@ -36,9 +38,12 @@ public class InventoryEventsListener {
     };
     private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<OrderBooksEvent>> ORDER_BOOKS = new TypeReference<>() {
+    };
 
     private final ManageStockUseCase manageStock;
     private final ReserveStockUseCase reserveStock;
+    private final CompareBooksUseCase compareBooks;
     private final PersonalDataEraser eraser;
     private final ShopStaffDirectory shopStaff;
     private final JsonMapper jsonMapper;
@@ -46,12 +51,14 @@ public class InventoryEventsListener {
     public InventoryEventsListener(
             ManageStockUseCase manageStock,
             ReserveStockUseCase reserveStock,
+            CompareBooksUseCase compareBooks,
             PersonalDataEraser eraser,
             ShopStaffDirectory shopStaff,
             JsonMapper jsonMapper
     ) {
         this.manageStock = manageStock;
         this.reserveStock = reserveStock;
+        this.compareBooks = compareBooks;
         this.eraser = eraser;
         this.shopStaff = shopStaff;
         this.jsonMapper = jsonMapper;
@@ -75,6 +82,11 @@ public class InventoryEventsListener {
     @KafkaListener(topics = ReturnRestockedEvent.TOPIC)
     public void onReturnRestocked(String message) {
         handle(message, RETURN_RESTOCKED, manageStock::onReturnRestocked);
+    }
+
+    @KafkaListener(topics = OrderBooksEvent.TOPIC)
+    public void onOrderBooks(String message) {
+        handle(message, ORDER_BOOKS, compareBooks::onOrderBooks);
     }
 
     @KafkaListener(topics = AccountDeletedEvent.TOPIC)

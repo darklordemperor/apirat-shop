@@ -33,6 +33,18 @@ groups:
         expr: apirat_wallets_mismatched > 0
         annotations:
           summary: "{{ $value }} wallets have a balance that is not the sum of their entries"
+      - alert: StockMismatched
+        expr: apirat_stock_mismatched > 0
+        annotations:
+          summary: "{{ $value }} variants have a stock that does not fit their reservations or their history"
+      - alert: BooksDiffer
+        expr: max by (service) (apirat_books_differences) > 0
+        annotations:
+          summary: "{{ $labels.service }} recorded {{ $value }} things otherwise than the orders say; see Admin Console, books"
+      - alert: BooksNotCompared
+        expr: max by (service) (apirat_books_last_check_age_seconds) > 2 * 24 * 3600
+        annotations:
+          summary: "{{ $labels.service }} was last compared with the orders {{ $value | humanizeDuration }} ago"
       - alert: ServerErrors
         expr: sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.1
         for: 2m

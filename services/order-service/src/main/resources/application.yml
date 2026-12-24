@@ -57,6 +57,12 @@ app:
     parcel-step: ${PARCEL_STEP:1m}
     parcel-poll-interval-ms: 5000
     blocked-seller-poll-interval-ms: 5000
+  books:
+    # When the other services compare their records with ours, in Bangkok, and how far back
+    cron: ${BOOKS_CRON:0 30 3 * * *}
+    look-back: 35d
+    # What changed later than this is left for the next night: its events may still be on their way
+    settle-within: ${BOOKS_SETTLE_WITHIN:1h}
   downstream:
     catalog-base-url: ${CATALOG_SERVICE_URI:http://localhost:8082}
     inventory-base-url: ${INVENTORY_SERVICE_URI:http://localhost:8083}

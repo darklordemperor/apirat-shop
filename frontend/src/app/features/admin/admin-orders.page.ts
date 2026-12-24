@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { OrderDetail, OrderStatus, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { formatPhone, subscriberDigits } from '../../shared/phone-number';
@@ -25,6 +26,7 @@ import { LOCALE } from '../../core/language';
         type="search"
         class="field-input min-w-0 flex-1"
         maxlength="40"
+        [value]="query()"
         aria-label="เลขที่คำสั่งซื้อ หรือเบอร์โทรผู้รับ"
         i18n-aria-label
         placeholder="เลขที่คำสั่งซื้อ หรือเบอร์โทรผู้รับ"
@@ -102,7 +104,8 @@ export class AdminOrdersPageComponent {
     label,
   }));
   readonly page = signal(0);
-  readonly query = signal('');
+  /** Other pages link to an order with its number. */
+  readonly query = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('q') ?? '');
   readonly status = signal<OrderStatus | ''>('');
   readonly orders = httpResource<Page<OrderDetail>>(() => {
     const status = this.status();

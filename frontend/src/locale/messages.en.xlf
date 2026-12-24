@@ -206,6 +206,10 @@
         <source>ประวัติการทำงานของผู้ดูแล</source>
         <target>Admin history</target>
       </trans-unit>
+      <trans-unit id="27336406952337123" datatype="html">
+        <source>ตรวจยอดเงินและสต็อก</source>
+        <target>Compare money and stock</target>
+      </trans-unit>
       <trans-unit id="5800211787454833923" datatype="html">
         <source>เหตุการณ์ที่ล้มเหลว</source>
         <target>Failed events</target>
@@ -1282,6 +1286,94 @@
         <source>ปฏิเสธแล้ว</source>
         <target>Rejected</target>
       </trans-unit>
+      <trans-unit id="2797751736734833514" datatype="html">
+        <source>เงิน</source>
+        <target>Money</target>
+      </trans-unit>
+      <trans-unit id="8584414680828326163" datatype="html">
+        <source>สต็อก</source>
+        <target>Stock</target>
+      </trans-unit>
+      <trans-unit id="2522119952625717208" datatype="html">
+        <source>ยอดที่ลูกค้าจ่าย</source>
+        <target>What the customer paid</target>
+      </trans-unit>
+      <trans-unit id="7443310624532789041" datatype="html">
+        <source>ยอดคืนเงิน</source>
+        <target>Refund</target>
+      </trans-unit>
+      <trans-unit id="4648496885041607973" datatype="html">
+        <source>สถานะการคืนเงิน</source>
+        <target>Refund status</target>
+      </trans-unit>
+      <trans-unit id="8375369033190129796" datatype="html">
+        <source>รายรับของร้านก่อนหักค่าธรรมเนียม</source>
+        <target>Income of the shop before the commission</target>
+      </trans-unit>
+      <trans-unit id="6751103028244422099" datatype="html">
+        <source>จำนวนที่ตัดจากสต็อก</source>
+        <target>Units taken from stock</target>
+      </trans-unit>
+      <trans-unit id="2616728515475339622" datatype="html">
+        <source>จำนวนที่คืนเข้าสต็อกเมื่อยกเลิก</source>
+        <target>Units put back after cancelling</target>
+      </trans-unit>
+      <trans-unit id="4244831594922299170" datatype="html">
+        <source> ทุกคืนระบบเทียบคำสั่งซื้อกับเงินและสต็อก รายการที่ไม่ตรงจะอยู่ที่นี่ และหายไปเองเมื่อแก้ให้ตรงแล้ว </source>
+        <target> Every night the orders are compared with money and stock. What differs is listed here, and disappears by itself once it is corrected. </target>
+      </trans-unit>
+      <trans-unit id="2739614964902636879" datatype="html">
+        <source> ตรวจตอนนี้ </source>
+        <target> Compare now </target>
+      </trans-unit>
+      <trans-unit id="2882613202385471711" datatype="html">
+        <source>ส่งให้ตรวจแล้ว <x id="INTERPOLATION"/> รายการ ผลจะขึ้นในไม่กี่วินาที</source>
+        <target><x id="INTERPOLATION"/> checkouts are being compared. The result shows in a few seconds</target>
+      </trans-unit>
+      <trans-unit id="2848035664497644581" datatype="html">
+        <source> โหลดผลใหม่ </source>
+        <target> Load the result </target>
+      </trans-unit>
+      <trans-unit id="6665162116364747767" datatype="html">
+        <source>ตามคำสั่งซื้อ:</source>
+        <target>By the orders:</target>
+      </trans-unit>
+      <trans-unit id="5404739518523339862" datatype="html">
+        <source>ที่บันทึกจริง:</source>
+        <target>Recorded:</target>
+      </trans-unit>
+      <trans-unit id="5334980976584515270" datatype="html">
+        <source>พบเมื่อ</source>
+        <target>Found</target>
+      </trans-unit>
+      <trans-unit id="5108517263969217020" datatype="html">
+        <source>การชำระเงิน</source>
+        <target>Payments</target>
+      </trans-unit>
+      <trans-unit id="4458094376693246830" datatype="html">
+        <source>ตัวเลือกสินค้า</source>
+        <target>Product options</target>
+      </trans-unit>
+      <trans-unit id="5406664229833731576" datatype="html">
+        <source> จัดการแล้ว </source>
+        <target> Settled </target>
+      </trans-unit>
+      <trans-unit id="8151048435602130473" datatype="html">
+        <source>ตรงกันทั้งหมด</source>
+        <target>Everything agrees</target>
+      </trans-unit>
+      <trans-unit id="5171871150868221099" datatype="html">
+        <source>ใช้เมื่อตรวจสอบและแก้ที่ต้นเหตุแล้ว ปุ่มนี้ไม่เปลี่ยนเงินหรือสต็อก</source>
+        <target>For when you looked into it and corrected the cause. This changes no money and no stock</target>
+      </trans-unit>
+      <trans-unit id="846353721156380221" datatype="html">
+        <source>บันทึกว่าจัดการแล้ว</source>
+        <target>Mark as settled</target>
+      </trans-unit>
+      <trans-unit id="3904570505426004537" datatype="html">
+        <source>ตรวจแล้วพบอะไร และแก้อย่างไร</source>
+        <target>What it was, and how it was corrected</target>
+      </trans-unit>
       <trans-unit id="4162470641079801549" datatype="html">
         <source>ชื่อหมวดหมู่ใหม่ </source>
         <target>Name of the new category </target>
@@ -1426,13 +1518,13 @@
         <source>ประวัติการจัดการ</source>
         <target>History</target>
       </trans-unit>
+      <trans-unit id="6882406907005710525" datatype="html">
+        <source>ตรวจยอด</source>
+        <target>Compare books</target>
+      </trans-unit>
       <trans-unit id="7744244814725649005" datatype="html">
         <source>เหตุการณ์ล้มเหลว</source>
         <target>Failed events</target>
-      </trans-unit>
-      <trans-unit id="5108517263969217020" datatype="html">
-        <source>การชำระเงิน</source>
-        <target>Payments</target>
       </trans-unit>
       <trans-unit id="3326658936983006823" datatype="html">
         <source>คลังสินค้า</source>
@@ -3626,10 +3718,6 @@
         <source> แสดงสินค้าที่มีคนดูมากที่สุดไม่เกิน 50 อย่าง นับการดูครั้งเดียวต่อสินค้าต่อการเข้าชม ไม่นับคนของร้าน และไม่เก็บว่าใครดู ส่วน &quot;ซื้อ&quot; คือจำนวนคำสั่งซื้อที่มีสินค้านั้น </source>
         <target>Shows up to 50 products with the most views. A product counts once per visit, shop staff do not count, and nobody is recorded. &quot;Bought&quot; is the number of orders with the product.</target>
       </trans-unit>
-      <trans-unit id="4458094376693246830" datatype="html">
-        <source>ตัวเลือกสินค้า</source>
-        <target>Product options</target>
-      </trans-unit>
       <trans-unit id="6148373346345556357" datatype="html">
         <source>เช่น สี: ดำ, ขาว — ไม่ต้องเพิ่มถ้าสินค้ามีแบบเดียว</source>
         <target>e.g. Color: black, white — not needed if there is only one variant</target>
@@ -3733,10 +3821,6 @@
       <trans-unit id="4065351627161451271" datatype="html">
         <source>ลูกค้าจ่าย</source>
         <target>Customer paid</target>
-      </trans-unit>
-      <trans-unit id="4648496885041607973" datatype="html">
-        <source>สถานะการคืนเงิน</source>
-        <target>Refund status</target>
       </trans-unit>
       <trans-unit id="5036159175205309114" datatype="html">
         <source>วันที่</source>

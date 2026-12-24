@@ -350,6 +350,12 @@ export const routes: Routes = [
           import('./features/admin/admin-actions.page').then((m) => m.AdminActionsPageComponent),
       },
       {
+        path: 'books',
+        title: $localize`ตรวจยอดเงินและสต็อก`,
+        loadComponent: () =>
+          import('./features/admin/admin-books.page').then((m) => m.AdminBooksPageComponent),
+      },
+      {
         path: 'dead-letters',
         title: $localize`เหตุการณ์ที่ล้มเหลว`,
         loadComponent: () =>
