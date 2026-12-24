@@ -1,9 +1,12 @@
 package com.apirat.shop.order.domain.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -68,6 +71,12 @@ public record ShopLines(UUID shopId, List<PricedLine> lines, ShippingZone zone, 
 
     public int weightGrams() {
         return lines.stream().mapToInt(line -> line.variant().weightGrams() * line.quantity()).sum();
+    }
+
+    /** Everything is sent together, so the last product decides. Null when the shop has all of them. */
+    public LocalDate shipsOn() {
+        return lines.stream().map(line -> line.variant().preorderShipsOn()).filter(Objects::nonNull)
+                .max(Comparator.naturalOrder()).orElse(null);
     }
 
     /** Null when the shop never sends for free. */

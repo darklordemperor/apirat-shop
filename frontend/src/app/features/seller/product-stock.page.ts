@@ -11,6 +11,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SellerProduct, StockItem } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { formatDate } from '../../shared/format-date-time';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -34,6 +35,11 @@ import { StockHistoryComponent } from './stock-history.component';
       <p class="panel mt-4 text-sm text-danger" role="alert">{{ message(failure) }}</p>
     } @else if (product.hasValue() && stock.hasValue()) {
       <h1 i18n class="mt-2 text-xl font-bold text-ink-primary">สต็อก: {{ product.value().name }}</h1>
+      @if (product.value().preorderShipsOn; as day) {
+        <p i18n class="mt-1 text-sm text-ink-muted" data-testid="preorder">
+          สินค้านี้เปิดให้สั่งจอง ร้านเริ่มส่ง {{ date(day) }} ตัวเลขด้านล่างคือจำนวนที่ยังรับจอง
+        </p>
+      }
       @if (notice()) {
         <p class="mt-2 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
       }
@@ -117,6 +123,7 @@ export class ProductStockPageComponent {
   readonly notice = signal('');
   readonly error = signal('');
   readonly message = problemMessage;
+  readonly date = formatDate;
 
   async save(item: StockItem, onHand: number): Promise<void> {
     this.busy.set(true);

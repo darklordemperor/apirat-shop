@@ -43,6 +43,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -822,6 +823,50 @@ class ProductCatalogIntegrationTest {
             updateShipping(seller, wrong, "null").andExpect(status().isBadRequest());
         }
         updateShipping(seller, "[%s]".formatted(post), "0").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aShopSellsProductsBeforeItHasThem() throws Exception {
+        Seller seller = approvedSeller();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
+        String shipsOn = today.plusDays(20).toString();
+        String product = keyboard("Early", 0);
+        for (LocalDate wrong : List.of(today, today.plusDays(181))) {
+            mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/seller/products").with(asSeller(seller))
+                            .contentType(MediaType.APPLICATION_JSON).content(preorder(product, wrong.toString())))
+                    .andExpect(status().is4xxClientError())
+                    .andExpect(jsonPath("$.type").value(containsString("preorder-date-invalid")));
+        }
+
+        JsonNode created = create(seller, preorder(product, shipsOn));
+        String variant = created.path("variants").get(0).path("id").asString();
+        mockMvc.perform(get("/api/v1/products/{slug}", created.path("slug").asString()))
+                .andExpect(jsonPath("$.preorderShipsOn").value(shipsOn));
+        mockMvc.perform(get("/api/v1/products").param("shopId", seller.shopId().toString()))
+                .andExpect(jsonPath("$.items[0].preorderShipsOn").value(shipsOn));
+        mockMvc.perform(get("/internal/v1/variants").with(jwt()).param("ids", variant))
+                .andExpect(jsonPath("$[0].preorderShipsOn").value(shipsOn));
+
+        String exported = mockMvc.perform(get("/api/v1/seller/products/csv").with(asSeller(seller)))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(exported).contains(shipsOn);
+        importFile(seller, exported).andExpect(jsonPath("$.unchanged").value(1));
+        importFile(seller, exported.replace(shipsOn, "soon"))
+                .andExpect(jsonPath("$.errors[0].code").value("preorder-date-invalid"));
+
+        // When the day has come it is a product like any other, and can still be edited
+        jdbcClient.sql("UPDATE products SET preorder_ships_on = :day WHERE id = :id")
+                .param("day", today).param("id", UUID.fromString(created.path("id").asString())).update();
+        mockMvc.perform(get("/internal/v1/variants").with(jwt()).param("ids", variant))
+                .andExpect(jsonPath("$[0].preorderShipsOn").isEmpty());
+        mockMvc.perform(put("/api/v1/seller/products/{id}", created.path("id").asString()).with(asSeller(seller))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":0,\"product\":%s}".formatted(preorder(product, today.toString()))))
+                .andExpect(status().isOk());
+    }
+
+    private static String preorder(String product, String shipsOn) {
+        return product.replaceFirst("\\{", "{\"preorderShipsOn\":\"%s\",".formatted(shipsOn));
     }
 
     private ResultActions updateShipping(Seller seller, String options, String freeFrom) throws Exception {

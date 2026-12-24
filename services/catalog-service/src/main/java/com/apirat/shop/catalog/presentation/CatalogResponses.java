@@ -6,6 +6,7 @@ import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.Suggesti
 import com.apirat.shop.catalog.domain.model.Category;
 import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
+import com.apirat.shop.catalog.domain.model.Preorder;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
 import com.apirat.shop.catalog.domain.model.Sale;
@@ -104,6 +105,7 @@ final class CatalogResponses {
         }
     }
 
+    /** {@code preorderShipsOn} is null unless that day is still to come. */
     record ProductCardResponse(
             UUID id,
             String slug,
@@ -119,14 +121,15 @@ final class CatalogResponses {
             RunningSale sale,
             int variantCount,
             BigDecimal ratingAverage,
-            int ratingCount
+            int ratingCount,
+            LocalDate preorderShipsOn
     ) {
         static ProductCardResponse from(ProductSearch.Summary summary) {
             return new ProductCardResponse(
                     summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
                     summary.shopName(), summary.mall(), summary.minPrice(), summary.maxPrice(),
                     summary.regularMinPrice(), summary.onSale(), RunningSale.from(summary.sale()), summary.variantCount(),
-                    summary.rating().average(), summary.rating().count());
+                    summary.rating().average(), summary.rating().count(), summary.preorderShipsOn());
         }
     }
 
@@ -182,7 +185,7 @@ final class CatalogResponses {
         }
     }
 
-    /** {@code sale} is null when no sale runs now. */
+    /** {@code sale} is null when no sale runs now, {@code preorderShipsOn} unless that day is still to come. */
     record ProductDetailResponse(
             UUID id,
             String slug,
@@ -197,7 +200,8 @@ final class CatalogResponses {
             int ratingCount,
             List<OptionGroupResponse> optionGroups,
             List<VariantResponse> variants,
-            RunningSale sale
+            RunningSale sale,
+            LocalDate preorderShipsOn
     ) {
         static ProductDetailResponse from(ProductDetail detail) {
             Product product = detail.product();
@@ -217,7 +221,8 @@ final class CatalogResponses {
                     product.variants().stream()
                             .map(variant -> VariantResponse.from(product, variant, detail.readAt()))
                             .toList(),
-                    product.onSaleAt(detail.readAt()) ? RunningSale.from(product.sale()) : null);
+                    product.onSaleAt(detail.readAt()) ? RunningSale.from(product.sale()) : null,
+                    Preorder.ahead(product.preorderShipsOn()));
         }
     }
 
@@ -236,7 +241,8 @@ final class CatalogResponses {
             List<OptionGroupResponse> optionGroups,
             List<SellerVariantResponse> variants,
             Sale sale,
-            int weightGrams
+            int weightGrams,
+            LocalDate preorderShipsOn
     ) {
         static SellerProductResponse from(Product product) {
             return new SellerProductResponse(
@@ -254,7 +260,8 @@ final class CatalogResponses {
                     product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
                     product.variants().stream().map(SellerVariantResponse::from).toList(),
                     product.sale(),
-                    product.weightGrams());
+                    product.weightGrams(),
+                    Preorder.ahead(product.preorderShipsOn()));
         }
     }
 }

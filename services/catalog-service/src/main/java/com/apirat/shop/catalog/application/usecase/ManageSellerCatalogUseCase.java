@@ -12,6 +12,7 @@ import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.exception.SellerBlockedException;
 import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.PictureFile;
+import com.apirat.shop.catalog.domain.model.Preorder;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
@@ -173,6 +174,7 @@ public class ManageSellerCatalogUseCase {
         return transactions.inTransaction(() -> {
             Shop shop = requireActiveShop(sellerSub);
             requireCategory(draft.categoryId());
+            Preorder.check(draft.preorderShipsOn(), null, LocalDate.now(clock.withZone(Holiday.ZONE)));
             Instant now = Instant.now(clock);
             Product product = Product.create(shop.id(), draft, now);
             products.insert(product);
@@ -197,6 +199,8 @@ public class ManageSellerCatalogUseCase {
             Shop shop = requireActiveShop(sellerSub);
             Product current = requireOwnedProduct(shop, productId);
             requireCategory(draft.categoryId());
+            Preorder.check(draft.preorderShipsOn(), current.preorderShipsOn(),
+                    LocalDate.now(clock.withZone(Holiday.ZONE)));
             Instant now = Instant.now(clock);
             Product revised = current.revise(draft, now);
             if (current.version() != expectedVersion || !products.update(revised)) {

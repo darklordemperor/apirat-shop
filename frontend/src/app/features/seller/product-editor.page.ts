@@ -17,6 +17,7 @@ import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directi
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { MorePicturesComponent } from './more-pictures.component';
 import { PicturePickerComponent } from './picture-picker.component';
+import { PreorderFieldsComponent } from './preorder-fields.component';
 import { ProductOptionsComponent } from './product-options.component';
 import { ProductPictures } from './product-pictures';
 import { saleDraft, SaleFieldsComponent, saleRequest } from './sale-fields.component';
@@ -40,6 +41,7 @@ import { VariantRowsComponent } from './variant-rows.component';
     MorePicturesComponent,
     OnlyCharactersDirective,
     PicturePickerComponent,
+    PreorderFieldsComponent,
     ProductOptionsComponent,
     RouterLink,
     SaleFieldsComponent,
@@ -197,6 +199,7 @@ import { VariantRowsComponent } from './variant-rows.component';
               มีได้ไม่เกิน {{ maxVariants }} แบบต่อสินค้า กรุณาลดจำนวนค่า
             </p>
           }
+          <app-preorder-fields [(shipsOn)]="preorderShipsOn" />
           <app-sale-fields [(sale)]="sale" />
           @if (!tooManyVariants()) {
             <app-variant-rows
@@ -244,6 +247,7 @@ export class ProductEditorPageComponent {
   readonly groupDrafts = signal<readonly OptionGroupDraft[]>([]);
   private readonly edits = signal<VariantEdits>({});
   readonly sale = signal(saleDraft(null));
+  readonly preorderShipsOn = signal<string | null>(null);
   /** Also set after creating a product, so a failed picture upload does not create it again. */
   private saved: { readonly id: string; readonly version: number } | null = null;
   readonly saving = signal(false);
@@ -300,6 +304,7 @@ export class ProductEditorPageComponent {
       })),
       sale: saleRequest(this.sale()),
       weightGrams: this.weightGrams(),
+      preorderShipsOn: this.preorderShipsOn(),
     };
 
     this.saving.set(true);
@@ -321,6 +326,7 @@ export class ProductEditorPageComponent {
     this.saved = product;
     this.pictures.load(product);
     this.sale.set(saleDraft(product.sale));
+    this.preorderShipsOn.set(product.preorderShipsOn);
     this.name.set(product.name);
     this.description.set(product.description);
     this.weightGrams.set(product.weightGrams);

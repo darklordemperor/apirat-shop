@@ -263,7 +263,8 @@ public class SellerCatalogController {
             @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS) List<@NotNull @Valid OptionGroupRequest> optionGroups,
             @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants,
             @Valid SaleRequest sale,
-            @Min(1) @Max(ProductDraft.MAX_WEIGHT_GRAMS) Integer weightGrams
+            @Min(1) @Max(ProductDraft.MAX_WEIGHT_GRAMS) Integer weightGrams,
+            LocalDate preorderShipsOn
     ) {
         public ProductDraft toDraft() {
             return new ProductDraft(
@@ -277,7 +278,8 @@ public class SellerCatalogController {
                             .toList(),
                     sale == null ? null : new Sale(
                             sale.startsAt(), sale.endsAt(), sale.quantity(), sale.perCustomer()),
-                    weightGrams);
+                    weightGrams,
+                    preorderShipsOn);
         }
     }
 

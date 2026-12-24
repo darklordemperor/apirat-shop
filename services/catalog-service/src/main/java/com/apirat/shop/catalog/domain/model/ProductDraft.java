@@ -2,6 +2,7 @@ package com.apirat.shop.catalog.domain.model;
 
 import com.apirat.shop.catalog.domain.exception.InvalidProductException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -10,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Everything a seller can edit on a product, normalized and validated as a whole. {@code sale} is null without a sale.
- * {@code weightGrams} is null to leave it as it is.
+ * {@code weightGrams} is null to leave it as it is. {@code preorderShipsOn} is null unless it is a {@link Preorder}.
  */
 public record ProductDraft(
         String name,
@@ -19,7 +20,8 @@ public record ProductDraft(
         List<OptionGroup> optionGroups,
         List<VariantDraft> variants,
         Sale sale,
-        Integer weightGrams
+        Integer weightGrams,
+        LocalDate preorderShipsOn
 ) {
     public static final int MAX_WEIGHT_GRAMS = 100_000;
     public static final int MAX_OPTION_GROUPS = 3;

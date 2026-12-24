@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +20,8 @@ import java.util.stream.Collectors;
  * {@code imageUrl} is null for a product without a picture. {@code optionImageUrls} has the pictures of the values
  * of the first option group that have their own; {@code moreImageUrls} are further pictures of the product.
  * The seller can take a product off the shop ({@code hidden}), an admin can block it. {@code sale} is null without one.
- * {@code weightGrams} is that of one unit with its packaging.
+ * {@code weightGrams} is that of one unit with its packaging. {@code preorderShipsOn} is null unless it is, or was, a
+ * {@link Preorder}.
  */
 public record Product(
         UUID id,
@@ -36,6 +38,7 @@ public record Product(
         long version,
         Sale sale,
         int weightGrams,
+        LocalDate preorderShipsOn,
         List<OptionGroup> optionGroups,
         List<ProductVariant> variants,
         Instant createdAt,
@@ -70,6 +73,7 @@ public record Product(
                 0,
                 draft.sale(),
                 draft.weightGrams() == null ? USUAL_WEIGHT_GRAMS : draft.weightGrams(),
+                draft.preorderShipsOn(),
                 draft.optionGroups(),
                 draft.variants().stream().map(variant -> toVariant(UUID.randomUUID(), variant)).toList(),
                 now,
@@ -122,6 +126,7 @@ public record Product(
                 version + 1,
                 draft.sale() == null ? null : draft.sale().continuing(sale),
                 draft.weightGrams() == null ? weightGrams : draft.weightGrams(),
+                draft.preorderShipsOn(),
                 draft.optionGroups(),
                 draft.variants().stream()
                         .map(variant -> {
@@ -142,6 +147,7 @@ public record Product(
                 && optionGroups.equals(earlier.optionGroups)
                 && variants.equals(earlier.variants)
                 && weightGrams == earlier.weightGrams
+                && Objects.equals(preorderShipsOn, earlier.preorderShipsOn)
                 && Objects.equals(sale, earlier.sale);
     }
 

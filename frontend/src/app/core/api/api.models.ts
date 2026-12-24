@@ -111,6 +111,8 @@ export interface ProductCard {
   /** From 1 to 5; null without reviews. */
   readonly ratingAverage: number | null;
   readonly ratingCount: number;
+  /** The day from which the shop sends it, like "2026-12-31", while that day is still to come. */
+  readonly preorderShipsOn: string | null;
 }
 
 export interface Review {
@@ -226,6 +228,8 @@ export interface ProductDetail {
   readonly variants: readonly ProductVariant[];
   /** Null when no sale runs now. */
   readonly sale: RunningSale | null;
+  /** The day from which the shop sends it, like "2026-12-31", while that day is still to come. */
+  readonly preorderShipsOn: string | null;
 }
 
 /** As the seller entered it, whether or not the sale runs now. */
@@ -261,6 +265,8 @@ export interface SellerProduct {
   /** `claimed` units are ordered. */
   readonly sale: (Sale & { readonly claimed: number }) | null;
   readonly weightGrams: number;
+  /** The day from which the shop sends it, like "2026-12-31", while that day is still to come. */
+  readonly preorderShipsOn: string | null;
 }
 
 export interface ProductRequest {
@@ -273,6 +279,8 @@ export interface ProductRequest {
   readonly sale: Sale | null;
   /** One unit with its packaging. */
   readonly weightGrams: number;
+  /** Null when the shop has the product already. */
+  readonly preorderShipsOn: string | null;
 }
 
 export type SellerApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -385,6 +393,8 @@ export interface CartItem {
   /** Null when nobody knows it at the moment. */
   readonly available: number | null;
   readonly imageUrl: string | null;
+  /** The day from which the shop sends it, like "2026-12-31", while that day is still to come. */
+  readonly preorderShipsOn: string | null;
 }
 
 export interface CartShop {
@@ -575,6 +585,8 @@ export interface ShopPreview {
   readonly subtotal: number;
   readonly shippingFee: number;
   readonly weightGrams: number;
+  /** The day from which the shop can send all of it. Null when it can now. */
+  readonly shipsOn: string | null;
   readonly carrier: Carrier;
   /** What the order of this shop would cost with each carrier. */
   readonly carriers: readonly { readonly carrier: Carrier; readonly fee: number }[];
@@ -716,7 +728,12 @@ export interface Order {
   /** Only set when the order was cancelled after payment, or at least a part of it returned. */
   readonly refundStatus: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | null;
   /** What the customer chose. Null in orders from before there was a choice. */
-  readonly delivery: { readonly carrier: Carrier; readonly weightGrams: number } | null;
+  readonly delivery: {
+    readonly carrier: Carrier;
+    readonly weightGrams: number;
+    /** The day from which the shop sends it, when it did not have everything yet. */
+    readonly shipsOn: string | null;
+  } | null;
   /** Null until it was shipped. */
   readonly shipment: Shipment | null;
   readonly returnRequest: ReturnRequest | null;

@@ -9,7 +9,8 @@ import java.util.UUID;
  * Current catalog data of one variant, as returned by catalog-service. {@code imageUrl} is null without a picture,
  * {@code regularPrice} when {@code price} is not reduced, and {@code freeShippingFrom} when the shop never sends for
  * free. {@code saleLimit} is null unless {@code price} is that of a limited sale, and {@code shopOpensOn}
- * unless the shop is closed today.
+ * unless the shop is closed today. {@code preorderShipsOn} is null unless the shop starts to send the product on a later
+ * day.
  */
 public record VariantSnapshot(
         UUID variantId,
@@ -30,6 +31,7 @@ public record VariantSnapshot(
         boolean mall,
         String imageUrl,
         SaleLimit saleLimit,
-        LocalDate shopOpensOn
+        LocalDate shopOpensOn,
+        LocalDate preorderShipsOn
 ) {
 }

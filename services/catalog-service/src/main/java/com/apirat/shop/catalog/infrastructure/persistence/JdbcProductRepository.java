@@ -15,6 +15,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,7 @@ public class JdbcProductRepository implements ProductRepository {
 
     private static final String SELECT_PRODUCT = """
             SELECT id, shop_id, category_id, slug, name, description, image_url, blocked, hidden, version,
-                   sale_starts_at, sale_ends_at, sale_quantity, sale_per_customer, sale_claimed, weight_grams,
+                   sale_starts_at, sale_ends_at, sale_quantity, sale_per_customer, sale_claimed, weight_grams, preorder_ships_on,
                    created_at, updated_at
             FROM products
             WHERE deleted_at IS NULL AND
@@ -88,10 +89,12 @@ public class JdbcProductRepository implements ProductRepository {
         jdbcClient.sql("""
                         INSERT INTO products
                             (id, shop_id, category_id, slug, name, description, min_price, sale_starts_at, sale_ends_at,
-                             sale_quantity, sale_per_customer, sale_running, weight_grams, version, created_at, updated_at)
+                             sale_quantity, sale_per_customer, sale_running, weight_grams, preorder_ships_on, version,
+                             created_at, updated_at)
                         VALUES
                             (:id, :shopId, :categoryId, :slug, :name, :description, :minPrice, :saleStartsAt, :saleEndsAt,
-                             :saleQuantity, :salePerCustomer, :saleRunning, :weightGrams, :version, :createdAt, :updatedAt)
+                             :saleQuantity, :salePerCustomer, :saleRunning, :weightGrams,
+                             CAST(:preorderShipsOn AS DATE), :version, :createdAt, :updatedAt)
                         """)
                 .param("id", product.id())
                 .param("shopId", product.shopId())
@@ -101,6 +104,7 @@ public class JdbcProductRepository implements ProductRepository {
                 .param("description", product.description())
                 .params(priceParams(product))
                 .param("weightGrams", product.weightGrams())
+                .param("preorderShipsOn", product.preorderShipsOn())
                 .param("version", product.version())
                 .param("createdAt", JdbcTimestamps.toUtc(product.createdAt()))
                 .param("updatedAt", JdbcTimestamps.toUtc(product.updatedAt()))
@@ -121,7 +125,8 @@ public class JdbcProductRepository implements ProductRepository {
                                sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
                                sale_claim_revision =
                                    CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
-                               sale_running = :saleRunning, weight_grams = :weightGrams, version = :version,
+                               sale_running = :saleRunning, weight_grams = :weightGrams,
+                               preorder_ships_on = CAST(:preorderShipsOn AS DATE), version = :version,
                                updated_at = :updatedAt
                          WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
                         """)
@@ -130,6 +135,7 @@ public class JdbcProductRepository implements ProductRepository {
                 .param("description", revised.description())
                 .params(priceParams(revised))
                 .param("weightGrams", revised.weightGrams())
+                .param("preorderShipsOn", revised.preorderShipsOn())
                 .param("version", revised.version())
                 .param("updatedAt", JdbcTimestamps.toUtc(revised.updatedAt()))
                 .param("id", revised.id())
@@ -363,7 +369,7 @@ public class JdbcProductRepository implements ProductRepository {
         return new Product(
                 row.id(), row.shopId(), row.categoryId(), row.slug(), row.name(), row.description(),
                 row.imageUrl(), optionImageUrls, moreImageUrls, row.blocked(), row.hidden(), row.version(), row.sale(),
-                row.weightGrams(),
+                row.weightGrams(), row.preorderShipsOn(),
                 groups, variants, row.createdAt(), row.updatedAt());
     }
 
@@ -384,6 +390,7 @@ public class JdbcProductRepository implements ProductRepository {
             long version,
             Sale sale,
             int weightGrams,
+            LocalDate preorderShipsOn,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -409,6 +416,7 @@ public class JdbcProductRepository implements ProductRepository {
                     rs.getLong("version"),
                     sale,
                     rs.getInt("weight_grams"),
+                    rs.getObject("preorder_ships_on", LocalDate.class),
                     JdbcTimestamps.instant(rs, "created_at"),
                     JdbcTimestamps.instant(rs, "updated_at"));
         }

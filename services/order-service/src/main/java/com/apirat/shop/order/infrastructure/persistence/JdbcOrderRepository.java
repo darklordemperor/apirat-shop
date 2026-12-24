@@ -177,6 +177,9 @@ public class JdbcOrderRepository implements OrderRepository {
         return jdbcClient.sql("""
                         SELECT id FROM orders
                         WHERE status = :status AND status_changed_at <= :until
+                          -- As in OrderDeadlines: the shop does not have a pre-order before that day
+                          AND (status <> 'PAID' OR ships_on IS NULL
+                               OR CAST(ships_on AS TIMESTAMP) AT TIME ZONE 'Asia/Bangkok' <= :until)
                         ORDER BY status_changed_at
                         LIMIT :limit
                         """)

@@ -81,12 +81,12 @@ class ProductTest {
     }
 
     private static void assertInvalidSale(Sale sale, VariantDraft variant) {
-        assertThatThrownBy(() -> new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale, null))
+        assertThatThrownBy(() -> new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale, null, null))
                 .isInstanceOf(InvalidProductException.class);
     }
 
     private static ProductDraft saleDraft(Sale sale, VariantDraft... variants) {
-        return new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(COLOR), List.of(variants), sale, null);
+        return new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(COLOR), List.of(variants), sale, null, null);
     }
 
     private static VariantDraft reduced(String sku, String price, String salePrice, String... optionValues) {
@@ -98,7 +98,7 @@ class ProductTest {
     }
 
     private static ProductDraft draft(String name, List<OptionGroup> groups, VariantDraft... variants) {
-        return new ProductDraft(name, "Description", UUID.randomUUID(), groups, List.of(variants), null, null);
+        return new ProductDraft(name, "Description", UUID.randomUUID(), groups, List.of(variants), null, null, null);
     }
 
     private static VariantDraft variant(String sku, String price, String... optionValues) {

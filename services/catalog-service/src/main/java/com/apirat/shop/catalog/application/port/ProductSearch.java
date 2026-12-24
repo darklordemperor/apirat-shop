@@ -4,6 +4,7 @@ import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Sale;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -100,7 +101,8 @@ public interface ProductSearch {
 
     /**
      * The prices are what customers pay now. {@code regularMinPrice} is the lowest price without the sale; during a sale
-     * it can be the same, when only dearer variants take part. {@code sale} is null unless one runs now.
+     * it can be the same, when only dearer variants take part. {@code sale} is null unless one runs now,
+     * and {@code preorderShipsOn} unless that day is still to come.
      */
     record Summary(
             UUID id,
@@ -120,6 +122,7 @@ public interface ProductSearch {
             boolean hidden,
             boolean sellerBlocked,
             Rating rating,
+            LocalDate preorderShipsOn,
             Instant createdAt
     ) {
     }

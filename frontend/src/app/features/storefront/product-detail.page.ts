@@ -24,7 +24,7 @@ import { PageMeta } from '../../core/page-meta';
 import { ProductViewsService } from '../../core/product-views';
 import { RecentlyViewed } from '../../core/recently-viewed';
 import { WishlistStore } from '../../core/wishlist.store';
-import { formatDateTime } from '../../shared/format-date-time';
+import { formatDate, formatDateTime } from '../../shared/format-date-time';
 import { formatPrice, formatShipping } from '../../shared/format-price';
 import { CountdownComponent } from '../../shared/ui/countdown.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
@@ -149,6 +149,16 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
             }
           </div>
 
+          @if (item.preorderShipsOn; as day) {
+            <p
+              class="rounded-xl bg-brand-accent p-3 text-sm text-brand-primary"
+              data-testid="preorder"
+            >
+              <span i18n class="block font-semibold">สั่งจองล่วงหน้า · ร้านเริ่มส่ง {{ date(day) }}</span>
+              <ng-container i18n>ชำระเงินตอนสั่ง และยกเลิกเพื่อรับเงินคืนได้จนกว่าร้านจะส่งของ</ng-container>
+            </p>
+          }
+
           @for (group of item.optionGroups; track group.name; let groupIndex = $index) {
             <fieldset>
               <legend class="text-sm font-semibold text-ink-primary">{{ group.name }}</legend>
@@ -203,9 +213,21 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
               <!-- One line from the start: the number arrives after the buttons below it -->
               <div class="h-5">
                 @if (available() === 0) {
-                  <p i18n class="text-sm font-semibold text-danger">สินค้าหมด</p>
+                  <p class="text-sm font-semibold text-danger">
+                    @if (item.preorderShipsOn) {
+                      <ng-container i18n>รับจองครบแล้ว</ng-container>
+                    } @else {
+                      <ng-container i18n>สินค้าหมด</ng-container>
+                    }
+                  </p>
                 } @else if (available() !== undefined) {
-                  <p i18n class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
+                  <p class="text-sm text-ink-muted">
+                    @if (item.preorderShipsOn) {
+                      <ng-container i18n>รับจองอีก {{ available() }} ชิ้น</ng-container>
+                    } @else {
+                      <ng-container i18n>เหลือ {{ available() }} ชิ้น</ng-container>
+                    }
+                  </p>
                 }
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -280,6 +302,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
   `,
 })
 export class ProductDetailPageComponent {
+  readonly date = formatDate;
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ShopApi);
   private readonly auth = inject(AuthStore);

@@ -29,6 +29,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -165,6 +166,7 @@ public class CheckoutController {
         }
     }
 
+    /** {@code shipsOn} is null when the shop has everything. */
     public record ShopPreview(
             UUID shopId,
             String shopName,
@@ -174,13 +176,14 @@ public class CheckoutController {
             BigDecimal shippingDiscount,
             BigDecimal total,
             int weightGrams,
+            LocalDate shipsOn,
             Carrier carrier,
             List<CarrierFee> carriers
     ) {
         static ShopPreview from(Quote.ShopQuote shop) {
             return new ShopPreview(shop.lines().shopId(), shop.lines().shopName(), shop.lines().subtotal(),
                     shop.lines().shippingFee(), shop.productDiscount(), shop.shippingDiscount(), shop.total(),
-                    shop.lines().weightGrams(), shop.lines().shipping().carrier(),
+                    shop.lines().weightGrams(), shop.lines().shipsOn(), shop.lines().shipping().carrier(),
                     shop.lines().shippingOptions().stream()
                             .map(option -> new CarrierFee(option.carrier(), shop.lines().shippingFee(option)))
                             .toList());

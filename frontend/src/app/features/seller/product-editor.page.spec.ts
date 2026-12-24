@@ -121,6 +121,35 @@ describe('ProductEditorPageComponent', () => {
     expect(await saved(false, 'PUT', '/api/v1/seller/products/p1')).toEqual([null, null]);
   });
 
+  it('sends the day of a pre-order, and none for what the shop has', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(ProductEditorPageComponent);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const saved = async () => {
+      const saving = page.save();
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      const request = http.expectOne(({ url }) => url.startsWith('/api/v1/seller/products'));
+      request.flush({ id: 'p1', version: 0 });
+      await saving;
+      return (request.request.body.product ?? request.request.body).preorderShipsOn;
+    };
+    expect(await saved()).toBeNull();
+
+    element.querySelector<HTMLInputElement>('app-preorder-fields input')!.click();
+    fixture.detectChanges();
+    const day = element.querySelector<HTMLInputElement>('app-preorder-fields [type=date]')!;
+    expect(day.required).toBe(true);
+    day.value = day.min;
+    day.dispatchEvent(new Event('input'));
+    expect(await saved()).toBe(day.min);
+  });
+
   it('goes on with the further pictures where an error stopped it', async () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],

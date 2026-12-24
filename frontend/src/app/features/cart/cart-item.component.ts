@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartItem } from '../../core/api/api.models';
+import { formatDate } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
@@ -43,6 +44,9 @@ import { isBuyable } from './cart-selection';
           <app-regular-price [amount]="regular" />
         }
       </p>
+      @if (item.preorderShipsOn; as day) {
+        <p i18n class="text-xs font-medium text-brand-primary">สั่งจอง · ร้านเริ่มส่ง {{ date(day) }}</p>
+      }
       @if (!item.sellable) {
         <p i18n class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
       } @else if (item.available === 0) {
@@ -90,6 +94,7 @@ export class CartItemComponent {
   readonly removed = output<void>();
 
   readonly price = formatPrice;
+  readonly date = formatDate;
   readonly buyable = isBuyable;
 
   chooseQuantity(input: HTMLInputElement): void {

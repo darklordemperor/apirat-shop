@@ -65,6 +65,13 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
                 data-testid="sold-out"
                 >สินค้าหมด</span
               >
+            } @else if (item.preorderShipsOn) {
+              <span
+                i18n
+                class="absolute bottom-2 left-2 rounded-lg bg-brand-accent px-2 py-1 text-xs font-semibold text-brand-primary"
+                data-testid="preorder"
+                >สั่งจอง</span
+              >
             } @else if (item.onSale) {
               <span
                 class="absolute bottom-2 left-2 rounded-lg bg-brand-accent px-2 py-1 text-xs font-semibold text-brand-primary"

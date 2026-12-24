@@ -10,6 +10,7 @@ import com.apirat.shop.catalog.presentation.SellerCatalogController.VariantReque
 import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -47,6 +48,7 @@ final class ProductCsv {
     private static final String SALE_PER_CUSTOMER = "sale_per_customer";
     private static final String OPENING_STOCK = "opening_stock";
     private static final String WEIGHT = "weight_grams";
+    private static final String PREORDER = "preorder_ships_on";
     private static final int OPTIONS = 3;
     private static final int MAX_OPENING_STOCK = 1_000_000;
 
@@ -54,13 +56,14 @@ final class ProductCsv {
             ID, NAME, DESCRIPTION, CATEGORY,
             optionName(1), optionValue(1), optionName(2), optionValue(2), optionName(3), optionValue(3),
             SKU, PRICE, SALE_PRICE, SALE_STARTS, SALE_ENDS, OPENING_STOCK, WEIGHT,
-            SALE_QUANTITY, SALE_PER_CUSTOMER);
+            SALE_QUANTITY, SALE_PER_CUSTOMER, PREORDER);
     private static final List<String> REQUIRED_COLUMNS = List.of(NAME, DESCRIPTION, CATEGORY, SKU, PRICE);
 
     /** Times in the file are those on the clock of the seller. */
     private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
     /** What Excel makes of a time when it saves the file. */
     private static final DateTimeFormatter EXCEL_TIME = DateTimeFormatter.ofPattern("d/M/uuuu H:mm[:ss]");
+    private static final DateTimeFormatter EXCEL_DAY = DateTimeFormatter.ofPattern("d/M/uuuu");
 
     private ProductCsv() {
     }
@@ -101,7 +104,8 @@ final class ProductCsv {
                 "",
                 String.valueOf(product.weightGrams()),
                 onSale && product.sale().quantity() != null ? product.sale().quantity().toString() : "",
-                onSale && product.sale().perCustomer() != null ? product.sale().perCustomer().toString() : ""));
+                onSale && product.sale().perCustomer() != null ? product.sale().perCustomer().toString() : "",
+                product.preorderShipsOn() == null ? "" : product.preorderShipsOn().toString()));
         return row;
     }
 
@@ -157,7 +161,7 @@ final class ProductCsv {
         return new Parsed(
                 id(get(first, ID)),
                 new ProductRequest(get(first, NAME), get(first, DESCRIPTION), categories.get(category), optionGroups,
-                        variants, sale(group.rows()), weight(first)),
+                        variants, sale(group.rows()), weight(first), preorder(first)),
                 group.rows().stream()
                         .filter(row -> !get(row, OPENING_STOCK).isEmpty())
                         .collect(Collectors.toMap(row -> get(row, SKU), ProductCsv::openingStock, (a, b) -> a)));
@@ -213,6 +217,17 @@ final class ProductCsv {
             return text.isEmpty() ? null : Integer.valueOf(text);
         } catch (NumberFormatException ex) {
             throw new InvalidProductException("csv-weight-invalid", "Not a weight in grams: " + text);
+        }
+    }
+
+    /** Null when it is no pre-order. */
+    private static LocalDate preorder(Map<String, String> row) {
+        String text = get(row, PREORDER);
+        try {
+            return text.isEmpty() ? null
+                    : text.contains("/") ? LocalDate.parse(text, EXCEL_DAY) : LocalDate.parse(text);
+        } catch (DateTimeException ex) {
+            throw new InvalidProductException("preorder-date-invalid", "Not a day: " + text);
         }
     }
 

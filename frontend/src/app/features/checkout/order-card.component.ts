@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Order } from '../../core/api/api.models';
-import { formatDateTime } from '../../shared/format-date-time';
+import { formatDate, formatDateTime } from '../../shared/format-date-time';
 import { formatPrice, formatWeight } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import {
@@ -81,6 +81,11 @@ import { ParcelProgressComponent } from './parcel-progress.component';
         <p i18n class="mt-2 text-xs text-ink-muted" data-testid="delivery">
           {{ deliveryName(delivery.carrier) }} · น้ำหนัก {{ weight(delivery.weightGrams) }}
         </p>
+        @if (delivery.shipsOn && order().status !== 'CANCELLED') {
+          <p i18n class="text-xs font-medium text-brand-primary" data-testid="ships-on">
+            สั่งจอง · ร้านเริ่มส่ง {{ date(delivery.shipsOn) }}
+          </p>
+        }
       }
       @if (order().cancelReason; as reason) {
         <p i18n class="mt-2 text-xs text-ink-muted">เหตุผล: {{ cancelReasons[reason] }}</p>
@@ -157,5 +162,6 @@ export class OrderCardComponent {
   readonly refundLabels = REFUND_STATUS_LABELS;
   readonly refundColors = REFUND_STATUS_COLORS;
   readonly dateTime = formatDateTime;
+  readonly date = formatDate;
   readonly price = formatPrice;
 }

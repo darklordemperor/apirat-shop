@@ -328,6 +328,56 @@ test('nobody can order while a shop is on holiday', async ({ browser }, testInfo
   await expect(visitor.getByTestId('shop-closed')).toBeHidden();
 });
 
+test('a product is ordered before the shop has it', async ({ browser }, testInfo) => {
+  test.slow();
+  const name = `Early ${testInfo.project.name} ${Date.now()}`;
+  const seller = await signIn(browser, 'seller2');
+  await seller.goto('/seller/products/new');
+  await seller.getByLabel('ชื่อสินค้า').fill(name);
+  await seller.getByLabel('หมวดหมู่').selectOption({ index: 1 });
+  await seller.getByLabel('รายละเอียด').fill('Created by the end-to-end test');
+  await seller.getByPlaceholder('SKU').fill(name.replaceAll(' ', '-'));
+  await seller.getByPlaceholder('ราคา (บาท)').fill('200');
+  await seller.getByLabel('เปิดให้สั่งจองก่อนของมา').check();
+  await seller.getByLabel('วันที่เริ่มส่ง').fill(localTime(20 * 24 * 60).slice(0, 10));
+  await seller.getByRole('button', { name: 'บันทึกสินค้า' }).click();
+  await expect(seller).toHaveURL('/seller');
+
+  await seller
+    .getByRole('listitem')
+    .filter({ hasText: name })
+    .getByRole('link', { name: 'สต็อก' })
+    .first()
+    .click();
+  await expect(seller.getByTestId('preorder')).toBeVisible();
+  const quantity = seller.getByLabel('จำนวนคงคลัง');
+  await expect(async () => {
+    if (!(await quantity.isVisible())) {
+      await seller.reload();
+    }
+    await expect(quantity).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await quantity.fill('3');
+  await seller.getByRole('button', { name: 'บันทึก' }).click();
+  await expect(seller.getByText('พร้อมขาย 3')).toBeVisible();
+
+  const customer = await signIn(browser, 'customer4');
+  await customer.goto(`/?q=${encodeURIComponent(name)}`);
+  const card = customer.getByTestId('product-grid').getByRole('article').filter({ hasText: name });
+  await expect(card.getByTestId('preorder')).toBeVisible();
+  await card.getByRole('link', { name }).click();
+  await expect(customer.getByTestId('preorder')).toContainText('ร้านเริ่มส่ง');
+  await expect(customer.getByText('รับจองอีก 3 ชิ้น')).toBeVisible();
+  await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
+  await expect(customer.getByText('เพิ่มลงตะกร้าแล้ว')).toBeVisible();
+  await customer.goto('/cart');
+  const line = customer.getByTestId('cart-item').filter({ hasText: name });
+  await expect(line).toContainText('ร้านเริ่มส่ง');
+  await expect(customer.getByTestId('ships-on').first()).toBeVisible();
+  await line.getByRole('button', { name: 'ลบ' }).click();
+  await expect(line).toBeHidden();
+});
+
 /** The projects run at the same time, and a person can work for only one shop. */
 const HELPERS: Record<string, string> = {
   'chromium-desktop': 'customer2',

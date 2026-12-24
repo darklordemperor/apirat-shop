@@ -28,6 +28,9 @@ import { formatPrice } from '../../shared/format-price';
             >มี {{ number(points().balance) }} แต้ม</a
           >
         }
+        @if (points().balance > 0 && points().earned > 0) {
+          ·
+        }
         @if (points().earned > 0) {
           <span i18n>รับอีก {{ number(points().earned) }} แต้มเมื่อได้รับสินค้า</span>
         }

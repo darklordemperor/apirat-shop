@@ -91,6 +91,6 @@ class BundleTest {
     private static VariantSnapshot variant(UUID shop, UUID product, String price) {
         return new VariantSnapshot(UUID.randomUUID(), product, "slug", "Product", "", "SKU", new BigDecimal(price),
                 null, shop, "Shop", 100, List.of(new ShippingOption(Carrier.OTHER, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO)), null, "seller", true, false, null, null, null);
+                BigDecimal.ZERO, BigDecimal.ZERO)), null, "seller", true, false, null, null, null, null);
     }
 }

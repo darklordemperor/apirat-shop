@@ -17,6 +17,7 @@ import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +36,7 @@ class OrderRows {
                    o.status, o.cancel_reason, o.refund_status, o.subtotal, o.shipping_fee,
                    o.product_discount, o.shipping_discount, o.points_discount, o.total,
                    o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address,
-                   o.chosen_carrier, o.weight_grams, o.carrier, o.tracking_number,
+                   o.chosen_carrier, o.weight_grams, o.ships_on, o.carrier, o.tracking_number,
                    r.reason AS return_reason, r.refund_to_wallet, r.simulated_refund_outcome,
                    r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.points_back,
                    r.restocked_at,
@@ -146,7 +147,8 @@ class OrderRows {
                         rs.getString("recipient_phone"),
                         rs.getString("shipping_address")),
                 chosenCarrier == null ? null
-                        : new Delivery(Carrier.valueOf(chosenCarrier), rs.getInt("weight_grams")),
+                        : new Delivery(Carrier.valueOf(chosenCarrier), rs.getInt("weight_grams"),
+                                rs.getObject("ships_on", LocalDate.class)),
                 mapShipment(rs, "carrier", "tracking_number", "sent_progress"),
                 returnReason == null ? null : new ReturnRequest(
                         returnReason,

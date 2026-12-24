@@ -118,7 +118,8 @@ public class CartController {
             BigDecimal lineTotal,
             boolean sellable,
             Integer available,
-            String imageUrl
+            String imageUrl,
+            LocalDate preorderShipsOn
     ) {
         static CartItemResponse from(PricedLine line, Integer available) {
             return new CartItemResponse(
@@ -132,7 +133,8 @@ public class CartController {
                     line.total(),
                     line.variant().sellable(),
                     available,
-                    line.variant().imageUrl());
+                    line.variant().imageUrl(),
+                    line.variant().preorderShipsOn());
         }
     }
 }

@@ -474,6 +474,10 @@
         <source>ราคาลดต้องต่ำกว่าราคาปกติ มีอย่างน้อย 1 แบบ และเวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม</source>
         <target>A sale price must be lower than the regular price, at least 1 variant needs one, and the sale must end after it starts</target>
       </trans-unit>
+      <trans-unit id="7399372862019677506" datatype="html">
+        <source>วันเริ่มส่งสินค้าสั่งจองต้องอยู่หลังวันนี้และไม่เกิน 180 วัน เขียนแบบ 2027-01-31</source>
+        <target>A pre-order has to be sent after today and within 180 days. Write the day like 2027-01-31</target>
+      </trans-unit>
       <trans-unit id="2167707420157854568" datatype="html">
         <source>ข้อมูลตัวเลือกสินค้าไม่ครบหรือไม่ถูกต้อง</source>
         <target>The options of the product are incomplete or not valid</target>
@@ -1738,6 +1742,10 @@
         <source><x id="INTERPOLATION"/> / ชิ้น </source>
         <target><x id="INTERPOLATION"/> each </target>
       </trans-unit>
+      <trans-unit id="3739485600025452881" datatype="html">
+        <source>สั่งจอง · ร้านเริ่มส่ง <x id="INTERPOLATION"/></source>
+        <target>Pre-order · The shop sends from <x id="INTERPOLATION"/></target>
+      </trans-unit>
       <trans-unit id="7315122666621480142" datatype="html">
         <source>สินค้านี้หยุดขายแล้ว</source>
         <target>This product is no longer sold</target>
@@ -1773,6 +1781,10 @@
       <trans-unit id="142140814527207674" datatype="html">
         <source>น้ำหนักรวม <x id="INTERPOLATION"/> </source>
         <target>Total weight <x id="INTERPOLATION"/> </target>
+      </trans-unit>
+      <trans-unit id="465924719017059013" datatype="html">
+        <source> ร้านส่งทุกชิ้นที่เลือกพร้อมกัน ตั้งแต่ <x id="INTERPOLATION"/> </source>
+        <target> The shop sends everything you selected together, from <x id="INTERPOLATION"/> </target>
       </trans-unit>
       <trans-unit id="8490894923163010885" datatype="html">
         <source>· ซื้อเพิ่มอีก <x id="INTERPOLATION"/> ส่งฟรี</source>
@@ -2053,6 +2065,10 @@
       <trans-unit id="2975857346925719627" datatype="html">
         <source> <x id="INTERPOLATION"/> · น้ำหนัก <x id="INTERPOLATION_1"/> </source>
         <target> <x id="INTERPOLATION"/> · weight <x id="INTERPOLATION_1"/> </target>
+      </trans-unit>
+      <trans-unit id="1604459317220213074" datatype="html">
+        <source> สั่งจอง · ร้านเริ่มส่ง <x id="INTERPOLATION"/> </source>
+        <target>Pre-order · The shop sends from <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="3749989409565277077" datatype="html">
         <source>คืนแล้ว:</source>
@@ -3370,6 +3386,18 @@
         <source>เลือก<x id="PH"/></source>
         <target>Choose <x id="PH"/></target>
       </trans-unit>
+      <trans-unit id="5577734497310149735" datatype="html">
+        <source>เปิดให้สั่งจองก่อนของมา</source>
+        <target>Accept pre-orders before the goods arrive</target>
+      </trans-unit>
+      <trans-unit id="7513687780572103184" datatype="html">
+        <source>วันที่เริ่มส่ง </source>
+        <target>Sending starts on </target>
+      </trans-unit>
+      <trans-unit id="5750993315795670989" datatype="html">
+        <source> ใส่จำนวนที่รับจองเป็นสต็อกในหน้าสต็อก ระบบหยุดรับเมื่อครบ เวลาที่ต้องจัดส่งเริ่มนับจากวันที่เลือก และเมื่อถึงวันนั้นสินค้าจะขายต่อแบบปกติ </source>
+        <target> Enter how many you accept as the stock, on the stock page. Orders stop when they are taken. The time you have to send an order starts on the day you choose, and from then on the product is sold as usual. </target>
+      </trans-unit>
       <trans-unit id="2724776265994010049" datatype="html">
         <source>1. ดาวน์โหลดสินค้าของร้าน</source>
         <target>1. Download the products of your shop</target>
@@ -3405,6 +3433,10 @@
       <trans-unit id="3522167291671097868" datatype="html">
         <source> sale_quantity และ sale_per_customer คือจำนวนชิ้นที่ขายในราคาลด และจำนวนที่แต่ละคนซื้อได้ เว้นว่างถ้าไม่จำกัด </source>
         <target> sale_quantity and sale_per_customer are how many units are sold at the sale price, and how many one person can buy. Leave them empty for no limit </target>
+      </trans-unit>
+      <trans-unit id="4121530099519557399" datatype="html">
+        <source>preorder_ships_on คือวันที่เริ่มส่งสินค้าที่เปิดให้สั่งจอง เช่น 2027-01-31 เว้นว่างถ้ามีของแล้ว</source>
+        <target> preorder_ships_on is the day from which you send a pre-order, like 2027-01-31. Leave it empty for goods you have </target>
       </trans-unit>
       <trans-unit id="6072439920071950694" datatype="html">
         <source>weight_grams คือน้ำหนักต่อชิ้นรวมกล่อง หน่วยเป็นกรัม ใช้คิดค่าจัดส่ง</source>
@@ -3613,6 +3645,10 @@
       <trans-unit id="3891630989355355304" datatype="html">
         <source>สต็อก: <x id="INTERPOLATION"/></source>
         <target>Stock: <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="526564707178723046" datatype="html">
+        <source> สินค้านี้เปิดให้สั่งจอง ร้านเริ่มส่ง <x id="INTERPOLATION"/> ตัวเลขด้านล่างคือจำนวนที่ยังรับจอง </source>
+        <target> This is a pre-order, sent from <x id="INTERPOLATION"/>. The numbers below are how many you still accept. </target>
       </trans-unit>
       <trans-unit id="1210395047587169417" datatype="html">
         <source>· จองอยู่ <x id="INTERPOLATION"/> · พร้อมขาย <x id="INTERPOLATION_1"/></source>
@@ -4442,6 +4478,14 @@
         <source> ซื้อราคานี้ได้คนละไม่เกิน <x id="INTERPOLATION"/> ชิ้น </source>
         <target> At most <x id="INTERPOLATION"/> per person at this price </target>
       </trans-unit>
+      <trans-unit id="5409061692737119140" datatype="html">
+        <source>สั่งจองล่วงหน้า · ร้านเริ่มส่ง <x id="INTERPOLATION"/></source>
+        <target>Pre-order · The shop sends from <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="7949847999111687689" datatype="html">
+        <source>ชำระเงินตอนสั่ง และยกเลิกเพื่อรับเงินคืนได้จนกว่าร้านจะส่งของ</source>
+        <target>You pay when you order, and can cancel for a refund until the shop sends it</target>
+      </trans-unit>
       <trans-unit id="4713206993265620541" datatype="html">
         <source>ขายโดย </source>
         <target>Sold by </target>
@@ -4449,6 +4493,14 @@
       <trans-unit id="7913578562959827401" datatype="html">
         <source> ถามร้านเกี่ยวกับสินค้านี้ </source>
         <target> Ask the shop about this product </target>
+      </trans-unit>
+      <trans-unit id="8902134697895782317" datatype="html">
+        <source>รับจองครบแล้ว</source>
+        <target>All pre-orders are taken</target>
+      </trans-unit>
+      <trans-unit id="5831836486111546464" datatype="html">
+        <source>รับจองอีก <x id="INTERPOLATION"/> ชิ้น</source>
+        <target><x id="INTERPOLATION"/> more pre-orders accepted</target>
       </trans-unit>
       <trans-unit id="1536408917445346042" datatype="html">
         <source> เพิ่มลงตะกร้า </source>
@@ -4485,6 +4537,10 @@
       <trans-unit id="5639373017177467343" datatype="html">
         <source>พบ <x id="INTERPOLATION"/> รายการ</source>
         <target><x id="INTERPOLATION"/> products found</target>
+      </trans-unit>
+      <trans-unit id="92207580579513086" datatype="html">
+        <source>สั่งจอง</source>
+        <target>Pre-order</target>
       </trans-unit>
       <trans-unit id="2663511946660422438" datatype="html">
         <source><x id="INTERPOLATION"/> ตัวเลือก</source>

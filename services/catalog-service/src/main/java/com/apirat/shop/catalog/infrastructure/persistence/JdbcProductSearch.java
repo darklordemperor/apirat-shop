@@ -4,6 +4,7 @@ import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CU
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.SALE_RUNS;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.domain.model.Preorder;
 import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
@@ -12,6 +13,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -139,7 +141,7 @@ public class JdbcProductSearch implements ProductSearch {
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
                                    p.blocked, p.hidden, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
                                    p.sale_starts_at, p.sale_ends_at, p.sale_quantity, p.sale_per_customer, p.sale_claimed,
-                                   p.rating_count, p.rating_sum,
+                                   p.rating_count, p.rating_sum, p.preorder_ships_on,
                                    %s AS listed_at, %s AS relevance
                         """.formatted(listedAt, relevance) + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
@@ -176,6 +178,7 @@ public class JdbcProductSearch implements ProductSearch {
                         rs.getBoolean("hidden"),
                         rs.getBoolean("seller_blocked"),
                         new Rating(rs.getInt("rating_count"), rs.getInt("rating_sum")),
+                        Preorder.ahead(rs.getObject("preorder_ships_on", LocalDate.class)),
                         JdbcTimestamps.instant(rs, "created_at")))
                 .list();
     }

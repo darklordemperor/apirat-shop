@@ -20,7 +20,8 @@ public interface VariantLookup {
      * {@code optionLabel} reads like "Color: Black, Size: M" and is empty for the default variant. {@code price} is what
      * a customer pays now; {@code regularPrice} is the one without the sale, and null when there is no sale.
      * {@code freeShippingFrom} and {@code imageUrl} can be null. {@code saleLimit} is null unless the price is that of a
-     * limited sale. {@code shopOpensOn} is null unless the shop is closed today.
+     * limited sale. {@code shopOpensOn} is null unless the shop is closed today, and
+     * {@code preorderShipsOn} unless the shop starts to send the product on a later day.
      */
     record VariantSnapshot(
             UUID variantId,
@@ -41,7 +42,8 @@ public interface VariantLookup {
             boolean mall,
             String imageUrl,
             SaleLimit saleLimit,
-            LocalDate shopOpensOn
+            LocalDate shopOpensOn,
+            LocalDate preorderShipsOn
     ) {
     }
 

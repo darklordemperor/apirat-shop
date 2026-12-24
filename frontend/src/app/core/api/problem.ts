@@ -65,6 +65,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'options-duplicate': $localize`ชื่อหรือค่าของตัวเลือกต้องไม่ซ้ำกัน`,
   'price-invalid': $localize`ราคาต้องมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง`,
   'sale-invalid': $localize`ราคาลดต้องต่ำกว่าราคาปกติ มีอย่างน้อย 1 แบบ และเวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม`,
+  'preorder-date-invalid': $localize`วันเริ่มส่งสินค้าสั่งจองต้องอยู่หลังวันนี้และไม่เกิน 180 วัน เขียนแบบ 2027-01-31`,
   'product-invalid': $localize`ข้อมูลตัวเลือกสินค้าไม่ครบหรือไม่ถูกต้อง`,
   'category-missing': $localize`กรุณาเลือกหมวดหมู่`,
   'csv-not-utf8': $localize`อ่านภาษาไทยในไฟล์ไม่ได้ ใน Excel ให้บันทึกเป็นชนิด "CSV UTF-8"`,

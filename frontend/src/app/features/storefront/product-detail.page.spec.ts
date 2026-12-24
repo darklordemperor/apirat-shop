@@ -43,6 +43,7 @@ const PRODUCT: ProductDetail = {
     { id: 'v3', sku: 'W-M', price: 1500, regularPrice: null, optionValues: ['White', 'M'] },
   ],
   sale: { endsAt: '2026-12-31T00:00:00Z', quantity: 50, left: 20, perCustomer: 2 },
+  preorderShipsOn: null,
 };
 
 describe('ProductDetailPageComponent', () => {
@@ -84,6 +85,24 @@ describe('ProductDetailPageComponent', () => {
     buttons.find((button) => button.textContent?.trim() === label)!.click();
     await fixture.whenStable();
   };
+
+  it('says from when a pre-order is sent, and how many more the shop accepts', async () => {
+    http
+      .expectOne('/api/v1/products/tee')
+      .flush({ ...PRODUCT, preorderShipsOn: '2027-01-31' } satisfies ProductDetail);
+    await vi.waitFor(() =>
+      http
+        .expectOne((request) => request.url === '/api/v1/inventory/availability')
+        .flush([{ variantId: 'v3', available: 2 }]),
+    );
+    noReviews();
+    await fixture.whenStable();
+    expect(text()).toContain('ร้านเริ่มส่ง 31 ม.ค. 2570');
+    expect(text()).toContain('รับจองครบแล้ว');
+    await pick('White');
+    await pick('M');
+    expect(text()).toContain('รับจองอีก 2 ชิ้น');
+  });
 
   it('shows the price of the selected variant and says when a combination is not sold', async () => {
     http.expectOne('/api/v1/products/tee').flush(PRODUCT);

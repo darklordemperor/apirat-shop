@@ -68,10 +68,10 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                         INSERT INTO orders
                             (id, checkout_id, customer_keycloak_sub, shop_id, shop_name, seller_keycloak_sub, status,
                              subtotal, shipping_fee, product_discount, shipping_discount, points_discount, total, chosen_carrier,
-                             weight_grams, created_at, updated_at, status_changed_at)
+                             weight_grams, ships_on, created_at, updated_at, status_changed_at)
                         VALUES (:id, :checkoutId, :sub, :shopId, :shopName, :sellerSub, :status,
                                 :subtotal, :shippingFee, :productDiscount, :shippingDiscount, :pointsDiscount, :total, :carrier,
-                                :weightGrams, :now, :now, :now)
+                                :weightGrams, CAST(:shipsOn AS DATE), :now, :now, :now)
                         """)
                 .param("id", order.id())
                 .param("checkoutId", checkout.id())
@@ -88,6 +88,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .param("total", order.total())
                 .param("carrier", order.delivery().carrier().name())
                 .param("weightGrams", order.delivery().weightGrams())
+                .param("shipsOn", order.delivery().shipsOn())
                 .param("now", JdbcTimestamps.toUtc(order.createdAt()))
                 .update();
         for (int position = 0; position < order.items().size(); position++) {

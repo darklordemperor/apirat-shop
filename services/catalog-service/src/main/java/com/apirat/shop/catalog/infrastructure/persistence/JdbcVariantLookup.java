@@ -4,6 +4,7 @@ import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CU
 
 import com.apirat.shop.catalog.application.port.VariantLookup;
 import com.apirat.shop.catalog.domain.model.Holiday;
+import com.apirat.shop.catalog.domain.model.Preorder;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -38,7 +39,7 @@ public class JdbcVariantLookup implements VariantLookup {
                         """ + CURRENT_PRICE + """
                                 AS price, v.shop_id, s.name AS shop_name,
                                p.sale_starts_at, p.sale_quantity, p.sale_per_customer,
-                               p.weight_grams, s.shipping_options, s.free_shipping_from, s.owner_keycloak_sub, s.is_mall,
+                               p.weight_grams, p.preorder_ships_on, s.shipping_options, s.free_shipping_from, s.owner_keycloak_sub, s.is_mall,
                                s.closed_from, s.opens_on,
                                (v.active AND p.deleted_at IS NULL AND NOT p.blocked AND NOT p.hidden
                                    AND NOT s.seller_blocked)
@@ -95,6 +96,7 @@ public class JdbcVariantLookup implements VariantLookup {
                 rs.getBoolean("is_mall"),
                 rs.getString("image_url"),
                 regularPrice.compareTo(price) > 0 ? mapLimit(rs) : null,
-                holiday != null && holiday.isOn(LocalDate.now(Holiday.ZONE)) ? holiday.opensOn() : null);
+                holiday != null && holiday.isOn(LocalDate.now(Holiday.ZONE)) ? holiday.opensOn() : null,
+                Preorder.ahead(rs.getObject("preorder_ships_on", LocalDate.class)));
     }
 }
