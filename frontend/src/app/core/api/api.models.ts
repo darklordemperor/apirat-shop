@@ -564,6 +564,7 @@ export type ChosenCarriers = Readonly<Record<string, Carrier>>;
 export interface PreviewRequest {
   readonly variantIds: readonly string[];
   readonly couponCodes: readonly string[];
+  readonly usePoints: boolean;
   /** Without it the fees are those for Bangkok. */
   readonly postalCode?: string;
   readonly carriers: ChosenCarriers;
@@ -585,7 +586,11 @@ export interface CheckoutPreview {
   readonly shippingTotal: number;
   readonly productDiscount: number;
   readonly shippingDiscount: number;
+  /** One point is one baht. */
+  readonly pointsDiscount: number;
   readonly grandTotal: number;
+  /** `usable` of the balance can lower this price, and `earned` come when the orders are received. */
+  readonly points: { readonly balance: number; readonly usable: number; readonly earned: number };
   readonly shops: readonly ShopPreview[];
   readonly appliedCoupons: readonly AppliedCoupon[];
   readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
@@ -619,6 +624,7 @@ export interface CheckoutRequest extends AddressRequest {
   readonly variantIds: readonly string[];
   readonly couponCodes: readonly string[];
   readonly expectedTotal: number;
+  readonly usePoints: boolean;
 }
 
 export type OrderStatus =
@@ -642,6 +648,8 @@ export interface ReturnRequest {
   readonly items: readonly ReturnedItem[];
   /** What the customer gets back when the return is accepted. */
   readonly refundAmount: number;
+  /** Points that the customer used and gets back, besides the money. */
+  readonly pointsBack: number;
   /** When the seller said how many units can be sold again. */
   readonly restockedAt: string | null;
   /** Null until the customer says how the units go back. */
@@ -716,6 +724,7 @@ export interface Order {
   readonly shippingFee: number;
   readonly productDiscount: number;
   readonly shippingDiscount: number;
+  readonly pointsDiscount: number;
   readonly total: number;
   readonly createdAt: string;
   readonly items: readonly OrderItem[];
@@ -725,6 +734,21 @@ export interface Order {
 export interface OrderDetail {
   readonly order: Order;
   readonly shipTo: DeliveryAddress;
+}
+
+export interface PointsAccount {
+  readonly balance: number;
+  /** Those that expire first. */
+  readonly expiring: { readonly points: number; readonly at: string } | null;
+  /** The latest ones. `points` is negative for those that are gone. */
+  readonly entries: readonly {
+    readonly kind: 'EARNED' | 'RETURNED' | 'USED' | 'EXPIRED';
+    readonly points: number;
+    /** Null when they were used. */
+    readonly orderId: string | null;
+    readonly at: string;
+    readonly expiresAt: string | null;
+  }[];
 }
 
 export interface TaxInvoiceRequest {
@@ -995,6 +1019,8 @@ export interface OrderReportRow {
   readonly shippingDiscount: number;
   /** Otherwise the platform paid for the discounts. */
   readonly discountByShop: boolean;
+  /** Paid by the platform. */
+  readonly pointsDiscount: number;
   readonly total: number;
   readonly refund: number | null;
   readonly refundStatus: Order['refundStatus'];

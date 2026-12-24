@@ -18,6 +18,7 @@ const ORDER: Order = {
   shippingFee: 40,
   productDiscount: 25,
   shippingDiscount: 0,
+  pointsDiscount: 0,
   total: 265,
   createdAt: '2026-12-22T00:00:00Z',
   delivery: null,
@@ -96,6 +97,7 @@ describe('ReceiptPageComponent', () => {
         requestedAt: '2026-12-22T00:00:00Z',
         items: [{ variantId: 'v1', quantity: 1, restocked: 0 }],
         refundAmount: 112.5,
+        pointsBack: 0,
         restockedAt: null,
 
         shipment: null,

@@ -29,6 +29,7 @@ public record OrderResponse(
         BigDecimal shippingFee,
         BigDecimal productDiscount,
         BigDecimal shippingDiscount,
+        BigDecimal pointsDiscount,
         BigDecimal total,
         Instant createdAt,
         List<OrderItem> items
@@ -37,12 +38,14 @@ public record OrderResponse(
         return new OrderResponse(order.id(), order.checkoutId(), order.shopId(), order.shopName(), order.status(),
                 order.cancelReason(), order.refundStatus(), order.delivery(), order.shipment(),
                 ReturnResponse.from(order.returnRequest()), order.subtotal(), order.shippingFee(),
-                order.productDiscount(), order.shippingDiscount(), order.total(), order.createdAt(), order.items());
+                order.productDiscount(), order.shippingDiscount(), order.pointsDiscount(), order.total(),
+                order.createdAt(), order.items());
     }
 
     /**
      * {@code refusal} is the answer of the seller, {@code decision} that of an admin; null until there is one.
-     * {@code refundAmount} is what the customer gets back when the return is accepted.
+     * {@code refundAmount} is what the customer gets back when the return is accepted, with the
+     * {@code pointsBack}.
      * {@code shipment} is null until the customer says how the units go back.
      */
     public record ReturnResponse(
@@ -52,6 +55,7 @@ public record OrderResponse(
             Instant requestedAt,
             List<ReturnItem> items,
             BigDecimal refundAmount,
+            int pointsBack,
             Instant restockedAt,
             Shipment shipment
     ) {
@@ -59,7 +63,7 @@ public record OrderResponse(
         static ReturnResponse from(ReturnRequest request) {
             return request == null ? null : new ReturnResponse(
                     request.reason(), request.refusal(), request.decision(), request.requestedAt(), request.items(),
-                    request.refundAmount(), request.restockedAt(), request.shipment());
+                    request.refundAmount(), request.pointsBack(), request.restockedAt(), request.shipment());
         }
     }
 }

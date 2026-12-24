@@ -96,6 +96,29 @@ class CouponTest {
     }
 
     @Test
+    void pointsAreWholeAndPayAtMostHalfOfTheProducts() {
+        Random random = new Random(7);
+        for (int round = 0; round < 2_000; round++) {
+            List<ShopLines> cart = IntStream.range(0, 1 + random.nextInt(6))
+                    .mapToObj(i -> shop(UUID.randomUUID(), satang(random.nextInt(1, 30_000)), "40", false))
+                    .toList();
+            Coupon coupon = platform("C", CouponType.PRODUCT, DiscountKind.FIXED, satang(random.nextInt(1, 20_000)));
+            int available = random.nextInt(300);
+            Quote before = Quote.of(cart, List.of(new CouponSelection.Applied(coupon, coupon.discountFor(cart), false)));
+            Quote quote = before.withPoints(available);
+            BigDecimal products = before.merchandiseTotal().subtract(before.productDiscount());
+            assertThat(quote.pointsDiscount()).isBetween(BigDecimal.ZERO, products.divide(new BigDecimal("2")));
+            assertThat(quote.pointsDiscount().intValueExact()).isLessThanOrEqualTo(available);
+            assertThat(quote.grandTotal()).isEqualByComparingTo(before.grandTotal().subtract(quote.pointsDiscount()));
+            assertThat(quote.shops()).allSatisfy(shop -> assertThat(shop.pointsDiscount())
+                    .isBetween(BigDecimal.ZERO, shop.lines().subtotal().subtract(shop.productDiscount())));
+        }
+        Quote two = Quote.of(List.of(shop(SHOP_A, "100", "0", false), shop(SHOP_B, "50", "0", false)), List.of());
+        assertThat(two.withPoints(1_000).shops()).extracting(Quote.ShopQuote::pointsDiscount)
+                .containsExactly(new BigDecimal("50"), new BigDecimal("25"));
+    }
+
+    @Test
     void takesOneCouponPerTypeFromOneIssuer() {
         List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
         Coupon product = platform("PROD", CouponType.PRODUCT, DiscountKind.FIXED, "10");

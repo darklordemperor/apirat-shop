@@ -29,6 +29,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 export class AccountLayoutPageComponent {
   readonly tabs = [
     { path: '/membership', label: $localize`สมาชิก` },
+    { path: '/points', label: $localize`แต้มสะสม` },
     { path: '/wallet', label: $localize`กระเป๋าเงิน` },
     { path: '/wishlist', label: $localize`รายการโปรด` },
     { path: '/following', label: $localize`ร้านที่ติดตาม` },

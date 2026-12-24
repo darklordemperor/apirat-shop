@@ -11,7 +11,8 @@ public class JdbcSellerEarnings implements SellerEarnings {
 
     /**
      * For a query on orders o: {@code c.by_shop} tells whether the shop bears the discounts of the order,
-     * {@code c.returned} is the price of what was returned, and {@code c.returned_discount} the discount on that.
+     * {@code c.returned} is the price of what was returned, and {@code c.returned_discount} the discount on that,
+     * without the points of the customer, which the platform bears.
      */
     static final String DISCOUNTS_AND_RETURNS = """
             CROSS JOIN LATERAL (
@@ -19,7 +20,7 @@ public class JdbcSellerEarnings implements SellerEarnings {
                     SELECT 1 FROM checkout_coupons used JOIN coupons ON coupons.id = used.coupon_id
                     WHERE used.checkout_id = o.checkout_id AND coupons.issuer = 'SHOP'
                 ) AS by_shop, coalesce(max(r.items_amount), 0) AS returned,
-                coalesce(max(r.items_amount - r.refund_amount), 0) AS returned_discount
+                coalesce(max(r.items_amount - r.refund_amount - r.points_back), 0) AS returned_discount
                 FROM order_returns r
                 -- A return counts from the moment it is accepted
                 WHERE r.order_id = o.id AND o.refund_status IS NOT NULL

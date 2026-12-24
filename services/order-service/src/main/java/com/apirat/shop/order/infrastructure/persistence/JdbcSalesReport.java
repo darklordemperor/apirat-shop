@@ -91,7 +91,7 @@ public class JdbcSalesReport implements SalesReport {
     public List<OrderRow> findOrders(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit) {
         return query("""
                 SELECT o.id, o.created_at, o.status, i.products, i.units, o.subtotal, o.product_discount, o.shipping_fee,
-                       o.shipping_discount, c.by_shop AS discount_by_shop, o.total,
+                       o.shipping_discount, c.by_shop AS discount_by_shop, o.points_discount, o.total,
                        CASE WHEN o.refund_status IS NOT NULL THEN coalesce(
                            (SELECT r.refund_amount FROM order_returns r WHERE r.order_id = o.id), o.total)
                        END AS refund, o.refund_status
@@ -119,6 +119,7 @@ public class JdbcSalesReport implements SalesReport {
                         rs.getBigDecimal("shipping_fee"),
                         rs.getBigDecimal("shipping_discount"),
                         rs.getBoolean("discount_by_shop"),
+                        rs.getBigDecimal("points_discount"),
                         rs.getBigDecimal("total"),
                         rs.getBigDecimal("refund"),
                         rs.getString("refund_status") == null

@@ -28,6 +28,7 @@ public record Order(
         BigDecimal shippingFee,
         BigDecimal productDiscount,
         BigDecimal shippingDiscount,
+        BigDecimal pointsDiscount,
         BigDecimal total,
         ShippingAddress shippingAddress,
         Delivery delivery,
@@ -41,7 +42,8 @@ public record Order(
     /**
      * Asks to return some units of this order: {@code wanted} says how many of each variant, and nothing means all of
      * them. The customer gets back what they paid for these units, that is with their share of the discount. The
-     * delivery is refunded only when everything goes back.
+     * delivery is refunded only when everything goes back. Points that were used come back as points, and what is left
+     * of a point as money.
      */
     public ReturnRequest requestReturn(
             Map<UUID, Integer> wanted, String reason, boolean refundToWallet, String simulatedRefundOutcome, Instant now
@@ -56,9 +58,13 @@ public record Order(
         BigDecimal itemsAmount = items.stream()
                 .map(item -> item.priceOf(returned.getOrDefault(item.variantId(), 0)))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal pointsBack = returned.equals(bought)
+                ? pointsDiscount
+                : pointsDiscount.multiply(itemsAmount).divide(subtotal, 0, RoundingMode.DOWN);
         BigDecimal refund = returned.equals(bought)
                 ? total
-                : subtotal.subtract(productDiscount).multiply(itemsAmount).divide(subtotal, 2, RoundingMode.HALF_UP);
+                : subtotal.subtract(productDiscount).multiply(itemsAmount).divide(subtotal, 2, RoundingMode.HALF_UP)
+                        .subtract(pointsBack);
         if (refund.signum() == 0) {
             throw new BusinessConflictException("return-worth-nothing", "Nothing was paid for these units");
         }
@@ -67,12 +73,18 @@ public record Order(
                         .filter(item -> returned.containsKey(item.variantId()))
                         .map(item -> new ReturnItem(item.variantId(), returned.get(item.variantId()), 0))
                         .toList(),
-                itemsAmount, refund, null, null);
+                itemsAmount, refund, pointsBack.intValueExact(), null, null);
     }
 
     /** True from the moment the seller, an admin or the clock agreed to the return. */
     public boolean returnAccepted() {
         return returnRequest != null && refundStatus != null;
+    }
+
+    /** For the products that the customer paid for and keeps. */
+    public int pointsEarned() {
+        BigDecimal paid = subtotal.subtract(productDiscount).subtract(pointsDiscount);
+        return Quote.pointsFor(returnAccepted() ? paid.subtract(returnRequest.refundAmount()) : paid);
     }
 
     public boolean returnsEverything() {
@@ -89,7 +101,8 @@ public record Order(
 
     public Order withItems(List<OrderItem> newItems, List<ReturnItem> returnedItems) {
         return new Order(id, checkoutId, customerKeycloakSub, shopId, shopName, sellerKeycloakSub, status, cancelReason,
-                refundStatus, subtotal, shippingFee, productDiscount, shippingDiscount, total, shippingAddress, delivery,
+                refundStatus, subtotal, shippingFee, productDiscount, shippingDiscount, pointsDiscount, total,
+                shippingAddress, delivery,
                 shipment,
                 returnRequest == null ? null : returnRequest.withItems(returnedItems), createdAt, statusChangedAt,
                 newItems);

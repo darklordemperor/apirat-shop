@@ -35,7 +35,7 @@ public interface SalesReport {
 
     /**
      * {@code products} names all of them with their options and quantities. {@code discountByShop} says who paid for the
-     * discounts: the shop or the platform. {@code refund} is null when no money went back.
+     * discounts: the shop or the platform, which always pays the {@code pointsDiscount}. {@code refund} is null when no money went back.
      */
     record OrderRow(
             UUID id,
@@ -48,6 +48,7 @@ public interface SalesReport {
             BigDecimal shippingFee,
             BigDecimal shippingDiscount,
             boolean discountByShop,
+            BigDecimal pointsDiscount,
             BigDecimal total,
             BigDecimal refund,
             RefundStatus refundStatus

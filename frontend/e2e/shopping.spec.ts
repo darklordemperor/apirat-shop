@@ -124,6 +124,21 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await expect(orderOf(customer, name)).toContainText('สำเร็จ');
   });
 
+  await test.step('customer gets points and a tax invoice for it', async () => {
+    await orderOf(customer, name).getByRole('link', { name: 'ใบกำกับภาษี' }).click();
+    const taxId = customer.getByLabel('เลขประจำตัวผู้เสียภาษี');
+    await taxId.fill('1101700230705');
+    await customer.getByRole('button', { name: 'ออกใบกำกับภาษี' }).click();
+    await expect(customer.getByText('เลข 13 หลักไม่ถูกต้อง')).toBeVisible();
+    await taxId.fill('1101700230708');
+    await customer.getByRole('button', { name: 'ออกใบกำกับภาษี' }).click();
+    await expect(customer.getByTestId('invoice-number')).toHaveText(/^20\d\d-\d{6}$/);
+    await customer.goto('/points');
+    await expect(
+      customer.getByTestId('points-entry').filter({ hasText: `คำสั่งซื้อ ${number}` }),
+    ).toContainText('+1');
+  });
+
   await test.step('seller is paid', async () => {
     const sale = seller.getByTestId('wallet-entry').filter({ hasText: `#${number}` });
     // The payment service hears about it through Kafka

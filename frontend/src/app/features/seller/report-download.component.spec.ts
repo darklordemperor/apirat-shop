@@ -45,7 +45,8 @@ describe('ReportDownloadComponent', () => {
         shippingFee: 40,
         shippingDiscount: 0,
         discountByShop: true,
-        total: 310,
+        pointsDiscount: 5,
+        total: 305,
         refund: null,
         refundStatus: null,
       },
@@ -53,7 +54,7 @@ describe('ReportDownloadComponent', () => {
     await saving;
     const lines = (await saved[0].text()).split('\r\n');
     expect(lines[1]).toBe(
-      'ABCDEF12,2026-12-31 23:59:00,สำเร็จ,Mug (Blue) x2; Tea x1,3,300,30,40,0,ร้าน,310,,',
+      'ABCDEF12,2026-12-31 23:59:00,สำเร็จ,Mug (Blue) x2; Tea x1,3,300,30,40,0,ร้าน,5,305,,',
     );
   });
 

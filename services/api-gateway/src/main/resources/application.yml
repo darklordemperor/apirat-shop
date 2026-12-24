@@ -108,7 +108,7 @@ spring:
             - id: order-service
               uri: ${ORDER_SERVICE_URI:http://localhost:8084}
               predicates:
-                - Path=/api/v1/cart/**,/api/v1/coupons/**,/api/v1/bundles/**,/api/v1/seller/bundles/**,/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller/orders/**,/api/v1/seller/coupons/**,/api/v1/admin/coupons/**,/api/v1/admin/orders/**,/api/v1/admin/returns/**,/api/v1/admin/dead-letters/order-service/**,/api/v1/admin/actions/order-service/**,/api/v1/my-data/order-service
+                - Path=/api/v1/cart/**,/api/v1/coupons/**,/api/v1/bundles/**,/api/v1/seller/bundles/**,/api/v1/checkout/**,/api/v1/orders/**,/api/v1/points/**,/api/v1/seller/orders/**,/api/v1/seller/coupons/**,/api/v1/admin/coupons/**,/api/v1/admin/orders/**,/api/v1/admin/returns/**,/api/v1/admin/dead-letters/order-service/**,/api/v1/admin/actions/order-service/**,/api/v1/my-data/order-service
             - id: mock-payment-service
               uri: ${PAYMENT_SERVICE_URI:http://localhost:8085}
               predicates:

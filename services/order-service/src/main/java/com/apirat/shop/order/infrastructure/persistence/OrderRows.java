@@ -33,11 +33,12 @@ class OrderRows {
     static final String SELECT = """
             SELECT o.id, o.checkout_id, o.customer_keycloak_sub, o.shop_id, o.shop_name, o.seller_keycloak_sub,
                    o.status, o.cancel_reason, o.refund_status, o.subtotal, o.shipping_fee,
-                   o.product_discount, o.shipping_discount, o.total,
+                   o.product_discount, o.shipping_discount, o.points_discount, o.total,
                    o.created_at, o.status_changed_at, c.recipient_name, c.recipient_phone, c.shipping_address,
                    o.chosen_carrier, o.weight_grams, o.carrier, o.tracking_number,
                    r.reason AS return_reason, r.refund_to_wallet, r.simulated_refund_outcome,
-                   r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.restocked_at,
+                   r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.points_back,
+                   r.restocked_at,
                    r.carrier AS return_carrier, r.tracking_number AS return_tracking_number,
                    sent.reached_at AS sent_progress, returned.reached_at AS return_progress
             FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
@@ -138,6 +139,7 @@ class OrderRows {
                 rs.getBigDecimal("shipping_fee"),
                 rs.getBigDecimal("product_discount"),
                 rs.getBigDecimal("shipping_discount"),
+                rs.getBigDecimal("points_discount"),
                 rs.getBigDecimal("total"),
                 new ShippingAddress(
                         rs.getString("recipient_name"),
@@ -156,6 +158,7 @@ class OrderRows {
                         List.of(),
                         rs.getBigDecimal("items_amount"),
                         rs.getBigDecimal("refund_amount"),
+                        rs.getInt("points_back"),
                         rs.getObject("restocked_at") == null ? null : JdbcTimestamps.instant(rs, "restocked_at"),
                         mapShipment(rs, "return_carrier", "return_tracking_number", "return_progress")),
                 JdbcTimestamps.instant(rs, "created_at"),

@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -315,6 +316,109 @@ class CouponIntegrationTest {
                         WHERE r.order_id = :order AND e.event_type = :topic
                         """)
                 .param("order", order).param("topic", OrderCompletedEvent.TOPIC).query(String.class).single();
+    }
+
+    @Test
+    void pointsAreEarnedOnReceiptAndPayForAPartOfTheNextOrder() throws Exception {
+        VariantSnapshot phone = variant(UUID.randomUUID(), "10099.00", "40.00");
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "50.00", "0.00");
+        addToCart(phone);
+        preview(List.of(), phone).andExpect(jsonPath("$.points.balance").value(0))
+                .andExpect(jsonPath("$.points.earned").value(100));
+        UUID bought = placed(checkout("key-00001", "10139.00", List.of(), phone));
+        pay(bought);
+        expectPoints(0);
+        shipAndReceive(orderOf(bought, phone), phone);
+        expectPoints(100).andExpect(jsonPath("$.expiring.points").value(100))
+                .andExpect(jsonPath("$.entries[0].kind").value("EARNED"));
+
+        addToCart(shirt);
+        addToCart(mug);
+        preview(List.of(), shirt, mug).andExpect(jsonPath("$.points.usable").value(75))
+                .andExpect(jsonPath("$.pointsDiscount").value(0))
+                .andExpect(jsonPath("$.grandTotal").value(150.0));
+        // Only one of them can have the points
+        List<Callable<UUID>> requests = IntStream.range(0, 6).<Callable<UUID>>mapToObj(i -> () -> {
+            var response = checkoutWithPoints("key-1000" + i, "75.00", shirt, mug).andReturn().getResponse();
+            return response.getStatus() == 202
+                    ? UUID.fromString(jsonMapper.readTree(response.getContentAsString()).path("id").asString())
+                    : null;
+        }).toList();
+        UUID checkout;
+        try (var executor = Executors.newFixedThreadPool(6)) {
+            List<UUID> accepted = executor.invokeAll(requests).stream()
+                    .map(result -> result.resultNow()).filter(Objects::nonNull).toList();
+            assertThat(accepted).hasSize(1);
+            checkout = accepted.getFirst();
+        }
+        expectPoints(25);
+
+        // Each order gives back what it used; the points then live as long as before
+        pay(checkout);
+        cancelOrder(orderOf(checkout, shirt)).andExpect(status().isOk());
+        cancelOrder(orderOf(checkout, shirt)).andExpect(status().isOk());
+        expectPoints(75).andExpect(jsonPath("$.entries[0].kind").value("RETURNED"))
+                .andExpect(jsonPath("$.entries[0].points").value(50))
+                .andExpect(jsonPath("$.entries[1].points").value(-75));
+        assertThat(jdbcClient.sql("SELECT count(DISTINCT expires_at) FROM point_lots WHERE customer_keycloak_sub = :sub")
+                .param("sub", customer).query(Integer.class).single()).isEqualTo(1);
+
+        // Old points are gone, but those that come back can be used for a while
+        jdbcClient.sql("UPDATE point_lots SET expires_at = now() - interval '1 day' WHERE customer_keycloak_sub = :sub")
+                .param("sub", customer).update();
+        jdbcClient.sql("UPDATE checkouts SET points_expire_at = now() - interval '1 day' WHERE id = :id")
+                .param("id", checkout).update();
+        expectPoints(0).andExpect(jsonPath("$.entries[*].kind").value(hasItem("EXPIRED")));
+        cancelOrder(orderOf(checkout, mug)).andExpect(status().isOk());
+        expectPoints(25);
+        addToCart(shirt);
+        UUID unpaid = placed(checkoutWithPoints("key-20000", "75.00", shirt));
+        expectPoints(0);
+        mockMvc.perform(post("/api/v1/checkout/{id}/cancel", unpaid).with(user("CUSTOMER", customer)))
+                .andExpect(status().isOk());
+        expectPoints(25);
+    }
+
+    @Test
+    void theSellerEarnsTheSameWhenTheCustomerUsesPoints() throws Exception {
+        UUID shop = UUID.randomUUID();
+        VariantSnapshot phone = variant(shop, "20000.00", "0.00");
+        VariantSnapshot shirt = variant(shop, "100.00", "0.00");
+        VariantSnapshot mug = variant(shop, "300.00", "0.00");
+        String own = code();
+        shopCoupon(shop, own, "PRODUCT", "40");
+        addToCart(phone);
+        UUID first = placed(checkout("key-00001", "20000.00", List.of(), phone));
+        pay(first);
+        shipAndReceive(orderOf(first, phone), phone);
+
+        addToCart(shirt);
+        addToCart(mug);
+        String without = earnedAfterReturningOne(placed(checkout("key-00002", "360.00", List.of(own), shirt, mug)), shirt);
+        addToCart(shirt);
+        addToCart(mug);
+        String with = earnedAfterReturningOne(placed(checkoutWithPoints("key-00003", "180.00", List.of(own), shirt, mug)
+                .andExpect(status().isAccepted())), shirt);
+        // 45 of the 180 points come back with the shirt, instead of 45 baht
+        assertThat(without).startsWith("90.00 ");
+        assertThat(with).isEqualTo(without.replaceFirst("90.00", "45.00"));
+        // 200 for the phone, 2 and 1 for what was kept; 180 used
+        expectPoints(200 + 2 + 1 - 180 + 45);
+    }
+
+    private ResultActions expectPoints(int balance) throws Exception {
+        return mockMvc.perform(get("/api/v1/points").with(user("CUSTOMER", customer)))
+                .andExpect(jsonPath("$.balance").value(balance));
+    }
+
+    private ResultActions checkoutWithPoints(String key, String total, VariantSnapshot... variants) throws Exception {
+        return checkoutWithPoints(key, total, List.of(), variants);
+    }
+
+    private ResultActions checkoutWithPoints(String key, String total, List<String> codes, VariantSnapshot... variants)
+            throws Exception {
+        return checkout(key, total + ",\"usePoints\":true", codes, variants);
     }
 
     @Test

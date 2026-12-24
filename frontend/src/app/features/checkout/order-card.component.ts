@@ -65,6 +65,9 @@ import { ParcelProgressComponent } from './parcel-progress.component';
         @if (discount() > 0) {
           <span i18n class="discount ml-2 text-xs">ส่วนลดคูปอง −{{ price(discount()) }}</span>
         }
+        @if (order().pointsDiscount > 0) {
+          <span i18n class="discount ml-2 text-xs">ใช้แต้ม −{{ price(order().pointsDiscount) }}</span>
+        }
         <span class="ml-2 font-bold text-brand-primary">{{ price(order().total) }}</span>
       </p>
       @if (order().shipment; as shipment) {
@@ -98,6 +101,9 @@ import { ParcelProgressComponent } from './parcel-progress.component';
             {{ returned() }}
           </p>
           <p><span i18n class="font-semibold">ยอดคืนเงิน:</span> {{ price(request.refundAmount) }}</p>
+          @if (request.pointsBack > 0) {
+            <p><span i18n class="font-semibold">แต้มที่คืน:</span> {{ request.pointsBack }}</p>
+          }
           <!-- Empty after the customer deleted the account -->
           @if (request.reason) {
             <p><span i18n class="font-semibold">เหตุผลที่ขอคืน:</span> {{ request.reason }}</p>

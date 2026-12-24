@@ -58,6 +58,7 @@ describe('CartPageComponent coupons', () => {
     expect(await answerPreview(quote())).toEqual({
       variantIds: ['v1'],
       couponCodes: [],
+      usePoints: false,
       carriers: {},
     });
   });
@@ -181,6 +182,19 @@ describe('CartPageComponent coupons', () => {
     expect(fixture.nativeElement.querySelector('app-address-fields')).not.toBeNull();
   });
 
+  it('uses points only when the customer wants to', async () => {
+    const points = { balance: 1200, usable: 50, earned: 1 };
+    fixture.componentInstance.applyCoupon('X');
+    fixture.detectChanges();
+    expect(await answerPreview(quote({ points }))).toMatchObject({ usePoints: false });
+    expect(text('[data-testid=cart-points]')).toContain('มี 1,200 แต้ม');
+    fixture.nativeElement.querySelector('[data-testid=cart-points] input').click();
+    fixture.detectChanges();
+    const cheaper = quote({ points, pointsDiscount: 50, grandTotal: 90 });
+    expect(await answerPreview(cheaper)).toMatchObject({ usePoints: true });
+    expect(text('[data-testid=cart-total]')).toBe('฿90.00');
+  });
+
   it('does not let the customer order while the discount is unknown', async () => {
     const page = fixture.componentInstance;
     page.applyCoupon('BROKEN');
@@ -207,6 +221,8 @@ describe('CartPageComponent coupons', () => {
       shippingTotal: 40,
       productDiscount: 0,
       shippingDiscount: 0,
+      pointsDiscount: 0,
+      points: { balance: 0, usable: 0, earned: 1 },
       grandTotal: 140,
       shops: [
         {

@@ -49,6 +49,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'account-has-duties': $localize`บัญชีผู้ขายและผู้ดูแลระบบลบเองไม่ได้ กรุณาติดต่อผู้ดูแลระบบ`,
   'admin-login-protected': $localize`ปิดการยืนยันสองขั้นของผู้ดูแลระบบคนอื่นจากหน้านี้ไม่ได้`,
   'return-items-invalid': $localize`จำนวนที่เลือกไม่ตรงกับคำสั่งซื้อ กรุณาตรวจสอบอีกครั้ง`,
+  'points-changed': $localize`แต้มที่ใช้ได้เปลี่ยนไป กรุณาตรวจสอบตะกร้าอีกครั้ง`,
   'tax-invoice-too-early': $localize`ขอใบกำกับภาษีได้หลังจากยืนยันรับสินค้าแล้ว`,
   'tax-invoice-worth-nothing': $localize`คำสั่งซื้อนี้ไม่มียอดที่ชำระ จึงออกใบกำกับภาษีไม่ได้`,
   'return-worth-nothing': $localize`สินค้าที่เลือกไม่มียอดให้คืนเงิน เพราะส่วนลดครอบคลุมทั้งหมดแล้ว`,

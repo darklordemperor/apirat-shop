@@ -86,6 +86,10 @@
         <source>ที่อยู่จัดส่ง</source>
         <target>Delivery addresses</target>
       </trans-unit>
+      <trans-unit id="2735674915268202784" datatype="html">
+        <source>แต้มสะสม</source>
+        <target>Points</target>
+      </trans-unit>
       <trans-unit id="6495700391592699448" datatype="html">
         <source>ความปลอดภัยและข้อมูลของฉัน</source>
         <target>Security and my data</target>
@@ -409,6 +413,10 @@
       <trans-unit id="2309979153841298721" datatype="html">
         <source>จำนวนที่เลือกไม่ตรงกับคำสั่งซื้อ กรุณาตรวจสอบอีกครั้ง</source>
         <target>The chosen quantity does not match the order. Please check it again</target>
+      </trans-unit>
+      <trans-unit id="2673750803391356114" datatype="html">
+        <source>แต้มที่ใช้ได้เปลี่ยนไป กรุณาตรวจสอบตะกร้าอีกครั้ง</source>
+        <target>The points you can use have changed. Please check your cart again</target>
       </trans-unit>
       <trans-unit id="5682269426901654289" datatype="html">
         <source>ขอใบกำกับภาษีได้หลังจากยืนยันรับสินค้าแล้ว</source>
@@ -989,6 +997,46 @@
       <trans-unit id="2441998196631017046" datatype="html">
         <source> ลบบัญชีของฉัน </source>
         <target> Delete my account </target>
+      </trans-unit>
+      <trans-unit id="3793108683376809180" datatype="html">
+        <source>ได้จากการซื้อ</source>
+        <target>Earned with an order</target>
+      </trans-unit>
+      <trans-unit id="393596806345942770" datatype="html">
+        <source>ได้คืนจากการยกเลิกหรือคืนสินค้า</source>
+        <target>Back from a cancelled or returned order</target>
+      </trans-unit>
+      <trans-unit id="7638105320947305940" datatype="html">
+        <source>ใช้เป็นส่วนลด</source>
+        <target>Used as a discount</target>
+      </trans-unit>
+      <trans-unit id="4910934165982001451" datatype="html">
+        <source>หมดอายุ</source>
+        <target>Expired</target>
+      </trans-unit>
+      <trans-unit id="6266791005959640520" datatype="html">
+        <source><x id="INTERPOLATION"/> แต้ม</source>
+        <target><x id="INTERPOLATION"/> points</target>
+      </trans-unit>
+      <trans-unit id="3923156481196054078" datatype="html">
+        <source><x id="INTERPOLATION"/> แต้มจะหมดอายุหลัง <x id="INTERPOLATION_1"/></source>
+        <target> <x id="INTERPOLATION"/> points expire after <x id="INTERPOLATION_1"/> </target>
+      </trans-unit>
+      <trans-unit id="443849773558667626" datatype="html">
+        <source> จ่ายค่าสินค้าทุก ฿100 ได้ 1 แต้มเมื่อได้รับสินค้า ใช้แทนเงินได้แต้มละ ฿1 ไม่เกินครึ่งหนึ่งของค่าสินค้า แต้มมีอายุ 1 ปี </source>
+        <target> Every ฿100 paid for products earns 1 point once the goods arrive. A point is worth ฿1, for up to half of the price of the products, and lasts 1 year. </target>
+      </trans-unit>
+      <trans-unit id="8469800011368253029" datatype="html">
+        <source>ประวัติล่าสุด</source>
+        <target>Latest changes</target>
+      </trans-unit>
+      <trans-unit id="5249090072099565352" datatype="html">
+        <source>· คำสั่งซื้อ <x id="INTERPOLATION"/></source>
+        <target>· Order <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="6961210296091240526" datatype="html">
+        <source>ยังไม่มีแต้ม แต้มแรกจะมาเมื่อคุณได้รับสินค้า</source>
+        <target>No points yet. The first ones come when you receive an order</target>
       </trans-unit>
       <trans-unit id="4632250759796895550" datatype="html">
         <source>การยืนยันสองขั้น</source>
@@ -1706,6 +1754,18 @@
         <source>จำนวน <x id="INTERPOLATION"/></source>
         <target>Quantity of <x id="INTERPOLATION"/></target>
       </trans-unit>
+      <trans-unit id="2407835709301321425" datatype="html">
+        <source>ใช้ <x id="INTERPOLATION"/> แต้ม ลด <x id="INTERPOLATION_1"/></source>
+        <target>Use <x id="INTERPOLATION"/> points to save <x id="INTERPOLATION_1"/></target>
+      </trans-unit>
+      <trans-unit id="8461495961029245486" datatype="html">
+        <source>มี <x id="INTERPOLATION"/> แต้ม</source>
+        <target>You have <x id="INTERPOLATION"/> points</target>
+      </trans-unit>
+      <trans-unit id="2543163406105054017" datatype="html">
+        <source>รับอีก <x id="INTERPOLATION"/> แต้มเมื่อได้รับสินค้า</source>
+        <target>Earn <x id="INTERPOLATION"/> more once the goods arrive</target>
+      </trans-unit>
       <trans-unit id="1947984357920309867" datatype="html">
         <source>จัดส่งโดย </source>
         <target>Sent with </target>
@@ -1745,6 +1805,10 @@
       <trans-unit id="7957452405547674512" datatype="html">
         <source>ส่วนลดค่าส่ง</source>
         <target>Shipping discount</target>
+      </trans-unit>
+      <trans-unit id="1164623831183321747" datatype="html">
+        <source>ใช้แต้ม</source>
+        <target>Points used</target>
       </trans-unit>
       <trans-unit id="1348728761257478349" datatype="html">
         <source>รวมทั้งหมด</source>
@@ -1982,6 +2046,10 @@
         <source>ส่วนลดคูปอง −<x id="INTERPOLATION"/></source>
         <target>Coupon discount −<x id="INTERPOLATION"/></target>
       </trans-unit>
+      <trans-unit id="2303589787091664808" datatype="html">
+        <source>ใช้แต้ม −<x id="INTERPOLATION"/></source>
+        <target>Points −<x id="INTERPOLATION"/></target>
+      </trans-unit>
       <trans-unit id="2975857346925719627" datatype="html">
         <source> <x id="INTERPOLATION"/> · น้ำหนัก <x id="INTERPOLATION_1"/> </source>
         <target> <x id="INTERPOLATION"/> · weight <x id="INTERPOLATION_1"/> </target>
@@ -1997,6 +2065,10 @@
       <trans-unit id="4795454816385197967" datatype="html">
         <source>ยอดคืนเงิน:</source>
         <target>Refund:</target>
+      </trans-unit>
+      <trans-unit id="8390755964642048502" datatype="html">
+        <source>แต้มที่คืน:</source>
+        <target>Points back:</target>
       </trans-unit>
       <trans-unit id="3236085984395157447" datatype="html">
         <source>เหตุผลที่ขอคืน:</source>
@@ -3601,6 +3673,10 @@
       <trans-unit id="2830411352318282733" datatype="html">
         <source>ผู้ออกส่วนลด</source>
         <target>Discount paid by</target>
+      </trans-unit>
+      <trans-unit id="5679668857625852518" datatype="html">
+        <source>ใช้แต้ม (แพลตฟอร์มออกให้)</source>
+        <target>Points used (paid by the platform)</target>
       </trans-unit>
       <trans-unit id="4065351627161451271" datatype="html">
         <source>ลูกค้าจ่าย</source>

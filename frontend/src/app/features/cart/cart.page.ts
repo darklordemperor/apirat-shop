@@ -32,6 +32,7 @@ import { buyableIds, missingForFree, selectedMerchandise } from './cart-selectio
 import { CartAddressComponent } from './cart-address.component';
 import { CartCouponsComponent } from './cart-coupons.component';
 import { CartItemComponent } from './cart-item.component';
+import { CartPointsComponent } from './cart-points.component';
 import { CartShippingComponent } from './cart-shipping.component';
 import { CartTotalsComponent } from './cart-totals.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -49,6 +50,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
     CartAddressComponent,
     CartCouponsComponent,
     CartItemComponent,
+    CartPointsComponent,
     CartShippingComponent,
     CartTotalsComponent,
     MallBadgeComponent,
@@ -163,6 +165,9 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
               [(save)]="saveAddress"
               (idChosen)="chosenAddressId.set($event)"
             />
+            @if (quote(); as current) {
+              <app-cart-points [points]="current.points" [(use)]="usePoints" />
+            }
             <app-cart-totals
               [quote]="quote()"
               [count]="selected().size"
@@ -207,6 +212,7 @@ export class CartPageComponent {
 
   /** As the customer asked for them, latest first. Kept when one does not apply: it may again later. */
   readonly couponCodes = signal<readonly string[]>([]);
+  readonly usePoints = signal(false);
   readonly preview = resource({
     params: () => {
       const variantIds = [...this.selected()];
@@ -214,6 +220,7 @@ export class CartPageComponent {
         ? {
             variantIds,
             couponCodes: this.couponCodes(),
+            usePoints: this.usePoints(),
             postalCode: this.postalCode(),
             carriers: this.carriers(),
           }
@@ -351,6 +358,7 @@ export class CartPageComponent {
       variantIds: [...this.selected()],
       couponCodes: quote.appliedCoupons.map((coupon) => coupon.code),
       expectedTotal: quote.grandTotal,
+      usePoints: this.usePoints(),
       recipientName,
       phone,
       address,

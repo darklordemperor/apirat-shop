@@ -24,6 +24,7 @@ const ORDER: Order = {
     requestedAt: '2026-12-22T00:00:00Z',
     items: [],
     refundAmount: 10,
+    pointsBack: 0,
     restockedAt: null,
 
     shipment: null,
@@ -32,6 +33,7 @@ const ORDER: Order = {
   shippingFee: 0,
   productDiscount: 0,
   shippingDiscount: 0,
+  pointsDiscount: 0,
   total: 10,
   createdAt: '2026-12-22T00:00:00Z',
   items: [],

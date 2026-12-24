@@ -54,8 +54,9 @@ public class JdbcReturnRepository implements ReturnRepository {
         jdbcClient.sql("""
                         INSERT INTO order_returns
                             (order_id, reason, refund_to_wallet, simulated_refund_outcome, requested_at, items_amount,
-                             refund_amount)
-                        VALUES (:id, :reason, :refundToWallet, :outcome, :requestedAt, :itemsAmount, :refundAmount)
+                             refund_amount, points_back)
+                        VALUES (:id, :reason, :refundToWallet, :outcome, :requestedAt, :itemsAmount, :refundAmount,
+                                :pointsBack)
                         """)
                 .param("id", id)
                 .param("reason", request.reason())
@@ -64,6 +65,7 @@ public class JdbcReturnRepository implements ReturnRepository {
                 .param("requestedAt", JdbcTimestamps.toUtc(request.requestedAt()))
                 .param("itemsAmount", request.itemsAmount())
                 .param("refundAmount", request.refundAmount())
+                .param("pointsBack", request.pointsBack())
                 .update();
         request.items().forEach(item -> jdbcClient.sql("""
                         INSERT INTO order_return_items (order_id, variant_id, quantity)

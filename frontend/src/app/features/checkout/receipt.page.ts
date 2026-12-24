@@ -116,6 +116,10 @@ import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status'
                 −{{ price(order.productDiscount + order.shippingDiscount) }}
               </dd>
             }
+            @if (order.pointsDiscount > 0) {
+              <dt i18n class="text-ink-muted">ใช้แต้ม</dt>
+              <dd class="text-right">−{{ price(order.pointsDiscount) }}</dd>
+            }
             <dt i18n class="font-bold">รวมทั้งหมด</dt>
             <dd class="text-right font-bold" data-testid="receipt-total">
               {{ price(order.total) }}

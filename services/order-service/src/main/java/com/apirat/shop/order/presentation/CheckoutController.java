@@ -75,7 +75,7 @@ public class CheckoutController {
     public PreviewResponse preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewRequest request) {
         return PreviewResponse.from(
                 checkouts.preview(jwt.getSubject(), request.variantIds(), orNone(request.couponCodes()),
-                        wish(request.postalCode(), request.carriers())));
+                        Boolean.TRUE.equals(request.usePoints()), wish(request.postalCode(), request.carriers())));
     }
 
     @GetMapping("/api/v1/checkout/{id}")
@@ -93,6 +93,7 @@ public class CheckoutController {
             @NotEmpty @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> variantIds,
             @Size(max = MAX_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
             @NotNull @PositiveOrZero BigDecimal expectedTotal,
+            Boolean usePoints,
             @NotBlank @Size(max = 100) String recipientName,
             @NotNull @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE)
             String phone,
@@ -101,7 +102,7 @@ public class CheckoutController {
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers
     ) {
         PlaceCommand toCommand() {
-            return new PlaceCommand(variantIds, orNone(couponCodes), expectedTotal,
+            return new PlaceCommand(variantIds, orNone(couponCodes), expectedTotal, Boolean.TRUE.equals(usePoints),
                     ShippingAddress.of(recipientName, phone, address, postalCode), wish(postalCode, carriers));
         }
     }
@@ -113,6 +114,7 @@ public class CheckoutController {
     public record PreviewRequest(
             @NotEmpty @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> variantIds,
             @Size(max = MAX_PREVIEWED_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
+            Boolean usePoints,
             @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE) String postalCode,
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers
     ) {
@@ -124,7 +126,9 @@ public class CheckoutController {
             BigDecimal shippingTotal,
             BigDecimal productDiscount,
             BigDecimal shippingDiscount,
+            BigDecimal pointsDiscount,
             BigDecimal grandTotal,
+            PointsPreview points,
             List<ShopPreview> shops,
             List<AppliedCoupon> appliedCoupons,
             List<CouponSelection.Removed> removedCoupons,
@@ -138,13 +142,19 @@ public class CheckoutController {
                     quote.shippingTotal(),
                     quote.productDiscount(),
                     quote.shippingDiscount(),
+                    quote.pointsDiscount(),
                     quote.grandTotal(),
+                    new PointsPreview(preview.pointsBalance(), preview.usablePoints(), quote.pointsEarned()),
                     quote.shops().stream().map(ShopPreview::from).toList(),
                     quote.coupons().stream().map(AppliedCoupon::from).toList(),
                     preview.removed(),
                     quote.bundles(),
                     preview.bundleHints().stream().map(BundleHintResponse::from).toList());
         }
+    }
+
+    /** {@code earned} is what the customer gets for receiving the orders. */
+    public record PointsPreview(int balance, int usable, int earned) {
     }
 
     /** A bundle that the customer would get for a little more: {@code missing} units, or products of a set. */
@@ -211,6 +221,7 @@ public class CheckoutController {
             BigDecimal shippingTotal,
             BigDecimal productDiscount,
             BigDecimal shippingDiscount,
+            BigDecimal pointsDiscount,
             BigDecimal grandTotal,
             String recipientName,
             String phone,
@@ -228,6 +239,7 @@ public class CheckoutController {
                     checkout.shippingTotal(),
                     checkout.productDiscount(),
                     checkout.shippingDiscount(),
+                    checkout.pointsDiscount(),
                     checkout.grandTotal(),
                     checkout.shippingAddress().recipientName(),
                     checkout.shippingAddress().phone(),

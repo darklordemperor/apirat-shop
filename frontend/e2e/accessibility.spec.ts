@@ -67,6 +67,7 @@ for (const [account, paths] of Object.entries({
     '/membership',
     '/wallet',
     '/addresses',
+    '/points',
     '/security',
     '/wishlist',
     '/following',

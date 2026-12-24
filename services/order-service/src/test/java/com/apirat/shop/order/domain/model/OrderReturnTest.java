@@ -43,6 +43,19 @@ class OrderReturnTest {
     }
 
     @Test
+    void pointsComeBackAsPointsAndTheRestOfAPointAsMoney() {
+        Order order = order("40.00", new BigDecimal("50"));
+        Map<UUID, Integer> oneMug = Map.of(mug.variantId(), 1);
+        BigDecimal withoutPoints = request(order("40.00"), oneMug).refundAmount();
+        ReturnRequest some = request(order, oneMug);
+        assertThat(some.pointsBack()).isPositive().isLessThan(50);
+        assertThat(some.refundAmount().add(BigDecimal.valueOf(some.pointsBack()))).isEqualByComparingTo(withoutPoints);
+        ReturnRequest all = request(order, Map.of());
+        assertThat(all.pointsBack()).isEqualTo(50);
+        assertThat(all.refundAmount()).isEqualByComparingTo(order.total());
+    }
+
+    @Test
     void refusesWhatWasNotBoughtOrNotPaid() {
         Order order = order("0.00");
         Order free = order("400.00");
@@ -59,13 +72,17 @@ class OrderReturnTest {
     }
 
     private Order order(String discount) {
+        return order(discount, BigDecimal.ZERO);
+    }
+
+    private Order order(String discount, BigDecimal points) {
         BigDecimal subtotal = new BigDecimal("400.00");
         BigDecimal shippingFee = new BigDecimal("40.00");
         BigDecimal productDiscount = new BigDecimal(discount);
         return new Order(UUID.randomUUID(), UUID.randomUUID(), "customer", UUID.randomUUID(), "Shop", "seller",
-                OrderStatus.SHIPPED, null, null, subtotal, shippingFee, productDiscount, BigDecimal.ZERO,
-                subtotal.add(shippingFee).subtract(productDiscount), null, null, null, null, Instant.EPOCH,
-                Instant.EPOCH,
+                OrderStatus.SHIPPED, null, null, subtotal, shippingFee, productDiscount, BigDecimal.ZERO, points,
+                subtotal.add(shippingFee).subtract(productDiscount).subtract(points), null, null, null, null,
+                Instant.EPOCH, Instant.EPOCH,
                 List.of(shirts, mug));
     }
 

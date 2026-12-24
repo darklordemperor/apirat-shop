@@ -44,6 +44,12 @@ import { describeHint } from '../coupons/bundle-text';
             <span class="discount">−{{ price(quote.shippingDiscount) }}</span>
           </dd>
         }
+        @if (quote.pointsDiscount > 0) {
+          <dt i18n class="text-ink-muted">ใช้แต้ม</dt>
+          <dd class="text-right">
+            <span class="discount">−{{ price(quote.pointsDiscount) }}</span>
+          </dd>
+        }
       }
       <dt i18n class="font-bold">รวมทั้งหมด</dt>
       <dd data-testid="cart-total" class="text-right text-lg font-bold text-brand-primary">

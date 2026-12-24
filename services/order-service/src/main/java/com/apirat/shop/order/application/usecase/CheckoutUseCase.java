@@ -66,6 +66,7 @@ public class CheckoutUseCase {
     private final CheckoutPricing pricing;
     private final CouponRepository coupons;
     private final SaleClaims saleClaims;
+    private final LoyaltyPoints points;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final CheckoutMetrics metrics;
@@ -81,6 +82,7 @@ public class CheckoutUseCase {
             CheckoutPricing pricing,
             CouponRepository coupons,
             SaleClaims saleClaims,
+            LoyaltyPoints points,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             CheckoutMetrics metrics,
@@ -95,6 +97,7 @@ public class CheckoutUseCase {
         this.pricing = pricing;
         this.coupons = coupons;
         this.saleClaims = saleClaims;
+        this.points = points;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.metrics = metrics;
@@ -113,13 +116,23 @@ public class CheckoutUseCase {
             Set<UUID> variantIds,
             List<String> couponCodes,
             BigDecimal expectedTotal,
+            boolean usePoints,
             ShippingAddress shippingAddress,
             DeliveryWish delivery
     ) {
     }
 
-    /** {@code removed} are the requested coupons that do not apply, each with its reason. */
-    public record Preview(Quote quote, List<CouponSelection.Removed> removed, List<BundleHint> bundleHints) {
+    /**
+     * {@code removed} are the requested coupons that do not apply, each with its reason. Of the {@code pointsBalance}
+     * only the {@code usablePoints} can lower the price of these goods.
+     */
+    public record Preview(
+            Quote quote,
+            List<CouponSelection.Removed> removed,
+            List<BundleHint> bundleHints,
+            int pointsBalance,
+            int usablePoints
+    ) {
     }
 
     /** {@code missing}: see {@link Bundle#missing}. */
@@ -131,7 +144,12 @@ public class CheckoutUseCase {
      * of the same type.
      */
     public Preview preview(
-            String customerKeycloakSub, Set<UUID> variantIds, List<String> couponCodes, DeliveryWish delivery) {
+            String customerKeycloakSub,
+            Set<UUID> variantIds,
+            List<String> couponCodes,
+            boolean usePoints,
+            DeliveryWish delivery
+    ) {
         Instant now = Instant.now(clock);
         List<PricedLine> unbundled = pricing.priceSelectedLines(customerKeycloakSub, variantIds);
         List<Bundle> running = pricing.findBundles(unbundled, now);
@@ -139,10 +157,13 @@ public class CheckoutUseCase {
         List<ShopLines> shops = ShopLines.group(lines, delivery.zone(), delivery.carriers());
         CouponSelection selection = pricing.choose(
                 customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
-        return new Preview(Quote.of(shops, selection.applied()), selection.removed(), running.stream()
+        Quote quote = Quote.of(shops, selection.applied());
+        int balance = points.balance(customerKeycloakSub, now);
+        Quote cheaper = quote.withPoints(balance);
+        return new Preview(usePoints ? cheaper : quote, selection.removed(), running.stream()
                 .map(bundle -> new BundleHint(bundle, bundle.missing(lines)))
                 .filter(hint -> hint.missing() > 0)
-                .toList());
+                .toList(), balance, cheaper.pointsDiscount().intValueExact());
     }
 
     public Checkout place(String customerKeycloakSub, String idempotencyKey, PlaceCommand command) {
@@ -168,8 +189,9 @@ public class CheckoutUseCase {
         if (!selection.removed().isEmpty()) {
             throw CheckoutPricing.couponUnavailable(selection.removed().getFirst().code());
         }
-        Checkout checkout = Checkout.place(
-                customerKeycloakSub, Quote.of(shops, selection.applied()), command.shippingAddress(), now);
+        Quote quote = Quote.of(shops, selection.applied())
+                .withPoints(command.usePoints() ? points.balance(customerKeycloakSub, now) : 0);
+        Checkout checkout = Checkout.place(customerKeycloakSub, quote, command.shippingAddress(), now);
         if (checkout.grandTotal().compareTo(command.expectedTotal()) != 0) {
             throw new BusinessConflictException(
                     "price-changed", "Prices changed since the cart was loaded; please review the cart");
@@ -180,6 +202,7 @@ public class CheckoutUseCase {
             if (stored) {
                 saleClaims.take(checkout, shops);
                 pricing.redeem(checkout, choice);
+                points.take(checkout);
                 publish(checkout, checkout.createdAt());
             }
             return stored;
@@ -297,6 +320,7 @@ public class CheckoutUseCase {
         if (to.status() == OrderStatus.CANCELLED) {
             saleClaims.giveBack(changed.orders().stream().map(Order::id).toList(), now);
             coupons.returnUses(checkoutId, now);
+            changed.orders().forEach(order -> points.giveBack(order, now));
         }
         publish(changed, now);
         return Optional.of(changed);
@@ -346,7 +370,8 @@ public class CheckoutUseCase {
                 String.join(",", CheckoutPricing.normalized(command.couponCodes())),
                 command.expectedTotal().stripTrailingZeros().toPlainString(),
                 address.recipientName(), address.phone(), address.address(),
-                new TreeMap<>(command.delivery().carriers()).toString());
+                new TreeMap<>(command.delivery().carriers()).toString(),
+                String.valueOf(command.usePoints()));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

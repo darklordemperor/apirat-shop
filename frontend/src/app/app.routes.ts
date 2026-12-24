@@ -106,6 +106,12 @@ export const routes: Routes = [
           import('./features/account/addresses.page').then((m) => m.AddressesPageComponent),
       },
       {
+        path: 'points',
+        title: $localize`แต้มสะสม`,
+        loadComponent: () =>
+          import('./features/account/points.page').then((m) => m.PointsPageComponent),
+      },
+      {
         path: 'security',
         title: $localize`ความปลอดภัยและข้อมูลของฉัน`,
         loadComponent: () =>

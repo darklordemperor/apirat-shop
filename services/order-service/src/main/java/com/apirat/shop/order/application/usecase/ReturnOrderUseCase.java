@@ -44,6 +44,7 @@ public class ReturnOrderUseCase {
     private final ReturnRepository returns;
     private final ParcelRepository parcels;
     private final OrderLifecycleUseCase lifecycle;
+    private final LoyaltyPoints points;
     private final AdminActionLog actions;
     private final EventOutbox outbox;
     private final Clock clock;
@@ -54,6 +55,7 @@ public class ReturnOrderUseCase {
             ReturnRepository returns,
             ParcelRepository parcels,
             OrderLifecycleUseCase lifecycle,
+            LoyaltyPoints points,
             AdminActionLog actions,
             EventOutbox outbox,
             Clock clock,
@@ -63,6 +65,7 @@ public class ReturnOrderUseCase {
         this.returns = returns;
         this.parcels = parcels;
         this.lifecycle = lifecycle;
+        this.points = points;
         this.actions = actions;
         this.outbox = outbox;
         this.clock = clock;
@@ -191,6 +194,7 @@ public class ReturnOrderUseCase {
         }
         log.info("Order {} is RETURNED", orderId);
         Order order = orders.findById(orderId).orElseThrow();
+        points.giveBack(order, order.returnRequest().pointsBack(), now);
         OrderNews.publish(outbox, order, Change.RETURNED, reason, now);
         outbox.append(OrderReturnedEvent.TOPIC, "order", orderId.toString(), now, new OrderReturnedEvent(
                 orderId,

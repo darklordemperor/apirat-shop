@@ -15,6 +15,7 @@ export function robotsTxt(origin: string): string {
     '/messages',
     '/membership',
     '/addresses',
+    '/points',
     '/security',
     '/wallet',
     '/wishlist',

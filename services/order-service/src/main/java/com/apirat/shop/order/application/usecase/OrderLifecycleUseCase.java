@@ -58,6 +58,7 @@ public class OrderLifecycleUseCase {
     private final BlockedSellers blockedSellers;
     private final CouponRepository coupons;
     private final SaleClaims saleClaims;
+    private final LoyaltyPoints points;
     private final ParcelRepository parcels;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
@@ -72,6 +73,7 @@ public class OrderLifecycleUseCase {
             BlockedSellers blockedSellers,
             CouponRepository coupons,
             SaleClaims saleClaims,
+            LoyaltyPoints points,
             ParcelRepository parcels,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -85,6 +87,7 @@ public class OrderLifecycleUseCase {
         this.blockedSellers = blockedSellers;
         this.coupons = coupons;
         this.saleClaims = saleClaims;
+        this.points = points;
         this.parcels = parcels;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
@@ -227,7 +230,7 @@ public class OrderLifecycleUseCase {
         return shipped;
     }
 
-    /** Pays the seller. {@code reason} is null when the customer confirmed. */
+    /** Pays the seller, and gives the customer their points. {@code reason} is null when the customer confirmed. */
     boolean complete(UUID orderId, Set<OrderStatus> from, Reason reason) {
         Instant now = Instant.now(clock);
         if (!orders.transition(orderId, from, OrderStatus.COMPLETED, now)) {
@@ -235,6 +238,7 @@ public class OrderLifecycleUseCase {
         }
         log.info("Order {} is COMPLETED", orderId);
         Order order = orders.findById(orderId).orElseThrow();
+        points.earn(order, now);
         OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
         Earnings earned = earnings.ofOrder(orderId, commissionRate);
         outbox.append(OrderCompletedEvent.TOPIC, "order", orderId.toString(), now, new OrderCompletedEvent(
@@ -252,6 +256,7 @@ public class OrderLifecycleUseCase {
         Order order = orders.findById(orderId).orElseThrow();
         saleClaims.giveBack(List.of(orderId), now);
         coupons.returnUses(order.checkoutId(), now);
+        points.giveBack(order, now);
         OrderNews.publish(outbox, order, Change.CANCELLED,
                 reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()), now);
         outbox.append(OrderCancelledEvent.TOPIC, "order", orderId.toString(), now, new OrderCancelledEvent(

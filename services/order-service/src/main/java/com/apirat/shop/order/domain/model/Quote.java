@@ -1,6 +1,8 @@
 package com.apirat.shop.order.domain.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,14 +11,25 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Server-side price of the selected lines with the given coupons, split per shop.
+ * Server-side price of the selected lines with the given coupons and points, split per shop.
  */
 public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons) {
 
-    public record ShopQuote(ShopLines lines, BigDecimal productDiscount, BigDecimal shippingDiscount) {
+    private static final BigDecimal BAHT_PER_POINT_EARNED = new BigDecimal("100");
+    /** Points pay at most one part in this many of the products. */
+    private static final BigDecimal POINTS_SHARE = new BigDecimal("2");
+
+    /** {@code pointsDiscount} is always a whole number: one point is one baht. */
+    public record ShopQuote(
+            ShopLines lines, BigDecimal productDiscount, BigDecimal shippingDiscount, BigDecimal pointsDiscount) {
 
         public BigDecimal total() {
-            return lines.subtotal().add(lines.shippingFee()).subtract(productDiscount).subtract(shippingDiscount);
+            return lines.subtotal().add(lines.shippingFee())
+                    .subtract(productDiscount).subtract(shippingDiscount).subtract(pointsDiscount);
+        }
+
+        private BigDecimal productsWithCoupon() {
+            return lines.subtotal().subtract(productDiscount);
         }
     }
 
@@ -27,8 +40,43 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
                 .map(shop -> new ShopQuote(
                         shop,
                         product.getOrDefault(shop.shopId(), BigDecimal.ZERO),
-                        shipping.getOrDefault(shop.shopId(), BigDecimal.ZERO)))
+                        shipping.getOrDefault(shop.shopId(), BigDecimal.ZERO),
+                        BigDecimal.ZERO))
                 .toList(), coupons);
+    }
+
+    /** Uses as many of these points as possible. Each shop gets a share by the price of its products. */
+    public Quote withPoints(int available) {
+        BigDecimal base = sum(ShopQuote::productsWithCoupon);
+        int used = base.divide(POINTS_SHARE, 0, RoundingMode.DOWN).min(BigDecimal.valueOf(available)).intValueExact();
+        if (used <= 0) {
+            return this;
+        }
+        List<ShopQuote> changed = new ArrayList<>();
+        BigDecimal runningBase = BigDecimal.ZERO;
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (ShopQuote shop : shops) {
+            runningBase = runningBase.add(shop.productsWithCoupon());
+            // Rounding may give a shop more than its share, but never more than its products cost
+            BigDecimal share = BigDecimal.valueOf(used).multiply(runningBase).divide(base, 0, RoundingMode.DOWN)
+                    .subtract(allocated)
+                    .min(shop.productsWithCoupon().setScale(0, RoundingMode.DOWN));
+            changed.add(new ShopQuote(shop.lines(), shop.productDiscount(), shop.shippingDiscount(), share));
+            allocated = allocated.add(share);
+        }
+        return new Quote(changed, coupons);
+    }
+
+    /** What the customer earns with the orders when nothing is returned. */
+    public int pointsEarned() {
+        return shops.stream()
+                .mapToInt(shop -> pointsFor(shop.productsWithCoupon().subtract(shop.pointsDiscount())))
+                .sum();
+    }
+
+    /** {@code paid} is only for products: points and the delivery earn none. */
+    static int pointsFor(BigDecimal paid) {
+        return paid.max(BigDecimal.ZERO).divide(BAHT_PER_POINT_EARNED, 0, RoundingMode.DOWN).intValueExact();
     }
 
     /** What each bundle took off, in the order of the lines. It is no longer part of the totals. */
@@ -57,6 +105,10 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
 
     public BigDecimal shippingDiscount() {
         return sum(ShopQuote::shippingDiscount);
+    }
+
+    public BigDecimal pointsDiscount() {
+        return sum(ShopQuote::pointsDiscount);
     }
 
     public BigDecimal grandTotal() {
