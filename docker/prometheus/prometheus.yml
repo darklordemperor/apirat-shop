@@ -38,6 +38,8 @@ scrape_configs:
   # Only with the profile "backup"
   - job_name: backup
     metrics_path: /metrics
+    # Its small web server does not say what it sends
+    fallback_scrape_protocol: PrometheusText0.0.4
     static_configs:
       - targets: [backup:9100]
         labels: { service: backup }
