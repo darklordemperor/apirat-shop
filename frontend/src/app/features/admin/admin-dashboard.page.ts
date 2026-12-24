@@ -39,6 +39,7 @@ export class AdminDashboardPageComponent {
     { path: '/admin/categories', label: $localize`หมวดหมู่` },
     { path: '/admin/orders', label: $localize`คำสั่งซื้อ` },
     { path: '/admin/returns', label: $localize`คำขอคืนสินค้า` },
+    { path: '/admin/content-reports', label: $localize`เนื้อหาที่ถูกรายงาน` },
     { path: '/admin/chat-reports', label: $localize`แชตที่ถูกรายงาน` },
     { path: '/admin/coupons', label: $localize`คูปอง` },
     { path: '/admin/actions', label: $localize`ประวัติการจัดการ` },

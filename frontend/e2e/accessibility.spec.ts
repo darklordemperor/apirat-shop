@@ -96,6 +96,7 @@ for (const [account, paths] of Object.entries({
     '/admin/categories',
     '/admin/orders',
     '/admin/returns',
+    '/admin/content-reports',
     '/admin/chat-reports',
     '/admin/coupons',
     '/admin/actions',

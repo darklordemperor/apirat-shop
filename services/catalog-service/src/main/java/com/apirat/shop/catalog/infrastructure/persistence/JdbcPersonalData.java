@@ -38,6 +38,12 @@ public class JdbcPersonalData implements PersonalData {
                     SELECT s.name AS shop, r.reason, r.status, r.created_at
                     FROM chat_reports r JOIN conversations c ON c.id = r.conversation_id JOIN shops s ON s.id = c.shop_id
                     WHERE c.customer_keycloak_sub = :sub AND NOT r.by_shop ORDER BY r.created_at
+                ) t),
+                'contentReports', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT p.name AS product, r.review_id IS NOT NULL AS about_review, r.category, r.reason, r.status,
+                           r.created_at
+                    FROM content_reports r JOIN products p ON p.id = r.product_id
+                    WHERE r.reporter_keycloak_sub = :sub ORDER BY r.created_at
                 ) t)
             )::text
             """;
@@ -51,6 +57,9 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM purchases WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM content_reports WHERE reporter_keycloak_sub = :sub
             """,
             """
             INSERT INTO unused_pictures (picture_id, delete_after)

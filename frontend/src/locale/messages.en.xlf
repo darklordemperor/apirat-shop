@@ -174,6 +174,10 @@
         <source>คำขอคืนสินค้า</source>
         <target>Return requests</target>
       </trans-unit>
+      <trans-unit id="6802337860969991977" datatype="html">
+        <source>เนื้อหาที่ถูกรายงาน</source>
+        <target>Reported content</target>
+      </trans-unit>
       <trans-unit id="7793930332446053918" datatype="html">
         <source>แชตที่ถูกรายงาน</source>
         <target>Reported chats</target>
@@ -297,6 +301,14 @@
       <trans-unit id="5014778454310585531" datatype="html">
         <source>รายงานแชตนี้ไปแล้ว กรุณารอผู้ดูแลระบบ</source>
         <target>You have reported this chat. Please wait for an admin</target>
+      </trans-unit>
+      <trans-unit id="6183131110444555257" datatype="html">
+        <source>คุณรายงานเรื่องนี้ไปแล้ว กรุณารอผู้ดูแลระบบ</source>
+        <target>You have reported this already. Please wait for an admin</target>
+      </trans-unit>
+      <trans-unit id="7295089523884815926" datatype="html">
+        <source>คุณมีรายงานที่รอตรวจ 20 เรื่องแล้ว กรุณารอผู้ดูแลระบบก่อน</source>
+        <target>20 of your reports are waiting already. Please wait for an admin first</target>
       </trans-unit>
       <trans-unit id="5654796389607744546" datatype="html">
         <source>ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน</source>
@@ -1082,6 +1094,10 @@
         <source>ยกคำรายงานแชต</source>
         <target>Chat report dismissed</target>
       </trans-unit>
+      <trans-unit id="3161788671645238796" datatype="html">
+        <source>ยกคำรายงานสินค้าหรือรีวิว</source>
+        <target>Dismissed a report about a product or review</target>
+      </trans-unit>
       <trans-unit id="186425263526588239" datatype="html">
         <source>ให้คืนสินค้า</source>
         <target>Accept return</target>
@@ -1277,6 +1293,30 @@
       <trans-unit id="8600950101765749742" datatype="html">
         <source>ยกคำรายงาน</source>
         <target>Dismiss the report</target>
+      </trans-unit>
+      <trans-unit id="8071964857711783246" datatype="html">
+        <source>รีวิวของ </source>
+        <target>Review of </target>
+      </trans-unit>
+      <trans-unit id="844938107228787339" datatype="html">
+        <source> ร้าน <x id="INTERPOLATION"/> · มีคนรายงาน <x id="INTERPOLATION_1"/> คน ครั้งแรก <x id="INTERPOLATION_2"/> </source>
+        <target> Shop <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> reports, the first on <x id="INTERPOLATION_2"/> </target>
+      </trans-unit>
+      <trans-unit id="7329691426432683557" datatype="html">
+        <source>ไม่มีเนื้อหาที่ถูกรายงาน</source>
+        <target>Nothing is reported</target>
+      </trans-unit>
+      <trans-unit id="5384569484835248468" datatype="html">
+        <source>ทุกอย่างอยู่เหมือนเดิม และรายงานทั้งหมดของเรื่องนี้จะถูกปิด</source>
+        <target>Everything stays as it is, and all reports about this are closed</target>
+      </trans-unit>
+      <trans-unit id="5363889763595034246" datatype="html">
+        <source>รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้</source>
+        <target>The review will be gone for good, and its author can only write another one after buying the product again</target>
+      </trans-unit>
+      <trans-unit id="3603863945222736638" datatype="html">
+        <source>ลูกค้าจะไม่เห็นสินค้านี้อีก ยกเลิกระงับได้ที่หน้าสินค้า</source>
+        <target>Customers will not see this product any more. You can unblock it on the products page</target>
       </trans-unit>
       <trans-unit id="5514192871479194955" datatype="html">
         <source>เมนูผู้ดูแลระบบ</source>
@@ -4290,10 +4330,6 @@
         <source>คำตอบจากร้าน</source>
         <target>Answer from the shop</target>
       </trans-unit>
-      <trans-unit id="5363889763595034246" datatype="html">
-        <source>รีวิวจะหายไปถาวร และผู้เขียนต้องซื้อสินค้านี้อีกครั้งจึงจะรีวิวได้</source>
-        <target>The review will be gone for good, and its author can only write another one after buying the product again</target>
-      </trans-unit>
       <trans-unit id="1725629993733040519" datatype="html">
         <source> ลบรีวิวนี้ </source>
         <target> Delete this review </target>
@@ -4518,6 +4554,30 @@
         <source><x id="PH"/> กก.</source>
         <target><x id="PH"/> kg</target>
       </trans-unit>
+      <trans-unit id="1036190356829977354" datatype="html">
+        <source>ของปลอมหรือละเมิดลิขสิทธิ์</source>
+        <target>Fake or violates copyright</target>
+      </trans-unit>
+      <trans-unit id="1101096375238600279" datatype="html">
+        <source>สินค้าผิดกฎหมายหรือต้องห้าม</source>
+        <target>Illegal or prohibited</target>
+      </trans-unit>
+      <trans-unit id="3914605262675742365" datatype="html">
+        <source>ข้อมูลไม่ตรงความจริง</source>
+        <target>Misleading information</target>
+      </trans-unit>
+      <trans-unit id="7793539256881865769" datatype="html">
+        <source>หยาบคายหรือไม่เหมาะสม</source>
+        <target>Offensive or inappropriate</target>
+      </trans-unit>
+      <trans-unit id="5030522885167272112" datatype="html">
+        <source>สแปมหรือโฆษณา</source>
+        <target>Spam or advertising</target>
+      </trans-unit>
+      <trans-unit id="4012401408597280385" datatype="html">
+        <source>เรื่องอื่น</source>
+        <target>Something else</target>
+      </trans-unit>
       <trans-unit id="7083082635657447563" datatype="html">
         <source>ลูกค้าที่ลบบัญชีแล้ว</source>
         <target>Customer who deleted their account</target>
@@ -4577,6 +4637,26 @@
       <trans-unit id="2437547258026799082" datatype="html">
         <source>ราคาปกติ </source>
         <target>Regular price </target>
+      </trans-unit>
+      <trans-unit id="2879196171820275596" datatype="html">
+        <source>มีปัญหาอะไร </source>
+        <target>What is wrong </target>
+      </trans-unit>
+      <trans-unit id="6579280143394456940" datatype="html">
+        <source>รายละเอียด (ไม่บังคับ) </source>
+        <target>Details (optional) </target>
+      </trans-unit>
+      <trans-unit id="2780940215434565111" datatype="html">
+        <source> ขอบคุณที่แจ้ง ผู้ดูแลระบบจะตรวจสอบ </source>
+        <target> Thank you. An admin will look at it </target>
+      </trans-unit>
+      <trans-unit id="3523907598498859301" datatype="html">
+        <source>รายงานรีวิวนี้</source>
+        <target>Report this review</target>
+      </trans-unit>
+      <trans-unit id="8884323284859240288" datatype="html">
+        <source>รายงานสินค้านี้</source>
+        <target>Report this product</target>
       </trans-unit>
       <trans-unit id="6538978962569350468" datatype="html">
         <source>รูปจากรีวิว <x id="INTERPOLATION"/></source>

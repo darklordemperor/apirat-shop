@@ -22,6 +22,7 @@ import { reviewerName } from '../../shared/reviewer-name';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { StarsComponent } from '../../shared/ui/stars.component';
 import { ReasonFormComponent } from '../admin/reason-form.component';
+import { ReportContentComponent } from '../../shared/ui/report-content.component';
 import { ReviewPicturesComponent } from '../../shared/ui/review-pictures.component';
 import { shrinkPicture } from '../../shared/shrink-picture';
 
@@ -47,6 +48,7 @@ interface SavedPictures {
   imports: [
     MorePicturesComponent,
     ReasonFormComponent,
+    ReportContentComponent,
     ReviewPicturesComponent,
     ShopButtonComponent,
     StarsComponent,
@@ -167,6 +169,7 @@ interface SavedPictures {
                 <p class="mt-1 break-words whitespace-pre-line">{{ review.sellerReply }}</p>
               </div>
             }
+            <app-report-content [productId]="productId()" [reviewId]="review.id" />
             @if (auth.isAdmin()) {
               @if (deletingId() === review.id) {
                 <app-reason-form

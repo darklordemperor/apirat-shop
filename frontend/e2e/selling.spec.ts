@@ -156,7 +156,7 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await seller.getByText('การดู ใส่ตะกร้า และซื้อสินค้า').click();
     await expect(seller.getByTestId('interest-total')).toContainText('ใส่ตะกร้า');
     const row = seller.getByTestId('interest-row').filter({ hasText: name });
-    await expect(row.getByRole('cell').nth(1)).toHaveText(/[12]/);
+    await expect(row.getByRole('cell').nth(1)).toHaveText(/^[1-9]/);
     await expect(row.getByRole('cell').nth(3)).toHaveText('1');
   });
 

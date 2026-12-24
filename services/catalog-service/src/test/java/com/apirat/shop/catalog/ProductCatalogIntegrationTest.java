@@ -1390,6 +1390,71 @@ class ProductCatalogIntegrationTest {
                 .andExpect(jsonPath("$.items[0].targetName").value("Shop – " + customer));
     }
 
+    @Test
+    void peopleReportProductsAndReviewsAndAdminsDecide() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Replica", 0)).path("id").asString();
+        String customer = "customer-" + UUID.randomUUID();
+        completeOrder(customer, seller, product);
+        String review = jsonMapper.readTree(writeReview("/api/v1/products/" + product + "/reviews", customer, 1, "Rude words")
+                .andReturn().getResponse().getContentAsByteArray()).path("id").asString();
+
+        reportContent(product, null, asCustomer(customer)).andExpect(status().isNoContent());
+        reportContent(product, null, asCustomer(customer))
+                .andExpect(jsonPath("$.type").value(containsString("content-reported")));
+        reportContent(product, null, asCustomer("other-" + customer)).andExpect(status().isNoContent());
+        reportContent(product, null, asSeller(seller)).andExpect(jsonPath("$.type").value(containsString("own-shop")));
+        reportContent(product, review, asSeller(seller)).andExpect(status().isNoContent());
+        reportContent(product, UUID.randomUUID().toString(), asSeller(seller)).andExpect(status().isNotFound());
+        reportContent(product, null, asAdmin()).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/content-reports").with(asSeller(seller))).andExpect(status().isForbidden());
+
+        List<JsonNode> open = contentReports(product);
+        assertThat(open).hasSize(2);
+        assertThat(open.getFirst().path("reports").asInt()).isEqualTo(2);
+        assertThat(open.getFirst().path("review").isNull()).isTrue();
+        assertThat(open.getFirst().path("complaints").path(0).path("category").asString()).isEqualTo("FAKE");
+        assertThat(open.getLast().path("review").path("text").asString()).isEqualTo("Rude words");
+
+        // Nothing wrong with the product, so it stays, and it can be reported again
+        decideContent(product, null, false).andExpect(status().isNoContent());
+        decideContent(product, null, false).andExpect(status().isConflict());
+        decideContent(product, review, true).andExpect(status().isNoContent());
+        assertThat(contentReports(product)).isEmpty();
+        mockMvc.perform(get("/api/v1/products/" + product + "/reviews")).andExpect(jsonPath("$.totalItems").value(0));
+
+        reportContent(product, null, asCustomer(customer)).andExpect(status().isNoContent());
+        decideContent(product, null, true).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/products/{id}", product)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/my-data/catalog-service").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.contentReports[*].status").value(contains("DISMISSED", "REMOVED")));
+        mockMvc.perform(get("/api/v1/admin/actions/catalog-service").param("size", "3").with(asAdmin()))
+                .andExpect(jsonPath("$.items[*].action")
+                        .value(contains("PRODUCT_BLOCKED", "REVIEW_DELETED", "CONTENT_REPORT_DISMISSED")));
+    }
+
+    private List<JsonNode> contentReports(String product) throws Exception {
+        return body(get("/api/v1/admin/content-reports").param("size", "50").with(asAdmin())).path("items").valueStream()
+                .filter(report -> report.path("productId").asString().equals(product)).toList();
+    }
+
+    private ResultActions reportContent(String product, String review, RequestPostProcessor who) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/" + product + "/reports").with(who)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reviewId\":%s,\"category\":\"FAKE\",\"text\":\"Look\"}".formatted(quoted(review))));
+    }
+
+    private ResultActions decideContent(String product, String review, boolean remove) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/admin/content-reports/decision").with(asAdmin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":\"%s\",\"reviewId\":%s,\"remove\":%b,\"reason\":\"Read it\"}"
+                        .formatted(product, quoted(review), remove)));
+    }
+
+    private static String quoted(String id) {
+        return id == null ? "null" : '"' + id + '"';
+    }
+
     private List<JsonNode> reportsOf(String customer) throws Exception {
         return body(get("/api/v1/admin/chat-reports").param("size", "50").with(asAdmin())).path("items").valueStream()
                 .filter(report -> report.path("customerName").asString().equals(customer)).toList();

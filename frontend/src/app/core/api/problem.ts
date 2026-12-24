@@ -25,6 +25,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'chat-unread': $localize`ส่งไปหลายข้อความแล้ว กรุณารอให้อีกฝ่ายอ่านก่อน`,
   'chat-closed': $localize`ผู้ดูแลระบบปิดแชตนี้แล้ว`,
   'already-reported': $localize`รายงานแชตนี้ไปแล้ว กรุณารอผู้ดูแลระบบ`,
+  'content-reported': $localize`คุณรายงานเรื่องนี้ไปแล้ว กรุณารอผู้ดูแลระบบ`,
+  'too-many-reports': $localize`คุณมีรายงานที่รอตรวจ 20 เรื่องแล้ว กรุณารอผู้ดูแลระบบก่อน`,
   'cart-full': $localize`ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน`,
   'coupon-unavailable': $localize`คูปองที่เลือกใช้ไม่ได้แล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง`,
   'member-coupons-used-up': $localize`ใช้คูปองสมาชิกของเดือนนี้ครบแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง`,

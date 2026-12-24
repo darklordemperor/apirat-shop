@@ -320,6 +320,7 @@ export type AdminActionKind =
   | 'REVIEW_DELETED'
   | 'CHAT_CLOSED'
   | 'CHAT_REPORT_DISMISSED'
+  | 'CONTENT_REPORT_DISMISSED'
   | 'RETURN_ACCEPTED'
   | 'RETURN_REJECTED';
 
@@ -824,6 +825,26 @@ export interface ChatReport {
   readonly byShop: boolean;
   readonly reason: string;
   readonly createdAt: string;
+}
+
+export type ReportCategory = 'FAKE' | 'PROHIBITED' | 'MISLEADING' | 'OFFENSIVE' | 'SPAM' | 'OTHER';
+
+/** What is reported: a product, or one review of it. */
+export interface ReportTarget {
+  readonly productId: string;
+  readonly reviewId: string | null;
+}
+
+/** All open reports about the same thing. `complaints` has the first ones, and `review` is null for a product. */
+export interface ContentReport {
+  readonly productId: string;
+  readonly productName: string;
+  readonly productSlug: string;
+  readonly shopName: string;
+  readonly review: Review | null;
+  readonly reports: number;
+  readonly complaints: readonly { readonly category: ReportCategory; readonly text: string }[];
+  readonly firstReportedAt: string;
 }
 
 /** The other side has read the messages up to `otherReadId`. `open` is false when no more can be written. */

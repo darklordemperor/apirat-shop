@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class JdbcReviewRepository implements ReviewRepository {
 
-    private static final String COLUMNS = """
+    static final String COLUMNS = """
             r.id, r.product_id, r.customer_keycloak_sub, r.reviewer_name, r.stars, r.text, r.created_at, r.updated_at,
             r.seller_reply, r.seller_replied_at,
             ARRAY(SELECT i.id FROM review_pictures i WHERE i.review_id = r.id ORDER BY i.added_at, i.id) AS picture_ids
@@ -224,7 +224,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                 .update();
     }
 
-    private static Review mapRow(ResultSet rs, int rowNum) throws SQLException {
+    static Review mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new Review(
                 rs.getObject("id", UUID.class),
                 rs.getObject("product_id", UUID.class),

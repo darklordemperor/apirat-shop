@@ -29,6 +29,7 @@ import { formatPrice, formatShipping } from '../../shared/format-price';
 import { CountdownComponent } from '../../shared/ui/countdown.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
+import { ReportContentComponent } from '../../shared/ui/report-content.component';
 import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { RatingComponent } from '../../shared/ui/rating.component';
@@ -54,6 +55,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     RatingComponent,
     RecentlyViewedComponent,
     RecommendationsComponent,
+    ReportContentComponent,
     ShopHolidayComponent,
     RegularPriceComponent,
     RouterLink,
@@ -249,6 +251,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
         <div class="md:col-span-2">
           <h2 i18n class="font-bold text-ink-primary">รายละเอียดสินค้า</h2>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ item.description }}</p>
+          <app-report-content class="mt-3" [productId]="item.id" />
         </div>
       </article>
       <app-product-reviews class="panel mt-4" [productId]="item.id" (changed)="refreshRating()" />

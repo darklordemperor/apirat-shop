@@ -2,6 +2,7 @@ package com.apirat.shop.catalog.infrastructure.config;
 
 import com.apirat.shop.catalog.application.port.CategoryRepository;
 import com.apirat.shop.catalog.application.port.ChatReportRepository;
+import com.apirat.shop.catalog.application.port.ContentReportRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
 import com.apirat.shop.catalog.application.port.MallApplicationRepository;
 import com.apirat.shop.catalog.application.port.PictureStorage;
@@ -32,6 +33,7 @@ import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateStockUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplyToReviewUseCase;
 import com.apirat.shop.catalog.application.usecase.ReportChatUseCase;
+import com.apirat.shop.catalog.application.usecase.ReportContentUseCase;
 import com.apirat.shop.catalog.application.usecase.ReviewProductUseCase;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
@@ -173,6 +175,21 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new ModerateProductUseCase(products, productSearch, actions, transactions, clock);
+    }
+
+    @Bean
+    public ReportContentUseCase reportContentUseCase(
+            ContentReportRepository reports,
+            ReviewRepository reviews,
+            BrowseCatalogUseCase catalog,
+            ModerateProductUseCase moderateProduct,
+            ReviewProductUseCase reviewProduct,
+            AdminActionLog actions,
+            TransactionRunner transactions,
+            Clock clock
+    ) {
+        return new ReportContentUseCase(
+                reports, reviews, catalog, moderateProduct, reviewProduct, actions, transactions, clock);
     }
 
     @Bean

@@ -290,6 +290,14 @@ export const routes: Routes = [
           import('./features/admin/admin-returns.page').then((m) => m.AdminReturnsPageComponent),
       },
       {
+        path: 'content-reports',
+        title: $localize`เนื้อหาที่ถูกรายงาน`,
+        loadComponent: () =>
+          import('./features/admin/admin-content-reports.page').then(
+            (m) => m.AdminContentReportsPageComponent,
+          ),
+      },
+      {
         path: 'chat-reports',
         title: $localize`แชตที่ถูกรายงาน`,
         loadComponent: () =>

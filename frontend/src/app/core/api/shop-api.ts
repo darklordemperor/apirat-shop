@@ -32,6 +32,8 @@ import {
   StockItem,
   SubscriptionPurchase,
   Units,
+  ReportCategory,
+  ReportTarget,
 } from './api.models';
 
 const PAYMENT_RETRY_MS = 1000;
@@ -280,6 +282,26 @@ export class ShopApi {
   decideChatReport(reportId: string, closeChat: boolean, reason: string): Promise<unknown> {
     return this.send(() =>
       this.http.post(`/api/v1/admin/chat-reports/${reportId}/decision`, { closeChat, reason }),
+    );
+  }
+
+  reportContent(target: ReportTarget, category: ReportCategory, text: string): Promise<unknown> {
+    const { productId, reviewId } = target;
+    return this.send(() =>
+      this.http.post(`/api/v1/products/${productId}/reports`, { reviewId, category, text }),
+    );
+  }
+
+  /** With `remove` the product is blocked or the review deleted. */
+  decideContentReport(target: ReportTarget, remove: boolean, reason: string): Promise<unknown> {
+    const { productId, reviewId } = target;
+    return this.send(() =>
+      this.http.post('/api/v1/admin/content-reports/decision', {
+        productId,
+        reviewId,
+        remove,
+        reason,
+      }),
     );
   }
 

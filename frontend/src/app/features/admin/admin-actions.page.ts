@@ -23,6 +23,7 @@ const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   REVIEW_DELETED: $localize`ลบรีวิว`,
   CHAT_CLOSED: $localize`ปิดแชต`,
   CHAT_REPORT_DISMISSED: $localize`ยกคำรายงานแชต`,
+  CONTENT_REPORT_DISMISSED: $localize`ยกคำรายงานสินค้าหรือรีวิว`,
   RETURN_ACCEPTED: $localize`ให้คืนสินค้า`,
   RETURN_REJECTED: $localize`ไม่ให้คืนสินค้า`,
 };
