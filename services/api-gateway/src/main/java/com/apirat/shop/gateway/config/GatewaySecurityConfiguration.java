@@ -17,6 +17,8 @@ import org.springframework.security.config.annotation.web.reactive.EnableWebFlux
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.RefreshOidcUserReactiveOAuth2AuthorizationSuccessHandler;
+import org.springframework.security.oauth2.client.RefreshTokenReactiveOAuth2AuthorizedClientProvider;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
 import org.springframework.security.oauth2.client.endpoint.OAuth2RefreshTokenGrantRequest;
 import org.springframework.security.oauth2.client.endpoint.ReactiveOAuth2AccessTokenResponseClient;
@@ -138,6 +140,26 @@ public class GatewaySecurityConfiguration {
                 new WebClientReactiveRefreshTokenTokenResponseClient();
         tokens.setWebClient(keycloakClient);
         return tokens;
+    }
+
+    /**
+     * With new tokens comes a new user in the session. Spring Security would make it without the roles of the shop, and
+     * a customer could then no longer open the cart.
+     */
+    @Bean
+    public RefreshTokenReactiveOAuth2AuthorizedClientProvider longerLogins(
+            ReactiveOAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> laterTokens,
+            ReactiveJwtDecoderFactory<ClientRegistration> loginDecoders,
+            ReactiveOAuth2UserService<OidcUserRequest, OidcUser> oidcUserService) {
+        RefreshOidcUserReactiveOAuth2AuthorizationSuccessHandler newUser =
+                new RefreshOidcUserReactiveOAuth2AuthorizationSuccessHandler();
+        newUser.setJwtDecoderFactory(loginDecoders);
+        newUser.setUserService(oidcUserService);
+        RefreshTokenReactiveOAuth2AuthorizedClientProvider provider =
+                new RefreshTokenReactiveOAuth2AuthorizedClientProvider();
+        provider.setAccessTokenResponseClient(laterTokens);
+        provider.setAuthorizationSuccessHandler(newUser);
+        return provider;
     }
 
     /** Checks the same as the one of Spring Security, which has its own client and reads the keys for every login. */

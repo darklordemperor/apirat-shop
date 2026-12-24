@@ -482,6 +482,7 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Save for later**, **compare products**, **automatic renewal** from the wallet, **passkeys**. The rules are in `HANDOFF.md`.
 - **Review after receiving**: confirming that an order arrived opens `/orders/{id}/review` (`2026-12-25`).
 - **Cart and confirming apart** (`2026-12-25`): the cart selects goods by shop, with a bar at the bottom for coupons and the total. Coupons are chosen in a sheet that offers only usable ones. `/checkout` confirms the order and takes the payment method. `GET /api/v1/coupons` is gone; `POST /api/v1/checkout/coupons` took its place.
+- Fixed on the way: after the first renewal of a token (5 minutes) the session had no roles any more, so customers were refused at the cart and admins at their pages until they signed in again (`GatewaySecurityConfiguration.longerLogins`).
 - **Three Kafkas and two Keycloaks** in `compose.ha.yaml`. Limits are in `README.md`. Alert `KafkaCopiesMissing`.
 - Found by killing them, and also fixed for the setup with one of each: every service refused everybody when Keycloak did not answer at the moment the keys were read again (every 5 minutes), logins waited up to 21 seconds for a Keycloak that was gone, and a login that Keycloak refused led to a page that does not exist.
 - New migrations: payment V11, inventory V10, order V33-V35, user V16.
