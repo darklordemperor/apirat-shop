@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MallApplication } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
@@ -69,7 +69,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   `,
 })
 export class MallApplicationComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   /** Null when the shop never applied. */
   readonly application = httpResource<MallApplication | null>(

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+COPY openapi/ /openapi/
 RUN npm run build
 
 FROM node:24-alpine

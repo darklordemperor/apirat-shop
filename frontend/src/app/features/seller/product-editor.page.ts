@@ -12,7 +12,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Category, ProductRequest, SellerProduct } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { MorePicturesComponent } from './more-pictures.component';
@@ -227,7 +227,7 @@ import { VariantRowsComponent } from './variant-rows.component';
 export class ProductEditorPageComponent {
   /** As in catalog-service. */
   readonly maxMorePictures = 8;
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
   private readonly router = inject(Router);
 
   readonly productId = inject(ActivatedRoute).snapshot.paramMap.get('id');

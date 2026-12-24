@@ -10,7 +10,7 @@ import {
   Units,
 } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -245,7 +245,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
   `,
 })
 export class SellerOrdersPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly statuses: readonly { value: OrderStatus | ''; label: string }[] = [
     { value: 'PAID', label: $localize`ต้องจัดส่ง` },

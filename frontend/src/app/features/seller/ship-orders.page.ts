@@ -11,7 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Carrier, Page, SellerOrder } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { formatDate, formatDateTime, inThailand } from '../../shared/format-date-time';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -206,7 +206,7 @@ interface Parcel {
   `,
 })
 export class ShipOrdersPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly orders = httpResource<Page<SellerOrder>>(() => '/api/v1/seller/orders/to-ship');

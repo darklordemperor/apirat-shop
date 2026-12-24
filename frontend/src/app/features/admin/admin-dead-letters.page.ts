@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DeadLetter } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { LOCALE } from '../../core/language';
 
@@ -75,7 +75,7 @@ const SERVICES = [
   `,
 })
 export class AdminDeadLettersPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(AdminApi);
 
   readonly services = SERVICES.map((service) => ({
     ...service,

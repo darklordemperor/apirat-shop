@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ChatMessage, ChatReport, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -146,7 +146,7 @@ const MESSAGES_AT_ONCE = 50;
   `,
 })
 export class AdminChatReportsPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(AdminApi);
 
   readonly page = signal(0);
   readonly reports = httpResource<Page<ChatReport>>(() => ({

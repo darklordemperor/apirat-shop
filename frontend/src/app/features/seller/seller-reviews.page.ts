@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Page, ShopReview } from '../../core/api/api.models';
 import { ReviewPicturesComponent } from '../../shared/ui/review-pictures.component';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { reviewerName } from '../../shared/reviewer-name';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -157,7 +157,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
   `,
 })
 export class SellerReviewsPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly unanswered = signal(false);
   readonly page = signal(0);

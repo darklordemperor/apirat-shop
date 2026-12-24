@@ -233,7 +233,8 @@ export class ChatThreadComponent {
   /** Of the shop for a customer, of the conversation for a shop. */
   readonly id = computed(() => this.params().get('id') ?? '');
   private readonly chat = computed(
-    () => `/api/v1/${this.isShop ? 'seller/' : ''}conversations/${encodeURIComponent(this.id())}`,
+    () =>
+      `${this.isShop ? '/api/v1/seller/conversations' : '/api/v1/conversations'}/${encodeURIComponent(this.id())}`,
   );
   readonly product = httpResource<ProductDetail>(() => {
     const id = this.query().get('product');

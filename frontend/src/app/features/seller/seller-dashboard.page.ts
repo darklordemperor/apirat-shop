@@ -11,7 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { ManagedProduct, Page, ProductStockTotal, Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { formatPriceRange, formatShipping } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
@@ -266,7 +266,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
   `,
 })
 export class SellerDashboardPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
   readonly auth = inject(AuthStore);
 
   readonly page = signal(0);

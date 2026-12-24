@@ -14,7 +14,8 @@ import {
 } from '@angular/core';
 import { OwnReview, Page, Review } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ownReviewUrl, ShopApi } from '../../core/api/shop-api';
+import { ShopApi, ownReviewUrl } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { MorePicturesComponent } from '../seller/more-pictures.component';
 import { formatDateTime } from '../../shared/format-date-time';
@@ -253,6 +254,7 @@ export class ProductReviewsComponent {
   readonly changed = output<void>();
 
   private readonly api = inject(ShopApi);
+  private readonly adminApi = inject(AdminApi);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   protected readonly auth = inject(AuthStore);
 
@@ -329,7 +331,7 @@ export class ProductReviewsComponent {
   }
 
   async removeAsAdmin(review: Review, reason: string): Promise<void> {
-    await this.run($localize`ลบรีวิวแล้ว`, () => this.api.deleteReviewAsAdmin(review.id, reason));
+    await this.run($localize`ลบรีวิวแล้ว`, () => this.adminApi.deleteReviewAsAdmin(review.id, reason));
     this.deletingId.set('');
   }
 

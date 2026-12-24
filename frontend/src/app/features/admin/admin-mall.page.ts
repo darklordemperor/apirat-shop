@@ -6,7 +6,7 @@ import {
   MallApplicationStatus,
 } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 const PAGE_SIZE = 20;
@@ -118,7 +118,7 @@ const PAGE_SIZE = 20;
   `,
 })
 export class AdminMallPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(AdminApi);
 
   readonly statuses: readonly { value: MallApplicationStatus; label: string }[] = [
     { value: 'PENDING', label: $localize`รอตรวจสอบ` },

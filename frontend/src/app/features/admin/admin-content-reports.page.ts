@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { ContentReport, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { REPORT_CATEGORIES } from '../../shared/report-categories';
 import { reviewerName } from '../../shared/reviewer-name';
@@ -135,7 +135,7 @@ import { ReasonFormComponent } from './reason-form.component';
   `,
 })
 export class AdminContentReportsPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(AdminApi);
 
   readonly page = signal(0);
   readonly reports = httpResource<Page<ContentReport>>(() => ({

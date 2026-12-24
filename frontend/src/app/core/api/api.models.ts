@@ -848,7 +848,14 @@ export type PaymentChoice = PaymentOutcome | 'WALLET';
 export interface Payment {
   readonly checkoutId: string;
   readonly amount: number;
-  readonly status: 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+  readonly status:
+    | 'PENDING'
+    | 'PROCESSING'
+    | 'SUCCEEDED'
+    | 'FAILED'
+    | 'CANCELLED'
+    | 'PARTIALLY_REFUNDED'
+    | 'REFUNDED';
   readonly fromWallet: boolean;
 }
 

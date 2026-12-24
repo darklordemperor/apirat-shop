@@ -10,7 +10,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SellerProduct, StockItem } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { formatDate } from '../../shared/format-date-time';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -97,7 +97,7 @@ import { StockHistoryComponent } from './stock-history.component';
   `,
 })
 export class ProductStockPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
   readonly productId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
   readonly product = httpResource<SellerProduct>(() => `/api/v1/seller/products/${this.productId}`);

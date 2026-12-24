@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ShopStaff } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { ShopPermission } from '../../core/auth/auth.models';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { PermissionPickerComponent } from './permission-picker.component';
@@ -111,7 +111,7 @@ import { permissionLabels } from './shop-permissions';
   `,
 })
 export class ShopStaffPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly staff = httpResource<readonly ShopStaff[]>(() => '/api/v1/seller/staff');
   readonly username = signal('');

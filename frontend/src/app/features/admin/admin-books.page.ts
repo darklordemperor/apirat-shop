@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { BookDifference } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from './reason-form.component';
@@ -126,7 +126,7 @@ const KINDS: Record<string, string> = {
   `,
 })
 export class AdminBooksPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(AdminApi);
 
   readonly services = SERVICES.map((service) => ({
     ...service,

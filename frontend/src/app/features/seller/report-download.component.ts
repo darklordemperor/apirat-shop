@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { OrderReportRow, WalletEntry } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { toCsv } from '../../shared/csv';
 import { inThailand } from '../../shared/format-date-time';
 import { saveFile } from '../../shared/save-file';
@@ -50,7 +50,7 @@ export type ReportKind = 'orders' | 'earnings';
 export class ReportDownloadComponent {
   readonly kind = input.required<ReportKind>();
 
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
   private readonly document = inject(DOCUMENT);
   readonly busy = signal(false);
   readonly message = signal('');

@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { SellerProduct } from '../../core/api/api.models';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { squarePicture } from './square-picture';
 
 /** Chosen but not uploaded yet. */
@@ -40,7 +40,7 @@ export class ProductPictures {
   }
 
   /** `optionValues` are those that have a picture of their own. */
-  async save(api: ShopApi, productId: string, optionValues: readonly string[]): Promise<void> {
+  async save(api: SellerApi, productId: string, optionValues: readonly string[]): Promise<void> {
     const main = this.main();
     if (main || this.mainRemoved) {
       await api.setProductPicture(productId, main?.file ?? null);
@@ -112,7 +112,7 @@ export class ProductPictures {
   }
 
   /** Remembers every finished step, so saving again after an error goes on where it stopped. */
-  private async saveMore(api: ShopApi, productId: string): Promise<void> {
+  private async saveMore(api: SellerApi, productId: string): Promise<void> {
     for (const url of this.removed) {
       await api.removeProductPicture(productId, url);
       this.removed = this.removed.filter((other) => other !== url);

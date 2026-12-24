@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BundleKind, ManagedBundle, ProductCard, Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { inFuture, startsBeforeItExpires } from '../../shared/form-period';
@@ -179,7 +179,7 @@ const INITIAL = { minQuantity: 2, percent: 10 };
   `,
 })
 export class BundlesPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly shop = httpResource<Shop>(() => '/api/v1/seller/shop');
   readonly bundles = httpResource<ManagedBundle[]>(() => '/api/v1/seller/bundles');

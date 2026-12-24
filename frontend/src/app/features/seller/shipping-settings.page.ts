@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, linkedSignal, signal } from
 import { RouterLink } from '@angular/router';
 import { Carrier, ShippingOption, Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { CARRIER_LABELS, deliveryName } from '../checkout/order-status';
@@ -132,7 +132,7 @@ const FEES = [
   `,
 })
 export class ShippingSettingsPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly shop = httpResource<Shop>(() => '/api/v1/seller/shop');
   readonly options = linkedSignal<readonly ShippingOption[]>(() =>

@@ -11,7 +11,8 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { CouponType, DiscountKind, ManagedCoupon, MemberTier } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { inFuture, startsBeforeItExpires } from '../../shared/form-period';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -234,7 +235,8 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
   `,
 })
 export class CouponsPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
+  private readonly adminApi = inject(AdminApi);
   private readonly issuer = inject(ActivatedRoute).snapshot.data['issuer'] as 'admin' | 'seller';
 
   readonly isAdmin = this.issuer === 'admin';
@@ -314,7 +316,7 @@ export class CouponsPageComponent {
     };
     await this.run(async () => {
       await (this.isAdmin
-        ? this.api.createPlatformCoupon(scope, minTier || null, terms)
+        ? this.adminApi.createPlatformCoupon(scope, minTier || null, terms)
         : this.api.createShopCoupon(terms));
       this.form.reset(this.initialTerms);
     });

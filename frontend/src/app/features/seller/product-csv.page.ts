@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { ProductImport } from '../../core/api/api.models';
 import { codeMessage, problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 
 /** Many products at once: the file of all products, edited in a spreadsheet and sent back. */
@@ -104,7 +104,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
   `,
 })
 export class ProductCsvPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly noName = $localize`(ไม่มีชื่อ)`;
   readonly busy = signal(false);

@@ -11,7 +11,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ShopHolidayFormComponent } from './shop-holiday-form.component';
 
@@ -88,7 +88,7 @@ import { ShopHolidayFormComponent } from './shop-holiday-form.component';
   `,
 })
 export class ShopSettingsPageComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly shop = httpResource<Shop>(() => '/api/v1/seller/shop');
   readonly hasNoShop = computed(() => {

@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Page, UserProfile } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from './reason-form.component';
 import { LOCALE } from '../../core/language';
@@ -123,7 +123,7 @@ import { LOCALE } from '../../core/language';
 })
 export class AdminUsersPageComponent {
   readonly locale = LOCALE;
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(AdminApi);
 
   readonly page = signal(0);
   readonly query = signal('');

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Shop, ShopHoliday } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
-import { ShopApi } from '../../core/api/shop-api';
+import { SellerApi } from '../../core/api/seller-api';
 import { toDateTimeInput } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
@@ -73,7 +73,7 @@ import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
   `,
 })
 export class ShopHolidayFormComponent {
-  private readonly api = inject(ShopApi);
+  private readonly api = inject(SellerApi);
 
   readonly holiday = input.required<ShopHoliday | null>();
   readonly changed = output<Shop>();
