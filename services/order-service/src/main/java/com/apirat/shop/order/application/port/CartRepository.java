@@ -23,6 +23,20 @@ public interface CartRepository {
 
     void remove(String customerKeycloakSub, Collection<UUID> variantIds);
 
+    /** What the customer took out of the cart to buy it another time, newest first. */
+    List<CartLine> findSaved(String customerKeycloakSub);
+
+    /**
+     * Moves a line out of the cart, together with what was saved of it before. Returns false when the variant is not in
+     * the cart.
+     */
+    boolean saveForLater(String customerKeycloakSub, UUID variantId, Instant savedAt);
+
+    /** The way back of {@link #saveForLater}. Returns false when the variant is not saved. */
+    boolean putBack(String customerKeycloakSub, UUID variantId, Instant addedAt);
+
+    void removeSaved(String customerKeycloakSub, UUID variantId);
+
     /** Puts lines back after a cancelled checkout, keeping whatever the customer has added since. */
     void restore(String customerKeycloakSub, List<CartLine> lines, Instant restoredAt);
 }

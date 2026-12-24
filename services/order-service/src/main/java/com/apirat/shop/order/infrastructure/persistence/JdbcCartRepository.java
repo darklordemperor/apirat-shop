@@ -22,11 +22,21 @@ public class JdbcCartRepository implements CartRepository {
 
     @Override
     public List<CartLine> findLines(String customerKeycloakSub) {
+        return find(customerKeycloakSub, "cart_items", "added_at");
+    }
+
+    @Override
+    public List<CartLine> findSaved(String customerKeycloakSub) {
+        return find(customerKeycloakSub, "saved_items", "added_at DESC");
+    }
+
+    /** {@code table} and {@code order} are always constants, here and below, never user input. */
+    private List<CartLine> find(String customerKeycloakSub, String table, String order) {
         return jdbcClient.sql("""
-                        SELECT variant_id, quantity FROM cart_items
+                        SELECT variant_id, quantity FROM %s
                         WHERE customer_keycloak_sub = :sub
-                        ORDER BY added_at, variant_id
-                        """)
+                        ORDER BY %s, variant_id
+                        """.formatted(table, order))
                 .param("sub", customerKeycloakSub)
                 .query((rs, rowNum) -> new CartLine(rs.getObject("variant_id", UUID.class), rs.getInt("quantity")))
                 .list();
@@ -68,6 +78,42 @@ public class JdbcCartRepository implements CartRepository {
         jdbcClient.sql("DELETE FROM cart_items WHERE customer_keycloak_sub = :sub AND variant_id IN (:ids)")
                 .param("sub", customerKeycloakSub)
                 .param("ids", variantIds)
+                .update();
+    }
+
+    @Override
+    public boolean saveForLater(String customerKeycloakSub, UUID variantId, Instant savedAt) {
+        return move(customerKeycloakSub, variantId, savedAt, "cart_items", "saved_items");
+    }
+
+    @Override
+    public boolean putBack(String customerKeycloakSub, UUID variantId, Instant addedAt) {
+        return move(customerKeycloakSub, variantId, addedAt, "saved_items", "cart_items");
+    }
+
+    /** One statement, so the line is never in both or in neither. */
+    private boolean move(String customerKeycloakSub, UUID variantId, Instant at, String from, String to) {
+        return jdbcClient.sql("""
+                        WITH moved AS (
+                            DELETE FROM %1$s WHERE customer_keycloak_sub = :sub AND variant_id = :variantId
+                            RETURNING customer_keycloak_sub, variant_id, quantity
+                        )
+                        INSERT INTO %2$s (customer_keycloak_sub, variant_id, quantity, added_at)
+                        SELECT customer_keycloak_sub, variant_id, quantity, :at FROM moved
+                        ON CONFLICT (customer_keycloak_sub, variant_id)
+                        DO UPDATE SET quantity = LEAST(%2$s.quantity + excluded.quantity, %3$d)
+                        """.formatted(from, to, CartLine.MAX_QUANTITY))
+                .param("sub", customerKeycloakSub)
+                .param("variantId", variantId)
+                .param("at", JdbcTimestamps.toUtc(at))
+                .update() == 1;
+    }
+
+    @Override
+    public void removeSaved(String customerKeycloakSub, UUID variantId) {
+        jdbcClient.sql("DELETE FROM saved_items WHERE customer_keycloak_sub = :sub AND variant_id = :variantId")
+                .param("sub", customerKeycloakSub)
+                .param("variantId", variantId)
                 .update();
     }
 

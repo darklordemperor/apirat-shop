@@ -56,7 +56,7 @@ import { isBuyable } from './cart-selection';
           เหลือ {{ item.available }} ชิ้น กรุณาลดจำนวน
         </p>
       }
-      <div class="mt-2 flex items-center gap-3">
+      <div class="mt-2 flex flex-wrap items-center gap-3">
         <input
           appOnly="digits"
           type="number"
@@ -69,6 +69,15 @@ import { isBuyable } from './cart-selection';
           [disabled]="busy()"
           (change)="chooseQuantity($any($event.target))"
         />
+        <button
+          i18n
+          type="button"
+          class="font-medium text-brand-primary hover:underline"
+          [disabled]="busy()"
+          (click)="savedForLater.emit()"
+        >
+          เก็บไว้ซื้อทีหลัง
+        </button>
         <button
           i18n
           type="button"
@@ -92,6 +101,7 @@ export class CartItemComponent {
   readonly toggled = output<void>();
   readonly quantityChosen = output<number>();
   readonly removed = output<void>();
+  readonly savedForLater = output<void>();
 
   readonly price = formatPrice;
   readonly date = formatDate;

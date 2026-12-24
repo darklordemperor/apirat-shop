@@ -46,6 +46,10 @@ public class JdbcPersonalData implements PersonalData {
                 'cart', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT variant_id, quantity, added_at FROM cart_items
                     WHERE customer_keycloak_sub = :sub ORDER BY added_at
+                ) t),
+                'savedForLater', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT variant_id, quantity, added_at FROM saved_items
+                    WHERE customer_keycloak_sub = :sub ORDER BY added_at
                 ) t)
             )::text
             """;
@@ -53,6 +57,9 @@ public class JdbcPersonalData implements PersonalData {
     private static final List<String> ERASE = List.of(
             """
             DELETE FROM cart_items WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM saved_items WHERE customer_keycloak_sub = :sub
             """,
             """
             DELETE FROM member_coupon_quotas WHERE customer_keycloak_sub = :sub

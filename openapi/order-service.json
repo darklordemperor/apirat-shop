@@ -465,6 +465,84 @@
         "tags" : [ "cart-controller" ]
       }
     },
+    "/api/v1/cart/items/{variantId}/save" : {
+      "post" : {
+        "operationId" : "saveForLater",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
+    "/api/v1/cart/saved" : {
+      "get" : {
+        "operationId" : "getSaved",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CartController.CartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
+    "/api/v1/cart/saved/{variantId}" : {
+      "delete" : {
+        "operationId" : "removeSaved",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
+    "/api/v1/cart/saved/{variantId}/put-back" : {
+      "post" : {
+        "operationId" : "putBack",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
     "/api/v1/checkout" : {
       "post" : {
         "operationId" : "placeCheckout",

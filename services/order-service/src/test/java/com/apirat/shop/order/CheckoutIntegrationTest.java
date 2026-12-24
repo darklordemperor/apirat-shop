@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -280,6 +281,65 @@ class CheckoutIntegrationTest {
                 shirt.sellerKeycloakSub(), true, false, null, limit, null, null);
         downstream.variants.put(limited.variantId(), limited);
         return limited;
+    }
+
+    @Test
+    void anItemSavedForLaterKeepsItsQuantityAndIsNotOrdered() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        VariantSnapshot hat = variant(UUID.randomUUID(), "50.00", "0.00");
+        moveInCart("items", shirt, "save").andExpect(status().isNotFound());
+        addToCart(shirt, 3);
+        addToCart(hat, 1);
+        moveInCart("items", shirt, "save").andExpect(status().isNoContent());
+        assertThat(cartVariantIds()).containsExactly(hat.variantId());
+        downstream.stock.put(shirt.variantId(), 2);
+        mockMvc.perform(get("/api/v1/cart/saved").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.shops.length()").value(1))
+                .andExpect(jsonPath("$.shops[0].items[0].quantity").value(3))
+                .andExpect(jsonPath("$.shops[0].items[0].available").value(2));
+        mockMvc.perform(get("/api/v1/cart/saved").with(asCustomer("somebody-else")))
+                .andExpect(jsonPath("$.shops").isEmpty());
+
+        // Put into the cart again meanwhile: nothing gets lost
+        addToCart(shirt, 98);
+        moveInCart("saved", shirt, "put-back").andExpect(status().isNoContent());
+        moveInCart("saved", shirt, "put-back").andExpect(status().isNotFound());
+        assertThat(cartVariantIds()).containsExactlyInAnyOrder(hat.variantId(), shirt.variantId());
+        assertThat(jdbcClient.sql("SELECT quantity FROM cart_items WHERE variant_id = :id")
+                .param("id", shirt.variantId()).query(Integer.class).single()).isEqualTo(99);
+
+        moveInCart("items", shirt, "save").andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/v1/cart/saved/{id}", shirt.variantId()).with(asCustomer(customer)))
+                .andExpect(status().isNoContent());
+        moveInCart("saved", shirt, "put-back").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aFullCartTakesNothingBack() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        addToCart(shirt, 1);
+        moveInCart("items", shirt, "save").andExpect(status().isNoContent());
+        fill("cart_items");
+        moveInCart("saved", shirt, "put-back")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.type").value(containsString("cart-full")));
+        fill("saved_items");
+        UUID other = jdbcClient.sql("SELECT variant_id FROM cart_items WHERE customer_keycloak_sub = :sub LIMIT 1")
+                .param("sub", customer).query(UUID.class).single();
+        mockMvc.perform(post("/api/v1/cart/items/{id}/save", other).with(asCustomer(customer)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.type").value(containsString("saved-full")));
+    }
+
+    private void fill(String table) {
+        jdbcClient.sql("""
+                        INSERT INTO %s (customer_keycloak_sub, variant_id, quantity, added_at)
+                        SELECT :sub, gen_random_uuid(), 1, now() FROM generate_series(1, 50)
+                        """.formatted(table))
+                .param("sub", customer).update();
+    }
+
+    private ResultActions moveInCart(String from, VariantSnapshot variant, String action) throws Exception {
+        return mockMvc.perform(
+                post("/api/v1/cart/" + from + "/{id}/" + action, variant.variantId()).with(asCustomer(customer)));
     }
 
     private void putIntoCart(String sub, VariantSnapshot variant, int quantity) throws Exception {
@@ -1029,13 +1089,15 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.orders.length()").value(2))
                 .andExpect(jsonPath("$.orders[0].shipping_address").value("Bangkok 10110"))
                 .andExpect(jsonPath("$.orders[0].items[0].quantity").value(1))
-                .andExpect(jsonPath("$.cart.length()").value(1));
+                .andExpect(jsonPath("$.cart.length()").value(1))
+                .andExpect(jsonPath("$.savedForLater").isEmpty());
+        moveInCart("items", variant, "save").andExpect(status().isNoContent());
 
         send(AccountDeletedEvent.TOPIC, UUID.randomUUID(),
                 new AccountDeletedEvent(UUID.randomUUID(), customer, Instant.now()));
         await().atMost(TIMEOUT).untilAsserted(() -> assertThat(addressOf(finished)).isEmpty());
         assertThat(addressOf(open)).isEqualTo("Test0812345678Bangkok 10110");
-        assertThat(jdbcClient.sql("SELECT count(*) FROM cart_items WHERE customer_keycloak_sub = :sub")
+        assertThat(jdbcClient.sql("SELECT count(*) FROM saved_items WHERE customer_keycloak_sub = :sub")
                 .param("sub", customer).query(Integer.class).single()).isZero();
         assertThat(orderStatus(finished)).isEqualTo("COMPLETED");
     }

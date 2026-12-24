@@ -350,6 +350,10 @@
         <source>ตะกร้าเต็มแล้ว กรุณาลบสินค้าบางรายการก่อน</source>
         <target>Your cart is full. Please remove some products first</target>
       </trans-unit>
+      <trans-unit id="4374188663561219641" datatype="html">
+        <source>รายการเก็บไว้ซื้อทีหลังเต็มแล้ว กรุณาลบบางรายการก่อน</source>
+        <target>Your saved for later list is full. Please remove some items first</target>
+      </trans-unit>
       <trans-unit id="7029830834200543160" datatype="html">
         <source>คูปองที่เลือกใช้ไม่ได้แล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง</source>
         <target>The chosen coupon can no longer be used. Please check your cart again</target>
@@ -1866,6 +1870,10 @@
         <source>จำนวน <x id="INTERPOLATION"/></source>
         <target>Quantity of <x id="INTERPOLATION"/></target>
       </trans-unit>
+      <trans-unit id="4899366724990200250" datatype="html">
+        <source> เก็บไว้ซื้อทีหลัง </source>
+        <target>Save for later</target>
+      </trans-unit>
       <trans-unit id="2407835709301321425" datatype="html">
         <source>ใช้ <x id="INTERPOLATION"/> แต้ม ลด <x id="INTERPOLATION_1"/></source>
         <target>Use <x id="INTERPOLATION"/> points to save <x id="INTERPOLATION_1"/></target>
@@ -1965,6 +1973,22 @@
       <trans-unit id="7604827740445512876" datatype="html">
         <source>กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง</source>
         <target>Please enter a valid delivery address and phone number</target>
+      </trans-unit>
+      <trans-unit id="3243403752288958517" datatype="html">
+        <source>เก็บไว้ซื้อทีหลัง (<x id="INTERPOLATION"/>)</source>
+        <target>Saved for later (<x id="INTERPOLATION"/>)</target>
+      </trans-unit>
+      <trans-unit id="6907313112425955550" datatype="html">
+        <source>ย้ายกลับไปตะกร้า: <x id="INTERPOLATION"/></source>
+        <target>Move back to cart: <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="9181793751439253519" datatype="html">
+        <source> ย้ายกลับไปตะกร้า </source>
+        <target>Move back to cart</target>
+      </trans-unit>
+      <trans-unit id="5049227583708584934" datatype="html">
+        <source>ลบ: <x id="INTERPOLATION"/></source>
+        <target>Remove: <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="874257044818147472" datatype="html">
         <source> ← แชต </source>

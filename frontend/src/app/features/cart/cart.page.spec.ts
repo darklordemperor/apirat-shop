@@ -47,6 +47,7 @@ describe('CartPageComponent coupons', () => {
     });
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
+    http.expectOne('/api/v1/cart/saved').flush({ shops: [] });
     http.expectOne((request) => request.url === '/api/v1/coupons').flush([]);
     http.expectOne('/api/v1/coupons/quota').flush({
       tier: 'GOLD',
@@ -258,6 +259,45 @@ describe('CartPageComponent coupons', () => {
     await answerPreview(quote());
     expect(page.awaitingQuote()).toBe(false);
     expect(text('[data-testid=cart-total]')).toBe('฿140.00');
+  });
+
+  it('keeps an item for later, and brings it back', async () => {
+    const press = (selector: string, label: string): void =>
+      [...fixture.nativeElement.querySelectorAll(`${selector} button`)]
+        .find((button: HTMLElement) => button.textContent?.includes(label))
+        .click();
+    const settle = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    const cart = fixture.componentInstance.cart.value() ?? null;
+    expect(text('app-saved-items')).toBe('');
+
+    press('[data-testid=cart-item]', 'เก็บไว้ซื้อทีหลัง');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http.expectOne('/api/v1/cart/items/v1/save').flush(null);
+    await settle();
+    http.expectOne('/api/v1/cart').flush({ shops: [] });
+    http.expectOne('/api/v1/cart/saved').flush(cart);
+    await settle();
+    expect(text('h1 + .panel')).toContain('ยังไม่มีสินค้าในตะกร้า');
+    expect(text('app-saved-items h2')).toBe('เก็บไว้ซื้อทีหลัง (1)');
+    expect(text('[data-testid=saved-item]')).toContain('จำนวน 1');
+
+    press('[data-testid=saved-item]', 'ย้ายกลับไปตะกร้า');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http
+      .expectOne('/api/v1/cart/saved/v1/put-back')
+      .flush({ type: 'https://x/cart-full' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne('/api/v1/cart').flush({ shops: [] });
+    http.expectOne('/api/v1/cart/saved').flush(cart);
+    await settle();
+    expect(text('[role=alert]')).not.toBe('');
+
+    press('[data-testid=saved-item]', 'ลบ');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    expect(http.expectOne('/api/v1/cart/saved/v1').request.method).toBe('DELETE');
   });
 
   function quote(change: object = {}): object {

@@ -35,6 +35,7 @@ import { CartItemComponent } from './cart-item.component';
 import { CartPointsComponent } from './cart-points.component';
 import { CartShippingComponent } from './cart-shipping.component';
 import { CartTotalsComponent } from './cart-totals.component';
+import { SavedItemsComponent } from './saved-items.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const EMPTY_CART: Cart = { shops: [] };
@@ -56,6 +57,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
     MallBadgeComponent,
     ReactiveFormsModule,
     RouterLink,
+    SavedItemsComponent,
     ShopButtonComponent,
     SkeletonComponent,
   ],
@@ -116,6 +118,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                       (toggled)="toggle(item.variantId)"
                       (quantityChosen)="changeQuantity(item, $event)"
                       (removed)="remove(item)"
+                      (savedForLater)="saveForLater(item)"
                     />
                   </li>
                 }
@@ -192,6 +195,18 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
         </div>
       </div>
     }
+    @if (cart.hasValue() && savedCart(); as later) {
+      @if (cart.value().shops.length === 0 && error()) {
+        <p class="mt-4 text-sm text-danger" role="alert">{{ error() }}</p>
+      }
+      <app-saved-items
+        class="mt-4 block"
+        [saved]="later"
+        [busy]="busy()"
+        (putBack)="putBack($event)"
+        (removed)="removeSaved($event)"
+      />
+    }
   `,
 })
 export class CartPageComponent {
@@ -200,6 +215,12 @@ export class CartPageComponent {
 
   readonly date = formatDate;
   readonly cart = httpResource<Cart>(() => '/api/v1/cart');
+  private readonly saved = httpResource<Cart>(() => '/api/v1/cart/saved');
+  /** Undefined when nothing is saved for later. An error only hides the list. */
+  readonly savedCart = computed(() => {
+    const saved = this.saved.hasValue() ? this.saved.value() : EMPTY_CART;
+    return saved.shops.length > 0 ? saved : undefined;
+  });
   /** The items that the customer wants to buy right now; null for the whole cart. */
   private readonly only = asSet(inject(ActivatedRoute).snapshot.queryParamMap.get('only'));
   private readonly toggled = signal<ReadonlySet<string>>(new Set());
@@ -351,6 +372,25 @@ export class CartPageComponent {
   async remove(item: CartItem): Promise<void> {
     await this.run(() => this.api.removeFromCart(item.variantId));
     this.cart.reload();
+  }
+
+  async saveForLater(item: CartItem): Promise<void> {
+    await this.move(() => this.api.saveForLater(item.variantId));
+  }
+
+  async putBack(item: CartItem): Promise<void> {
+    await this.move(() => this.api.putBackIntoCart(item.variantId));
+  }
+
+  async removeSaved(item: CartItem): Promise<void> {
+    await this.run(() => this.api.removeSaved(item.variantId));
+    this.saved.reload();
+  }
+
+  private async move(action: () => Promise<unknown>): Promise<void> {
+    await this.run(action);
+    this.cart.reload();
+    this.saved.reload();
   }
 
   async checkout(): Promise<void> {

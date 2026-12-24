@@ -65,6 +65,30 @@ public class CartController {
         cart.removeItem(jwt.getSubject(), variantId);
     }
 
+    @GetMapping("/saved")
+    public CartResponse getSaved(@AuthenticationPrincipal Jwt jwt) {
+        return CartResponse.from(cart.getSaved(jwt.getSubject()));
+    }
+
+    /** Takes the item out of the cart, with its quantity. */
+    @PostMapping("/items/{variantId}/save")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void saveForLater(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId) {
+        cart.saveForLater(jwt.getSubject(), variantId);
+    }
+
+    @PostMapping("/saved/{variantId}/put-back")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void putBack(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId) {
+        cart.putBack(jwt.getSubject(), variantId);
+    }
+
+    @DeleteMapping("/saved/{variantId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeSaved(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId) {
+        cart.removeSaved(jwt.getSubject(), variantId);
+    }
+
     public record AddItemRequest(
             @NotNull UUID variantId,
             @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity

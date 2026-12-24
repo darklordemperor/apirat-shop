@@ -58,6 +58,13 @@ async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
 
   const item = customer.getByTestId('cart-item').filter({ hasText: name });
   await expect(item.getByRole('img', { name })).toBeVisible();
+  await item.getByRole('button', { name: 'เก็บไว้ซื้อทีหลัง' }).click();
+  const saved = customer.getByTestId('saved-item').filter({ hasText: name });
+  await expect(saved).toContainText(`จำนวน ${quantity}`);
+  await expect(item).toHaveCount(0);
+  await saved.getByRole('button', { name: 'ย้ายกลับไปตะกร้า' }).click();
+  await expect(item.getByRole('spinbutton')).toHaveValue(String(quantity));
+  await expect(saved).toHaveCount(0);
   // The demo customer has other things in the cart
   for (const other of await customer.getByTestId('cart-item').filter({ hasNotText: name }).all()) {
     // Shipping costs arrive after the items and move them once, so a click can miss

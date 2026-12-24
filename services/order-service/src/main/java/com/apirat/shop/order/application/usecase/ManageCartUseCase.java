@@ -46,7 +46,15 @@ public class ManageCartUseCase {
     }
 
     public CartView getCart(String customerKeycloakSub) {
-        List<CartLine> lines = carts.findLines(customerKeycloakSub);
+        return view(carts.findLines(customerKeycloakSub));
+    }
+
+    /** With the prices and the stock of today, like the cart. */
+    public CartView getSaved(String customerKeycloakSub) {
+        return view(carts.findSaved(customerKeycloakSub));
+    }
+
+    private CartView view(List<CartLine> lines) {
         if (lines.isEmpty()) {
             return new CartView(List.of(), Map.of());
         }
@@ -77,16 +85,52 @@ public class ManageCartUseCase {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Product is not available"));
         List<CartLine> current = carts.findLines(customerKeycloakSub);
-        boolean newLine = current.stream().noneMatch(existing -> existing.variantId().equals(line.variantId()));
-        if (newLine && current.size() >= CartLine.MAX_LINES) {
-            throw new BusinessConflictException(
-                    "cart-full", "A cart can hold %d different items".formatted(CartLine.MAX_LINES));
+        boolean newLine = !contains(current, line.variantId());
+        if (newLine) {
+            requireRoom(current);
         }
         carts.add(customerKeycloakSub, line, Instant.now(clock));
         if (newLine) {
             carts.countAddition(
                     variant.productId(), variant.sellerKeycloakSub(), LocalDate.now(clock.withZone(SellerSalesUseCase.ZONE)));
         }
+    }
+
+    private static void requireRoom(List<CartLine> lines) {
+        if (lines.size() >= CartLine.MAX_LINES) {
+            throw new BusinessConflictException(
+                    "cart-full", "A cart can hold %d different items".formatted(CartLine.MAX_LINES));
+        }
+    }
+
+    public void saveForLater(String customerKeycloakSub, UUID variantId) {
+        List<CartLine> saved = carts.findSaved(customerKeycloakSub);
+        if (saved.size() >= CartLine.MAX_LINES && !contains(saved, variantId)) {
+            throw new BusinessConflictException(
+                    "saved-full", "Only %d different items can be saved for later".formatted(CartLine.MAX_LINES));
+        }
+        if (!carts.saveForLater(customerKeycloakSub, variantId, Instant.now(clock))) {
+            throw new ResourceNotFoundException("Item is not in the cart");
+        }
+    }
+
+    /** Also when it cannot be bought at the moment: the cart says why. */
+    public void putBack(String customerKeycloakSub, UUID variantId) {
+        List<CartLine> current = carts.findLines(customerKeycloakSub);
+        if (!contains(current, variantId)) {
+            requireRoom(current);
+        }
+        if (!carts.putBack(customerKeycloakSub, variantId, Instant.now(clock))) {
+            throw new ResourceNotFoundException("Item is not saved for later");
+        }
+    }
+
+    public void removeSaved(String customerKeycloakSub, UUID variantId) {
+        carts.removeSaved(customerKeycloakSub, variantId);
+    }
+
+    private static boolean contains(List<CartLine> lines, UUID variantId) {
+        return lines.stream().anyMatch(line -> line.variantId().equals(variantId));
     }
 
     public void setQuantity(String customerKeycloakSub, CartLine line) {

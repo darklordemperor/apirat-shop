@@ -197,6 +197,19 @@ export class ShopApi extends ApiWriter {
     return this.send(() => this.http.delete(`/api/v1/cart/items/${variantId}`));
   }
 
+  /** Takes an item out of the cart to buy it another time. It keeps its quantity. */
+  saveForLater(variantId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/cart/items/${variantId}/save`, {}));
+  }
+
+  putBackIntoCart(variantId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/cart/saved/${variantId}/put-back`, {}));
+  }
+
+  removeSaved(variantId: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/cart/saved/${variantId}`));
+  }
+
   /** Adds an address, or changes the one with this id. */
   saveAddress(address: AddressRequest, id?: string): Promise<unknown> {
     const url = '/api/v1/users/me/addresses';
