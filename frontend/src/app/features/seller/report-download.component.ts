@@ -4,14 +4,13 @@ import { OrderReportRow, WalletEntry } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { toCsv } from '../../shared/csv';
+import { inThailand } from '../../shared/format-date-time';
 import { saveFile } from '../../shared/save-file';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ORDER_STATUS_LABELS, REFUND_STATUS_LABELS } from '../checkout/order-status';
 import { WALLET_ENTRY_LABELS } from '../wallet/wallet-entry-labels';
 
 export type ReportKind = 'orders' | 'earnings';
-
-const THAILAND = 'Asia/Bangkok';
 
 /** Lets a shop download its orders or its earnings of a period for a spreadsheet. */
 @Component({
@@ -146,11 +145,6 @@ export class ReportDownloadComponent {
 /** The number people see everywhere else. */
 function shortId(id: string): string {
   return id.slice(0, 8).toUpperCase();
-}
-
-/** Spreadsheets understand "2026-12-31 13:45:00" in every language. Swedish writes it like that. */
-function inThailand(time: string): string {
-  return new Date(time).toLocaleString('sv-SE', { timeZone: THAILAND });
 }
 
 function discountPayer(order: OrderReportRow): string | null {

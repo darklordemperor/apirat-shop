@@ -122,6 +122,10 @@
         <source>รายได้ของร้าน</source>
         <target>Shop earnings</target>
       </trans-unit>
+      <trans-unit id="5075103684730146338" datatype="html">
+        <source>ใบกำกับภาษีของร้าน</source>
+        <target>Tax invoices of the shop</target>
+      </trans-unit>
       <trans-unit id="8886357169371891156" datatype="html">
         <source>คูปองของร้าน</source>
         <target>Shop coupons</target>
@@ -4125,6 +4129,38 @@
       <trans-unit id="61319480315754510" datatype="html">
         <source>ลบคำตอบแล้ว</source>
         <target>Answer deleted</target>
+      </trans-unit>
+      <trans-unit id="3711213199812465243" datatype="html">
+        <source>ใบกำกับภาษีของร้าน (จำลอง)</source>
+        <target>Tax invoices of the shop (simulated)</target>
+      </trans-unit>
+      <trans-unit id="4209236923353426061" datatype="html">
+        <source>ลูกค้าเป็นผู้ขอหลังจากได้รับสินค้า เลขที่เรียงต่อกันไม่มีเว้น</source>
+        <target>Customers ask for them after they received their order. The numbers have no gaps</target>
+      </trans-unit>
+      <trans-unit id="7839563763674794887" datatype="html">
+        <source>เดือนก่อน</source>
+        <target>Previous month</target>
+      </trans-unit>
+      <trans-unit id="2261038814053287665" datatype="html">
+        <source>เดือนถัดไป</source>
+        <target>Next month</target>
+      </trans-unit>
+      <trans-unit id="6636049071843130179" datatype="html">
+        <source>ไม่มีใบกำกับภาษีในเดือนนี้</source>
+        <target>No tax invoices in this month</target>
+      </trans-unit>
+      <trans-unit id="2324306950074343350" datatype="html">
+        <source>จำนวนใบ</source>
+        <target>Invoices</target>
+      </trans-unit>
+      <trans-unit id="1290250719120184913" datatype="html">
+        <source>ภาษี <x id="INTERPOLATION"/></source>
+        <target>VAT <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="6801521213162366037" datatype="html">
+        <source> แสดง <x id="INTERPOLATION"/> ใบแรก ดูทั้งหมดได้ในไฟล์ CSV </source>
+        <target>The first <x id="INTERPOLATION"/> are shown. The CSV file has all of them</target>
       </trans-unit>
       <trans-unit id="2550832083073175204" datatype="html">
         <source>บริษัทขนส่ง </source>

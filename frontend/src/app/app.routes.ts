@@ -190,6 +190,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'tax-invoices',
+        canActivate: [requireShop()],
+        title: $localize`ใบกำกับภาษีของร้าน`,
+        loadComponent: () =>
+          import('./features/seller/seller-tax-invoices.page').then(
+            (m) => m.SellerTaxInvoicesPageComponent,
+          ),
+      },
+      {
         path: 'coupons',
         canActivate: [requireShop('COUPONS')],
         title: $localize`คูปองของร้าน`,

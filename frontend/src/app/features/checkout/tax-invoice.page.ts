@@ -19,7 +19,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrderDetail, TaxInvoice } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
-import { formatDate } from '../../shared/format-date-time';
+import { formatDate, inThailand } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { isTaxId } from '../../shared/tax-id';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
@@ -62,7 +62,7 @@ import { returnedQuantity } from './order-status';
               <dt i18n class="text-ink-muted">เลขที่</dt>
               <dd class="text-right font-mono" data-testid="invoice-number">{{ paper.number }}</dd>
               <dt i18n class="text-ink-muted">วันที่ออก</dt>
-              <dd class="text-right">{{ date(paper.issuedAt) }}</dd>
+              <dd class="text-right">{{ day(paper.issuedAt) }}</dd>
               <dt i18n class="text-ink-muted">คำสั่งซื้อ</dt>
               <dd class="text-right font-mono">{{ order.id.slice(0, 8).toUpperCase() }}</dd>
             </dl>
@@ -221,7 +221,7 @@ export class TaxInvoicePageComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = problemMessage;
-  readonly date = formatDate;
+  readonly day = (time: string) => formatDate(inThailand(time).slice(0, 10));
   readonly price = formatPrice;
 
   constructor() {

@@ -786,6 +786,11 @@ export interface TaxInvoice extends TaxInvoiceRequest {
   readonly issuedAt: string;
 }
 
+/** One in the list of a shop. The name is empty when the customer deleted their account. */
+export interface IssuedInvoice extends Omit<TaxInvoice, 'address'> {
+  readonly orderId: string;
+}
+
 export interface Checkout {
   readonly id: string;
   readonly status: OrderStatus;

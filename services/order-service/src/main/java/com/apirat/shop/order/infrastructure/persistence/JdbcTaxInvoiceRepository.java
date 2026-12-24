@@ -4,6 +4,11 @@ import com.apirat.shop.order.application.port.TaxInvoiceRepository;
 import com.apirat.shop.order.domain.model.TaxInvoice;
 import com.apirat.shop.order.domain.model.TaxInvoice.Buyer;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,17 +29,28 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
     public Optional<TaxInvoice> findByOrder(UUID orderId) {
         return jdbcClient.sql("SELECT * FROM tax_invoices WHERE order_id = :id")
                 .param("id", orderId)
-                .query((rs, rowNum) -> new TaxInvoice(
-                        rs.getObject("order_id", UUID.class),
-                        rs.getObject("shop_id", UUID.class),
-                        rs.getString("number"),
-                        new Buyer(rs.getString("buyer_name"), rs.getString("buyer_tax_id"),
-                                rs.getString("buyer_address")),
-                        rs.getBigDecimal("net"),
-                        rs.getBigDecimal("vat"),
-                        rs.getBigDecimal("total"),
-                        JdbcTimestamps.instant(rs, "issued_at")))
+                .query(JdbcTaxInvoiceRepository::mapRow)
                 .optional();
+    }
+
+    @Override
+    public List<TaxInvoice> findBySeller(
+            String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit) {
+        return jdbcClient.sql("""
+                        SELECT * FROM tax_invoices
+                        WHERE shop_id IN (SELECT shop_id FROM orders WHERE seller_keycloak_sub = :sub)
+                          AND issued_at >= CAST(:from AS TIMESTAMP) AT TIME ZONE :zone
+                          AND issued_at < CAST(CAST(:to AS DATE) + 1 AS TIMESTAMP) AT TIME ZONE :zone
+                        ORDER BY number
+                        LIMIT :limit
+                        """)
+                .param("sub", sellerKeycloakSub)
+                .param("from", from)
+                .param("to", to)
+                .param("zone", zone.getId())
+                .param("limit", limit)
+                .query(JdbcTaxInvoiceRepository::mapRow)
+                .list();
     }
 
     @Override
@@ -78,5 +94,17 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
                 .param("year", year)
                 .update();
         return invoice;
+    }
+
+    private static TaxInvoice mapRow(ResultSet rs, int rowNum) throws SQLException {
+        return new TaxInvoice(
+                rs.getObject("order_id", UUID.class),
+                rs.getObject("shop_id", UUID.class),
+                rs.getString("number"),
+                new Buyer(rs.getString("buyer_name"), rs.getString("buyer_tax_id"), rs.getString("buyer_address")),
+                rs.getBigDecimal("net"),
+                rs.getBigDecimal("vat"),
+                rs.getBigDecimal("total"),
+                JdbcTimestamps.instant(rs, "issued_at"));
     }
 }

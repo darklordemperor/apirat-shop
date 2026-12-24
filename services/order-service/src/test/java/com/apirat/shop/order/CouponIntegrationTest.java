@@ -461,6 +461,24 @@ class CouponIntegrationTest {
         mockMvc.perform(get(url).with(user("CUSTOMER", "someone-else"))).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/my-data/order-service").with(user("CUSTOMER", customer)))
                 .andExpect(jsonPath("$.taxInvoices.length()").value(6));
+
+        // The shop sees them by the day in Thailand
+        jdbcClient.sql("UPDATE tax_invoices SET issued_at = '2026-11-30T17:00:00Z' WHERE shop_id = :shop AND number LIKE '%-000001'")
+                .param("shop", shirt.shopId()).update();
+        jdbcClient.sql("UPDATE tax_invoices SET issued_at = '2026-11-30T16:59:59Z' WHERE shop_id = :shop AND number LIKE '%-000002'")
+                .param("shop", shirt.shopId()).update();
+        shopInvoices("SELLER", shirt.sellerKeycloakSub())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].number").value(containsString("-000001")))
+                .andExpect(jsonPath("$[0].name").value("Buyer Ltd."))
+                .andExpect(jsonPath("$[0].vat").value(7.0));
+        shopInvoices("SELLER", "another-seller").andExpect(jsonPath("$").isEmpty());
+        shopInvoices("CUSTOMER", shirt.sellerKeycloakSub()).andExpect(status().isForbidden());
+    }
+
+    private ResultActions shopInvoices(String role, String sub) throws Exception {
+        return mockMvc.perform(get("/api/v1/seller/orders/tax-invoices")
+                .param("from", "2026-12-01").param("to", "2026-12-01").with(user(role, sub)));
     }
 
     private ResultActions taxInvoice(UUID order, String taxId) throws Exception {
