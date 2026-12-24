@@ -5,6 +5,7 @@ import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.PersonalData;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import com.apirat.shop.support.web.CircuitBreakerInterceptor;
 import com.apirat.shop.support.web.RequestContextInterceptor;
 import com.apirat.shop.user.application.port.DeliveryAddressRepository;
 import com.apirat.shop.user.application.port.IdentityProvider;
@@ -54,15 +55,18 @@ public class UserUseCaseConfiguration {
             ObservationRegistry observations,
             Clock clock
     ) {
-        return new KeycloakIdentityProvider(restClient(observations), properties, clock);
+        return new KeycloakIdentityProvider(
+                restClient(observations).requestInterceptor(new CircuitBreakerInterceptor("keycloak")), properties, clock);
     }
 
     @Bean
     public OpenBusiness openBusiness(DownstreamProperties properties, ObservationRegistry observations) {
         RestClient.Builder builder = restClient(observations).requestInterceptor(new RequestContextInterceptor());
         return new RestOpenBusiness(
-                builder.clone().baseUrl(properties.orderBaseUrl()).build(),
-                builder.clone().baseUrl(properties.paymentBaseUrl()).build());
+                builder.clone().baseUrl(properties.orderBaseUrl())
+                        .requestInterceptor(new CircuitBreakerInterceptor("order-service")).build(),
+                builder.clone().baseUrl(properties.paymentBaseUrl())
+                        .requestInterceptor(new CircuitBreakerInterceptor("mock-payment-service")).build());
     }
 
     private static RestClient.Builder restClient(ObservationRegistry observations) {

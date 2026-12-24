@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -469,6 +470,22 @@ class CheckoutIntegrationTest {
             downstream.catalogDown = false;
         }
         checkout("key-00001", "10.00", shirt).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void theCartCanStillBeSeenAndOrderedWhileNobodyKnowsTheStock() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
+        addToCart(shirt, 1);
+        downstream.inventoryDown = true;
+        try {
+            mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.shops[0].items[0].lineTotal").value(10.0))
+                    .andExpect(jsonPath("$.shops[0].items[0].available").value(nullValue()));
+            checkout("key-00001", "10.00", shirt).andExpect(status().isAccepted());
+        } finally {
+            downstream.inventoryDown = false;
+        }
     }
 
     @Test

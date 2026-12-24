@@ -354,7 +354,8 @@ export interface CartItem {
   readonly quantity: number;
   readonly lineTotal: number;
   readonly sellable: boolean;
-  readonly available: number;
+  /** Null when nobody knows it at the moment. */
+  readonly available: number | null;
   readonly imageUrl: string | null;
 }
 

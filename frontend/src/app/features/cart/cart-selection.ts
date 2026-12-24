@@ -1,7 +1,7 @@
 import { Cart, CartItem, CartShop } from '../../core/api/api.models';
 
 export function isBuyable(item: CartItem): boolean {
-  return item.sellable && item.available >= item.quantity;
+  return item.sellable && (item.available === null || item.available >= item.quantity);
 }
 
 /** Everything is selected at first, or only the items of `only`. `toggled` has the ones the customer changed. */

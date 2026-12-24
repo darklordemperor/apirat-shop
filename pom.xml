@@ -42,6 +42,7 @@
         <!-- Newer than what kafka-clients asks for, because of known vulnerabilities -->
         <lz4.version>1.11.4</lz4.version>
         <awssdk.version>2.61.6</awssdk.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
         <snappy.version>1.1.10.9</snappy.version>
     </properties>
 
@@ -80,6 +81,16 @@
                 <groupId>com.apirat.shop</groupId>
                 <artifactId>log-export</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-circuitbreaker</artifactId>
+                <version>${resilience4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-reactor</artifactId>
+                <version>${resilience4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.apirat.shop</groupId>

@@ -52,6 +52,7 @@ class OrderServiceTestConfiguration {
         final Map<UUID, VariantSnapshot> variants = new ConcurrentHashMap<>();
         final Map<UUID, Integer> stock = new ConcurrentHashMap<>();
         volatile boolean catalogDown;
+        volatile boolean inventoryDown;
         volatile UUID ownShopId;
         volatile Membership membership;
         volatile boolean membershipDown;
@@ -79,6 +80,9 @@ class OrderServiceTestConfiguration {
 
         @Override
         public Map<UUID, Integer> findAvailability(Collection<UUID> variantIds) {
+            if (inventoryDown) {
+                throw new DownstreamUnavailableException("Inventory is temporarily unavailable", null);
+            }
             Map<UUID, Integer> found = new HashMap<>(stock);
             found.keySet().retainAll(variantIds);
             return found;

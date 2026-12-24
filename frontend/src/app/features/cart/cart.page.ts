@@ -143,7 +143,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                         <p i18n class="text-xs font-semibold text-danger">สินค้านี้หยุดขายแล้ว</p>
                       } @else if (item.available === 0) {
                         <p i18n class="text-xs font-semibold text-danger">สินค้าหมด</p>
-                      } @else if (item.available < item.quantity) {
+                      } @else if (item.available !== null && item.available < item.quantity) {
                         <p i18n class="text-xs font-semibold text-danger">
                           เหลือ {{ item.available }} ชิ้น กรุณาลดจำนวน
                         </p>

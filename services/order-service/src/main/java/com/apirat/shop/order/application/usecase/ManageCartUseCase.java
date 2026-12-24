@@ -2,6 +2,7 @@ package com.apirat.shop.order.application.usecase;
 
 import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
+import com.apirat.shop.order.application.port.DownstreamUnavailableException;
 import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
@@ -36,7 +37,12 @@ public class ManageCartUseCase {
         this.clock = clock;
     }
 
+    /** @param availability null while nobody knows it: customers can still see their cart, and even order */
     public record CartView(List<ShopLines> shops, Map<UUID, Integer> availability) {
+
+        public Integer availableOf(UUID variantId) {
+            return availability == null ? null : availability.getOrDefault(variantId, 0);
+        }
     }
 
     public CartView getCart(String customerKeycloakSub) {
@@ -54,7 +60,15 @@ public class ManageCartUseCase {
                 })
                 .filter(Objects::nonNull)
                 .toList();
-        return new CartView(ShopLines.group(priced), inventory.findAvailability(variantIds));
+        return new CartView(ShopLines.group(priced), findAvailability(variantIds));
+    }
+
+    private Map<UUID, Integer> findAvailability(List<UUID> variantIds) {
+        try {
+            return inventory.findAvailability(variantIds);
+        } catch (DownstreamUnavailableException ex) {
+            return null; // The checkout reserves the stock itself, and says so when there is none
+        }
     }
 
     public void addItem(String customerKeycloakSub, CartLine line) {

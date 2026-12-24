@@ -32,6 +32,7 @@ import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
+import com.apirat.shop.support.web.CircuitBreakerInterceptor;
 import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
@@ -50,17 +51,17 @@ public class OrderUseCaseConfiguration {
 
     @Bean
     public CatalogClient catalogClient(DownstreamProperties properties, ObservationRegistry observations) {
-        return new RestCatalogClient(restClient(properties.catalogBaseUrl(), observations));
+        return new RestCatalogClient(restClient("catalog-service", properties.catalogBaseUrl(), observations));
     }
 
     @Bean
     public InventoryClient inventoryClient(DownstreamProperties properties, ObservationRegistry observations) {
-        return new RestInventoryClient(restClient(properties.inventoryBaseUrl(), observations));
+        return new RestInventoryClient(restClient("inventory-service", properties.inventoryBaseUrl(), observations));
     }
 
     @Bean
     public MembershipClient membershipClient(DownstreamProperties properties, ObservationRegistry observations) {
-        return new RestMembershipClient(restClient(properties.userBaseUrl(), observations));
+        return new RestMembershipClient(restClient("user-service", properties.userBaseUrl(), observations));
     }
 
     @Bean
@@ -169,7 +170,7 @@ public class OrderUseCaseConfiguration {
                 commissionRate);
     }
 
-    private static RestClient restClient(String baseUrl, ObservationRegistry observations) {
+    private static RestClient restClient(String service, String baseUrl, ObservationRegistry observations) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build());
         requestFactory.setReadTimeout(Duration.ofSeconds(2));
@@ -177,6 +178,7 @@ public class OrderUseCaseConfiguration {
                 .observationRegistry(observations)
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
+                .requestInterceptor(new CircuitBreakerInterceptor(service))
                 .requestInterceptor(new RequestContextInterceptor())
                 .build();
     }

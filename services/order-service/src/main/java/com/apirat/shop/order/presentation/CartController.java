@@ -98,12 +98,12 @@ public class CartController {
                     shop.shopId(), shop.shopName(), shop.mall(), shop.freeShippingFrom(),
                     shop.lines().stream()
                             .map(line -> CartItemResponse.from(
-                                    line, view.availability().getOrDefault(line.variant().variantId(), 0)))
+                                    line, view.availableOf(line.variant().variantId())))
                             .toList());
         }
     }
 
-    /** {@code sellable} is false when the product was removed, hidden or blocked; {@code available} is current stock. */
+    /** {@code sellable} is false when the product was removed, hidden or blocked; {@code available} is current stock, or null when it is unknown. */
     public record CartItemResponse(
             UUID variantId,
             String productSlug,
@@ -114,10 +114,10 @@ public class CartController {
             int quantity,
             BigDecimal lineTotal,
             boolean sellable,
-            int available,
+            Integer available,
             String imageUrl
     ) {
-        static CartItemResponse from(PricedLine line, int available) {
+        static CartItemResponse from(PricedLine line, Integer available) {
             return new CartItemResponse(
                     line.variant().variantId(),
                     line.variant().productSlug(),
