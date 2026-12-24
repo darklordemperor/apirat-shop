@@ -1,10 +1,13 @@
 package com.apirat.shop.order.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -65,6 +68,21 @@ class BundleTest {
         // No reason to advertise a bundle for what is cheaper already
         List<PricedLine> priced = Bundle.apply(List.of(quantity(2, 10)), List.of(line(SHIRT, "100.00", 2)));
         assertThat(three.missing(priced)).isZero();
+    }
+
+    @Test
+    void theQuoteSaysWhatEachBundleTookOff() {
+        Bundle shirts = quantity(2, 10, SHIRT);
+        Bundle set = set(20, MUG, HAT);
+        List<PricedLine> priced = Bundle.apply(List.of(shirts, set), List.of(line(SHIRT, "100.00", 1),
+                line(SHIRT, "50.00", 1), line(MUG, "50.00", 1), line(HAT, "100.00", 1)));
+        Quote quote = Quote.of(
+                ShopLines.group(priced, ShippingZone.BANGKOK_AREA, Map.of(), Set.of()), List.of());
+        assertThat(quote.bundles()).extracting(PricedLine.BundleShare::bundleId, PricedLine.BundleShare::discount)
+                .containsExactly(tuple(shirts.id(), new BigDecimal("15.00")), tuple(set.id(), new BigDecimal("30.00")));
+        assertThat(quote.grandTotal()).isEqualByComparingTo("255.00");
+        // One point for every whole 100.00
+        assertThat(quote.pointsEarned()).isEqualTo(2);
     }
 
     private static List<String> discounts(List<Bundle> bundles, PricedLine... lines) {

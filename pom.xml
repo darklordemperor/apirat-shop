@@ -37,6 +37,8 @@
         <springdoc.version>3.3.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <pitest.version>1.31.1</pitest.version>
+        <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <!-- JaCoCo adds its agent here -->
         <argLine/>
         <!-- Newer than what kafka-clients asks for, because of known vulnerabilities -->
@@ -160,4 +162,59 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Changes the code that calculates money, one small thing at a time, and looks whether a test notices:
+            ./mvnw -Pmutation -pl services/order-service,services/user-service -am test-compile
+            The report is in target/pit-reports.
+        -->
+        <profile>
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>${pitest.version}</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest-junit5.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>mutation</id>
+                                <phase>test-compile</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <!-- Without Spring and Docker, so each test takes a moment only -->
+                            <targetClasses>
+                                <param>com.apirat.shop.order.domain.model.*</param>
+                                <param>com.apirat.shop.user.domain.model.Subscription*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.apirat.shop.*.domain.model.*</param>
+                            </targetTests>
+                            <threads>4</threads>
+                            <timestampedReports>false</timestampedReports>
+                            <parseSurefireArgLine>false</parseSurefireArgLine>
+                            <failWhenNoMutations>false</failWhenNoMutations>
+                            <mutationThreshold>90</mutationThreshold>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>CSV</param>
+                            </outputFormats>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

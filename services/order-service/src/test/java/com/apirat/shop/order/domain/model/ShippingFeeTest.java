@@ -41,11 +41,23 @@ class ShippingFeeTest {
         assertThat(lines("499", Map.of(SHOP, Carrier.KEX)).shipping()).isEqualTo(USUAL);
     }
 
+    @Test
+    void everyUnitIsWeighed() {
+        PricedLine line = lines("10", Map.of()).lines().getFirst();
+        ShopLines eleven = group(new PricedLine(line.variant(), 11), Map.of());
+        assertThat(eleven.weightGrams()).isEqualTo(1100);
+        assertThat(eleven.shippingFee()).isEqualByComparingTo("55");
+    }
+
     private static ShopLines lines(String price, Map<UUID, Carrier> carriers) {
         VariantSnapshot variant = new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(), "slug", "Product", "", "SKU",
                 new BigDecimal(price), null, SHOP, "Shop", 100, List.of(USUAL, FAST), new BigDecimal("500"), "seller",
                 true, false, null, null, null, null);
-        return ShopLines.group(List.of(new PricedLine(variant, 1)), ShippingZone.BANGKOK_AREA, carriers, Set.of())
+        return group(new PricedLine(variant, 1), carriers);
+    }
+
+    private static ShopLines group(PricedLine line, Map<UUID, Carrier> carriers) {
+        return ShopLines.group(List.of(line), ShippingZone.BANGKOK_AREA, carriers, Set.of())
                 .getFirst();
     }
 

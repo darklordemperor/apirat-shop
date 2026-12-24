@@ -94,6 +94,18 @@ class SubscriptionTest {
         assertThat(new Subscription(List.of(ended)).nextStart(HALFWAY)).isEqualTo(ended.endsAt());
     }
 
+    @Test
+    void aPurchaseIsPaidOnceAndInTime() {
+        assertThat(purchase(PurchaseStatus.PENDING_PAYMENT).isPayableAt(HALFWAY.minusMillis(1))).isTrue();
+        assertThat(purchase(PurchaseStatus.PENDING_PAYMENT).isPayableAt(HALFWAY)).isFalse();
+        assertThat(purchase(PurchaseStatus.PAID).isPayableAt(START)).isFalse();
+    }
+
+    private static SubscriptionPurchase purchase(PurchaseStatus status) {
+        return new SubscriptionPurchase(UUID.randomUUID(), UUID.randomUUID(), PurchaseKind.START, MembershipTier.BRONZE,
+                BillingPeriod.MONTHLY, BigDecimal.TEN, BigDecimal.TEN, null, status, HALFWAY, START);
+    }
+
     private static Optional<Offer> offer(
             Subscription subscription, SubscriptionPlan plan, BillingPeriod period, Instant now) {
         return subscription.offer(plan, period, now, BANGKOK);

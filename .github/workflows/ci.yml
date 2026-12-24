@@ -35,6 +35,10 @@ jobs:
           JAVA_TOOL_OPTIONS: "-Xmx512m"
         run: ./mvnw -B verify
 
+      # Changes the code about money in small ways. Fails when the tests notice fewer than 90% of them
+      - name: Test the tests of the money code
+        run: ./mvnw -B -Pmutation -DskipTests -pl services/order-service,services/user-service -am test-compile
+
       - name: Keep the coverage and the classes for SonarQube Cloud
         uses: actions/upload-artifact@v7
         with:

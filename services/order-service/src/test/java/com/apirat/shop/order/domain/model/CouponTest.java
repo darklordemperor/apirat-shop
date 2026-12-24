@@ -34,6 +34,19 @@ class CouponTest {
     }
 
     @Test
+    void nothingIsSplitWhenThereIsNothingToReduce() {
+        Coupon shipping = platform("SHIP", CouponType.SHIPPING, DiscountKind.FIXED, "50");
+        assertThat(shipping.allocate(List.of(shop(SHOP_A, "100", "0", false)))).isEmpty();
+    }
+
+    @Test
+    void theQuotaOfAMonthNeverFallsBelowZero() {
+        Membership silver = new Membership(MemberTier.SILVER, 5, NOW, NOW.plusSeconds(1));
+        assertThat(MemberBenefits.of(silver, 2)).isEqualTo(new MemberBenefits(MemberTier.SILVER, 3));
+        assertThat(MemberBenefits.of(silver, 6).memberCouponsLeft()).isZero();
+    }
+
+    @Test
     void explainsEveryReasonACouponCannotBeUsed() {
         List<ShopLines> oneShop = List.of(shop(SHOP_A, "100", "0", false));
         List<ShopLines> twoShops = List.of(oneShop.getFirst(), shop(SHOP_B, "50", "10", true));
@@ -209,6 +222,21 @@ class CouponTest {
         CouponSelection replaced = CouponSelection.select(List.of("SHOP"), Map.of("SHOP", shopCoupon),
                 List.of(product), cart, new MemberBenefits(MemberTier.GOLD, 0), Set.of(), NOW);
         assertThat(replaced.applied()).isEmpty();
+
+        // Coupons for everybody do not
+        CouponSelection mixed = CouponSelection.select(both,
+                Map.of("PROD", new Terms().platform("PROD"), "SHIP", shipping), List.of(), cart,
+                new MemberBenefits(MemberTier.GOLD, 1), Set.of(), NOW);
+        assertThat(codes(mixed)).containsExactly("PROD", "SHIP");
+        assertThat(mixed.memberCoupons()).isEqualTo(1);
+    }
+
+    @Test
+    void aCouponThatCannotBeUsedIsNoReplacement() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
+        Coupon shopCoupon = new Terms().minSpend("999").shop("SHOP", SHOP_A);
+        Coupon tooExpensive = new Terms().minSpend("500").platform("LATER");
+        assertThat(select(cart, List.of(shopCoupon), List.of(tooExpensive), "SHOP").applied()).isEmpty();
     }
 
     private static CouponSelection select(
