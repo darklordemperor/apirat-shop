@@ -19,7 +19,6 @@ describe('RecentlyViewedComponent', () => {
   let fixture: ComponentFixture<RecentlyViewedComponent>;
 
   beforeEach(() => {
-    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
@@ -56,7 +55,7 @@ describe('RecentlyViewedComponent', () => {
     http.expectOne((request) => request.params.get('ids')!.split(',').length === 12).flush([MUG]);
     viewed.add('new');
     await fixture.whenStable();
-    http.verify();
+    expect(http.match(() => true)).toHaveLength(0);
   });
 
   it('starts empty with something unreadable', async () => {
