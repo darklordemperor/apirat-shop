@@ -59,6 +59,12 @@ public interface ProductSearch {
     ) {
         private static final int MAX_SIZE = 60;
 
+        /** The same for every page and every order of one search. */
+        public Criteria withoutPage() {
+            return new Criteria(publicOnly, wishedBy, followedBy, text, categorySlug, shopId, blocked, price, mallOnly,
+                    flashSale, Sort.NEWEST, 0, 1);
+        }
+
         public Criteria {
             text = text == null || text.isBlank() ? null : text.strip();
             categorySlug = categorySlug == null || categorySlug.isBlank() ? null : categorySlug;

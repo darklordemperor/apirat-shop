@@ -13,6 +13,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5440/catalog_db}
     username: ${DB_USERNAME:catalog_svc}
     password: ${DB_PASSWORD:catalog_svc_dev}
+    hikari:
+      # How much a misspelled word must look like one in a name. Tried out with the names of the demo products
+      connection-init-sql: SET pg_trgm.word_similarity_threshold = 0.4
   flyway:
     enabled: true
   kafka:

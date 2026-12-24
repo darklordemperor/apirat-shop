@@ -9,11 +9,15 @@ import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -24,15 +28,20 @@ public class JdbcProductSearch implements ProductSearch {
     private static final int MAX_WORDS = 8;
     /** Shorter words look like far too many others. */
     private static final int SHORTEST_GUESS = 3;
-    /** Tried out with misspelled names of the demo products. */
-    private static final double SIMILAR = 0.4;
 
     private static final String VISIBLE = "NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked";
 
-    private final JdbcClient jdbcClient;
+    private static final int LARGE = 1_000;
+    private static final int MAX_LARGE_TOTALS = 1_000;
+    private static final Duration KEEP_LARGE_TOTALS = Duration.ofMinutes(1);
 
-    public JdbcProductSearch(JdbcClient jdbcClient) {
+    private final JdbcClient jdbcClient;
+    private final Clock clock;
+    private final Map<Counted, Total> largeTotals = new ConcurrentHashMap<>();
+
+    public JdbcProductSearch(JdbcClient jdbcClient, Clock clock) {
         this.jdbcClient = jdbcClient;
+        this.clock = clock;
     }
 
     @Override
@@ -57,9 +66,11 @@ public class JdbcProductSearch implements ProductSearch {
     private Page search(Criteria criteria, boolean approximate) {
         Map<String, Object> params = new HashMap<>();
         String filter = buildFilter(criteria, approximate, params);
-        String relevance = approximate ? similarity(criteria.text(), " + ", params) : relevance(criteria, params);
+        String relevance = approximate ? similarity(criteria.text(), params) : relevance(criteria, params);
 
-        long total = jdbcClient.sql("SELECT count(*) " + filter).params(params).query(Long.class).single();
+        long total = criteria.publicOnly()
+                ? countPublic(new Counted(criteria.withoutPage(), approximate), filter, params)
+                : count(filter, params);
         if (total == 0) {
             return Page.empty(criteria);
         }
@@ -77,6 +88,33 @@ public class JdbcProductSearch implements ProductSearch {
         String listedAt = criteria.wishedBy() == null ? "p.created_at" : "w.added_at";
         List<Summary> items = findSummaries(listedAt, relevance, filter, orderBy, params);
         return new Page(items, criteria.page(), criteria.size(), total, approximate);
+    }
+
+    /**
+     * Counting is by far the most work of a search that finds a large part of all products, and nobody notices whether
+     * thousands of them are a few more or less.
+     */
+    private long countPublic(Counted search, String filter, Map<String, Object> params) {
+        Total kept = largeTotals.get(search);
+        if (kept != null && kept.until().isAfter(clock.instant())) {
+            return kept.items();
+        }
+        long upToLarge = jdbcClient.sql("SELECT count(*) FROM (SELECT 1 " + filter + " LIMIT " + (LARGE + 1) + ") found")
+                .params(params).query(Long.class).single();
+        if (upToLarge <= LARGE) {
+            return upToLarge;
+        }
+        if (largeTotals.size() >= MAX_LARGE_TOTALS) {
+            largeTotals.clear();
+        }
+        // Whoever asks for the same meanwhile waits for this answer
+        return largeTotals.compute(search, (key, other) -> other != null && other.until().isAfter(clock.instant())
+                ? other
+                : new Total(count(filter, params), clock.instant().plus(KEEP_LARGE_TOTALS))).items();
+    }
+
+    private long count(String filter, Map<String, Object> params) {
+        return jdbcClient.sql("SELECT count(*) " + filter).params(params).query(Long.class).single();
     }
 
     @Override
@@ -190,9 +228,13 @@ public class JdbcProductSearch implements ProductSearch {
         }
         addPriceFilter(criteria.price(), sql, params);
         if (approximate) {
-            // One word that looks right is enough
-            sql.append(" AND greatest(").append(similarity(criteria.text(), ", ", params)).append(") >= :similar");
-            params.put("similar", SIMILAR);
+            // One word that looks right is enough. How right is pg_trgm.word_similarity_threshold in application.yml;
+            // unlike a comparison with word_similarity(), the operator finds the names with the index
+            sql.append(" AND (:text <% p.name");
+            for (int i = 0; i < longWords(criteria.text()).size(); i++) {
+                sql.append(" OR :guess").append(i).append(" <% p.name");
+            }
+            sql.append(")");
         } else if (criteria.text() != null) {
             addWordFilter(words(criteria.text()), sql, params);
         }
@@ -230,13 +272,13 @@ public class JdbcProductSearch implements ProductSearch {
         return sql.toString();
     }
 
-    /** How much a name looks like the text and each of its words, from 0 to 1. */
-    private static String similarity(String text, String separator, Map<String, Object> params) {
+    /** How much a name looks like the text and each of its words, together. */
+    private static String similarity(String text, Map<String, Object> params) {
         params.put("text", text);
         StringBuilder sql = new StringBuilder("word_similarity(:text, p.name)");
         List<String> guesses = longWords(text);
         for (int i = 0; i < guesses.size(); i++) {
-            sql.append(separator).append("word_similarity(:guess").append(i).append(", p.name)");
+            sql.append(" + word_similarity(:guess").append(i).append(", p.name)");
             params.put("guess" + i, guesses.get(i));
         }
         return sql.toString();
@@ -289,5 +331,11 @@ public class JdbcProductSearch implements ProductSearch {
 
     private static String escapeLike(String text) {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    private record Counted(Criteria criteria, boolean approximate) {
+    }
+
+    private record Total(long items, Instant until) {
     }
 }

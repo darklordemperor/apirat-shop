@@ -6,10 +6,10 @@ import { check, fail, group, sleep } from 'k6';
 import http from 'k6/http';
 import { Trend } from 'k6/metrics';
 
-const BASE = __ENV.BASE_URL || 'http://localhost:4200';
+export const BASE = __ENV.BASE_URL || 'http://localhost:4200';
 const VISITORS = Number(__ENV.VISITORS || 40);
 /** One at a time per account, because an account has one cart. customer8 is blocked. */
-const CUSTOMERS = [
+export const CUSTOMERS = [
   'customer1',
   'customer2',
   'customer3',
@@ -27,13 +27,15 @@ const HOST = open('/etc/hosts')
   .map((line) => line.trim().split(/\s+/))
   .find(([address, name]) => name === 'host.docker.internal' && address.includes('.'));
 
+export const HOSTS = HOST ? { localhost: HOST[0] } : {};
+
 const orderPlaced = new Trend('order_ready_to_pay', true);
 const orderPaid = new Trend('order_paid', true);
 
 export const options = {
   // A customer signs in once, not before every order
   noCookiesReset: true,
-  hosts: HOST ? { localhost: HOST[0] } : {},
+  hosts: HOSTS,
   scenarios: {
     visitors: {
       executor: 'ramping-vus',
@@ -71,7 +73,9 @@ export const options = {
 const API = { tags: { kind: 'api' } };
 const PAGE = { tags: { kind: 'page' } };
 
-export function setup() {
+export function setup(wanted) {
+  // k6 calls it without a number
+  const count = Number.isInteger(wanted) ? wanted : CUSTOMERS.length;
   const products = http.get(`${BASE}/api/v1/products?size=50`, API).json('items');
   if (!products || products.length === 0) {
     fail(`No products at ${BASE}`);
@@ -84,7 +88,7 @@ export function setup() {
     const query = product.variants.map((variant) => `variantIds=${variant.id}`).join('&');
     const stock = http.get(`${BASE}/api/v1/inventory/availability?${query}`, API).json();
     variants.push(...stock.filter((item) => item.available >= 5).map((item) => item.variantId));
-    if (variants.length >= CUSTOMERS.length) {
+    if (variants.length >= count) {
       break;
     }
   }
@@ -106,12 +110,12 @@ export function visit({ slugs }) {
 
 let signedIn = false;
 
-export function buy({ variants }) {
+export function buy({ variants }, username = __ENV.USERNAME, number = Number(__ENV.NUMBER)) {
   if (!signedIn) {
-    signIn(__ENV.USERNAME);
+    signIn(username);
     signedIn = true;
   }
-  const variantId = variants[Number(__ENV.NUMBER) % variants.length];
+  const variantId = variants[number % variants.length];
   send('POST', '/api/v1/wallet/top-ups', { amount: 5000, outcome: 'SUCCESS' });
   send('POST', '/api/v1/cart/items', { variantId, quantity: 1 });
   const { grandTotal } = send('POST', '/api/v1/checkout/preview', {
@@ -196,6 +200,6 @@ function waitFor(checkoutId, status) {
   return fail(`Checkout ${checkoutId} did not become ${status}`);
 }
 
-function ok(response) {
+export function ok(response) {
   return check(response, { 'status is 2xx': ({ status }) => status >= 200 && status < 300 });
 }

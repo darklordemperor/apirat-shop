@@ -5,7 +5,7 @@ import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.propagation.Propagator;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * Carries the trace of a request through the outbox. Without it a trace would end there, because another thread
@@ -35,13 +35,13 @@ public class EventTraces {
     }
 
     /** Runs the action as a part of the given trace, or outside of any when it is null. */
-    boolean resume(String traceParent, String name, BooleanSupplier action) {
+    <T> T resume(String traceParent, String name, Supplier<T> action) {
         if (traceParent == null) {
-            return action.getAsBoolean();
+            return action.get();
         }
         Span span = propagator.extract(Map.of(TRACE_PARENT, traceParent), Map::get).name(name).start();
         try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
-            return action.getAsBoolean();
+            return action.get();
         } finally {
             span.end();
         }

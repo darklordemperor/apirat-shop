@@ -2,14 +2,21 @@ package com.apirat.shop.support.messaging;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,12 +27,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Relays committed outbox rows to Kafka in creation order, at least once. Consumers deduplicate by eventId.
+ * Relays committed outbox rows to Kafka at least once. Consumers deduplicate by eventId. Events about the same thing
+ * (they have the same key) go out in creation order, one after the other; the others go out together.
  */
 public class OutboxPublisher implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
-    private static final int BATCH_SIZE = 50;
+    private static final int BATCH_SIZE = 500;
     private static final long SEND_TIMEOUT_SECONDS = 15;
     /**
      * Only one instance publishes at a time, which preserves ordering when the service is scaled out. Every service
@@ -122,32 +130,72 @@ public class OutboxPublisher implements AutoCloseable {
                 .list();
 
         int published = 0;
-        for (OutboxRow row : rows) {
-            if (!traces.resume(row.traceParent(), "outbox " + row.topic(), () -> send(row))) {
-                break; // Keep order: retry from this row on the next poll
+        for (List<OutboxRow> round : rounds(rows, OutboxRow::key)) {
+            List<UUID> sent = sendTogether(round);
+            if (!sent.isEmpty()) {
+                jdbcClient.sql("UPDATE outbox_events SET published_at = :now WHERE id IN (:ids)")
+                        .param("now", OffsetDateTime.now(clock))
+                        .param("ids", sent)
+                        .update();
             }
-            jdbcClient.sql("UPDATE outbox_events SET published_at = :now WHERE id = :id")
-                    .param("now", OffsetDateTime.now(clock))
-                    .param("id", row.id())
-                    .update();
-            published++;
+            published += sent.size();
+            if (sent.size() < round.size()) {
+                break; // A later event must not overtake the one that failed: the next poll tries again
+            }
         }
         return published;
     }
 
-    private boolean send(OutboxRow row) {
+    /** The first event of every key, then the second of every key, and so on. */
+    static <T> List<List<T>> rounds(List<T> rows, Function<T, String> key) {
+        Map<String, Integer> seen = new HashMap<>();
+        List<List<T>> rounds = new ArrayList<>();
+        for (T row : rows) {
+            int round = seen.merge(key.apply(row), 1, Integer::sum) - 1;
+            if (round == rounds.size()) {
+                rounds.add(new ArrayList<>());
+            }
+            rounds.get(round).add(row);
+        }
+        return rounds;
+    }
+
+    /** Returns the events that Kafka has. */
+    private List<UUID> sendTogether(List<OutboxRow> round) {
+        List<CompletableFuture<?>> answers = new ArrayList<>();
+        for (OutboxRow row : round) {
+            CompletableFuture<?> answer = traces.resume(row.traceParent(), "outbox " + row.topic(), () -> send(row));
+            answers.add(answer);
+            if (answer.isCompletedExceptionally()) {
+                break; // Kafka does not answer: every other event would wait for it as long as this one did
+            }
+        }
         try {
-            ProducerRecord<String, String> event = new ProducerRecord<>(row.topic(), row.key(), row.payload());
-            EventDelays.stamp(event, row.createdAtMillis());
-            kafkaTemplate.send(event).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("Sent {} of {} {}", row.topic(), row.aggregateType(), row.key());
-            return true;
+            CompletableFuture.allOf(answers.toArray(CompletableFuture[]::new))
+                    .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            return false;
-        } catch (Exception ex) {
-            log.warn("Outbox event {} ({}) not published, will retry: {}", row.id(), row.topic(), ex.toString());
-            return false;
+        } catch (ExecutionException | TimeoutException ex) {
+            log.warn("Not every outbox event was published, will retry: {}", ex.toString());
+        }
+        List<UUID> sent = new ArrayList<>();
+        for (int i = 0; i < answers.size(); i++) {
+            if (answers.get(i).isDone() && !answers.get(i).isCompletedExceptionally()) {
+                OutboxRow row = round.get(i);
+                log.info("Sent {} of {} {}", row.topic(), row.aggregateType(), row.key());
+                sent.add(row.id());
+            }
+        }
+        return sent;
+    }
+
+    private CompletableFuture<?> send(OutboxRow row) {
+        ProducerRecord<String, String> event = new ProducerRecord<>(row.topic(), row.key(), row.payload());
+        EventDelays.stamp(event, row.createdAtMillis());
+        try {
+            return kafkaTemplate.send(event);
+        } catch (RuntimeException ex) {
+            return CompletableFuture.failedFuture(ex);
         }
     }
 

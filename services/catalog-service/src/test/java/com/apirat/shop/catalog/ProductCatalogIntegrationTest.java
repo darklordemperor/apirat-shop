@@ -128,6 +128,32 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void largeResultsAreCountedOnceForAllPages() throws Exception {
+        Seller seller = approvedSeller();
+        String mark = "Zl" + seller.shopId().toString().substring(0, 6);
+        String copy = """
+                INSERT INTO products (id, shop_id, category_id, slug, name, description, created_at, updated_at, min_price)
+                SELECT gen_random_uuid(), shop_id, category_id, slug || '-copy-' || n, name || ' ' || n, description, created_at,
+                       updated_at, min_price
+                FROM products, generate_series(CAST(:from AS INT), CAST(:to AS INT)) n
+                WHERE shop_id = :shop AND slug NOT LIKE '%-copy-%' AND name = :name
+                """;
+        create(seller, keyboard(mark, 0));
+        jdbcClient.sql(copy).param("shop", seller.shopId()).param("name", mark).param("from", 1).param("to", 999).update();
+        search(seller, mark).andExpect(jsonPath("$.totalItems").value(1_000));
+        jdbcClient.sql(copy).param("shop", seller.shopId()).param("name", mark).param("from", 1_000).param("to", 1_001)
+                .update();
+        search(seller, mark).andExpect(jsonPath("$.totalItems").value(1_002));
+
+        jdbcClient.sql("UPDATE products SET deleted_at = now() WHERE shop_id = :shop AND name = :name")
+                .param("shop", seller.shopId()).param("name", mark + " 7").update();
+        search(seller, mark).andExpect(jsonPath("$.totalItems").value(1_002));
+        // Nobody else's tests should find them
+        jdbcClient.sql("UPDATE products SET deleted_at = now() WHERE shop_id = :shop").param("shop", seller.shopId())
+                .update();
+    }
+
+    @Test
     void searchFindsWordsInAnyOrderAndForgivesMistakes() throws Exception {
         Seller seller = approvedSeller();
         String mark = "Zq" + seller.shopId().toString().substring(0, 6);

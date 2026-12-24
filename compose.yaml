@@ -377,6 +377,8 @@ services:
       PUBLIC_BASE_URL: http://localhost:4200
       # Angular SSR rejects requests for any host not listed here
       NG_ALLOWED_HOSTS: localhost
+      # Each uses up to one core and 150 to 500 MB
+      WEB_PROCESSES: ${WEB_PROCESSES:-2}
 
   prometheus:
     profiles: ["monitoring"]

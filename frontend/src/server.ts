@@ -5,11 +5,14 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import cluster from 'node:cluster';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { contentSecurityPolicy, NONCE_PLACEHOLDER, SECURITY_HEADERS } from './security-headers';
 import { webManifest } from './manifest';
+import { PageStore, RenderedPage } from './page-store';
 import { robotsTxt, SitemapContent, sitemapXml } from './seo';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -168,17 +171,58 @@ app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store').redirect(302, `/en${req.url}`);
 });
 
+const pages = new PageStore({
+  keepMs: Number(process.env['PAGE_CACHE_SECONDS'] ?? 5) * 1000,
+  keepWhenBusyMs: 60_000,
+  maxPages: 300,
+  maxRendering: 20,
+});
+
+/** What pages behind the login are, too: the browser does all the work. */
+const pageForBrowsers = (language: 'th' | 'en'): RenderedPage => ({
+  status: 200,
+  headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Content-Language': language },
+  html: readFileSync(
+    join(browserDistFolder, language === 'en' ? 'en/index.csr.html' : 'index.csr.html'),
+    'utf8',
+  ),
+});
+
 /**
  * Handle all other requests by rendering the Angular application.
  */
 app.use((req, res, next) => {
-  angularApp
-    .handle(req, { publicOrigin })
-    .then(async (response) =>
-      response
-        ? writeResponseToNodeResponse(await finish(response, req.headers.cookie ?? ''), res)
-        : next(),
-    )
+  if (!isProductionServer || req.method !== 'GET') {
+    angularApp
+      .handle(req, { publicOrigin })
+      .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
+      .catch(next);
+    return;
+  }
+  const cookies = req.headers.cookie ?? '';
+  const render = async (): Promise<RenderedPage | null> => {
+    const response = await angularApp.handle(req, { publicOrigin });
+    return (
+      response && {
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        html: await response.text(),
+      }
+    );
+  };
+  pages
+    .get(`${req.headers.host} ${req.url}`, /(^|;\s*)APIRAT_SESSION=/.test(cookies), render)
+    .then((page) => {
+      if (page === null) {
+        next();
+        return;
+      }
+      send(
+        page === 'busy' ? pageForBrowsers(/^\/en(\/|$)/.test(req.path) ? 'en' : 'th') : page,
+        cookies,
+        res,
+      );
+    })
     .catch(next);
 });
 
@@ -186,26 +230,41 @@ app.use((req, res, next) => {
  * Gives every page its own nonce, and the policy that allows only scripts with it. Also the colours that somebody chose
  * (see core/theme.ts): set by a script, they would flash first.
  */
-async function finish(response: Response, cookies: string): Promise<Response> {
-  if (!isProductionServer || !response.headers.get('Content-Type')?.startsWith('text/html')) {
-    return response;
-  }
+function send(page: RenderedPage, cookies: string, res: express.Response): void {
   const nonce = randomBytes(16).toString('base64');
-  const headers = new Headers(response.headers);
-  headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, keycloakOrigin));
-  headers.delete('Content-Length');
   const theme = /(?:^|;\s*)theme=(light|dark)(?:;|$)/.exec(cookies)?.[1];
-  const html = (await response.text())
-    .replaceAll(NONCE_PLACEHOLDER, nonce)
-    .replace('<html', theme ? `<html data-theme="${theme}"` : '<html');
-  return new Response(html, { status: response.status, headers });
+  res
+    .status(page.status)
+    .set(page.headers)
+    .set('Content-Security-Policy', contentSecurityPolicy(nonce, keycloakOrigin))
+    .removeHeader('Content-Length');
+  res.end(
+    page.html
+      .replaceAll(NONCE_PLACEHOLDER, nonce)
+      .replace('<html', theme ? `<html data-theme="${theme}"` : '<html'),
+  );
 }
+
+/** One process uses one core. Rendering pages can use more, and each process needs its own memory. */
+const processes = Number(process.env['WEB_PROCESSES'] ?? 1);
 
 /**
  * Start the server if this module is the main entry point, or it is ran via PM2.
  * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
  */
-if (isProductionServer) {
+if (isProductionServer && processes > 1 && cluster.isPrimary) {
+  for (let i = 0; i < processes; i++) {
+    cluster.fork();
+  }
+  cluster.on('exit', (worker, code, signal) => {
+    if (!worker.exitedAfterDisconnect) {
+      console.error(`A process of the web server ended (${signal ?? code}), starting another one`);
+      // Not at once: a mistake in the settings would otherwise start them without end
+      setTimeout(() => cluster.fork(), 1000);
+    }
+  });
+  process.on('SIGTERM', () => process.exit(0));
+} else if (isProductionServer) {
   const port = process.env['PORT'] || 4000;
   app.listen(port, (error) => {
     if (error) {
