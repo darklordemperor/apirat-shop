@@ -34,6 +34,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { WishButtonComponent } from '../../shared/ui/wish-button.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { ProductReviewsComponent } from './product-reviews.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-product-detail-page',
@@ -49,6 +50,7 @@ import { ProductReviewsComponent } from './product-reviews.component';
     RouterLink,
     SaleLeftComponent,
     ShopButtonComponent,
+    SkeletonComponent,
     WishButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -184,11 +186,14 @@ import { ProductReviewsComponent } from './product-reviews.component';
 
           @if (selectedVariant()) {
             <div class="space-y-3">
-              @if (available() === 0) {
-                <p i18n class="text-sm font-semibold text-danger">สินค้าหมด</p>
-              } @else if (available() !== undefined) {
-                <p i18n class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
-              }
+              <!-- One line from the start: the number arrives after the buttons below it -->
+              <div class="h-5">
+                @if (available() === 0) {
+                  <p i18n class="text-sm font-semibold text-danger">สินค้าหมด</p>
+                } @else if (available() !== undefined) {
+                  <p i18n class="text-sm text-ink-muted">เหลือ {{ available() }} ชิ้น</p>
+                }
+              </div>
               <div class="flex flex-wrap items-center gap-2">
                 <input
                   #quantity
@@ -252,7 +257,7 @@ import { ProductReviewsComponent } from './product-reviews.component';
         }
       </div>
     } @else {
-      <p i18n class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+      <app-skeleton class="mt-3" shape="product" />
     }
   `,
 })

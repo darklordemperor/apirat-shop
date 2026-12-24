@@ -39,6 +39,30 @@
   @apply rounded bg-brand-accent px-1.5 text-brand-primary;
 }
 
+/* The shape of something that is still loading. Its place is kept at once; it is drawn only when loading takes a while. */
+@utility skeleton {
+  @apply block rounded-lg bg-border-subtle;
+  animation: skeleton-in 0.2s 0.2s both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      skeleton-in 0.2s 0.2s both,
+      skeleton-pulse 1.8s 0.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @utility panel {
   @apply rounded-2xl border border-border-subtle bg-surface-card p-5;
 }

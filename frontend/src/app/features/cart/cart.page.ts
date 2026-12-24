@@ -40,6 +40,7 @@ import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text'
 import { TIER_NAMES } from '../membership/membership-text';
 import { buyableIds, isBuyable, missingForFree, selectedMerchandise } from './cart-selection';
 import { CartShippingComponent } from './cart-shipping.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const EMPTY_CART: Cart = { shops: [] };
 const MAX_REQUESTED_COUPONS = 5;
@@ -60,6 +61,7 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
     RegularPriceComponent,
     RouterLink,
     ShopButtonComponent,
+    SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -71,7 +73,10 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
         <app-shop-button i18n variant="secondary" (pressed)="cart.reload()">ลองใหม่</app-shop-button>
       </div>
     } @else if (!cart.hasValue()) {
-      <p i18n class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <div class="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
+        <app-skeleton shape="orders" [count]="2" />
+        <app-skeleton class="panel" shape="lines" [count]="8" />
+      </div>
     } @else if (cart.value().shops.length === 0) {
       <div class="panel mt-4 text-center text-sm text-ink-muted">
         <p i18n>ยังไม่มีสินค้าในตะกร้า</p>
@@ -96,13 +101,6 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                   <app-mall-badge class="ml-1" />
                 }
               </h2>
-              @if (shopQuotes().get(shop.shopId); as shipping) {
-                <app-cart-shipping
-                  [quote]="shipping"
-                  [missing]="shipping.shippingFee > 0 ? missingForFree(shop, selected()) : null"
-                  (carrierChosen)="chooseCarrier(shop.shopId, $event)"
-                />
-              }
               <ul>
                 @for (item of shop.items; track item.variantId) {
                   <li
@@ -177,11 +175,24 @@ function asSet(ids: string | null): ReadonlySet<string> | null {
                   </li>
                 }
               </ul>
+              <!-- Always as high as it can get: it changes with every choice, and there are shops below -->
+              <div class="mt-3 min-h-16 border-t border-border-subtle pt-2">
+                @if (shopQuotes().get(shop.shopId); as shipping) {
+                  <app-cart-shipping
+                    [quote]="shipping"
+                    [missing]="shipping.shippingFee > 0 ? missingForFree(shop, selected()) : null"
+                    (carrierChosen)="chooseCarrier(shop.shopId, $event)"
+                  />
+                }
+              </div>
             </section>
           }
         </div>
 
-        <div class="space-y-4">
+        @if (!besideReady()) {
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+        }
+        <div class="space-y-4" [class.hidden]="!besideReady()">
           <section class="panel space-y-3 text-sm" aria-labelledby="coupon-heading">
             <!-- Beside the heading: a line of its own would move the page with every choice -->
             <div class="flex items-baseline justify-between gap-2">
@@ -524,6 +535,17 @@ export class CartPageComponent {
     return code && THAI_POSTAL_CODE.test(code) ? code : undefined;
   });
   private readonly carriers = signal<ChosenCarriers>({});
+  /** Coupons, addresses and prices show up together, once: each of them would move the ones below it. */
+  readonly besideReady = linkedSignal<boolean, boolean>({
+    source: () =>
+      [this.quota, this.usableCoupons, this.addressBook].every(
+        (part) => part.status() !== 'loading',
+      ) &&
+      (this.quote() !== undefined ||
+        this.preview.error() !== undefined ||
+        this.selected().size === 0),
+    computation: (ready, previous) => ready || previous?.value === true,
+  });
   readonly saveAddress = signal(true);
   readonly canSaveAddress = computed(
     () => this.addressBook.hasValue() && this.savedAddresses().length < MAX_ADDRESSES,

@@ -7,6 +7,7 @@ import { LiveUpdates } from '../../core/live-updates';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ChatThreadComponent } from './chat-thread.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { every } from './every';
 
 const REFRESH_EVERY_MS = 15_000;
@@ -14,7 +15,7 @@ const REFRESH_EVERY_MS = 15_000;
 /** The conversations of a customer or a shop. The open one is a child route, which takes the whole width on phones. */
 @Component({
   selector: 'app-chat-page',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ShopButtonComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="mb-4 text-xl font-bold text-ink-primary">
@@ -101,7 +102,7 @@ const REFRESH_EVERY_MS = 15_000;
             </div>
           }
         } @else {
-          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <app-skeleton shape="rows" [count]="4" />
         }
       </section>
       <div class="min-w-0">

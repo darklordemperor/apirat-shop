@@ -116,6 +116,9 @@ describe('seller pages', () => {
     const page = fixture.componentInstance;
     fixture.detectChanges();
     const item = (id: string) => ({ id, name: id, imageUrl: null, minPrice: 1, maxPrice: 1 });
+    http.expectOne('/api/v1/users/me/authenticators').flush([]);
+    // Without a shop there are no panels above the products, which these would wait for
+    http.expectOne('/api/v1/seller/shop').flush({}, { status: 404, statusText: 'Not Found' });
     http
       .expectOne((request) => request.url === '/api/v1/seller/products')
       .flush({ items: [item('p1'), item('p2')], page: 0, size: 20, totalItems: 2, totalPages: 1 });

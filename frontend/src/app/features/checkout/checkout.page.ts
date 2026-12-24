@@ -15,6 +15,7 @@ import { formatPrice } from '../../shared/format-price';
 import { PaymentSimulatorComponent } from '../../shared/ui/payment-simulator.component';
 import { OrderCardComponent } from './order-card.component';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const FAST_POLL_MS = 1000;
 const SLOW_POLL_MS = 10_000;
@@ -31,7 +32,7 @@ const CANCEL_REASONS = {
 
 @Component({
   selector: 'app-checkout-page',
-  imports: [OrderCardComponent, PaymentSimulatorComponent, RouterLink],
+  imports: [OrderCardComponent, PaymentSimulatorComponent, RouterLink, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -108,7 +109,7 @@ const CANCEL_REASONS = {
       } @else if (checkout.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(checkout.error()) }}</p>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="orders" [count]="2" />
       }
     </section>
   `,

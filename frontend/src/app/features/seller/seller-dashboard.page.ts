@@ -1,5 +1,13 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ManagedProduct, Page, ProductStockTotal, Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
@@ -14,6 +22,7 @@ import { MallApplicationComponent } from './mall-application.component';
 import { permissionLabels } from './shop-permissions';
 import { SalesSummaryComponent } from './sales-summary.component';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-seller-dashboard-page',
@@ -24,6 +33,7 @@ import { LOCALE } from '../../core/language';
     RouterLink,
     SalesSummaryComponent,
     ShopButtonComponent,
+    SkeletonComponent,
     TwoStepHintComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +54,9 @@ import { LOCALE } from '../../core/language';
 
       <app-two-step-hint />
 
-      @if (hasNoShop()) {
+      @if (!hintKnown()) {
+        <app-skeleton class="panel" shape="lines" [count]="2" />
+      } @else if (hasNoShop()) {
         <div class="panel text-sm">
           <p i18n>บัญชีนี้ยังไม่มีร้านค้า หรือร้านที่เพิ่งอนุมัติกำลังถูกสร้าง</p>
           <a
@@ -88,10 +100,10 @@ import { LOCALE } from '../../core/language';
           <app-sales-summary />
         }
         @if (auth.can('PRODUCTS')) {
-          <app-low-stock />
+          <app-low-stock [class.hidden]="!panelsKnown()" />
         }
         @if (auth.isSeller()) {
-          <app-mall-application />
+          <app-mall-application [class.hidden]="!panelsKnown()" />
         }
       }
 
@@ -102,7 +114,7 @@ import { LOCALE } from '../../core/language';
         <p class="text-sm text-danger" role="alert">{{ error() }}</p>
       }
 
-      @if (auth.can('PRODUCTS')) {
+      @if (auth.can('PRODUCTS') && panelsKnown()) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 i18n class="font-bold">สินค้าของฉัน</h2>
           @if (shop.hasValue()) {
@@ -247,7 +259,7 @@ import { LOCALE } from '../../core/language';
             </div>
           }
         } @else {
-          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <app-skeleton shape="rows" [count]="6" />
         }
       }
     </section>
@@ -276,6 +288,26 @@ export class SellerDashboardPageComponent {
   readonly hasNoShop = computed(() => {
     const error = this.shop.error();
     return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  private readonly hint = viewChild(TwoStepHintComponent);
+  /** The rest waits for the first answer of the hint above it, like the products do for the panels. */
+  readonly hintKnown = linkedSignal<boolean, boolean>({
+    source: () => this.hint()?.authenticators.isLoading() === false,
+    computation: (known, previous) => known || previous?.value === true,
+  });
+  private readonly sales = viewChild(SalesSummaryComponent);
+  private readonly lowStock = viewChild(LowStockComponent);
+  private readonly mall = viewChild(MallApplicationComponent);
+  /** The rest shows up together once every panel has its first answer: each would push down what is below it. */
+  readonly panelsKnown = linkedSignal<boolean, boolean>({
+    source: () =>
+      this.hintKnown() &&
+      this.shop.status() !== 'loading' &&
+      (!this.shop.hasValue() ||
+        ((!this.auth.can('REPORTS') || this.sales()?.summary.isLoading() === false) &&
+          this.lowStock()?.known() === true &&
+          (!this.auth.isSeller() || this.mall()?.application.isLoading() === false))),
+    computation: (known, previous) => known || previous?.value === true,
   });
   readonly notice = signal('');
   readonly error = signal('');

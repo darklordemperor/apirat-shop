@@ -7,10 +7,17 @@ import { FollowingStore } from '../../core/following.store';
 import { FollowButtonComponent } from '../../shared/ui/follow-button.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ProductGridComponent } from '../storefront/product-grid.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-following-page',
-  imports: [FollowButtonComponent, MallBadgeComponent, ProductGridComponent, RouterLink],
+  imports: [
+    FollowButtonComponent,
+    MallBadgeComponent,
+    ProductGridComponent,
+    RouterLink,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -53,7 +60,7 @@ import { ProductGridComponent } from '../storefront/product-grid.component';
           />
         }
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="products" [count]="10" />
       }
     </section>
   `,

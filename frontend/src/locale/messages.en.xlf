@@ -3758,10 +3758,6 @@
         <source>โหลดสินค้าไม่สำเร็จ</source>
         <target>The product could not be loaded</target>
       </trans-unit>
-      <trans-unit id="5288433318001923818" datatype="html">
-        <source>กำลังโหลดสินค้า…</source>
-        <target>Loading the product…</target>
-      </trans-unit>
       <trans-unit id="8843634049835973623" datatype="html">
         <source>จำนวนต้องอยู่ระหว่าง 1–99 ชิ้น</source>
         <target>The quantity must be between 1 and 99</target>
@@ -3921,10 +3917,6 @@
       <trans-unit id="2399544985676782758" datatype="html">
         <source>โหลดข้อมูลร้านไม่สำเร็จ</source>
         <target>The shop could not be loaded</target>
-      </trans-unit>
-      <trans-unit id="6018090542790194836" datatype="html">
-        <source>กำลังโหลดร้านค้า…</source>
-        <target>Loading the shop…</target>
       </trans-unit>
       <trans-unit id="8969803297762565920" datatype="html">
         <source> ช้อปหลายร้านในที่เดียวกับ Apirat Shop </source>

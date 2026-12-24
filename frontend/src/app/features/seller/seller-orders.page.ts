@@ -19,6 +19,7 @@ import { orderNumber } from '../checkout/order-number';
 import { returnAccepted, returnedQuantity } from '../checkout/order-status';
 import { allUnits, UnitPickerComponent } from '../checkout/unit-picker.component';
 import { ShipmentFormComponent } from './shipment-form.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-seller-orders-page',
@@ -27,6 +28,7 @@ import { ShipmentFormComponent } from './shipment-form.component';
     ReasonFormComponent,
     ShipmentFormComponent,
     ShopButtonComponent,
+    SkeletonComponent,
     UnitPickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -226,7 +228,7 @@ import { ShipmentFormComponent } from './shipment-form.component';
           </div>
         }
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="orders" [count]="3" />
       }
     </section>
   `,

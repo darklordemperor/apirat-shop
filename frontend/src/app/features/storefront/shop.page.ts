@@ -22,6 +22,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ProductGridComponent } from './product-grid.component';
 import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-shop-page',
@@ -31,6 +32,7 @@ import { LOCALE } from '../../core/language';
     ProductGridComponent,
     RouterLink,
     ShopButtonComponent,
+    SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -104,7 +106,7 @@ import { LOCALE } from '../../core/language';
             (pageChange)="navigate({ page: $event || null })"
           />
         } @else {
-          <p i18n class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+          <app-skeleton shape="products" [count]="10" />
         }
       </section>
     } @else if (shop.error()) {
@@ -122,7 +124,8 @@ import { LOCALE } from '../../core/language';
         }
       </div>
     } @else {
-      <p i18n class="mt-6 text-center text-sm text-ink-muted" role="status">กำลังโหลดร้านค้า…</p>
+      <app-skeleton class="panel mt-3" shape="lines" [count]="4" />
+      <app-skeleton class="mt-6" shape="products" [count]="10" />
     }
   `,
 })

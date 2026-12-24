@@ -65,6 +65,8 @@ export class LowStockComponent {
       ? { url: '/api/v1/seller/products/variants', params: { ids } }
       : undefined;
   });
+  /** Whether there is something to restock is decided, also when the answer is an error. */
+  readonly known = computed(() => !this.stock.isLoading() && !this.names.isLoading());
   readonly items = computed(() => {
     if (!this.stock.hasValue() || !this.names.hasValue()) {
       return [];

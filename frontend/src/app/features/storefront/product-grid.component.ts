@@ -61,7 +61,7 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
             @if (soldOut) {
               <span
                 i18n
-                class="absolute bottom-2 left-2 rounded-lg bg-ink-primary px-2 py-1 text-xs font-semibold text-white"
+                class="absolute bottom-2 left-2 rounded-lg bg-ink-primary px-2 py-1 text-xs font-semibold text-surface-card"
                 data-testid="sold-out"
                 >สินค้าหมด</span
               >

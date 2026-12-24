@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { Page, ProductCard } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ProductGridComponent } from '../storefront/product-grid.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-wishlist-page',
-  imports: [ProductGridComponent],
+  imports: [ProductGridComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -22,7 +23,7 @@ import { ProductGridComponent } from '../storefront/product-grid.component';
           (pageChange)="page.set($event)"
         />
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="products" [count]="10" />
       }
     </section>
   `,

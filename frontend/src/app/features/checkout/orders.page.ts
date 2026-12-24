@@ -19,6 +19,7 @@ import { OrderCardComponent } from './order-card.component';
 import { orderNumber } from './order-number';
 import { returnAccepted, returnedQuantity, wasPaid } from './order-status';
 import { RefundChoice, RefundFormComponent } from './refund-form.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const REFUND_POLL_MS = 1500;
 
@@ -55,6 +56,7 @@ const TABS: readonly OrderTab[] = [
     RouterLink,
     ShipmentFormComponent,
     ShopButtonComponent,
+    SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -296,7 +298,7 @@ const TABS: readonly OrderTab[] = [
           </div>
         }
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="orders" [count]="3" />
       }
     </section>
 

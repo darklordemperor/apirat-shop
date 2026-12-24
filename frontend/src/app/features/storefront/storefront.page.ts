@@ -1,5 +1,12 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Category, ProductPage } from '../../core/api/api.models';
@@ -18,6 +25,7 @@ import {
 } from './product-sort';
 import { RecommendationsComponent } from './recommendations.component';
 import { SearchBoxComponent } from './search-box.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort'] as const;
 
@@ -30,6 +38,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
     RecommendationsComponent,
     SearchBoxComponent,
     ShopButtonComponent,
+    SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -150,9 +159,8 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
         }
       </nav>
 
-      @if (!filtered() && page() === 0) {
+      @if (showsFlashSale()) {
         <app-flash-sale />
-        <app-recommendations />
       } @else if (flashOnly()) {
         <h2 i18n class="text-lg font-bold text-brand-primary">Flash Sale ที่กำลังลดราคา</h2>
       }
@@ -166,7 +174,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
             </app-shop-button>
           </div>
         </div>
-      } @else if (products.hasValue()) {
+      } @else if (products.hasValue() && flashSaleKnown()) {
         @if (products.value().approximate) {
           <p i18n class="panel text-sm" role="status">
             ไม่พบ “{{ query().get('q') }}” แสดงสินค้าที่ชื่อใกล้เคียงแทน
@@ -178,7 +186,11 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
           (pageChange)="goToPage($event)"
         />
       } @else {
-        <p i18n class="text-center text-sm text-ink-muted" role="status">กำลังโหลดสินค้า…</p>
+        <app-skeleton shape="products" [count]="10" />
+      }
+      <!-- Below the products: only the browser knows whose they are, and above they would push the page down -->
+      @if (showsFlashSale()) {
+        <app-recommendations />
       }
     </section>
   `,
@@ -199,6 +211,13 @@ export class StorefrontPageComponent {
   readonly flashOnly = computed(() => this.query().get('flash') === 'true');
   readonly filtered = computed(() => FILTERS.some((key) => this.query().has(key)));
   readonly priceRange = priceRange;
+
+  readonly showsFlashSale = computed(() => !this.filtered() && this.page() === 0);
+  private readonly flashSale = viewChild(FlashSaleComponent);
+  /** The products wait for what comes above them. */
+  readonly flashSaleKnown = computed(
+    () => !this.showsFlashSale() || this.flashSale()?.products.status() !== 'loading',
+  );
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
   readonly products = httpResource<ProductPage>(() => {

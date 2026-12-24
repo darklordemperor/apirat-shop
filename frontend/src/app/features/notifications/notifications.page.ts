@@ -15,11 +15,12 @@ import { ShopApi } from '../../core/api/shop-api';
 import { NotificationStore } from '../../core/notification.store';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { notificationText } from './notification-text';
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -75,7 +76,7 @@ import { notificationText } from './notification-text';
         }
         <p i18n class="text-xs text-ink-muted">เก็บไว้ 90 วัน</p>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="rows" [count]="6" />
       }
     </section>
   `,

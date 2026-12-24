@@ -5,10 +5,11 @@ import { SalesSummary } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { formatPrice } from '../../shared/format-price';
 import { SalesChartComponent } from './sales-chart.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-sales-summary',
-  imports: [RouterLink, SalesChartComponent],
+  imports: [RouterLink, SalesChartComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -67,7 +68,7 @@ import { SalesChartComponent } from './sales-chart.component';
       } @else if (summary.error()) {
         <p class="text-sm text-danger" role="alert">{{ message(summary.error()) }}</p>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="chart" />
       }
     </section>
   `,
