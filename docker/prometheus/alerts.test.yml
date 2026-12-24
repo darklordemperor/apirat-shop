@@ -230,6 +230,25 @@ tests:
 
   - interval: 1m
     input_series:
+      - series: 'kafka_topic_partition_under_replicated_partition{topic="a", partition="0"}'
+        values: 0x3 1x12
+      - series: 'kafka_topic_partition_under_replicated_partition{topic="a", partition="1"}'
+        values: 0x3 1x12
+      - series: 'kafka_topic_partition_under_replicated_partition{topic="b", partition="0"}'
+        values: 0x15
+    alert_rule_test:
+      # It started again on its own
+      - alertname: KafkaCopiesMissing
+        eval_time: 7m
+        exp_alerts: []
+      - alertname: KafkaCopiesMissing
+        eval_time: 10m
+        exp_alerts:
+          - exp_annotations:
+              summary: "2 parts of Kafka have too few copies; look which of the three does not run"
+
+  - interval: 1m
+    input_series:
       - series: 'pg_stat_activity_count{datname="a"}'
         values: 30x5 50x15
       - series: 'pg_stat_activity_count{datname="b"}'

@@ -25,11 +25,13 @@ class KeycloakLogoutHandler implements ServerLogoutHandler {
 
     private final ServerOAuth2AuthorizedClientRepository authorizedClients;
     private final String logoutUri;
-    private final WebClient webClient = WebClient.create();
+    private final WebClient webClient;
 
-    KeycloakLogoutHandler(ServerOAuth2AuthorizedClientRepository authorizedClients, String logoutUri) {
+    KeycloakLogoutHandler(
+            ServerOAuth2AuthorizedClientRepository authorizedClients, String logoutUri, WebClient webClient) {
         this.authorizedClients = authorizedClients;
         this.logoutUri = logoutUri;
+        this.webClient = webClient;
     }
 
     @Override

@@ -106,6 +106,12 @@ groups:
         for: 1m
         annotations:
           summary: "{{ $labels.service }} does not answer"
+      # Says nothing about a Kafka that is meant to be alone
+      - alert: KafkaCopiesMissing
+        expr: sum(kafka_topic_partition_under_replicated_partition) > 0
+        for: 5m
+        annotations:
+          summary: "{{ $value }} parts of Kafka have too few copies; look which of the three does not run"
       # Says nothing where there never was one
       - alert: DatabaseStandbyMissing
         expr: sum(patroni_primary) == 1 unless sum(patroni_postgres_streaming) >= 1

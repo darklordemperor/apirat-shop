@@ -152,6 +152,14 @@ class GatewaySecurityAndRoutingTest {
         }
     }
 
+    @Test
+    void aLoginThatFailsLeadsBackToTheShop() {
+        webTestClient.get().uri("/login/oauth2/code/keycloak?error=access_denied&state=unknown")
+                .exchange()
+                .expectStatus().is3xxRedirection()
+                .expectHeader().location("http://localhost:4200");
+    }
+
     private String loginLocation(String query) {
         return webTestClient.get().uri("/oauth2/authorization/keycloak" + query)
                 .exchange()

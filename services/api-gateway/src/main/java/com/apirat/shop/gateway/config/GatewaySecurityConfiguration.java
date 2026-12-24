@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,25 +17,41 @@ import org.springframework.security.config.annotation.web.reactive.EnableWebFlux
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.endpoint.OAuth2RefreshTokenGrantRequest;
+import org.springframework.security.oauth2.client.endpoint.ReactiveOAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.WebClientReactiveAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.WebClientReactiveRefreshTokenTokenResponseClient;
+import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenValidator;
+import org.springframework.security.oauth2.client.oidc.authentication.ReactiveOidcIdTokenDecoderFactory;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcReactiveOAuth2UserService;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.DefaultReactiveOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.ReactiveOAuth2UserService;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.oauth2.client.web.server.DefaultServerOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.server.WebSessionServerOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.core.converter.ClaimTypeConverter;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoderFactory;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
+import org.springframework.security.web.server.authentication.RedirectServerAuthenticationFailureHandler;
 import org.springframework.security.web.server.authentication.logout.DelegatingServerLogoutHandler;
 import org.springframework.security.web.server.authentication.logout.HttpStatusReturningServerLogoutSuccessHandler;
 import org.springframework.security.web.server.authentication.logout.SecurityContextServerLogoutHandler;
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.server.util.matcher.PathPatternParserServerWebExchangeMatcher;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.session.CookieWebSessionIdResolver;
 import org.springframework.web.server.session.WebSessionIdResolver;
 
@@ -47,6 +64,7 @@ public class GatewaySecurityConfiguration {
             ServerHttpSecurity http,
             ReactiveClientRegistrationRepository clientRegistrationRepository,
             ServerOAuth2AuthorizedClientRepository authorizedClientRepository,
+            WebClient keycloakClient,
             @Value("${app.frontend-origin:http://localhost:4200}") String frontendOrigin,
             @Value("${app.keycloak-logout-uri}") String keycloakLogoutUri
     ) {
@@ -60,11 +78,13 @@ public class GatewaySecurityConfiguration {
         return http
                 .oauth2Login(oauth2 -> oauth2
                         .authorizationRequestResolver(new AccountActionRequestResolver(pkceResolver))
-                        .authenticationSuccessHandler(AccountActionRequestResolver.returnTo(frontendOrigin)))
+                        .authenticationSuccessHandler(AccountActionRequestResolver.returnTo(frontendOrigin))
+                        // Also after "cancel" at Keycloak. The page of Spring for this does not exist here
+                        .authenticationFailureHandler(new RedirectServerAuthenticationFailureHandler(frontendOrigin)))
                 .logout(logout -> logout
                         .requiresLogout(new PathPatternParserServerWebExchangeMatcher("/api/v1/auth/logout", HttpMethod.POST))
                         .logoutHandler(new DelegatingServerLogoutHandler(
-                                new KeycloakLogoutHandler(authorizedClientRepository, keycloakLogoutUri),
+                                new KeycloakLogoutHandler(authorizedClientRepository, keycloakLogoutUri, keycloakClient),
                                 new SecurityContextServerLogoutHandler()))
                         .logoutSuccessHandler(new HttpStatusReturningServerLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .csrf(csrf -> csrf
@@ -102,8 +122,47 @@ public class GatewaySecurityConfiguration {
     }
 
     @Bean
-    public ReactiveOAuth2UserService<OidcUserRequest, OidcUser> oidcUserService() {
+    public ReactiveOAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> loginTokens(
+            WebClient keycloakClient) {
+        WebClientReactiveAuthorizationCodeTokenResponseClient tokens =
+                new WebClientReactiveAuthorizationCodeTokenResponseClient();
+        tokens.setWebClient(keycloakClient);
+        return tokens;
+    }
+
+    /** A token is valid for minutes only, so this goes on as long as somebody is logged in. */
+    @Bean
+    public ReactiveOAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> laterTokens(
+            WebClient keycloakClient) {
+        WebClientReactiveRefreshTokenTokenResponseClient tokens =
+                new WebClientReactiveRefreshTokenTokenResponseClient();
+        tokens.setWebClient(keycloakClient);
+        return tokens;
+    }
+
+    /** Checks the same as the one of Spring Security, which has its own client and reads the keys for every login. */
+    @Bean
+    public ReactiveJwtDecoderFactory<ClientRegistration> loginDecoders(WebClient keycloakClient) {
+        Map<String, ReactiveJwtDecoder> decoders = new ConcurrentHashMap<>();
+        return registration -> decoders.computeIfAbsent(registration.getRegistrationId(), id -> {
+            NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder
+                    .withJwkSetUri(registration.getProviderDetails().getJwkSetUri())
+                    .webClient(keycloakClient)
+                    .build();
+            decoder.setJwtValidator(
+                    JwtValidators.createDefaultWithValidators(new OidcIdTokenValidator(registration)));
+            decoder.setClaimSetConverter(new ClaimTypeConverter(
+                    ReactiveOidcIdTokenDecoderFactory.createDefaultClaimTypeConverters()));
+            return decoder;
+        });
+    }
+
+    @Bean
+    public ReactiveOAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(WebClient keycloakClient) {
+        DefaultReactiveOAuth2UserService details = new DefaultReactiveOAuth2UserService();
+        details.setWebClient(keycloakClient);
         OidcReactiveOAuth2UserService delegate = new OidcReactiveOAuth2UserService();
+        delegate.setOauth2UserService(details);
         return userRequest -> delegate.loadUser(userRequest).map(oidcUser -> {
             Set<GrantedAuthority> mappedAuthorities = new HashSet<>(oidcUser.getAuthorities());
             mappedAuthorities.addAll(extractRealmRoleAuthorities(oidcUser.getClaims()));

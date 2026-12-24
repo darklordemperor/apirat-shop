@@ -1,8 +1,8 @@
-# Runs everything that the shop consists of twice, so that it goes on when one of them stops:
+# Runs everything that the shop consists of twice, and Kafka three times, so that it goes on when one of them stops:
 #
 #   docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
 #
-# It needs about 3 GB more memory. Kafka, Keycloak and the storage still run once.
+# It needs about 4 GB more memory. The storage still runs once.
 #
 # The data stays when you change between this and the setup with one of each. Before you go back, `postgres` has to be
 # the main one (README.md, "Run everything twice").
@@ -53,6 +53,35 @@ x-postgres-client: &postgres-client
   PGHOST: postgres,postgres-standby
   PGTARGETSESSIONATTRS: read-write
   PGCONNECT_TIMEOUT: 3
+
+# Three, because more than half of them have to agree on who leads. Every event is on all three, and counts as
+# published when two have it
+x-kafka: &kafka
+  image: apache/kafka:3.9.2
+  container_name: !reset null
+  ports: !reset []
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
+    interval: 10s
+    timeout: 10s
+    retries: 12
+
+x-kafka-environment: &kafka-environment
+  KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:9093
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093,2@kafka-2:9093,3@kafka-3:9093
+  KAFKA_NUM_PARTITIONS: 3
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
 
 x-redis: &redis
   image: redis:8-alpine
@@ -133,8 +162,38 @@ services:
   postgres-metrics:
     environment: *postgres-client
 
-  keycloak:
+  kafka:
+    <<: *kafka
     environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092
+    volumes:
+      - kafka_ha_data:/var/lib/kafka/data
+  kafka-2:
+    <<: *kafka
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:29092
+    volumes:
+      - kafka_ha_2_data:/var/lib/kafka/data
+  kafka-3:
+    <<: *kafka
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:29092
+    volumes:
+      - kafka_ha_3_data:/var/lib/kafka/data
+  kafka-exporter:
+    command: ["--kafka.server=kafka:29092", "--kafka.server=kafka-2:29092", "--kafka.server=kafka-3:29092"]
+
+  # The balancer has their port. They find each other through the database, and logins that are under way are on both
+  keycloak:
+    <<: *twice
+    environment:
+      KC_CACHE: ispn
       KC_DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/keycloak_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
 
   redis:
@@ -162,22 +221,27 @@ services:
   user-service:
     <<: *twice
     environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/user_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   catalog-service:
     <<: *twice
     environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/catalog_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   inventory-service:
     <<: *twice
     environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/inventory_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   order-service:
     <<: *twice
     environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/order_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
   mock-payment-service:
     <<: *twice
     environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       DB_URL: jdbc:postgresql://postgres:5432,postgres-standby:5432/payment_db?targetServerType=primary&connectTimeout=2&loginTimeout=10&tcpKeepAlive=true
 
   api-gateway:
@@ -204,11 +268,17 @@ services:
     depends_on:
       frontend:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     ports:
       - "127.0.0.1:4200:4200"
+      - "127.0.0.1:${KEYCLOAK_HOST_PORT:-8180}:8180"
     volumes:
       - ./docker/caddy/balancer.Caddyfile:/etc/caddy/Caddyfile:ro
 
 volumes:
   etcd_data:
+  kafka_ha_data:
+  kafka_ha_2_data:
+  kafka_ha_3_data:
   postgres_standby_data:

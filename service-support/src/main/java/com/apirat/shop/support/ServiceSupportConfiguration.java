@@ -5,11 +5,13 @@ import com.apirat.shop.support.messaging.EventMessagingConfiguration;
 import com.apirat.shop.support.observability.ObservabilityConfiguration;
 import com.apirat.shop.support.persistence.SpringTransactionRunner;
 import com.apirat.shop.support.port.TransactionRunner;
+import com.apirat.shop.support.security.LoginKeys;
 import com.apirat.shop.support.web.DeadLetterController;
 import com.apirat.shop.support.web.RequestIdFilter;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.security.oauth2.server.resource.autoconfigure.JwkSetUriJwtDecoderBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -34,6 +36,13 @@ public class ServiceSupportConfiguration {
     @Bean
     public RequestIdFilter requestIdFilter() {
         return new RequestIdFilter();
+    }
+
+    @Bean
+    public JwkSetUriJwtDecoderBuilderCustomizer rememberLoginKeys(
+            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String address) {
+        return decoder -> LoginKeys.rememberDuringOutage(
+                decoder, address, Duration.ofMinutes(5), Duration.ofHours(1));
     }
 
     /**
