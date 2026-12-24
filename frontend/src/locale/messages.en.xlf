@@ -4714,6 +4714,18 @@
         <source>คำแนะนำ</source>
         <target>Suggestions</target>
       </trans-unit>
+      <trans-unit id="3929906865840406463" datatype="html">
+        <source>เคยค้นหา</source>
+        <target>Searched</target>
+      </trans-unit>
+      <trans-unit id="8200778267578863600" datatype="html">
+        <source>ล้างประวัติการค้นหา</source>
+        <target>Clear search history</target>
+      </trans-unit>
+      <trans-unit id="4417315143794009224" datatype="html">
+        <source>ยอดนิยม</source>
+        <target>Popular</target>
+      </trans-unit>
       <trans-unit id="2953787947870306376" datatype="html">
         <source> แชตกับร้าน </source>
         <target> Chat with shop </target>

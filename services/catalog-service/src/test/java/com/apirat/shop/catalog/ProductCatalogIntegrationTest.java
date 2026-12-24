@@ -68,6 +68,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
@@ -1033,6 +1034,37 @@ class ProductCatalogIntegrationTest {
             request.param(filters[i], filters[i + 1]);
         }
         mockMvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(expected));
+    }
+
+    @Test
+    void aSearchIsPopularWhenSeveralCustomersFindSomethingWithIt() throws Exception {
+        Seller seller = approvedSeller();
+        create(seller, keyboard("Trackball Deluxe", 1));
+        for (String customer : List.of("a", "b", "c")) {
+            countSearch(customer, "  Trackball   DELUXE ");
+            countSearch(customer, "nothing is called like this");
+        }
+        // The same one again does not count
+        for (int i = 0; i < 4; i++) {
+            countSearch("a", "trackball");
+        }
+        jdbcClient.sql("""
+                INSERT INTO search_terms (day, term, customer_keycloak_sub)
+                SELECT current_date - 8, 'old', 'customer-' || n FROM generate_series(1, 5) n""").update();
+        countSearch("b", "trackball");
+
+        mockMvc.perform(get("/api/v1/products/popular-searches"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[\"trackball deluxe\"]", JsonCompareMode.STRICT));
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/popular-searches")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"q\": \"trackball\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private void countSearch(String customer, String text) throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/popular-searches").with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"q\": \"" + text + "\"}"))
+                .andExpect(status().isNoContent());
     }
 
     @Test

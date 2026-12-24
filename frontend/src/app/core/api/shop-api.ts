@@ -332,6 +332,10 @@ export class ShopApi {
     );
   }
 
+  countSearch(q: string): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/products/popular-searches', { q }));
+  }
+
   /** As it is now: until a page is quiet, Angular would answer with the copy that came with the page. */
   countView(productId: string): Promise<unknown> {
     return this.send(() => this.http.post(`/api/v1/products/${productId}/views`, null));

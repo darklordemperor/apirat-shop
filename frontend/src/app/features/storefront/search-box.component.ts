@@ -14,6 +14,9 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { SearchSuggestions } from '../../core/api/api.models';
+import { ShopApi } from '../../core/api/shop-api';
+import { AuthStore } from '../../core/auth/auth.store';
+import { RecentSearches } from '../../core/recent-searches';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 
 const WAIT_MS = 250;
@@ -27,7 +30,9 @@ interface Suggestion {
   readonly go: () => void;
 }
 
-/** The search field with suggestions. Arrow keys choose one, and Enter without a choice searches as always. */
+/**
+ * The search field with suggestions, or with earlier and popular searches while it is empty. Arrow keys choose one, and  Enter without a choice searches as always.
+ */
 @Component({
   selector: 'app-search-box',
   imports: [ProductImageComponent],
@@ -51,6 +56,7 @@ interface Suggestion {
       [value]="value()"
       [attr.aria-expanded]="shown().length > 0"
       [attr.aria-activedescendant]="chosen() === null ? null : 'suggestion-' + chosen()"
+      (focus)="start(field.value)"
       (input)="type(field.value)"
       (keydown.arrowdown)="move($event, 1)"
       (keydown.arrowup)="move($event, -1)"
@@ -92,20 +98,36 @@ interface Suggestion {
 })
 export class SearchBoxComponent {
   private readonly router = inject(Router);
+  private readonly api = inject(ShopApi);
+  private readonly auth = inject(AuthStore);
+  private readonly recent = inject(RecentSearches);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   /** The text of the results on the page. */
   readonly value = input('');
   readonly categoryPicked = output<string>();
+  /** An earlier or a popular search was chosen. */
+  readonly searched = output<string>();
 
   readonly open = signal(false);
   private readonly typed = signal('');
   private readonly suggestions = httpResource<SearchSuggestions>(() =>
     this.typed() ? { url: '/api/v1/products/suggestions', params: { q: this.typed() } } : undefined,
   );
-  readonly shown = computed<readonly Suggestion[]>(() =>
-    this.open() && this.suggestions.hasValue() ? this.toList(this.suggestions.value()) : [],
+  /** Asked for once, when somebody first goes to the empty field. */
+  private readonly started = signal(false);
+  private readonly popular = httpResource<readonly string[]>(() =>
+    this.started() ? '/api/v1/products/popular-searches' : undefined,
   );
+  readonly shown = computed<readonly Suggestion[]>(() => {
+    if (!this.open()) {
+      return [];
+    }
+    if (!this.typed()) {
+      return this.earlier(this.recent.items(), this.popular.hasValue() ? this.popular.value() : []);
+    }
+    return this.suggestions.hasValue() ? this.toList(this.suggestions.value()) : [];
+  });
   readonly chosen = linkedSignal<readonly Suggestion[], number | null>({
     source: this.shown,
     computation: () => null,
@@ -118,6 +140,25 @@ export class SearchBoxComponent {
 
   text(): string {
     return this.field().nativeElement.value;
+  }
+
+  /** Keeps what is searched for now, here and as one of many. */
+  remember(): void {
+    const text = this.text().trim();
+    if (text) {
+      this.recent.add(text);
+      if (this.auth.isAuthenticated()) {
+        this.api.countSearch(text).catch(() => undefined);
+      }
+    }
+  }
+
+  start(text: string): void {
+    if (!text) {
+      this.typed.set('');
+      this.started.set(true);
+      this.open.set(true);
+    }
   }
 
   type(text: string): void {
@@ -157,6 +198,33 @@ export class SearchBoxComponent {
       clearTimeout(this.timer);
       this.open.set(false);
     }
+  }
+
+  private earlier(recent: readonly string[], popular: readonly string[]): readonly Suggestion[] {
+    const search = (text: string, kind: string): Suggestion => ({
+      key: text,
+      label: text,
+      kind,
+      go: () => {
+        this.field().nativeElement.value = text;
+        this.searched.emit(text);
+      },
+    });
+    const known = new Set(recent.map((text) => text.toLowerCase()));
+    return [
+      ...recent.map((text) => search(text, $localize`เคยค้นหา`)),
+      ...(recent.length > 0
+        ? [
+            {
+              key: ' clear',
+              label: $localize`ล้างประวัติการค้นหา`,
+              kind: '✕',
+              go: () => this.recent.clear(),
+            },
+          ]
+        : []),
+      ...popular.filter((text) => !known.has(text)).map((text) => search(text, $localize`ยอดนิยม`)),
+    ];
   }
 
   private toList({ products, categories, shops }: SearchSuggestions): readonly Suggestion[] {

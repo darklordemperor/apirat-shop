@@ -13,6 +13,7 @@ import com.apirat.shop.catalog.application.port.ProductViewCounter;
 import com.apirat.shop.catalog.application.port.QuestionRepository;
 import com.apirat.shop.catalog.application.port.RecommendationReader;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
+import com.apirat.shop.catalog.application.port.SearchTerms;
 import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.SitemapReader;
@@ -27,6 +28,7 @@ import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageWishlistUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
+import com.apirat.shop.catalog.application.usecase.PopularSearchesUseCase;
 import com.apirat.shop.catalog.application.usecase.ProductNews;
 import com.apirat.shop.catalog.application.usecase.ProductQuestionsUseCase;
 import com.apirat.shop.catalog.application.usecase.RecommendProductsUseCase;
@@ -227,6 +229,11 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new ManageWishlistUseCase(wishlist, productSearch, catalog, clock);
+    }
+
+    @Bean
+    public PopularSearchesUseCase popularSearchesUseCase(SearchTerms terms, ProductSearch products, Clock clock) {
+        return new PopularSearchesUseCase(terms, products, clock);
     }
 
     @Bean

@@ -341,7 +341,7 @@ function importUsers() {
 function requireTables() {
   for (const [database, table] of [
     ['user_db', 'subscription_terms'],
-    ['catalog_db', 'product_views'],
+    ['catalog_db', 'search_terms'],
     ['inventory_db', 'stock_items'],
     ['order_db', 'cart_additions'],
     ['payment_db', 'refunds'],
@@ -835,8 +835,18 @@ function catalogSql(shops, userIds, subs, categories, existing) {
     insert(
       'product_views',
       attentionRows(shops, (product, day) => ({ product_id: product.id, day, views: attention(product, day).views })),
-    )
+    ) +
+    popularSearches()
   );
+}
+
+/** What several customers searched for in the last days. */
+function popularSearches() {
+  return `INSERT INTO search_terms (day, term, customer_keycloak_sub)
+    SELECT current_date - n % 3, term, 'demo-search-' || n
+    FROM unnest(ARRAY['หูฟัง', 'กาแฟ', 'คีย์บอร์ด', 'กระเป๋า', 'เสื้อ']) WITH ORDINALITY AS t (term, place),
+      generate_series(1, (9 - place)::int) n
+    ON CONFLICT DO NOTHING;`;
 }
 
 function inventorySql(shops, checkouts) {

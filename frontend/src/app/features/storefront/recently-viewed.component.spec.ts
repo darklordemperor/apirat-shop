@@ -60,7 +60,7 @@ describe('RecentlyViewedComponent', () => {
 
   it('starts empty with something unreadable', async () => {
     localStorage.setItem('recently-viewed', '{oops');
-    expect(TestBed.inject(RecentlyViewed).ids()).toEqual([]);
+    expect(TestBed.inject(RecentlyViewed).items()).toEqual([]);
     await show();
     http.verify();
   });

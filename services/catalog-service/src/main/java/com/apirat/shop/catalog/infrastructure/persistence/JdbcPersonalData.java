@@ -49,6 +49,9 @@ public class JdbcPersonalData implements PersonalData {
                            r.question_id IS NOT NULL AS about_question, r.category, r.reason, r.status, r.created_at
                     FROM content_reports r JOIN products p ON p.id = r.product_id
                     WHERE r.reporter_keycloak_sub = :sub ORDER BY r.created_at
+                ) t),
+                'searches', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT term, day FROM search_terms WHERE customer_keycloak_sub = :sub ORDER BY day, term
                 ) t)
             )::text
             """;
@@ -62,6 +65,9 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM purchases WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM search_terms WHERE customer_keycloak_sub = :sub
             """,
             """
             DELETE FROM content_reports WHERE reporter_keycloak_sub = :sub

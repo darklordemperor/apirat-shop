@@ -39,7 +39,7 @@ export class RecentlyViewedComponent {
   /** As text, so that adding the product of the page does not load the others again. */
   private readonly ids = computed(() =>
     this.viewed
-      .ids()
+      .items()
       .filter((id) => id !== this.except())
       .slice(0, SHOWN)
       .join(),

@@ -60,6 +60,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
         class="flex flex-wrap gap-2"
         (submit)="
           $event.preventDefault();
+          search.remember();
           navigate({
             q: search.text() || null,
             sort: null,
@@ -72,6 +73,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
           #search
           [value]="query().get('q') ?? ''"
           (categoryPicked)="navigate({ q: null, category: $event })"
+          (searched)="search.remember(); navigate({ q: $event, sort: null })"
         />
         <app-shop-button i18n type="submit">ค้นหา</app-shop-button>
         <select
