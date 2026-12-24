@@ -9,7 +9,10 @@ import com.apirat.shop.payment.domain.model.WalletKind;
 import com.apirat.shop.payment.domain.model.WalletTransfer;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class JdbcWalletRepository implements WalletRepository {
 
+    private static final String SELECT_ENTRIES =
+            "SELECT e.kind, e.amount, e.balance_after, e.commission, e.reference_id, e.created_at ";
     private static final String ENTRIES_OF_OWNER = """
              FROM wallet_entries e JOIN wallet_accounts a ON a.id = e.account_id
             WHERE a.owner_keycloak_sub = :sub AND a.kind = :kind
@@ -47,22 +52,28 @@ public class JdbcWalletRepository implements WalletRepository {
                 .param("kind", kind.name())
                 .query(Long.class)
                 .single();
-        var items = jdbcClient.sql("""
-                        SELECT e.kind, e.amount, e.balance_after, e.commission, e.reference_id, e.created_at
-                        """ + ENTRIES_OF_OWNER + " ORDER BY e.id DESC LIMIT :size OFFSET :offset")
+        var items = jdbcClient.sql(SELECT_ENTRIES + ENTRIES_OF_OWNER + " ORDER BY e.id DESC LIMIT :size OFFSET :offset")
                 .param("sub", ownerKeycloakSub)
                 .param("kind", kind.name())
                 .param("size", size)
                 .param("offset", (long) page * size)
-                .query((rs, rowNum) -> new WalletEntry(
-                        WalletEntryKind.valueOf(rs.getString("kind")),
-                        rs.getBigDecimal("amount"),
-                        rs.getBigDecimal("balance_after"),
-                        rs.getBigDecimal("commission"),
-                        rs.getObject("reference_id", UUID.class),
-                        JdbcTimestamps.instant(rs, "created_at")))
+                .query(JdbcWalletRepository::mapEntry)
                 .list();
         return new EntryPage(items, page, size, total);
+    }
+
+    @Override
+    public List<WalletEntry> findEntries(
+            String ownerKeycloakSub, WalletKind kind, Instant from, Instant until, int limit) {
+        return jdbcClient.sql(SELECT_ENTRIES + ENTRIES_OF_OWNER
+                        + " AND e.created_at >= :from AND e.created_at < :until ORDER BY e.id LIMIT :limit")
+                .param("sub", ownerKeycloakSub)
+                .param("kind", kind.name())
+                .param("from", JdbcTimestamps.toUtc(from))
+                .param("until", JdbcTimestamps.toUtc(until))
+                .param("limit", limit)
+                .query(JdbcWalletRepository::mapEntry)
+                .list();
     }
 
     @Override
@@ -156,5 +167,15 @@ public class JdbcWalletRepository implements WalletRepository {
                         """)
                 .query(Integer.class)
                 .single();
+    }
+
+    private static WalletEntry mapEntry(ResultSet rs, int rowNum) throws SQLException {
+        return new WalletEntry(
+                WalletEntryKind.valueOf(rs.getString("kind")),
+                rs.getBigDecimal("amount"),
+                rs.getBigDecimal("balance_after"),
+                rs.getBigDecimal("commission"),
+                rs.getObject("reference_id", UUID.class),
+                JdbcTimestamps.instant(rs, "created_at"));
     }
 }

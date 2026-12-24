@@ -2,6 +2,7 @@ package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.order.application.port.OrderRepository.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
+import com.apirat.shop.order.application.port.SalesReport.OrderRow;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
@@ -19,6 +20,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -80,6 +82,13 @@ public class SellerOrderController {
     public SellerSalesUseCase.Summary getSalesSummary(
             @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "30") int days) {
         return sales.summarize(jwt.getSubject(), days);
+    }
+
+    @GetMapping("/report")
+    @PreAuthorize("hasAuthority('SHOP_REPORTS')")
+    public List<OrderRow> getReport(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return sales.listOrders(jwt.getSubject(), from, to);
     }
 
     @PostMapping("/{id}/ship")

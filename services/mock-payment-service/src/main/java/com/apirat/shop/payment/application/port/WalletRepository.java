@@ -21,6 +21,9 @@ public interface WalletRepository {
     /** Newest first. */
     EntryPage findEntries(String ownerKeycloakSub, WalletKind kind, int page, int size);
 
+    /** Those from one moment until just before another. Oldest first. */
+    List<WalletEntry> findEntries(String ownerKeycloakSub, WalletKind kind, Instant from, Instant until, int limit);
+
     /** Locks the wallet until the transaction ends, and opens it first when there is none. */
     WalletAccount lock(String ownerKeycloakSub, WalletKind kind, Instant now);
 

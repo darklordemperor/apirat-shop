@@ -1,6 +1,9 @@
 package com.apirat.shop.order.application.port;
 
+import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.RefundStatus;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -14,6 +17,30 @@ public interface SalesReport {
 
     /** Most units first. */
     List<ProductSales> findBestSellers(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit);
+
+    /** Every order that was placed in the period, whatever became of it. Oldest first. */
+    List<OrderRow> findOrders(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit);
+
+    /**
+     * {@code products} names all of them with their options and quantities. {@code discountByShop} says who paid for the
+     * discounts: the shop or the platform. {@code refund} is null when no money went back.
+     */
+    record OrderRow(
+            UUID id,
+            Instant createdAt,
+            OrderStatus status,
+            String products,
+            int units,
+            BigDecimal subtotal,
+            BigDecimal productDiscount,
+            BigDecimal shippingFee,
+            BigDecimal shippingDiscount,
+            boolean discountByShop,
+            BigDecimal total,
+            BigDecimal refund,
+            RefundStatus refundStatus
+    ) {
+    }
 
     /** {@code sales} is the price of the products after the coupons of the shop, without shipping. */
     record Day(LocalDate date, int orders, BigDecimal sales) {

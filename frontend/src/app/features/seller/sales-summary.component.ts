@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ReportDownloadComponent } from './report-download.component';
 import { RouterLink } from '@angular/router';
 import { SalesSummary } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
@@ -9,7 +10,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-sales-summary',
-  imports: [RouterLink, SalesChartComponent, SkeletonComponent],
+  imports: [ReportDownloadComponent, RouterLink, SalesChartComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -65,6 +66,12 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
           นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง
           และยังไม่หักค่าธรรมเนียม
         </p>
+        <details class="text-sm">
+          <summary i18n class="cursor-pointer font-medium text-brand-primary">
+            ดาวน์โหลดคำสั่งซื้อ
+          </summary>
+          <app-report-download class="mt-3" kind="orders" />
+        </details>
       } @else if (summary.error()) {
         <p class="text-sm text-danger" role="alert">{{ message(summary.error()) }}</p>
       } @else {

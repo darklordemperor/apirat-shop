@@ -7,15 +7,7 @@ import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-
-const ENTRY_LABELS: Readonly<Record<WalletEntry['kind'], string>> = {
-  TOP_UP: $localize`เติมเงิน`,
-  FORFEITED: $localize`สละเงินเมื่อลบบัญชี`,
-  PAYMENT: $localize`ชำระเงิน`,
-  REFUND: $localize`เงินคืน`,
-  SALE: $localize`รายได้จากคำสั่งซื้อ`,
-  WITHDRAWAL: $localize`ถอนเงิน`,
-};
+import { WALLET_ENTRY_LABELS } from './wallet-entry-labels';
 
 /** Balance, one kind of transfer and the history of a wallet: the money of a customer or the earnings of a seller. */
 @Component({
@@ -154,7 +146,7 @@ export class WalletPanelComponent {
   /** The transfer whose answer got lost, if any. Asking for it again must not make it twice. */
   private unanswered: { readonly request: string; readonly key: string } | null = null;
 
-  readonly labels = ENTRY_LABELS;
+  readonly labels = WALLET_ENTRY_LABELS;
   readonly price = formatPrice;
   readonly dateTime = formatDateTime;
   readonly message = problemMessage;

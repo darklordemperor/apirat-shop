@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -77,6 +78,13 @@ public class WalletController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return EntryPageResponse.from(wallets.listEntries(jwt.getSubject(), WalletKind.SELLER, page, size));
+    }
+
+    @GetMapping("/api/v1/seller/wallet/report")
+    @PreAuthorize("hasRole('SELLER')")
+    public List<WalletEntry> getEarningsReport(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return wallets.listEntries(jwt.getSubject(), WalletKind.SELLER, from, to);
     }
 
     @PostMapping("/api/v1/seller/wallet/withdrawals")

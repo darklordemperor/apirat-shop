@@ -267,6 +267,11 @@ export class ShopApi {
     );
   }
 
+  /** Days like "2026-12-31", the last one included. */
+  report<Row>(url: string, from: string, to: string): Promise<readonly Row[]> {
+    return firstValueFrom(this.http.get<readonly Row[]>(url, { params: { from, to } }));
+  }
+
   saveReview(productId: string, stars: number, text: string): Promise<unknown> {
     return this.send(() => this.http.put(ownReviewUrl(productId), { stars, text }));
   }

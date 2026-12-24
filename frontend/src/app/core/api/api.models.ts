@@ -799,6 +799,24 @@ export interface VariantName {
   readonly optionLabel: string;
 }
 
+/** A line of the report about orders. */
+export interface OrderReportRow {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly status: OrderStatus;
+  readonly products: string;
+  readonly units: number;
+  readonly subtotal: number;
+  readonly productDiscount: number;
+  readonly shippingFee: number;
+  readonly shippingDiscount: number;
+  /** Otherwise the platform paid for the discounts. */
+  readonly discountByShop: boolean;
+  readonly total: number;
+  readonly refund: number | null;
+  readonly refundStatus: Order['refundStatus'];
+}
+
 export interface PendingEarnings {
   readonly sellerAmount: number;
   readonly commission: number;

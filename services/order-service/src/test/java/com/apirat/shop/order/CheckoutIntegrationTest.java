@@ -41,6 +41,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
@@ -583,6 +585,23 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.bestSellers").isEmpty());
         mockMvc.perform(get("/api/v1/seller/orders/summary").with(asCustomer(customer)))
                 .andExpect(status().isForbidden());
+
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
+        orderReport(seller, today.minusDays(6), today).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(lastWeek.toString()))
+                .andExpect(jsonPath("$[0].units").value(1))
+                .andExpect(jsonPath("$[0].products").value(containsString(" x1")))
+                .andExpect(jsonPath("$[0].total").value(15.0))
+                .andExpect(jsonPath("$[0].refund").isEmpty())
+                .andExpect(jsonPath("$[2].status").value("CANCELLED"))
+                .andExpect(jsonPath("$[2].refund").value(15.0));
+        orderReport(seller, today, today).andExpect(jsonPath("$.length()").value(2));
+        orderReport("another-seller", today, today).andExpect(jsonPath("$").isEmpty());
+    }
+
+    private ResultActions orderReport(String seller, LocalDate from, LocalDate to) throws Exception {
+        return mockMvc.perform(get("/api/v1/seller/orders/report")
+                .param("from", from.toString()).param("to", to.toString()).with(asSeller(seller)));
     }
 
     @Test
@@ -823,6 +842,8 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.bestSellers.length()").value(2))
                 .andExpect(jsonPath("$.bestSellers[*].units", everyItem(is(1))))
                 .andExpect(jsonPath("$.days[-1:].sales").value(40.0));
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
+        orderReport(seller, today, today).andExpect(jsonPath("$[0].refund").value(10.0));
 
         restock(order, seller, shirt, 2).andExpect(status().isConflict());
         restock(order, seller, mug, 1).andExpect(status().isConflict());

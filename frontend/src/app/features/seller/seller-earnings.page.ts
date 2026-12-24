@@ -1,13 +1,14 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { PendingEarnings } from '../../core/api/api.models';
+import { ReportDownloadComponent } from './report-download.component';
 import { problemMessage } from '../../core/api/problem';
 import { formatPrice } from '../../shared/format-price';
 import { WalletPanelComponent } from '../wallet/wallet-panel.component';
 
 @Component({
   selector: 'app-seller-earnings-page',
-  imports: [WalletPanelComponent],
+  imports: [ReportDownloadComponent, WalletPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-2xl space-y-4">
@@ -34,6 +35,10 @@ import { WalletPanelComponent } from '../wallet/wallet-panel.component';
         action="ถอนเงิน"
         i18n-action
       />
+      <div class="panel space-y-3">
+        <h2 i18n class="font-bold">ดาวน์โหลดรายการเดินบัญชี</h2>
+        <app-report-download kind="earnings" />
+      </div>
     </section>
   `,
 })

@@ -1,21 +1,27 @@
 package com.apirat.shop.order.infrastructure.persistence;
 
 import com.apirat.shop.order.application.port.SalesReport;
+import com.apirat.shop.order.domain.model.OrderStatus;
+import com.apirat.shop.order.domain.model.RefundStatus;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class JdbcSalesReport implements SalesReport {
 
-    private static final String SOLD = """
+    private static final String PLACED = """
             o.seller_keycloak_sub = :sub
-              AND o.status NOT IN ('PENDING_STOCK', 'PENDING_PAYMENT', 'CANCELLED', 'RETURNED')
               AND o.created_at >= CAST(:from AS TIMESTAMP) AT TIME ZONE :zone
               AND o.created_at < CAST(CAST(:to AS DATE) + 1 AS TIMESTAMP) AT TIME ZONE :zone
             """;
+
+    private static final String SOLD =
+            PLACED + " AND o.status NOT IN ('PENDING_STOCK', 'PENDING_PAYMENT', 'CANCELLED', 'RETURNED')\n";
 
     private final JdbcClient jdbcClient;
 
@@ -64,6 +70,45 @@ public class JdbcSalesReport implements SalesReport {
                 """, sellerKeycloakSub, from, to, zone)
                 .param("limit", limit)
                 .query(ProductSales.class)
+                .list();
+    }
+
+    @Override
+    public List<OrderRow> findOrders(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit) {
+        return query("""
+                SELECT o.id, o.created_at, o.status, i.products, i.units, o.subtotal, o.product_discount, o.shipping_fee,
+                       o.shipping_discount, c.by_shop AS discount_by_shop, o.total,
+                       CASE WHEN o.refund_status IS NOT NULL THEN coalesce(
+                           (SELECT r.refund_amount FROM order_returns r WHERE r.order_id = o.id), o.total)
+                       END AS refund, o.refund_status
+                FROM orders o
+                CROSS JOIN LATERAL (
+                    SELECT string_agg(
+                               concat(product_name, ' (' || nullif(option_label, '') || ')', ' x', quantity),
+                               '; ' ORDER BY position) AS products,
+                           sum(quantity) AS units
+                    FROM order_items WHERE order_id = o.id
+                ) i
+                """ + JdbcOrderRepository.DISCOUNTS_AND_RETURNS + "WHERE " + PLACED + """
+                ORDER BY o.created_at, o.id
+                LIMIT :limit
+                """, sellerKeycloakSub, from, to, zone)
+                .param("limit", limit)
+                .query((rs, rowNum) -> new OrderRow(
+                        rs.getObject("id", UUID.class),
+                        JdbcTimestamps.instant(rs, "created_at"),
+                        OrderStatus.valueOf(rs.getString("status")),
+                        rs.getString("products"),
+                        rs.getInt("units"),
+                        rs.getBigDecimal("subtotal"),
+                        rs.getBigDecimal("product_discount"),
+                        rs.getBigDecimal("shipping_fee"),
+                        rs.getBigDecimal("shipping_discount"),
+                        rs.getBoolean("discount_by_shop"),
+                        rs.getBigDecimal("total"),
+                        rs.getBigDecimal("refund"),
+                        rs.getString("refund_status") == null
+                                ? null : RefundStatus.valueOf(rs.getString("refund_status"))))
                 .list();
     }
 

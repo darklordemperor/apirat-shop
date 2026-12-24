@@ -422,6 +422,10 @@
         <source>ไฟล์นี้ไม่มีสินค้า</source>
         <target>There are no products in this file</target>
       </trans-unit>
+      <trans-unit id="2914839844837834158" datatype="html">
+        <source>มีรายการมากเกิน 10,000 แถว กรุณาเลือกช่วงวันที่สั้นลง</source>
+        <target>There are more than 10,000 rows. Please choose a shorter period</target>
+      </trans-unit>
       <trans-unit id="8113690334518759958" datatype="html">
         <source>ไฟล์ใหญ่เกินไป (ไม่เกิน 2 MB และ 5,000 แถว)</source>
         <target>The file is too large (at most 2 MB and 5,000 rows)</target>
@@ -3146,6 +3150,70 @@
         <source>บันทึกสต็อกแล้ว</source>
         <target>Stock saved</target>
       </trans-unit>
+      <trans-unit id="7199707976475963642" datatype="html">
+        <source>ตั้งแต่วันที่ </source>
+        <target>From </target>
+      </trans-unit>
+      <trans-unit id="7103132505653346015" datatype="html">
+        <source>ถึงวันที่ </source>
+        <target>To </target>
+      </trans-unit>
+      <trans-unit id="7254446339668390194" datatype="html">
+        <source> ดาวน์โหลด CSV </source>
+        <target>Download CSV</target>
+      </trans-unit>
+      <trans-unit id="2093295149221348850" datatype="html">
+        <source>วันเริ่มต้องไม่อยู่หลังวันสิ้นสุด</source>
+        <target>The first day must not be after the last day</target>
+      </trans-unit>
+      <trans-unit id="6338353007860222353" datatype="html">
+        <source>ไม่มีรายการในช่วงวันที่นี้</source>
+        <target>There is nothing in this period</target>
+      </trans-unit>
+      <trans-unit id="7087468322580153133" datatype="html">
+        <source>สถานะ</source>
+        <target>Status</target>
+      </trans-unit>
+      <trans-unit id="1173315809891860695" datatype="html">
+        <source>จำนวนชิ้น</source>
+        <target>Units</target>
+      </trans-unit>
+      <trans-unit id="8180863540483800323" datatype="html">
+        <source>ส่วนลดค่าจัดส่ง</source>
+        <target>Shipping discount</target>
+      </trans-unit>
+      <trans-unit id="2830411352318282733" datatype="html">
+        <source>ผู้ออกส่วนลด</source>
+        <target>Discount paid by</target>
+      </trans-unit>
+      <trans-unit id="4065351627161451271" datatype="html">
+        <source>ลูกค้าจ่าย</source>
+        <target>Customer paid</target>
+      </trans-unit>
+      <trans-unit id="4648496885041607973" datatype="html">
+        <source>สถานะการคืนเงิน</source>
+        <target>Refund status</target>
+      </trans-unit>
+      <trans-unit id="5036159175205309114" datatype="html">
+        <source>วันที่</source>
+        <target>Date</target>
+      </trans-unit>
+      <trans-unit id="7181675038998234380" datatype="html">
+        <source>ค่าธรรมเนียมที่หักแล้ว</source>
+        <target>Commission taken off</target>
+      </trans-unit>
+      <trans-unit id="563915078462843047" datatype="html">
+        <source>ยอดคงเหลือ</source>
+        <target>Balance</target>
+      </trans-unit>
+      <trans-unit id="5580897281365932532" datatype="html">
+        <source>ร้าน</source>
+        <target>Shop</target>
+      </trans-unit>
+      <trans-unit id="1595836280633842982" datatype="html">
+        <source>แพลตฟอร์ม</source>
+        <target>Platform</target>
+      </trans-unit>
       <trans-unit id="4325416272346415297" datatype="html">
         <source>กราฟยอดขายรายวัน <x id="INTERPOLATION"/></source>
         <target>Chart of daily sales <x id="INTERPOLATION"/></target>
@@ -3157,10 +3225,6 @@
       <trans-unit id="2852572279147122202" datatype="html">
         <source>ดูเป็นตาราง</source>
         <target>Show as a table</target>
-      </trans-unit>
-      <trans-unit id="5036159175205309114" datatype="html">
-        <source>วันที่</source>
-        <target>Date</target>
       </trans-unit>
       <trans-unit id="3593146913594484941" datatype="html">
         <source>ยอดขาย</source>
@@ -3197,6 +3261,10 @@
       <trans-unit id="7729559363279818989" datatype="html">
         <source> นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง และยังไม่หักค่าธรรมเนียม </source>
         <target> Counted from the order date, only orders that were paid and not cancelled. After shop coupons, without shipping fees, before our fee </target>
+      </trans-unit>
+      <trans-unit id="5066086004525508863" datatype="html">
+        <source> ดาวน์โหลดคำสั่งซื้อ </source>
+        <target>Download orders</target>
       </trans-unit>
       <trans-unit id="4021275183446054012" datatype="html">
         <source> คำสั่งซื้อของร้าน → </source>
@@ -3317,6 +3385,10 @@
       <trans-unit id="3139170947012117952" datatype="html">
         <source>ถอนเงิน</source>
         <target>Withdraw</target>
+      </trans-unit>
+      <trans-unit id="6725610917175356190" datatype="html">
+        <source>ดาวน์โหลดรายการเดินบัญชี</source>
+        <target>Download the account history</target>
       </trans-unit>
       <trans-unit id="3909641356301843901" datatype="html">
         <source> จัดส่งถึง <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> </source>
@@ -3881,10 +3953,6 @@
       <trans-unit id="1301092791290824498" datatype="html">
         <source>คำแนะนำ</source>
         <target>Suggestions</target>
-      </trans-unit>
-      <trans-unit id="5580897281365932532" datatype="html">
-        <source>ร้าน</source>
-        <target>Shop</target>
       </trans-unit>
       <trans-unit id="2953787947870306376" datatype="html">
         <source> แชตกับร้าน </source>

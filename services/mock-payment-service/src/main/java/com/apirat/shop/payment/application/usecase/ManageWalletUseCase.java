@@ -7,6 +7,7 @@ import com.apirat.shop.payment.application.port.WalletRepository.EntryPage;
 import com.apirat.shop.payment.domain.exception.BusinessConflictException;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
 import com.apirat.shop.payment.domain.model.WalletAccount;
+import com.apirat.shop.payment.domain.model.WalletEntry;
 import com.apirat.shop.payment.domain.model.WalletEntryKind;
 import com.apirat.shop.payment.domain.model.WalletKind;
 import com.apirat.shop.payment.domain.model.WalletTransfer;
@@ -15,6 +16,9 @@ import com.apirat.shop.support.port.TransactionRunner;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +26,9 @@ import java.util.UUID;
 public class ManageWalletUseCase {
 
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_IN_REPORT = 10_000;
+    /** As in the reports of order-service: a day ends at midnight in Thailand. */
+    private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
 
     private final WalletRepository wallets;
     private final WalletLedger ledger;
@@ -49,6 +56,16 @@ public class ManageWalletUseCase {
 
     public EntryPage listEntries(String ownerSub, WalletKind kind, int page, int size) {
         return wallets.findEntries(ownerSub, kind, Math.max(0, page), Math.clamp(size, 1, MAX_PAGE_SIZE));
+    }
+
+    /** Everything from the first to the last of these days, for a file. */
+    public List<WalletEntry> listEntries(String ownerSub, WalletKind kind, LocalDate from, LocalDate to) {
+        List<WalletEntry> entries = wallets.findEntries(ownerSub, kind, from.atStartOfDay(ZONE).toInstant(),
+                to.plusDays(1).atStartOfDay(ZONE).toInstant(), MAX_IN_REPORT + 1);
+        if (entries.size() > MAX_IN_REPORT) {
+            throw new BusinessConflictException("report-too-large", "Choose a shorter period");
+        }
+        return entries;
     }
 
     public WalletTransfer topUp(String customerSub, String idempotencyKey, BigDecimal amount, SimulatedOutcome outcome) {

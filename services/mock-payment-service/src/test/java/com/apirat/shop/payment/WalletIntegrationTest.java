@@ -23,6 +23,8 @@ import com.apirat.shop.payment.infrastructure.scheduling.WalletCheckJob;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -193,6 +195,12 @@ class WalletIntegrationTest {
         mockMvc.perform(get("/api/v1/seller/wallet/entries").with(user("SELLER", seller)))
                 .andExpect(jsonPath("$.items[0].referenceId").value(order.toString()))
                 .andExpect(jsonPath("$.items[0].commission").value(5.0));
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
+        for (LocalDate day : List.of(today, today.minusDays(1))) {
+            mockMvc.perform(get("/api/v1/seller/wallet/report").with(user("SELLER", seller))
+                            .param("from", day.toString()).param("to", day.toString()))
+                    .andExpect(jsonPath("$.length()").value(day.equals(today) ? 1 : 0));
+        }
 
         withdraw("key-00001", "135.01", "SUCCESS").andExpect(status().isConflict());
         withdraw("key-00002", "100", "FAILURE").andExpect(status().isOk());

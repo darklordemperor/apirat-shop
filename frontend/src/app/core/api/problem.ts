@@ -60,6 +60,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'csv-not-utf8': $localize`อ่านภาษาไทยในไฟล์ไม่ได้ ใน Excel ให้บันทึกเป็นชนิด "CSV UTF-8"`,
   'csv-quote-open': $localize`ไฟล์มีเครื่องหมาย " ที่ไม่ได้ปิด`,
   'csv-empty': $localize`ไฟล์นี้ไม่มีสินค้า`,
+  'report-too-large': $localize`มีรายการมากเกิน 10,000 แถว กรุณาเลือกช่วงวันที่สั้นลง`,
   'csv-too-large': $localize`ไฟล์ใหญ่เกินไป (ไม่เกิน 2 MB และ 5,000 แถว)`,
   'csv-columns': $localize`ไฟล์ต้องมีคอลัมน์ name, description, category, sku และ price`,
   'csv-category-unknown': $localize`ไม่มีหมวดหมู่ชื่อนี้`,
