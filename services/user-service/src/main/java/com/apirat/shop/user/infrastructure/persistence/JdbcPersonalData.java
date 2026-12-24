@@ -29,6 +29,10 @@ public class JdbcPersonalData implements PersonalData {
                     FROM subscription_purchases p JOIN users u ON u.id = p.user_id
                     WHERE u.keycloak_sub = :sub ORDER BY p.created_at
                 ) t),
+                'membershipRenewal', (SELECT row_to_json(t) FROM (
+                    SELECT r.created_at, r.tier, r.period, r.price, r.next_attempt_at
+                    FROM subscription_renewals r JOIN users u ON u.id = r.user_id WHERE u.keycloak_sub = :sub
+                ) t),
                 'sellerApplications', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT a.shop_name, a.description, a.phone, a.pickup_address, a.status, a.rejection_reason, a.created_at
                     FROM seller_applications a JOIN users u ON u.id = a.user_id
@@ -51,6 +55,9 @@ public class JdbcPersonalData implements PersonalData {
             """;
 
     private static final List<String> ERASE = List.of(
+            """
+            DELETE FROM subscription_renewals WHERE user_id = (SELECT id FROM users WHERE keycloak_sub = :sub)
+            """,
             """
             DELETE FROM delivery_addresses WHERE user_id = (SELECT id FROM users WHERE keycloak_sub = :sub)
             """,

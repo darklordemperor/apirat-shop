@@ -56,6 +56,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'return-worth-nothing': $localize`สินค้าที่เลือกไม่มียอดให้คืนเงิน เพราะส่วนลดครอบคลุมทั้งหมดแล้ว`,
   'already-restocked': $localize`ใส่สินค้าของคำสั่งซื้อนี้กลับเข้าสต็อกไปแล้ว`,
   'plan-unavailable': $localize`ซื้อแพ็กเกจนี้ในตอนนี้ไม่ได้`,
+  'no-membership': $localize`ยังไม่ได้เป็นสมาชิก จึงต่ออายุไม่ได้`,
   'address-book-full': $localize`บันทึกที่อยู่ครบ 10 แห่งแล้ว กรุณาลบที่อยู่เก่าก่อน`,
   // Shops
   'already-applied': $localize`มีใบสมัครที่รอตรวจหรืออนุมัติแล้ว`,

@@ -67,8 +67,14 @@ public class ProcessPaymentUseCase {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, SubscriptionPurchaseChangedEvent.TOPIC, now)) {
                 switch (event.status()) {
-                    case OPENED -> payments.insert(Payment.open(event.purchaseId(), event.customerKeycloakSub(),
-                            event.amount(), event.paymentExpiresAt()), now);
+                    case OPENED -> {
+                        Payment payment = Payment.open(event.purchaseId(), event.customerKeycloakSub(),
+                                event.amount(), event.paymentExpiresAt());
+                        payments.insert(payment, now);
+                        if (Boolean.TRUE.equals(event.chargeWallet())) {
+                            chargeWithoutTheCustomer(payment, now);
+                        }
+                    }
                     case CANCELLED -> cancel(event.purchaseId(), now);
                 }
             }
@@ -129,6 +135,14 @@ public class ProcessPaymentUseCase {
             announceDecision(payment, true, now);
             return charged;
         });
+    }
+
+    /** Nobody is there to try another way, so it is decided at once. */
+    private void chargeWithoutTheCustomer(Payment payment, Instant now) {
+        boolean paid = now.isBefore(payment.expiresAt())
+                && ledger.takeFromCustomer(payment.customerKeycloakSub(), payment.checkoutId(), payment.amount(), now);
+        payments.updateStatus(paid ? payment.chargeFromWallet(now) : payment.cancel(), now);
+        announceDecision(payment, paid, now);
     }
 
     private void cancel(UUID checkoutId, Instant now) {

@@ -17,6 +17,7 @@ import com.apirat.shop.user.application.port.PushSender;
 import com.apirat.shop.user.application.port.PushSubscriptionRepository;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
 import com.apirat.shop.user.application.port.ShopStaffRepository;
+import com.apirat.shop.user.application.port.SubscriptionRenewalRepository;
 import com.apirat.shop.user.application.port.SubscriptionRepository;
 import com.apirat.shop.user.application.port.UserAccountRepository;
 import com.apirat.shop.user.application.usecase.DeleteAccountUseCase;
@@ -26,6 +27,7 @@ import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import com.apirat.shop.user.application.usecase.OrderEmailText;
 import com.apirat.shop.user.application.usecase.OrderEmailUseCase;
 import com.apirat.shop.user.application.usecase.PushUseCase;
+import com.apirat.shop.user.application.usecase.RenewSubscriptionUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.application.usecase.ShopStaffUseCase;
 import com.apirat.shop.user.application.usecase.SubscriptionUseCase;
@@ -181,6 +183,8 @@ public class UserUseCaseConfiguration {
     @Bean
     public SubscriptionUseCase subscriptionUseCase(
             SubscriptionRepository subscriptions,
+            SubscriptionRenewalRepository renewals,
+            NotificationRepository notifications,
             UserAccountRepository users,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -188,7 +192,22 @@ public class UserUseCaseConfiguration {
             Clock clock,
             SubscriptionProperties properties
     ) {
-        return new SubscriptionUseCase(
-                subscriptions, users, processedEvents, outbox, transactions, clock, properties.toSettings());
+        return new SubscriptionUseCase(subscriptions, renewals, notifications, users, processedEvents, outbox,
+                transactions, clock, properties.toSettings());
+    }
+
+    @Bean
+    public RenewSubscriptionUseCase renewSubscriptionUseCase(
+            SubscriptionRepository subscriptions,
+            SubscriptionRenewalRepository renewals,
+            UserAccountRepository users,
+            NotificationRepository notifications,
+            SubscriptionUseCase purchases,
+            TransactionRunner transactions,
+            Clock clock,
+            SubscriptionProperties properties
+    ) {
+        return new RenewSubscriptionUseCase(subscriptions, renewals, users, notifications, purchases, transactions,
+                clock, properties.toSettings());
     }
 }

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * {@code upgradedTermId} is set only for upgrades. {@code fullPrice} is the list price of a whole term, which
- * differs from the prorated {@code amount} of an upgrade.
+ * differs from the prorated {@code amount} of an upgrade. A {@code renewal} is paid from the wallet without the customer.
  */
 public record SubscriptionPurchase(
         UUID id,
@@ -19,7 +19,8 @@ public record SubscriptionPurchase(
         UUID upgradedTermId,
         PurchaseStatus status,
         Instant expiresAt,
-        Instant createdAt
+        Instant createdAt,
+        boolean renewal
 ) {
 
     public boolean isPayableAt(Instant now) {

@@ -15,6 +15,9 @@ public interface SubscriptionRepository {
 
     Optional<SubscriptionTerm> findTerm(UUID termId);
 
+    /** Also when it is over. */
+    Optional<SubscriptionTerm> findLastTerm(UUID userId);
+
     void insertTerm(SubscriptionTerm term, Instant now);
 
     /** Stores the tier and the full price. */

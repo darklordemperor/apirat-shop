@@ -458,6 +458,10 @@
         <source>ซื้อแพ็กเกจนี้ในตอนนี้ไม่ได้</source>
         <target>You cannot buy this plan right now</target>
       </trans-unit>
+      <trans-unit id="5124961380297207183" datatype="html">
+        <source>ยังไม่ได้เป็นสมาชิก จึงต่ออายุไม่ได้</source>
+        <target>You are not a member, so there is nothing to renew</target>
+      </trans-unit>
       <trans-unit id="6420746279302948539" datatype="html">
         <source>บันทึกที่อยู่ครบ 10 แห่งแล้ว กรุณาลบที่อยู่เก่าก่อน</source>
         <target>You have saved 10 addresses. Please delete an old one first</target>
@@ -3014,6 +3018,34 @@
         <source>สินค้าใหม่จากร้านที่ติดตาม</source>
         <target>New from the shops you follow</target>
       </trans-unit>
+      <trans-unit id="6268668192235819248" datatype="html">
+        <source>ต่ออายุอัตโนมัติ</source>
+        <target>Automatic renewal</target>
+      </trans-unit>
+      <trans-unit id="7756949881117891872" datatype="html">
+        <source> เปิดอยู่ จะหัก <x id="INTERPOLATION"/> จากกระเป๋าเงินวันที่ <x id="INTERPOLATION_1"/> เพื่อต่อ <x id="INTERPOLATION_2"/> <x id="INTERPOLATION_3"/> </source>
+        <target>On. <x id="INTERPOLATION"/> will be taken from your wallet on <x id="INTERPOLATION_1"/> to renew <x id="INTERPOLATION_2"/> <x id="INTERPOLATION_3"/></target>
+      </trans-unit>
+      <trans-unit id="5860431216236516167" datatype="html">
+        <source>เงินในกระเป๋าไม่พอ ระบบจะลองหักใหม่ตามวันด้านบน</source>
+        <target>Your wallet does not hold enough money. We will try again on the date above</target>
+      </trans-unit>
+      <trans-unit id="2551383263578595409" datatype="html">
+        <source>เติมเงิน</source>
+        <target>Top up</target>
+      </trans-unit>
+      <trans-unit id="2565302567786189143" datatype="html">
+        <source>ปิดการต่ออายุ</source>
+        <target>Turn off renewal</target>
+      </trans-unit>
+      <trans-unit id="5001713687951540394" datatype="html">
+        <source> ปิดอยู่ สมาชิกจะหมดอายุเอง ถ้าเปิด ระบบจะหัก <x id="INTERPOLATION"/> จากกระเป๋าเงินราววันที่ <x id="INTERPOLATION_1"/> เพื่อต่อ <x id="INTERPOLATION_2"/> <x id="INTERPOLATION_3"/> และทำแบบนี้ทุกรอบ มีแจ้งเตือนก่อนหักอย่างน้อย 1 วัน และปิดได้ทุกเมื่อ </source>
+        <target>Off. Your membership will simply end. If you turn it on, <x id="INTERPOLATION"/> will be taken from your wallet around <x id="INTERPOLATION_1"/> to renew <x id="INTERPOLATION_2"/> <x id="INTERPOLATION_3"/>, and again for every term. We tell you at least 1 day before each charge, and you can turn it off at any time</target>
+      </trans-unit>
+      <trans-unit id="3846707420635891561" datatype="html">
+        <source>เปิดการต่ออายุ</source>
+        <target>Turn on renewal</target>
+      </trans-unit>
       <trans-unit id="2219094826321966802" datatype="html">
         <source>รายเดือน</source>
         <target>monthly</target>
@@ -3050,9 +3082,9 @@
         <source>สมาชิก Apirat Shop</source>
         <target>Apirat Shop membership</target>
       </trans-unit>
-      <trans-unit id="8744068378971381414" datatype="html">
-        <source>ใช้ได้ถึง <x id="INTERPOLATION"/> ไม่ต่ออายุอัตโนมัติ</source>
-        <target>Valid until <x id="INTERPOLATION"/>, does not renew by itself</target>
+      <trans-unit id="9089421995985215013" datatype="html">
+        <source>ใช้ได้ถึง <x id="INTERPOLATION"/></source>
+        <target>Valid until <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="2338383950252490618" datatype="html">
         <source> ใช้คูปองสมาชิกแล้ว <x id="INTERPOLATION"/> / <x id="INTERPOLATION_1"/> ครั้ง · เริ่มนับใหม่ <x id="INTERPOLATION_2"/> </source>
@@ -3329,6 +3361,38 @@
       <trans-unit id="2963958470214628046" datatype="html">
         <source>อ่านและตอบได้ในแชตของร้าน</source>
         <target>Read and answer it in the chat of the shop</target>
+      </trans-unit>
+      <trans-unit id="164200784946214905" datatype="html">
+        <source>ใกล้ถึงวันต่ออายุสมาชิก</source>
+        <target>Your membership renews soon</target>
+      </trans-unit>
+      <trans-unit id="7209678528498859428" datatype="html">
+        <source>จะหัก <x id="PH"/> จากกระเป๋าเงินเพื่อต่อสมาชิก <x id="PH_1"/> ดูวันที่หักหรือปิดการต่ออายุได้ที่หน้าสมาชิก</source>
+        <target><x id="PH"/> will be taken from your wallet to renew your <x id="PH_1"/> membership. See the date or turn renewal off on the membership page</target>
+      </trans-unit>
+      <trans-unit id="7587357576064611795" datatype="html">
+        <source>ต่ออายุสมาชิกแล้ว</source>
+        <target>Your membership was renewed</target>
+      </trans-unit>
+      <trans-unit id="383347965790929207" datatype="html">
+        <source>หัก <x id="PH"/> จากกระเป๋าเงิน สมาชิก <x id="PH_1"/> ใช้ต่อได้อีกหนึ่งรอบ</source>
+        <target><x id="PH"/> was taken from your wallet. Your <x id="PH_1"/> membership goes on for another term</target>
+      </trans-unit>
+      <trans-unit id="285710283748194736" datatype="html">
+        <source>เงินในกระเป๋าไม่พอต่ออายุสมาชิก</source>
+        <target>Not enough money to renew your membership</target>
+      </trans-unit>
+      <trans-unit id="2547403727322402413" datatype="html">
+        <source>สมาชิก <x id="PH"/> ต้องใช้ <x id="PH_1"/> เติมเงินแล้วระบบจะลองหักใหม่ในวันถัดไป</source>
+        <target>Your <x id="PH"/> membership needs <x id="PH_1"/>. Top up your wallet and we will try again the next day</target>
+      </trans-unit>
+      <trans-unit id="8599639088022291896" datatype="html">
+        <source>สมาชิกหมดอายุแล้ว</source>
+        <target>Your membership has ended</target>
+      </trans-unit>
+      <trans-unit id="5904231973165877557" datatype="html">
+        <source>ต่ออายุสมาชิก <x id="PH"/> ไม่สำเร็จ จะไม่มีการหักเงินอีก สมัครใหม่ได้ทุกเมื่อ</source>
+        <target>Your <x id="PH"/> membership could not be renewed. Nothing more will be charged, and you can join again at any time</target>
       </trans-unit>
       <trans-unit id="4029314360127068954" datatype="html">
         <source> และอีก <x id="PH"/> รายการ</source>
@@ -5089,10 +5153,6 @@
       <trans-unit id="1264864182324503118" datatype="html">
         <source>ช้อปสินค้าจากร้านค้าที่ผ่านการอนุมัติหลายร้านในที่เดียว</source>
         <target>Shop from many approved sellers in one place</target>
-      </trans-unit>
-      <trans-unit id="2551383263578595409" datatype="html">
-        <source>เติมเงิน</source>
-        <target>Top up</target>
       </trans-unit>
       <trans-unit id="3155628421132998279" datatype="html">
         <source>สละเงินเมื่อลบบัญชี</source>

@@ -19,6 +19,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
 import { PaymentSimulatorComponent } from '../../shared/ui/payment-simulator.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { MembershipRenewalComponent } from './membership-renewal.component';
 import { describeOffer, formatDate, PERIOD_NAMES, TIER_NAMES } from './membership-text';
 
 const POLL_MS = 1000;
@@ -31,7 +32,7 @@ const TIER_COUPONS = {
 
 @Component({
   selector: 'app-membership-page',
-  imports: [PaymentSimulatorComponent, ShopButtonComponent],
+  imports: [MembershipRenewalComponent, PaymentSimulatorComponent, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -44,7 +45,7 @@ const TIER_COUPONS = {
             <p class="text-lg font-bold text-brand-primary">
               {{ tiers[term.tier] }} · {{ periods[term.period] }}
             </p>
-            <p i18n class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }} ไม่ต่ออายุอัตโนมัติ</p>
+            <p i18n class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }}</p>
             @if (usage(); as usage) {
               <p i18n class="mt-2">
                 ใช้คูปองสมาชิกแล้ว {{ usage.used }} / {{ usage.monthlyQuota }} ครั้ง · เริ่มนับใหม่
@@ -61,6 +62,14 @@ const TIER_COUPONS = {
             </p>
           }
         </div>
+
+        @if (member.renewal; as renewal) {
+          <app-membership-renewal
+            [renewal]="renewal"
+            [busy]="busy()"
+            (changed)="setRenewal($event)"
+          />
+        }
 
         @if (member.pendingPurchase; as purchase) {
           <div class="panel" data-testid="membership-payment">
@@ -179,6 +188,11 @@ export class MembershipPageComponent {
   /** Fixes the price. Nothing is charged before the customer pays. */
   async choose(offer: SubscriptionOffer): Promise<void> {
     await this.run(() => this.api.startSubscriptionPurchase(offer.tier, offer.period));
+    this.overview.reload();
+  }
+
+  async setRenewal(active: boolean): Promise<void> {
+    await this.run(() => this.api.setSubscriptionRenewal(active));
     this.overview.reload();
   }
 

@@ -2,6 +2,7 @@ package com.apirat.shop.user.domain.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -22,6 +23,14 @@ public record Notification(
         Instant createdAt,
         boolean read
 ) {
+
+    /** From the marketplace itself, with the tier in the place of a product. */
+    public static Notification aboutMembership(
+            String recipientKeycloakSub, NotificationKind kind, MembershipTier tier, BigDecimal price, Instant now) {
+        String name = tier.name().charAt(0) + tier.name().substring(1).toLowerCase(Locale.ROOT);
+        return new Notification(UUID.randomUUID(), recipientKeycloakSub, kind, null, "Apirat Shop", name, 0, null, price,
+                now, false);
+    }
 
     public static Notification aboutShop(String recipientKeycloakSub, NotificationKind kind, String shopName, Instant now) {
         return new Notification(UUID.randomUUID(), recipientKeycloakSub, kind, null, shopName, null, 0, null, null, now,

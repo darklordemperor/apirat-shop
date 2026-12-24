@@ -1173,6 +1173,14 @@ export interface UserService {
     readonly id?: string;
     readonly label?: string;
   };
+  readonly 'RenewSubscriptionUseCase.NextCharge': {
+    readonly active?: boolean;
+    readonly amount?: number;
+    readonly chargesAt?: string;
+    readonly failed?: boolean;
+    readonly period?: 'MONTHLY' | 'ANNUAL';
+    readonly tier?: 'BRONZE' | 'SILVER' | 'GOLD';
+  };
   readonly 'Subscription.Offer': {
     readonly amount?: number;
     readonly endsAt?: string;
@@ -1250,7 +1258,11 @@ export interface UserService {
       | 'FOLLOWED_SALE_STARTED'
       | 'ADMIN_RETURN_DISPUTED'
       | 'CHAT_FROM_SHOP'
-      | 'CHAT_FROM_CUSTOMER';
+      | 'CHAT_FROM_CUSTOMER'
+      | 'MEMBERSHIP_RENEWS_SOON'
+      | 'MEMBERSHIP_RENEWED'
+      | 'MEMBERSHIP_NOT_PAID'
+      | 'MEMBERSHIP_ENDED';
     readonly orderId?: string;
     readonly otherProducts?: number;
     readonly price?: number;
@@ -1333,6 +1345,7 @@ export interface UserService {
     readonly offers?: readonly UserService['Subscription.Offer'][];
     readonly pendingPurchase?: UserService['SubscriptionController.PurchaseResponse'];
     readonly plans?: readonly UserService['SubscriptionPlan'][];
+    readonly renewal?: UserService['RenewSubscriptionUseCase.NextCharge'];
   };
   readonly 'SubscriptionController.PurchaseRequest': {
     readonly period: 'MONTHLY' | 'ANNUAL';
@@ -1346,6 +1359,7 @@ export interface UserService {
     readonly period?: 'MONTHLY' | 'ANNUAL';
     readonly tier?: 'BRONZE' | 'SILVER' | 'GOLD';
   };
+  readonly 'SubscriptionController.RenewalRequest': { readonly active: boolean };
   readonly 'SubscriptionController.TermResponse': {
     readonly endsAt?: string;
     readonly period?: 'MONTHLY' | 'ANNUAL';

@@ -16,6 +16,7 @@ import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
+import com.apirat.shop.contracts.events.SubscriptionPurchaseChangedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.payment.application.usecase.ManageWalletUseCase;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
@@ -121,6 +122,41 @@ class WalletIntegrationTest {
                         .with(user("CUSTOMER", "someone-else"))
                         .header(HttpHeaderNames.IDEMPOTENCY_KEY, "key-pay-3"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aRenewalIsTakenFromTheWalletAtOnceOrNotAtAll() throws Exception {
+        topUp("key-00001", "200", "SUCCESS");
+        Instant later = Instant.now().plusSeconds(900);
+        UUID paid = renewal(later);
+        assertThat(paymentStatus(paid)).isEqualTo("SUCCEEDED");
+        assertThat(decisions(paid)).containsExactly("true");
+        expectBalance("71.00");
+
+        UUID tooExpensive = renewal(later);
+        assertThat(paymentStatus(tooExpensive)).isEqualTo("CANCELLED");
+        assertThat(decisions(tooExpensive)).containsExactly("false");
+        topUp("key-00002", "200", "SUCCESS");
+        assertThat(decisions(renewal(Instant.now()))).as("arrived too late").containsExactly("false");
+        expectBalance("271.00");
+
+        // The customer switched it off at the same moment
+        processPayment.onSubscriptionPurchaseChanged(UUID.randomUUID(), new SubscriptionPurchaseChangedEvent(
+                paid, customer, SubscriptionPurchaseChangedEvent.Status.CANCELLED, new BigDecimal("129.00"), later, true,
+                Instant.now()));
+        assertThat(paymentStatus(paid)).isEqualTo("REFUNDED");
+        expectBalance("400.00");
+    }
+
+    private UUID renewal(Instant expiresAt) {
+        UUID purchase = UUID.randomUUID();
+        UUID event = UUID.randomUUID();
+        for (int delivery = 0; delivery < 2; delivery++) {
+            processPayment.onSubscriptionPurchaseChanged(event, new SubscriptionPurchaseChangedEvent(purchase, customer,
+                    SubscriptionPurchaseChangedEvent.Status.OPENED, new BigDecimal("129.00"), expiresAt, true,
+                    Instant.now()));
+        }
+        return purchase;
     }
 
     @Test

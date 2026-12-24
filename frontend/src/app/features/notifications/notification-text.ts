@@ -158,6 +158,28 @@ const TEXTS: Record<NotificationKind, Text> = {
     body: () => $localize`อ่านและตอบได้ในแชตของร้าน`,
     link: '/seller/messages',
   },
+  MEMBERSHIP_RENEWS_SOON: {
+    title: $localize`ใกล้ถึงวันต่ออายุสมาชิก`,
+    body: (_, tier, price) =>
+      $localize`จะหัก ${price} จากกระเป๋าเงินเพื่อต่อสมาชิก ${tier} ดูวันที่หักหรือปิดการต่ออายุได้ที่หน้าสมาชิก`,
+    link: '/membership',
+  },
+  MEMBERSHIP_RENEWED: {
+    title: $localize`ต่ออายุสมาชิกแล้ว`,
+    body: (_, tier, price) => $localize`หัก ${price} จากกระเป๋าเงิน สมาชิก ${tier} ใช้ต่อได้อีกหนึ่งรอบ`,
+    link: '/membership',
+  },
+  MEMBERSHIP_NOT_PAID: {
+    title: $localize`เงินในกระเป๋าไม่พอต่ออายุสมาชิก`,
+    body: (_, tier, price) =>
+      $localize`สมาชิก ${tier} ต้องใช้ ${price} เติมเงินแล้วระบบจะลองหักใหม่ในวันถัดไป`,
+    link: '/wallet',
+  },
+  MEMBERSHIP_ENDED: {
+    title: $localize`สมาชิกหมดอายุแล้ว`,
+    body: (_, tier) => $localize`ต่ออายุสมาชิก ${tier} ไม่สำเร็จ จะไม่มีการหักเงินอีก สมัครใหม่ได้ทุกเมื่อ`,
+    link: '/membership',
+  },
 };
 
 export function notificationText(item: AppNotification): {

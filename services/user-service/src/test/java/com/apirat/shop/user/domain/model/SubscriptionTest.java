@@ -103,7 +103,7 @@ class SubscriptionTest {
 
     private static SubscriptionPurchase purchase(PurchaseStatus status) {
         return new SubscriptionPurchase(UUID.randomUUID(), UUID.randomUUID(), PurchaseKind.START, MembershipTier.BRONZE,
-                BillingPeriod.MONTHLY, BigDecimal.TEN, BigDecimal.TEN, null, status, HALFWAY, START);
+                BillingPeriod.MONTHLY, BigDecimal.TEN, BigDecimal.TEN, null, status, HALFWAY, START, false);
     }
 
     private static Optional<Offer> offer(

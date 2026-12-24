@@ -27,6 +27,16 @@ public class WalletLedger {
         }
     }
 
+    /** Returns false, and takes nothing, when there is not enough money. */
+    boolean takeFromCustomer(String customerSub, UUID referenceId, BigDecimal amount, Instant now) {
+        WalletAccount locked = wallets.lock(customerSub, WalletKind.CUSTOMER, now);
+        if (locked.balance().compareTo(amount) < 0) {
+            return false;
+        }
+        add(locked, WalletEntryKind.PAYMENT, referenceId, amount.negate(), null, now);
+        return true;
+    }
+
     WalletAccount add(
             WalletAccount locked,
             WalletEntryKind kind,

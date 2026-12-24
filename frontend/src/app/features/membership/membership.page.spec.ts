@@ -27,6 +27,14 @@ const BRONZE: SubscriptionOverview = {
   },
   next: null,
   pendingPurchase: null,
+  renewal: {
+    active: false,
+    tier: 'BRONZE',
+    period: 'MONTHLY',
+    amount: 59,
+    chargesAt: '2027-01-29T00:00:00Z',
+    failed: false,
+  },
   plans: PLANS,
   offers: [UPGRADE],
 };
@@ -92,6 +100,30 @@ describe('MembershipPageComponent', () => {
     );
     expect(fixture.nativeElement.querySelector('[data-testid=plan-BRONZE] button')).toBeNull();
     expect(text()).toContain('อัปเกรดทันที จ่ายส่วนต่าง ฿95.00');
+  });
+
+  it('says what a renewal costs before it is switched on, and when money is missing', async () => {
+    const press = (label: string): void =>
+      [...fixture.nativeElement.querySelectorAll('app-membership-renewal button')]
+        .find((button: HTMLElement) => button.textContent?.includes(label))
+        .click();
+    expect(text()).toContain('จะหัก ฿59.00 จากกระเป๋าเงินราววันที่ 29 ม.ค. 2570');
+    press('เปิดการต่ออายุ');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const on = http.expectOne('/api/v1/subscriptions/renewal');
+    expect(on.request.body).toEqual({ active: true });
+    on.flush(null);
+    await new Promise((resolve) => setTimeout(resolve));
+    await answerOverview({
+      ...BRONZE,
+      renewal: { ...BRONZE.renewal!, active: true, failed: true },
+    });
+    expect(text()).toContain('เปิดอยู่ จะหัก ฿59.00');
+    expect(text()).toContain('เงินในกระเป๋าไม่พอ');
+
+    press('ปิดการต่ออายุ');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    expect(http.expectOne('/api/v1/subscriptions/renewal').request.body).toEqual({ active: false });
   });
 
   it('pays the chosen plan and waits until the membership has changed', async () => {

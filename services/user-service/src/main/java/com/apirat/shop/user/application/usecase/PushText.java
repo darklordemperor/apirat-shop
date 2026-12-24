@@ -80,6 +80,12 @@ final class PushText {
             case CHAT_FROM_SHOP -> new Text("ร้านส่งข้อความถึงคุณ", "A shop sent you a message", "/messages");
             case CHAT_FROM_CUSTOMER -> new Text(
                     "ลูกค้าส่งข้อความถึงร้าน", "A customer sent your shop a message", "/seller/messages");
+            case MEMBERSHIP_RENEWS_SOON -> new Text(
+                    "ใกล้ถึงวันต่ออายุสมาชิก", "Your membership renews soon", "/membership");
+            case MEMBERSHIP_RENEWED -> new Text("ต่ออายุสมาชิกแล้ว", "Your membership was renewed", "/membership");
+            case MEMBERSHIP_NOT_PAID -> new Text(
+                    "เงินในกระเป๋าไม่พอต่ออายุสมาชิก", "Not enough money to renew your membership", "/membership");
+            case MEMBERSHIP_ENDED -> new Text("สมาชิกหมดอายุแล้ว", "Your membership has ended", "/membership");
         };
     }
 

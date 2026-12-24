@@ -42,5 +42,11 @@ public enum NotificationKind {
     /** For the customer. */
     CHAT_FROM_SHOP,
     /** For the seller. */
-    CHAT_FROM_CUSTOMER
+    CHAT_FROM_CUSTOMER,
+    /** For members who renew from the wallet, like the next three. */
+    MEMBERSHIP_RENEWS_SOON,
+    MEMBERSHIP_RENEWED,
+    /** There is not enough money in the wallet. */
+    MEMBERSHIP_NOT_PAID,
+    MEMBERSHIP_ENDED
 }

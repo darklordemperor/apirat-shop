@@ -25,7 +25,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
             SELECT id, user_id, tier, period, full_price, starts_at, ends_at FROM subscription_terms
             """;
     private static final String SELECT_PURCHASE = """
-            SELECT id, user_id, kind, tier, period, amount, full_price, upgraded_term_id, status, expires_at, created_at
+            SELECT id, user_id, kind, tier, period, amount, full_price, upgraded_term_id, status, expires_at, created_at,
+                   renewal
             FROM subscription_purchases
             """;
 
@@ -48,6 +49,14 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
     @Override
     public Optional<SubscriptionTerm> findTerm(UUID termId) {
         return jdbcClient.sql(SELECT_TERM + "WHERE id = :id").param("id", termId).query(this::mapTerm).optional();
+    }
+
+    @Override
+    public Optional<SubscriptionTerm> findLastTerm(UUID userId) {
+        return jdbcClient.sql(SELECT_TERM + "WHERE user_id = :userId ORDER BY ends_at DESC LIMIT 1")
+                .param("userId", userId)
+                .query(this::mapTerm)
+                .optional();
     }
 
     @Override
@@ -86,9 +95,9 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
         jdbcClient.sql("""
                         INSERT INTO subscription_purchases
                             (id, user_id, kind, tier, period, amount, full_price, upgraded_term_id, status,
-                             expires_at, created_at, updated_at)
+                             expires_at, created_at, updated_at, renewal)
                         VALUES (:id, :userId, :kind, :tier, :period, :amount, :fullPrice, :termId, :status,
-                                :expiresAt, :now, :now)
+                                :expiresAt, :now, :now, :renewal)
                         """)
                 .param("id", purchase.id())
                 .param("userId", purchase.userId())
@@ -101,6 +110,7 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
                 .param("status", purchase.status().name())
                 .param("expiresAt", toUtc(purchase.expiresAt()))
                 .param("now", toUtc(purchase.createdAt()))
+                .param("renewal", purchase.renewal())
                 .update();
     }
 
@@ -155,7 +165,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
                 rs.getObject("upgraded_term_id", UUID.class),
                 PurchaseStatus.valueOf(rs.getString("status")),
                 instant(rs, "expires_at"),
-                instant(rs, "created_at"));
+                instant(rs, "created_at"),
+                rs.getBoolean("renewal"));
     }
 
     private static OffsetDateTime toUtc(Instant instant) {

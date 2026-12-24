@@ -253,6 +253,11 @@ export class ShopApi extends ApiWriter {
     );
   }
 
+  /** While it is active, the next term is paid from the wallet. */
+  setSubscriptionRenewal(active: boolean): Promise<unknown> {
+    return this.send(() => this.http.put('/api/v1/subscriptions/renewal', { active }));
+  }
+
   /**
    * Pays a checkout or a subscription purchase.
    *

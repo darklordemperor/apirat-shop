@@ -680,6 +680,27 @@
         "tags" : [ "subscription-controller" ]
       }
     },
+    "/api/v1/subscriptions/renewal" : {
+      "put" : {
+        "operationId" : "setRenewal",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.RenewalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "subscription-controller" ]
+      }
+    },
     "/api/v1/users/me" : {
       "get" : {
         "operationId" : "getCurrentUser",
@@ -1085,6 +1106,32 @@
           }
         }
       },
+      "com.apirat.shop.user.application.usecase.RenewSubscriptionUseCase.NextCharge" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "chargesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "failed" : {
+            "type" : "boolean"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "MONTHLY", "ANNUAL" ]
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
       "com.apirat.shop.user.domain.model.Subscription.Offer" : {
         "type" : "object",
         "properties" : {
@@ -1249,7 +1296,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "ORDER_SHIPPED", "ORDER_DELIVERED", "ORDER_NOT_SHIPPED", "ORDER_SELLER_BLOCKED", "ORDER_AUTO_COMPLETED", "ORDER_REFUNDED", "ORDER_RETURN_REFUSED", "ORDER_RETURN_ACCEPTED", "ORDER_RETURN_REJECTED", "SALE_NEW", "SALE_CANCELLED", "SALE_NOT_SHIPPED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED", "SALE_RETURNED", "SALE_RETURN_DELIVERED", "SHOP_APPROVED", "SHOP_REJECTED", "STAFF_INVITED", "PRODUCT_REVIEWED", "REVIEW_REPLIED", "PRODUCT_QUESTION", "QUESTION_ANSWERED", "WISH_BACK_IN_STOCK", "WISH_PRICE_DROPPED", "FOLLOWED_NEW_PRODUCT", "FOLLOWED_SALE_STARTED", "ADMIN_RETURN_DISPUTED", "CHAT_FROM_SHOP", "CHAT_FROM_CUSTOMER" ]
+            "enum" : [ "ORDER_SHIPPED", "ORDER_DELIVERED", "ORDER_NOT_SHIPPED", "ORDER_SELLER_BLOCKED", "ORDER_AUTO_COMPLETED", "ORDER_REFUNDED", "ORDER_RETURN_REFUSED", "ORDER_RETURN_ACCEPTED", "ORDER_RETURN_REJECTED", "SALE_NEW", "SALE_CANCELLED", "SALE_NOT_SHIPPED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED", "SALE_RETURNED", "SALE_RETURN_DELIVERED", "SHOP_APPROVED", "SHOP_REJECTED", "STAFF_INVITED", "PRODUCT_REVIEWED", "REVIEW_REPLIED", "PRODUCT_QUESTION", "QUESTION_ANSWERED", "WISH_BACK_IN_STOCK", "WISH_PRICE_DROPPED", "FOLLOWED_NEW_PRODUCT", "FOLLOWED_SALE_STARTED", "ADMIN_RETURN_DISPUTED", "CHAT_FROM_SHOP", "CHAT_FROM_CUSTOMER", "MEMBERSHIP_RENEWS_SOON", "MEMBERSHIP_RENEWED", "MEMBERSHIP_NOT_PAID", "MEMBERSHIP_ENDED" ]
           },
           "orderId" : {
             "type" : "string",
@@ -1565,6 +1612,9 @@
             "items" : {
               "$ref" : "#/components/schemas/com.apirat.shop.user.domain.model.SubscriptionPlan"
             }
+          },
+          "renewal" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.application.usecase.RenewSubscriptionUseCase.NextCharge"
           }
         }
       },
@@ -1609,6 +1659,15 @@
             "enum" : [ "BRONZE", "SILVER", "GOLD" ]
           }
         }
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.RenewalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active" ]
       },
       "com.apirat.shop.user.presentation.SubscriptionController.TermResponse" : {
         "type" : "object",

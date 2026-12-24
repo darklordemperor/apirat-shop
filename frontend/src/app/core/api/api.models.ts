@@ -457,11 +457,24 @@ export interface SubscriptionPurchase {
   readonly expiresAt: string;
 }
 
+/** What is taken from the wallet for the next term and when, or what would be if it were active. */
+export interface SubscriptionRenewal {
+  readonly active: boolean;
+  readonly tier: MemberTier;
+  readonly period: BillingPeriod;
+  readonly amount: number;
+  readonly chargesAt: string;
+  /** There was not enough money in the wallet. It is tried again. */
+  readonly failed: boolean;
+}
+
 export interface SubscriptionOverview {
   readonly current: SubscriptionTerm | null;
   /** Already paid; starts when the current term ends. */
   readonly next: SubscriptionTerm | null;
   readonly pendingPurchase: SubscriptionPurchase | null;
+  /** Null without a membership. */
+  readonly renewal: SubscriptionRenewal | null;
   readonly plans: readonly {
     readonly tier: MemberTier;
     readonly monthlyPrice: number;
@@ -904,7 +917,11 @@ export type NotificationKind =
   | 'FOLLOWED_SALE_STARTED'
   | 'ADMIN_RETURN_DISPUTED'
   | 'CHAT_FROM_SHOP'
-  | 'CHAT_FROM_CUSTOMER';
+  | 'CHAT_FROM_CUSTOMER'
+  | 'MEMBERSHIP_RENEWS_SOON'
+  | 'MEMBERSHIP_RENEWED'
+  | 'MEMBERSHIP_NOT_PAID'
+  | 'MEMBERSHIP_ENDED';
 
 /** `name` is the one of the other side. */
 export interface Conversation {

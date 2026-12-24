@@ -235,7 +235,7 @@ class MockPaymentServiceIntegrationTest {
         kafkaTemplate.send(SubscriptionPurchaseChangedEvent.TOPIC, purchase.toString(), jsonMapper.writeValueAsString(
                 new EventEnvelope<>(UUID.randomUUID(), SubscriptionPurchaseChangedEvent.TOPIC, 1, Instant.now(), null,
                         new SubscriptionPurchaseChangedEvent(purchase, CUSTOMER, status, new BigDecimal("129.00"),
-                                Instant.now().plusSeconds(900), Instant.now())))).join();
+                                Instant.now().plusSeconds(900), null, Instant.now())))).join();
     }
 
     private void orderCancelled(UUID checkout, UUID order, String amount, RefundOutcome outcome) {
