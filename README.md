@@ -101,6 +101,8 @@ The containers use the same ports as services started by hand, so stop those fir
 
 Set `PUBLIC_BASE_URL` of the frontend to the public address when the shop runs anywhere else than on http://localhost:4200: `sitemap.xml`, `robots.txt` and the previews of shared links need it.
 
+`WEB_PROCESSES` is the number of processes that render pages (2; each uses up to one core and 150 to 500 MB). They keep a page that is the same for everybody for `PAGE_CACHE_SECONDS` (5).
+
 The gateway answers 429 to whoever sends too many requests to `/api`: more than 50 per second for a user, or 100 for the address of a visitor. `RATE_LIMIT_*` changes that (`services/api-gateway/src/main/resources/application.yml`). Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` of the frontend to the number of proxies, otherwise all visitors count as one.
 
 #### Install it like an app, and messages on the phone
@@ -108,28 +110,44 @@ Browsers offer to install the shop. Under `/notifications` → **ตั้งค
 
 `user-service` sends the messages, encrypted, to the push service of the browser's maker (Google, Mozilla, Apple or Microsoft), so it needs the internet. Its key is made at the first start and stays in `user_db` (`push_key`): when it is lost, everybody has to switch the messages on again.
 
-#### Monitoring: follow one order
+#### Monitoring: health, and the way of one order
 ```powershell
 $env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile monitoring up -d --build --wait
 ```
+- http://localhost:3300/d/health: whether everything works, how fast it is, which queries take the most time, how far each service is behind with its events, and the age of the last backup.
 - http://localhost:3300/d/order: type an order number to see its steps, then choose a trace to see its way through all services with their log lines.
-- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`).
+- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). The rules in `docker/prometheus/alerts.yml` have tests, which CI runs as well:
+  ```powershell
+  docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml
+  ```
 
 Services started by hand send their traces and logs too when `OBSERVABILITY_ENABLED` is set for them.
 
 Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.
 
 #### Back up and restore the databases
+The shop can go on during a backup. This one goes to `backups/<time>`:
+```powershell
+node scripts/database.mjs backup
+```
+With the profile `backup` there is one every night at `BACKUP_AT` (03:00) in `backups/auto`, and the newest `BACKUP_KEEP` (14) stay. After a night when the computer was off, it is made up for at the start. An alert says when one failed or is too old:
+```powershell
+docker compose --profile app --profile backup up -d --build --wait
+```
+Before a restore everything has to stop, services that run by hand too. It refuses to start while something is connected:
 ```powershell
 docker compose --profile app stop frontend api-gateway user-service catalog-service inventory-service order-service mock-payment-service keycloak
 ```
 ```powershell
-node scripts/database.mjs backup
-```
-```powershell
 node scripts/database.mjs restore backups/<time> --replace
 ```
-A backup is a folder in `backups/` with one file per database, logins of Keycloak included, and one with the uploaded pictures. Services that run by hand must be stopped as well: a restore refuses to start while something is connected. It reads all files into new databases first, so a broken file changes nothing. Backups hold personal data and stay out of Git. Events that still wait in Kafka are not in them.
+A backup is a folder with one file per database, logins of Keycloak included, and one with the uploaded pictures. It only counts when every file could be read into an empty database. A restore reads all files into new databases first, so a broken file changes nothing, and sends the events of the last ten minutes again: the databases are saved within the same second, but not at the same moment. Backups hold personal data and stay out of Git. They are on the same disk as the shop, so copy them to another place.
+
+#### Run everything twice
+```powershell
+docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
+```
+Every service and the frontend run in two containers, and a second Redis takes over the logins. It needs about 3 GB more memory. Stopping or killing one container of a service loses no request. When the main Redis dies, people who are logged in get errors for about 5 seconds and stay logged in. A Redis that hangs without dying is not replaced as long as it hangs. PostgreSQL, Kafka, Keycloak and the storage still run once.
 
 #### Look for known vulnerabilities
 ```powershell
@@ -147,6 +165,22 @@ docker run --rm --add-host host.docker.internal:host-gateway -v "${PWD}:/shop:ro
 ```
 It takes about a minute: 40 visitors look around while 7 customers buy, pay by wallet and cancel again. It fails when more than 1% of the requests do, or when they get too slow (`thresholds` in `load-test/shop.js`). `-e VISITORS=100` changes the number, `-e BASE_URL=...` the address. Stock and money return, but the cancelled orders stay in the history, so do not run it against data that matters.
 
+`limit.js` finds out how much the shop can take: the load rises step by step. Start the gateway with higher limits first:
+```powershell
+$env:RATE_LIMIT_VISITOR_PER_SECOND = "100000"; $env:RATE_LIMIT_VISITOR_BURST = "100000"; $env:RATE_LIMIT_USER_PER_SECOND = "100000"; $env:RATE_LIMIT_USER_BURST = "100000"; docker compose --profile app up -d --wait api-gateway
+```
+```powershell
+docker run --rm --add-host host.docker.internal:host-gateway -v "${PWD}:/shop:ro" grafana/k6:2.4.0 run -e KIND=pages /shop/load-test/limit.js
+```
+`KIND` is `pages`, `api` or `orders` (customers who buy at the same time). On the development computer (i5-12400F, everything on it, other projects running), 95% of the answers came within:
+
+| Load | Time |
+|---|---|
+| 400 pages per second | 52 ms |
+| 800 API requests per second, 480 products | 27 ms |
+| 800 API requests per second, 50,000 products | 51 ms |
+| 56 customers buying at once, until they can pay | 0.63 s |
+
 #### Products in a CSV file
 
 Sellers find it under **Seller Center → หลายรายการด้วยไฟล์** (`/seller/products/csv`). The downloaded file has every column; a new one needs only `name`, `description`, `category`, `sku` and `price`:
@@ -158,6 +192,7 @@ Sellers find it under **Seller Center → หลายรายการด้�
 | `option1_name`, `option1_value` ... `option3_value` | For products with variants: one row per variant, with the same `name` |
 | `sale_price`, `sale_starts`, `sale_ends` | Times of Thailand, such as `2027-01-31 18:00` |
 | `opening_stock` | Only for new variants |
+| `preorder_ships_on` | For a pre-order: the day from which it is sent, such as `2027-01-31`. Empty for goods that are there |
 
 At most 2 MB and 5,000 rows. In Excel, save it as **CSV UTF-8**.
 

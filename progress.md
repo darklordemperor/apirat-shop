@@ -445,8 +445,24 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Tests**: backend `257/257`, Vitest `163/163`, build in both languages passes. Playwright against a separate Compose stack: Chromium `30/30`, Firefox `20` passed, mobile Safari `25` passed (the rest is skipped on purpose). In Firefox and Safari some tests had to run again, because other programs kept the PC busy. A real message went from a chat through the push service of Google to Chrome.
 - **Not checked**: push messages in Firefox, Safari and on a real phone, and installing the app on one.
 
+### Seventeen tasks: seeing what happens, speed, standing failures, and seven features (`2026-12-24`)
+- **Health dashboard and metrics**: `/d/health` in Grafana. New exporters for PostgreSQL, Redis and Kafka, only with the profile `monitoring`. The gateway serves its metrics and health on port 8090, which is not published. Jaeger went back to 2.20.0, because Grafana 11 cannot read traces from newer ones.
+- **Alerts** have tests (`alerts.test.yml`, also in CI). Traces now cover scheduled jobs, and the gateway sends its logs too (module `log-export`).
+- **Limit and speed**: `load-test/limit.js`, numbers in `README.md`. What changed most: the frontend runs in several processes and shares pages that are the same for everybody for 5 seconds; events leave the outbox together (3,000 in 0.95 s instead of 19.8 s); searches with a typing mistake take 95 ms instead of 940 ms with 50,000 products.
+- **Circuit breakers** between the services and in the gateway (Resilience4j, a new dependency).
+- **Backup every night while the shop runs** (`docker/backup`, profile `backup`). Every file is read back before it counts. A restore sends the last events again.
+- **Everything twice**: `compose.ha.yaml`, with a standby Redis and three sentinels. What it does not cover is in `README.md`.
+- **Large files split**, without a change for anybody.
+- **Recently viewed products**: only in the browser, never sent to be stored.
+- **Shop holidays**: `/seller/shop`. **Reports** of products, reviews and questions: `/admin/content-reports`. **Questions**: on the product page and `/seller/questions`. **Tax invoice**: `/orders/<id>/tax-invoice`. **Points**: `/points` and in the cart. **Pre-orders**: in the product form. The rules are in `HANDOFF.md`.
+- Known limits: a shop has no list of its tax invoices; a pre-order has one day and is not split from the other products of the order.
+- **A new page needs its path in `app.routes.server.ts`**, otherwise the server answers 404 (`app.routes.server.spec.ts` finds that), and in `seo.ts` when search engines shall not list it.
+- New migrations: catalog V34-V37, order V28-V30.
+- **Tests**: backend `287/287`, Vitest `187/187`, build in both languages passes. Playwright against a separate Compose stack that started empty: Chromium `33/33`, Firefox `22` passed, mobile Safari `27` passed (the rest is skipped on purpose). With everything running twice, one container of every service was killed and stopped in turn while requests came in: none failed. Scans of packages and images found nothing serious.
+- **Not checked**: `compose.production.yaml` was only read by Docker Compose with the new parts, not started.
+
 ---
 
 ## Next Steps
 
-Known limits: Redis has no replica, so losing it signs everybody out; alert emails stay in the local mailbox.
+Known limits: without `compose.ha.yaml`, losing Redis signs everybody out; PostgreSQL, Kafka, Keycloak and the storage always run once; alert emails stay in the local mailbox.

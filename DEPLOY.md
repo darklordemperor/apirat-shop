@@ -70,13 +70,18 @@ Changes of the databases are not undone. A migration therefore has to suit the v
 
 ## Back up
 
-As in the [README](README.md#back-up-and-restore-the-databases), on the server. Stop the shop first, then start it again:
+The server makes a backup every night at 03:00 in `backups/auto` and keeps 14 of them, while the shop goes on (`BACKUP_AT` and `BACKUP_KEEP` in `.env`). `docker compose logs backup` tells whether it worked. To make one at once, for example before an update:
+```sh
+node scripts/database.mjs backup
+```
+**They are on the same disk as the shop.** Copy the folders to another place regularly, together with `.env`. They hold personal data.
+
+To restore one, copy it back into `backups/` first, stop the shop, and start it again afterwards:
 ```sh
 docker compose stop caddy frontend api-gateway user-service catalog-service inventory-service order-service mock-payment-service keycloak
-node scripts/database.mjs backup
+node scripts/database.mjs restore backups/<time> --replace
 docker compose up -d --no-build --wait
 ```
-Copy the folder in `backups/` to another place, together with `.env`. It holds personal data. To restore it, copy it back into `backups/` first.
 
 ## Administer the logins
 
@@ -93,4 +98,4 @@ With names that end in `.localhost`, Caddy makes its own certificate, and the br
 
 ## What is not included
 
-One server means one place that can fail: there is no second database, and an update stops the shop for about a minute. Traces and dashboards (the profile `monitoring`) are for development and are not started.
+One server means one place that can fail: there is no second database, and an update stops the shop for about a minute. `compose.ha.yaml`, which runs every service twice, is for the development setup and was not tried together with `compose.production.yaml`. Traces, dashboards and alerts (the profile `monitoring`) are for development and are not started.
