@@ -28,6 +28,8 @@ New customers confirm their email address and then choose a password of at least
 
 Everybody can switch on a second step with an authenticator app at `/security`. Somebody who loses the phone asks an admin, who switches it off at `/admin/users`. For an admin it has to be done in the Keycloak console (http://localhost:8180): **Users → the admin → Credentials**, and delete the entry of the type `otp`.
 
+On the same page they can add a passkey: the fingerprint, the face or the PIN of the device then works instead of the password and the code. The password stays. Passkeys belong to the host name of Keycloak, so they stop working when that changes. A Keycloak that was started before 2026-12-24 gets them with `node scripts/update-realm.mjs`.
+
 Seeded Keycloak test accounts:
 - `customer1` / `Customer123!` (`CUSTOMER`)
 - `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves, or the demo data is loaded
@@ -58,6 +60,19 @@ A simulated carrier moves every parcel one step further each minute (`PARCEL_STE
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
 ```powershell
 .\mvnw.cmd -B verify
+```
+
+After a change to what a service answers, write its description again. The website compares its own types with it, and a build fails when they do not fit, or when it asks for an address that does not exist:
+```powershell
+.\mvnw.cmd -B test -pl services/order-service -am "-Dtest=ApiDescriptionTest" "-Dopenapi.update=true" "-Dsurefire.failIfNoSpecifiedTests=false"
+```
+```powershell
+npm.cmd --prefix frontend run api-types
+```
+
+Do the tests of the code about money notice a mistake? This changes the code in small ways and fails when they notice fewer than 90% of the changes. It takes no Docker, and the report is in `target/pit-reports`:
+```powershell
+.\mvnw.cmd -Pmutation -pl "services/order-service,services/user-service" -am test-compile
 ```
 
 ### 3. Run a Backend Service Locally (with `-Xmx512m` heap cap)
@@ -135,6 +150,10 @@ Services started by hand send their traces and logs too when `OBSERVABILITY_ENAB
 
 Events that a service could not process wait in the Admin Console under `/admin/dead-letters`.
 
+Every night at 03:30 (`BOOKS_CRON`) `order-service` sends what every finished checkout should have cost and used, and `mock-payment-service` and `inventory-service` compare it with the money and the stock they moved. What differs waits under `/admin/books`, and an alert comes. Nothing is corrected by itself.
+
+An error in a browser arrives with the file and line of the source. The source maps for that stay on the server and are never sent to a browser.
+
 #### Back up and restore the databases
 The shop can go on during a backup. This one goes to `backups/<time>`:
 ```powershell
@@ -164,7 +183,9 @@ Every service gets its new container first, and an old one stops only when the n
 ```powershell
 docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
 ```
-Every service and the frontend run in two containers, a second Redis takes over the logins, and a second PostgreSQL the data. It needs about 3 GB more memory. Stopping or killing one container of a service loses no request. When the main Redis dies, people who are logged in get errors for about 5 seconds and stay logged in. A Redis that hangs without dying is not replaced as long as it hangs. Kafka, Keycloak and the storage still run once.
+Every service, the frontend and Keycloak run in two containers, a second Redis takes over the logins, a second PostgreSQL the data, and there are three Kafkas. It needs about 4 GB more memory. Stopping or killing one container of a service loses no request. When the main Redis dies, people who are logged in get errors for about 5 seconds and stay logged in. A Redis that hangs without dying is not replaced as long as it hangs. The storage still runs once.
+
+When one Keycloak dies, the other one goes on: a login that is under way at that moment may have to be repeated. When a Kafka dies, no event is lost, because at least two have it before it counts as sent; some orders wait up to 15 seconds longer until they can be paid. With only one of the three Kafkas left, events wait until a second one is back. The events of Kafka do not move when you change between one and three, so change only when nobody is ordering.
 
 PostgreSQL is run by [Patroni](https://patroni.readthedocs.io): an order counts as saved only when both databases have it. When the main one dies, there are errors for 20 to 30 seconds until the other one has taken over, and nothing that was confirmed is lost. The one that died joins again by itself when it is back. Both are on this computer, so this does not replace a backup. To see which one is the main one:
 ```powershell

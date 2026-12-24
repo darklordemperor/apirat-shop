@@ -473,8 +473,20 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Tests**: backend `331/331`, Vitest `194/194`, build in both languages passes. Playwright against a separate Compose stack: Chromium `33/33`, Firefox `22` passed, mobile Safari `27` passed (the rest is skipped on purpose). While requests came in, 14 containers were replaced in 266 s and none of about 14,000 requests failed. The main database was killed while orders were placed: all 1,181 confirmed ones were there afterwards. Scans of packages and images found nothing serious.
 - **Not checked**: `compose.production.yaml` on a real server, and the browser tests with everything running twice.
 
+### Ten tasks: books that agree, a million orders, checked types, passkeys, renewal, and nothing that runs only once (`2026-12-24`)
+- **Nightly check of money and stock** across the services: `/admin/books`, event `order.books.v1`, alerts `StockMismatched`, `BooksDiffer` and `BooksNotCompared`.
+- **Readable errors**: source maps stay on the server, which writes file and line into the log for errors of browsers and of its own pages. Alerts `BrowserErrors` and `PagesFailOnServer`.
+- **A million orders**: indexes, and old additions to carts are deleted (V34). Search by phone number 1,538 -> 2.3 ms, a late page of a big shop 601 -> 8.5 ms, its counts 235 -> 22 ms, the count for admins 350 -> 59 ms.
+- **Types of the website checked against the services**: `openapi/`, `frontend/api-types.mjs`, `api.check.ts`. It found one mistake: a payment can be `PARTIALLY_REFUNDED`. `shop-api.ts` is now three classes, for customers, sellers and admins.
+- **Mutation tests** of the code about money (PIT, a new build plugin), also in CI, at least 90%.
+- **Save for later**, **compare products**, **automatic renewal** from the wallet, **passkeys**. The rules are in `HANDOFF.md`.
+- **Three Kafkas and two Keycloaks** in `compose.ha.yaml`. Limits are in `README.md`. Alert `KafkaCopiesMissing`.
+- Found by killing them, and also fixed for the setup with one of each: every service refused everybody when Keycloak did not answer at the moment the keys were read again (every 5 minutes), logins waited up to 21 seconds for a Keycloak that was gone, and a login that Keycloak refused led to a page that does not exist.
+- New migrations: payment V11, inventory V10, order V33-V35, user V16.
+- Tested on 2026-12-24: backend 30 + 10 + 21 + 65 + 27 + 72 + 23 + 126, website 205, and in the browser with everything twice: Chromium 34, Firefox 22, mobile Safari 27 (the others are left out there on purpose). While people signed in and bought, each Keycloak was killed once (1 of 567 logins failed, the longest took 2.2 seconds, no order failed) and the leading Kafka (2 of 236 orders were not ready to pay within 15 seconds, no event was lost).
+
 ---
 
 ## Next Steps
 
-Known limits: without `compose.ha.yaml`, losing Redis signs everybody out and losing PostgreSQL stops the shop; Kafka, Keycloak and the storage always run once; alert emails stay in the local mailbox.
+Known limits: without `compose.ha.yaml`, losing Redis signs everybody out and losing PostgreSQL, Kafka or Keycloak stops the shop or a part of it; the storage always runs once; alert emails stay in the local mailbox.

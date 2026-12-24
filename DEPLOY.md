@@ -90,6 +90,8 @@ The console of Keycloak cannot be reached from the internet. Open a tunnel, then
 ssh -L 8180:localhost:8180 deploy@<server>
 ```
 
+Passkeys belong to `LOGIN_HOST`: when that name changes, everybody has to add theirs again. A Keycloak that was started before 2026-12-24 does not offer them yet: switch on **Enable Passkeys** in the console under **Authentication → Policies → WebAuthn Passwordless Policy**.
+
 Keycloak reads `production/realm.json` and `SMTP_*` only into an empty database. Change the mail server later in the console under **Realm settings → Email**, and also in `.env` for the emails about orders (then `docker compose up -d`).
 
 ## Try it on this computer first
@@ -98,4 +100,4 @@ With names that end in `.localhost`, Caddy makes its own certificate, and the br
 
 ## What is not included
 
-One server means one place that can fail: there is no second server, and an update of PostgreSQL, Kafka, Keycloak or the storage itself stops the shop for a moment. `compose.ha.yaml`, which runs every service and the database twice, is for the development setup and was not tried together with `compose.production.yaml`. Traces, dashboards and alerts (the profile `monitoring`) are for development and are not started.
+One server means one place that can fail: there is no second server, and an update of PostgreSQL, Kafka, Keycloak or the storage itself stops the shop for a moment. `compose.ha.yaml`, which runs every service, Keycloak and the database twice and Kafka three times, is for the development setup and was not tried together with `compose.production.yaml`. Traces, dashboards and alerts (the profile `monitoring`) are for development and are not started.
