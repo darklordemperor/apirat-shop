@@ -52,6 +52,15 @@ export function returnedQuantity(order: Order, item: OrderItem): number {
     : 0;
 }
 
+/** What the customer kept: one of each, also when the order has several variants of it. */
+export function keptProducts(order: Order): readonly OrderItem[] {
+  const kept = order.items.filter((item) => item.quantity > returnedQuantity(order, item));
+  return kept.filter(
+    (item, index, all) =>
+      all.findIndex((other) => other.productSlug === item.productSlug) === index,
+  );
+}
+
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   OUT_OF_STOCK: $localize`สินค้าไม่พอ`,
   STOCK_TIMEOUT: $localize`จองสินค้าไม่สำเร็จ`,

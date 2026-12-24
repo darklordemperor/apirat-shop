@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { NewShipment, Order, OrderItem, OrderStatus, Page } from '../../core/api/api.models';
+import { NewShipment, Order, OrderStatus, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { LiveUpdates } from '../../core/live-updates';
@@ -17,7 +17,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ShipmentFormComponent } from '../seller/shipment-form.component';
 import { OrderCardComponent } from './order-card.component';
 import { orderNumber } from './order-number';
-import { returnAccepted, returnedQuantity, wasPaid } from './order-status';
+import { returnAccepted, wasPaid } from './order-status';
 import { RefundChoice, RefundFormComponent } from './refund-form.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
@@ -200,13 +200,9 @@ const TABS: readonly OrderTab[] = [
                     [ngTemplateOutletContext]="{ order }"
                   />
                 }
-                <p class="mt-2 flex flex-wrap gap-x-4">
-                  @for (item of products(order); track item.productSlug) {
-                    <a i18n [routerLink]="['/products', item.productSlug]" [class]="linkClass">
-                      รีวิว {{ item.productName }} →
-                    </a>
-                  }
-                </p>
+                <a i18n [routerLink]="['/orders', order.id, 'review']" [class]="linkClass">
+                  รีวิวสินค้า →
+                </a>
               }
               @case ('RETURNED')
               @case ('CANCELLED') {
@@ -381,15 +377,6 @@ export class OrdersPageComponent {
     return order.refundStatus === 'FAILED' || order.refundStatus === 'PROCESSING';
   }
 
-  /** What the customer kept: one of each, also when the order has several variants of it. */
-  products(order: Order): readonly OrderItem[] {
-    const kept = order.items.filter((item) => item.quantity > returnedQuantity(order, item));
-    return kept.filter(
-      (item, index, all) =>
-        all.findIndex((other) => other.productSlug === item.productSlug) === index,
-    );
-  }
-
   show(tab: OrderTab): void {
     this.selected.set(tab);
     this.page.set(0);
@@ -424,7 +411,10 @@ export class OrdersPageComponent {
   }
 
   async confirmReceived(order: Order): Promise<void> {
-    await this.run(() => this.api.confirmReceived(order.id));
+    await this.run(async () => {
+      await this.api.confirmReceived(order.id);
+      await this.router.navigate(['/orders', order.id, 'review']);
+    });
   }
 
   /** Puts the same items into the cart, with the prices of today. */

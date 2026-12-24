@@ -66,6 +66,10 @@
         <source>ใบเสร็จรับเงิน</source>
         <target>Receipt</target>
       </trans-unit>
+      <trans-unit id="6676048712081659414" datatype="html">
+        <source>รีวิวสินค้าที่ได้รับ</source>
+        <target>Review what you received</target>
+      </trans-unit>
       <trans-unit id="3224113860101986237" datatype="html">
         <source>ใบกำกับภาษี</source>
         <target>Tax invoice</target>
@@ -2254,6 +2258,34 @@
         <source>พัสดุที่ส่งคืน</source>
         <target>Returned parcel</target>
       </trans-unit>
+      <trans-unit id="3656367056379724917" datatype="html">
+        <source>ดูหน้าสินค้า →</source>
+        <target>See the product page →</target>
+      </trans-unit>
+      <trans-unit id="3406256363970158501" datatype="html">
+        <source>สินค้านี้ไม่ได้ขายแล้ว จึงรีวิวไม่ได้</source>
+        <target>This product is not sold any more, so it cannot be reviewed</target>
+      </trans-unit>
+      <trans-unit id="1390532803816406750" datatype="html">
+        <source>กำลังเตรียมแบบรีวิว…</source>
+        <target>Preparing the review form…</target>
+      </trans-unit>
+      <trans-unit id="2145445980206774975" datatype="html">
+        <source>ยังรีวิวไม่ได้ในตอนนี้ กรุณาลองใหม่อีกครั้ง</source>
+        <target>You cannot write a review yet. Please try again.</target>
+      </trans-unit>
+      <trans-unit id="32183888704879400" datatype="html">
+        <source> ← คำสั่งซื้อของฉัน </source>
+        <target> ← My orders </target>
+      </trans-unit>
+      <trans-unit id="6796453887118991922" datatype="html">
+        <source> ให้ดาวและเล่าให้คนอื่นฟังว่าสินค้าเป็นอย่างไร รีวิวจะแสดงในหน้าสินค้า ข้ามไปก่อนแล้วกลับมาเขียนทีหลังได้ </source>
+        <target>Give stars and tell others what the product is like. Your review appears on the product page. You can also skip this and come back later.</target>
+      </trans-unit>
+      <trans-unit id="7165529164825105198" datatype="html">
+        <source>รีวิวได้หลังจากยืนยันรับสินค้าแล้ว</source>
+        <target>You can write a review after you confirm that the order arrived</target>
+      </trans-unit>
       <trans-unit id="4093076983198303600" datatype="html">
         <source>กำลังจองสินค้า</source>
         <target>Reserving products</target>
@@ -2430,9 +2462,9 @@
         <source> ไม่คืนแล้ว ยืนยันรับสินค้า </source>
         <target> Keep it and confirm receipt </target>
       </trans-unit>
-      <trans-unit id="992966813740903754" datatype="html">
-        <source> รีวิว <x id="INTERPOLATION"/> → </source>
-        <target> Review <x id="INTERPOLATION"/> → </target>
+      <trans-unit id="616462158340814130" datatype="html">
+        <source> รีวิวสินค้า → </source>
+        <target>Review products →</target>
       </trans-unit>
       <trans-unit id="6145895002982474169" datatype="html">
         <source> ส่งสินค้าคืนร้านแล้วใส่เลขพัสดุไว้ คุณและร้านจะเห็นว่าพัสดุถึงไหนแล้ว </source>
@@ -2493,10 +2525,6 @@
       <trans-unit id="680157375986141450" datatype="html">
         <source>รอขนส่งเข้ารับพัสดุ</source>
         <target>Waiting for the carrier to pick it up</target>
-      </trans-unit>
-      <trans-unit id="32183888704879400" datatype="html">
-        <source> ← คำสั่งซื้อของฉัน </source>
-        <target> ← My orders </target>
       </trans-unit>
       <trans-unit id="626234687096325415" datatype="html">
         <source>พิมพ์หรือบันทึก PDF</source>
@@ -4958,6 +4986,66 @@
         <source>รีวิวจากผู้ซื้อ</source>
         <target>Reviews from buyers</target>
       </trans-unit>
+      <trans-unit id="3157408219152573038" datatype="html">
+        <source>เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</source>
+        <target>You can write a review after you bought this product and confirmed that you received it</target>
+      </trans-unit>
+      <trans-unit id="3997519077625418302" datatype="html">
+        <source>(แก้ไขแล้ว)</source>
+        <target>(edited)</target>
+      </trans-unit>
+      <trans-unit id="1053994691360886753" datatype="html">
+        <source>มีประโยชน์</source>
+        <target>Helpful</target>
+      </trans-unit>
+      <trans-unit id="8923443914548076467" datatype="html">
+        <source> มีประโยชน์กับ <x id="INTERPOLATION"/> คน </source>
+        <target>Helped <x id="INTERPOLATION"/> people</target>
+      </trans-unit>
+      <trans-unit id="1725629993733040519" datatype="html">
+        <source> ลบรีวิวนี้ </source>
+        <target> Delete this review </target>
+      </trans-unit>
+      <trans-unit id="1960612198270711349" datatype="html">
+        <source>โหลดรีวิวไม่สำเร็จ</source>
+        <target>The reviews could not be loaded</target>
+      </trans-unit>
+      <trans-unit id="1042065078260125517" datatype="html">
+        <source>ลบรีวิวแล้ว</source>
+        <target>Review deleted</target>
+      </trans-unit>
+      <trans-unit id="4324693158000396100" datatype="html">
+        <source>มาใหม่</source>
+        <target>Newest</target>
+      </trans-unit>
+      <trans-unit id="5300906299260404608" datatype="html">
+        <source>ราคาต่ำ → สูง</source>
+        <target>Price: low to high</target>
+      </trans-unit>
+      <trans-unit id="4976466316667984269" datatype="html">
+        <source>ราคาสูง → ต่ำ</source>
+        <target>Price: high to low</target>
+      </trans-unit>
+      <trans-unit id="6142582217397116429" datatype="html">
+        <source>ตรงที่สุด</source>
+        <target>Best match</target>
+      </trans-unit>
+      <trans-unit id="4218905690630274841" datatype="html">
+        <source>สินค้าที่เพิ่งดู</source>
+        <target>Recently viewed</target>
+      </trans-unit>
+      <trans-unit id="3622778428261256723" datatype="html">
+        <source> ล้างรายการ </source>
+        <target>Clear</target>
+      </trans-unit>
+      <trans-unit id="6069395618767871577" datatype="html">
+        <source>คุณอาจชอบสินค้าเหล่านี้</source>
+        <target>You may also like</target>
+      </trans-unit>
+      <trans-unit id="385482665365953564" datatype="html">
+        <source>แนะนำสำหรับคุณ</source>
+        <target>Recommended for you</target>
+      </trans-unit>
       <trans-unit id="7586459104523090475" datatype="html">
         <source>รีวิวของคุณ</source>
         <target>Your review</target>
@@ -4998,30 +5086,6 @@
         <source>ชื่อของคุณจะแสดงแบบย่อ</source>
         <target>Your name is shortened</target>
       </trans-unit>
-      <trans-unit id="3157408219152573038" datatype="html">
-        <source>เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</source>
-        <target>You can write a review after you bought this product and confirmed that you received it</target>
-      </trans-unit>
-      <trans-unit id="3997519077625418302" datatype="html">
-        <source>(แก้ไขแล้ว)</source>
-        <target>(edited)</target>
-      </trans-unit>
-      <trans-unit id="1053994691360886753" datatype="html">
-        <source>มีประโยชน์</source>
-        <target>Helpful</target>
-      </trans-unit>
-      <trans-unit id="8923443914548076467" datatype="html">
-        <source> มีประโยชน์กับ <x id="INTERPOLATION"/> คน </source>
-        <target>Helped <x id="INTERPOLATION"/> people</target>
-      </trans-unit>
-      <trans-unit id="1725629993733040519" datatype="html">
-        <source> ลบรีวิวนี้ </source>
-        <target> Delete this review </target>
-      </trans-unit>
-      <trans-unit id="1960612198270711349" datatype="html">
-        <source>โหลดรีวิวไม่สำเร็จ</source>
-        <target>The reviews could not be loaded</target>
-      </trans-unit>
       <trans-unit id="2713195053499495608" datatype="html">
         <source>เลือกจำนวนดาวก่อน</source>
         <target>Choose the number of stars first</target>
@@ -5029,42 +5093,6 @@
       <trans-unit id="9134846409045823311" datatype="html">
         <source>บันทึกรีวิวแล้ว ขอบคุณ</source>
         <target>Review saved. Thank you</target>
-      </trans-unit>
-      <trans-unit id="1042065078260125517" datatype="html">
-        <source>ลบรีวิวแล้ว</source>
-        <target>Review deleted</target>
-      </trans-unit>
-      <trans-unit id="4324693158000396100" datatype="html">
-        <source>มาใหม่</source>
-        <target>Newest</target>
-      </trans-unit>
-      <trans-unit id="5300906299260404608" datatype="html">
-        <source>ราคาต่ำ → สูง</source>
-        <target>Price: low to high</target>
-      </trans-unit>
-      <trans-unit id="4976466316667984269" datatype="html">
-        <source>ราคาสูง → ต่ำ</source>
-        <target>Price: high to low</target>
-      </trans-unit>
-      <trans-unit id="6142582217397116429" datatype="html">
-        <source>ตรงที่สุด</source>
-        <target>Best match</target>
-      </trans-unit>
-      <trans-unit id="4218905690630274841" datatype="html">
-        <source>สินค้าที่เพิ่งดู</source>
-        <target>Recently viewed</target>
-      </trans-unit>
-      <trans-unit id="3622778428261256723" datatype="html">
-        <source> ล้างรายการ </source>
-        <target>Clear</target>
-      </trans-unit>
-      <trans-unit id="6069395618767871577" datatype="html">
-        <source>คุณอาจชอบสินค้าเหล่านี้</source>
-        <target>You may also like</target>
-      </trans-unit>
-      <trans-unit id="385482665365953564" datatype="html">
-        <source>แนะนำสำหรับคุณ</source>
-        <target>Recommended for you</target>
       </trans-unit>
       <trans-unit id="1301092791290824498" datatype="html">
         <source>คำแนะนำ</source>

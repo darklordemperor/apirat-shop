@@ -121,6 +121,24 @@ describe('OrdersPageComponent', () => {
     });
   });
 
+  it('goes on to the reviews after the customer confirmed that it arrived', async () => {
+    const shipped = order('shipped', { status: 'SHIPPED' });
+    await show(shipped);
+    const http = TestBed.inject(HttpTestingController);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    for (const status of [409, 200]) {
+      const confirming = fixture.componentInstance.confirmReceived(shipped);
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      await new Promise((resolve) => setTimeout(resolve));
+      http
+        .expectOne((request) => request.url.startsWith('/api/v1/orders/shipped/'))
+        .flush({}, { status, statusText: 'x' });
+      await confirming;
+      expect(navigate).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+    }
+    expect(navigate).toHaveBeenCalledWith(['/orders', 'shipped', 'review']);
+  });
+
   it('buys an order again, as far as it is still sold', async () => {
     const item = (variantId: string) => ({
       variantId,

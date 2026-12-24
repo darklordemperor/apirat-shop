@@ -145,6 +145,21 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await expect(orderOf(customer, name).getByRole('img', { name })).toBeVisible();
     await expect(orderOf(customer, name)).toContainText(/· เลขพัสดุ\s+TH0123456789A/);
     await orderOf(customer, name).getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
+  });
+
+  await test.step('customer is asked for a review at once', async () => {
+    await customer.waitForURL('**/orders/*/review');
+    const text = customer.getByLabel('ข้อความรีวิว');
+    // The catalog hears about the purchase through Kafka, and the page waits for it
+    await expect(text).toBeVisible({ timeout: 20_000 });
+    const fourStars = customer.getByRole('radio', { name: '4 ดาว' });
+    await customer.locator('label').filter({ has: fourStars }).click();
+    await expect(fourStars).toBeChecked();
+    await text.fill('Reviewed by the end-to-end test');
+    await customer.getByRole('button', { name: 'ส่งรีวิว' }).click();
+    await expect(customer.getByText('บันทึกรีวิวแล้ว ขอบคุณ')).toBeVisible();
+    await expect(customer.getByRole('button', { name: 'ลบรีวิว' })).toBeVisible();
+    await customer.getByRole('link', { name: 'คำสั่งซื้อของฉัน' }).first().click();
     await expect(orderOf(customer, name)).toContainText('สำเร็จ');
   });
 
@@ -186,25 +201,11 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     ).toBeVisible();
   });
 
-  await test.step('customer reviews it and puts it on the wishlist', async () => {
+  await test.step('everybody sees the review, and customer puts it on the wishlist', async () => {
     await customer.goto('/orders');
-    await orderOf(customer, name)
-      .getByRole('link', { name: `รีวิว ${name}` })
-      .click();
+    await orderOf(customer, name).getByRole('link', { name: 'รีวิวสินค้า' }).click();
+    await customer.getByRole('link', { name: 'ดูหน้าสินค้า' }).click();
     await customer.waitForURL('**/products/**');
-    const text = customer.getByLabel('ข้อความรีวิว');
-    // The catalog hears about the purchase through Kafka
-    await expect(async () => {
-      if (!(await text.isVisible())) {
-        await customer.reload();
-      }
-      await expect(text).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    const fourStars = customer.getByRole('radio', { name: '4 ดาว' });
-    await customer.locator('label').filter({ has: fourStars }).click();
-    await expect(fourStars).toBeChecked();
-    await text.fill('Reviewed by the end-to-end test');
-    await customer.getByRole('button', { name: 'ส่งรีวิว' }).click();
     await expect(customer.getByTestId('review')).toContainText('c***1');
     await expect(customer.getByRole('img', { name: '4.0 จาก 5 ดาว 1 รีวิว' })).toBeVisible();
     const saved = customer.waitForResponse('**/api/v1/wishlist/*');

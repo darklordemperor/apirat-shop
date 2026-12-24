@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { ShopRole } from '../../core/auth/auth.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ProductReviewsComponent } from './product-reviews.component';
+import { ReviewFormComponent } from './review-form.component';
 
 const REVIEW = {
   id: 'r1',
@@ -59,66 +61,21 @@ describe('ProductReviewsComponent', () => {
     expect(page.textContent).not.toContain('ลบรีวิวนี้');
   });
 
-  it('asks for stars before it sends a review, and then says that the rating changed', async () => {
+  it('loads the reviews again after the customer wrote one, and says that the rating changed', async () => {
     const page = await open('CUSTOMER');
-    http
-      .expectOne('/api/v1/products/p1/reviews/mine')
-      .flush({ allowed: true, review: null, helpfulIds: [] });
-    await fixture.whenStable();
-    const component = fixture.componentInstance;
-    const changed = vi.fn();
-    component.changed.subscribe(changed);
-
-    await component.save('Nice');
-    http.expectNone('/api/v1/auth/csrf');
-    expect(component.error()).not.toBe('');
-
-    page.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click();
-    const saving = component.save(' Nice ');
-    http.expectOne('/api/v1/auth/csrf').flush({});
-    const request = http.expectOne({ method: 'PUT', url: '/api/v1/products/p1/reviews/mine' });
-    expect(request.request.body).toEqual({ stars: 3, text: 'Nice' });
-    request.flush({});
-    await saving;
-    expect(changed).toHaveBeenCalledOnce();
-  });
-
-  it('sends chosen pictures after the review, and keeps those that could not be sent', async () => {
-    await open('CUSTOMER');
-    const own = { allowed: true, review: REVIEW, helpfulIds: [] };
+    const own = { allowed: true, review: null, helpfulIds: [] };
     http.expectOne('/api/v1/products/p1/reviews/mine').flush(own);
     await fixture.whenStable();
-    const component = fixture.componentInstance;
-    // Without a canvas in the test, the file is chosen already
-    const file = new Blob(['x'], { type: 'image/jpeg' });
-    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no picture')));
-    await component.addPictures([new File([file], 'broken.txt')]);
-    expect(component.error()).not.toBe('');
-    component['pictures'].update((pictures) => [...pictures, { url: 'blob:1', file }]);
-    component.removePicture(0);
-    expect(component.pictureUrls()).toEqual(['/api/v1/products/pictures/b', 'blob:1']);
+    expect(page.querySelector('form')).not.toBeNull();
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
 
-    const saving = component.save('Good');
-    const answer = async (method: string, url: string, status = 200) => {
-      await vi.waitFor(() => http.expectOne('/api/v1/auth/csrf').flush({}));
-      const request = await vi.waitFor(() => http.expectOne({ method, url }));
-      request.flush({}, { status, statusText: 'x' });
-    };
-    await answer('PUT', '/api/v1/products/p1/reviews/mine');
-    await answer('DELETE', '/api/v1/products/p1/reviews/mine/pictures/a');
-    await answer('POST', '/api/v1/products/p1/reviews/mine/pictures', 503);
-    await saving;
-    expect(component.error()).not.toBe('');
-    await vi.waitFor(() =>
-      http.expectOne('/api/v1/products/p1/reviews/mine').flush({
-        allowed: true,
-        review: { ...REVIEW, imageUrls: ['/api/v1/products/pictures/b'] },
-      }),
-    );
-    await vi.waitFor(() =>
-      expect(component.pictureUrls()).toEqual(['/api/v1/products/pictures/b', 'blob:1']),
-    );
-    vi.unstubAllGlobals();
+    const form = fixture.debugElement.query(By.directive(ReviewFormComponent));
+    (form.componentInstance as ReviewFormComponent).changed.emit();
+    fixture.detectChanges();
+    expect(changed).toHaveBeenCalledOnce();
+    http.expectOne('/api/v1/products/p1/reviews?page=0');
+    http.expectOne('/api/v1/products/p1/reviews/mine');
   });
 
   it('tells customers who did not buy the product why there is no form', async () => {

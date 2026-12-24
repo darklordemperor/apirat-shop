@@ -68,6 +68,13 @@ export const routes: Routes = [
       import('./features/checkout/receipt.page').then((m) => m.ReceiptPageComponent),
   },
   {
+    path: 'orders/:id/review',
+    title: $localize`รีวิวสินค้าที่ได้รับ`,
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/checkout/order-review.page').then((m) => m.OrderReviewPageComponent),
+  },
+  {
     path: 'orders/:id/tax-invoice',
     title: $localize`ใบกำกับภาษี`,
     canActivate: [requireRole('CUSTOMER')],
