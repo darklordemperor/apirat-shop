@@ -4658,6 +4658,14 @@
         <source>(แก้ไขแล้ว)</source>
         <target>(edited)</target>
       </trans-unit>
+      <trans-unit id="1053994691360886753" datatype="html">
+        <source>มีประโยชน์</source>
+        <target>Helpful</target>
+      </trans-unit>
+      <trans-unit id="8923443914548076467" datatype="html">
+        <source> มีประโยชน์กับ <x id="INTERPOLATION"/> คน </source>
+        <target>Helped <x id="INTERPOLATION"/> people</target>
+      </trans-unit>
       <trans-unit id="1725629993733040519" datatype="html">
         <source> ลบรีวิวนี้ </source>
         <target> Delete this review </target>

@@ -28,6 +28,11 @@ public class JdbcPersonalData implements PersonalData {
                     FROM reviews r JOIN products p ON p.id = r.product_id
                     WHERE r.customer_keycloak_sub = :sub ORDER BY r.created_at
                 ) t),
+                'helpfulReviews', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT p.name AS product, r.text
+                    FROM review_votes v JOIN reviews r ON r.id = v.review_id JOIN products p ON p.id = r.product_id
+                    WHERE v.customer_keycloak_sub = :sub ORDER BY r.created_at
+                ) t),
                 'questions', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT p.name AS product, q.text, q.asked_at, q.answer, q.answered_at
                     FROM product_questions q JOIN products p ON p.id = q.product_id
@@ -68,6 +73,10 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM search_terms WHERE customer_keycloak_sub = :sub
+            """,
+            """
+            WITH removed AS (DELETE FROM review_votes WHERE customer_keycloak_sub = :sub RETURNING review_id)
+            UPDATE reviews SET helpful_count = helpful_count - 1 WHERE id IN (SELECT review_id FROM removed)
             """,
             """
             DELETE FROM content_reports WHERE reporter_keycloak_sub = :sub

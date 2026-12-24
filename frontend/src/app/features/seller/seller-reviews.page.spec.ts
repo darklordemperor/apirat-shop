@@ -15,6 +15,7 @@ const REVIEW = {
   sellerReply: null,
   sellerRepliedAt: null,
   imageUrls: [],
+  helpfulCount: 0,
 };
 
 describe('SellerReviewsPageComponent', () => {

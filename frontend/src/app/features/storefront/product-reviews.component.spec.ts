@@ -61,7 +61,9 @@ describe('ProductReviewsComponent', () => {
 
   it('asks for stars before it sends a review, and then says that the rating changed', async () => {
     const page = await open('CUSTOMER');
-    http.expectOne('/api/v1/products/p1/reviews/mine').flush({ allowed: true, review: null });
+    http
+      .expectOne('/api/v1/products/p1/reviews/mine')
+      .flush({ allowed: true, review: null, helpfulIds: [] });
     await fixture.whenStable();
     const component = fixture.componentInstance;
     const changed = vi.fn();
@@ -83,7 +85,7 @@ describe('ProductReviewsComponent', () => {
 
   it('sends chosen pictures after the review, and keeps those that could not be sent', async () => {
     await open('CUSTOMER');
-    const own = { allowed: true, review: REVIEW };
+    const own = { allowed: true, review: REVIEW, helpfulIds: [] };
     http.expectOne('/api/v1/products/p1/reviews/mine').flush(own);
     await fixture.whenStable();
     const component = fixture.componentInstance;
@@ -121,7 +123,9 @@ describe('ProductReviewsComponent', () => {
 
   it('tells customers who did not buy the product why there is no form', async () => {
     const page = await open('CUSTOMER');
-    http.expectOne('/api/v1/products/p1/reviews/mine').flush({ allowed: false, review: null });
+    http
+      .expectOne('/api/v1/products/p1/reviews/mine')
+      .flush({ allowed: false, review: null, helpfulIds: [] });
     await fixture.whenStable();
     expect(page.querySelector('form')).toBeNull();
     expect(page.textContent).toContain('เขียนรีวิวได้หลังจากซื้อสินค้านี้');

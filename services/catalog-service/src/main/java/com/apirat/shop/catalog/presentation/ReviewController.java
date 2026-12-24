@@ -59,7 +59,8 @@ public class ReviewController {
     @PreAuthorize("hasRole('CUSTOMER')")
     public OwnReviewResponse getOwn(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId) {
         OwnReview own = reviews.findOwn(jwt.getSubject(), productId);
-        return new OwnReviewResponse(own.allowed(), own.review().map(ReviewResponse::from).orElse(null));
+        return new OwnReviewResponse(
+                own.allowed(), own.review().map(ReviewResponse::from).orElse(null), own.helpfulIds());
     }
 
     @PutMapping(OF_PRODUCT + "/mine")
@@ -99,6 +100,22 @@ public class ReviewController {
         reviews.removePicture(jwt.getSubject(), productId, pictureId);
     }
 
+    @PutMapping(OF_PRODUCT + "/{reviewId}/helpful")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markHelpful(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, @PathVariable UUID reviewId) {
+        reviews.setHelpful(jwt.getSubject(), productId, reviewId, true);
+    }
+
+    @DeleteMapping(OF_PRODUCT + "/{reviewId}/helpful")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkHelpful(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, @PathVariable UUID reviewId) {
+        reviews.setHelpful(jwt.getSubject(), productId, reviewId, false);
+    }
+
     @DeleteMapping("/api/v1/admin/reviews/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -114,17 +131,18 @@ public class ReviewController {
     }
 
     /** {@code allowed}: this customer received the product and may write or change a review. */
-    public record OwnReviewResponse(boolean allowed, ReviewResponse review) {
+    public record OwnReviewResponse(boolean allowed, ReviewResponse review, List<UUID> helpfulIds) {
     }
 
     public record ReviewResponse(
             UUID id, String reviewerName, int stars, String text, Instant createdAt, Instant updatedAt,
-            String sellerReply, Instant sellerRepliedAt, List<String> imageUrls) {
+            String sellerReply, Instant sellerRepliedAt, List<String> imageUrls, int helpfulCount) {
 
         static ReviewResponse from(Review review) {
             return new ReviewResponse(review.id(), review.reviewerName(), review.stars(), review.text(),
                     review.createdAt(), review.updatedAt(), review.sellerReply(), review.sellerRepliedAt(),
-                    review.pictureIds().stream().map(id -> ManageSellerCatalogUseCase.PICTURE_PATH + id).toList());
+                    review.pictureIds().stream().map(id -> ManageSellerCatalogUseCase.PICTURE_PATH + id).toList(),
+                    review.helpfulCount());
         }
     }
 

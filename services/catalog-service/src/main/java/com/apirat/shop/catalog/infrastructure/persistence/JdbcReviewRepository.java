@@ -22,7 +22,7 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     static final String COLUMNS = """
             r.id, r.product_id, r.customer_keycloak_sub, r.reviewer_name, r.stars, r.text, r.created_at, r.updated_at,
-            r.seller_reply, r.seller_replied_at,
+            r.seller_reply, r.seller_replied_at, r.helpful_count,
             ARRAY(SELECT i.id FROM review_pictures i WHERE i.review_id = r.id ORDER BY i.added_at, i.id) AS picture_ids
             """;
 
@@ -79,7 +79,7 @@ public class JdbcReviewRepository implements ReviewRepository {
         return new ReviewPage(
                 jdbcClient.sql(SELECT + """
                                 WHERE product_id = :productId
-                                ORDER BY created_at DESC, id
+                                ORDER BY helpful_count DESC, created_at DESC, id
                                 LIMIT :limit OFFSET :offset
                                 """)
                         .param("productId", productId)
@@ -198,6 +198,44 @@ public class JdbcReviewRepository implements ReviewRepository {
     }
 
     @Override
+    public void addVote(UUID id, String customerKeycloakSub) {
+        jdbcClient.sql("""
+                        WITH added AS (
+                            INSERT INTO review_votes (review_id, customer_keycloak_sub) VALUES (:id, :sub)
+                            ON CONFLICT DO NOTHING RETURNING review_id)
+                        UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id IN (SELECT review_id FROM added)
+                        """)
+                .param("id", id)
+                .param("sub", customerKeycloakSub)
+                .update();
+    }
+
+    @Override
+    public void removeVote(UUID id, String customerKeycloakSub) {
+        jdbcClient.sql("""
+                        WITH removed AS (
+                            DELETE FROM review_votes WHERE review_id = :id AND customer_keycloak_sub = :sub
+                            RETURNING review_id)
+                        UPDATE reviews SET helpful_count = helpful_count - 1 WHERE id IN (SELECT review_id FROM removed)
+                        """)
+                .param("id", id)
+                .param("sub", customerKeycloakSub)
+                .update();
+    }
+
+    @Override
+    public List<UUID> findVotes(UUID productId, String customerKeycloakSub) {
+        return jdbcClient.sql("""
+                        SELECT v.review_id FROM review_votes v JOIN reviews r ON r.id = v.review_id
+                        WHERE r.product_id = :productId AND v.customer_keycloak_sub = :sub
+                        """)
+                .param("productId", productId)
+                .param("sub", customerKeycloakSub)
+                .query(UUID.class)
+                .list();
+    }
+
+    @Override
     public Rating findRating(UUID productId) {
         return jdbcClient.sql("SELECT rating_count AS count, rating_sum AS sum FROM products WHERE id = :id")
                 .param("id", productId)
@@ -236,6 +274,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                 JdbcTimestamps.instant(rs, "updated_at"),
                 rs.getString("seller_reply"),
                 rs.getObject("seller_replied_at") == null ? null : JdbcTimestamps.instant(rs, "seller_replied_at"),
-                List.of((UUID[]) rs.getArray("picture_ids").getArray()));
+                List.of((UUID[]) rs.getArray("picture_ids").getArray()),
+                rs.getInt("helpful_count"));
     }
 }

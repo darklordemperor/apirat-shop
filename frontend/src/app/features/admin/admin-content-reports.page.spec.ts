@@ -18,7 +18,14 @@ const PRODUCT = {
 };
 const REVIEW = {
   ...PRODUCT,
-  review: { id: 'r1', reviewerName: 's***i', stars: 1, text: 'Rude words', imageUrls: [] },
+  review: {
+    id: 'r1',
+    reviewerName: 's***i',
+    stars: 1,
+    text: 'Rude words',
+    imageUrls: [],
+    helpfulCount: 0,
+  },
 };
 const LIST = '/api/v1/admin/content-reports?page=0';
 const page = (items: unknown[]) => ({

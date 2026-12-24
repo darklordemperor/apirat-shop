@@ -16,7 +16,7 @@ public interface ReviewRepository {
 
     void removePurchase(String customerKeycloakSub, UUID productId);
 
-    /** Newest first. */
+    /** Those that helped most customers first, then the newest. */
     ReviewPage findByProduct(UUID productId, int page, int size);
 
     Optional<Review> findByCustomer(String customerKeycloakSub, UUID productId);
@@ -39,6 +39,14 @@ public interface ReviewRepository {
 
     /** With its pictures. */
     void delete(UUID id, Instant now);
+
+    /** Changes nothing when the customer said so before. */
+    void addVote(UUID id, String customerKeycloakSub);
+
+    void removeVote(UUID id, String customerKeycloakSub);
+
+    /** The reviews of the product that helped this customer. */
+    List<UUID> findVotes(UUID productId, String customerKeycloakSub);
 
     Rating findRating(UUID productId);
 

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * What a customer thinks of a product they bought. There is one per customer and product.
- * {@code sellerReply} and its time are null until the shop answers.
+ * {@code sellerReply} and its time are null until the shop answers. {@code helpfulCount} customers said it helped them.
  */
 public record Review(
         UUID id,
@@ -19,7 +19,8 @@ public record Review(
         Instant updatedAt,
         String sellerReply,
         Instant sellerRepliedAt,
-        List<UUID> pictureIds
+        List<UUID> pictureIds,
+        int helpfulCount
 ) {
 
     public static final int MAX_PICTURES = 4;

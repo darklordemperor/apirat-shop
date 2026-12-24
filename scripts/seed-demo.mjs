@@ -664,7 +664,13 @@ function reviewSql(checkouts, subs) {
     ) +
     `UPDATE products SET rating_count = r.count, rating_sum = r.sum
      FROM (SELECT product_id, count(*) AS count, sum(stars) AS sum FROM reviews GROUP BY product_id) r
-     WHERE r.product_id = products.id;\n`
+     WHERE r.product_id = products.id;
+     INSERT INTO review_votes (review_id, customer_keycloak_sub)
+     SELECT r.id, voter FROM reviews r, unnest(${literal([...new Set(purchases.map(({ customer }) => subs.get(customer)))])}) voter
+     WHERE r.id IN (${reviews.map(({ customer, product }) => literal(id(`review:${customer}:${product.id}`))).join(',')})
+       AND voter <> r.customer_keycloak_sub AND abs(hashtext(r.id || voter)) % 3 = 0
+     ON CONFLICT DO NOTHING;
+     UPDATE reviews r SET helpful_count = (SELECT count(*) FROM review_votes v WHERE v.review_id = r.id);\n`
   );
 }
 

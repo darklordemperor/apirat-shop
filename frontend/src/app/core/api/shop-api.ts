@@ -375,6 +375,11 @@ export class ShopApi {
     return this.send(() => this.http.delete(ownReviewUrl(productId)));
   }
 
+  setReviewHelpful(productId: string, reviewId: string, helpful: boolean): Promise<unknown> {
+    const url = `/api/v1/products/${productId}/reviews/${reviewId}/helpful`;
+    return this.send(() => (helpful ? this.http.put(url, null) : this.http.delete(url)));
+  }
+
   deleteReviewAsAdmin(id: string, reason: string): Promise<unknown> {
     return this.send(() => this.http.delete(`/api/v1/admin/reviews/${id}`, { body: { reason } }));
   }

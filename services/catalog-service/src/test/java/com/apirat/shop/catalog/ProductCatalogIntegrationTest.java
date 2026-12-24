@@ -1209,6 +1209,47 @@ class ProductCatalogIntegrationTest {
                 .query(Long.class).single()).isEqualTo(4);
     }
 
+    @Test
+    void theMostHelpfulReviewComesFirst() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Helpful", 0)).path("id").asString();
+        String url = "/api/v1/products/" + product + "/reviews";
+        String writer = "writer-" + UUID.randomUUID();
+        for (String customer : List.of(writer, "newer-" + UUID.randomUUID())) {
+            completeOrder(customer, seller, product);
+            writeReview(url, customer, 4, customer);
+        }
+        JsonNode reviews = jsonMapper.readTree(
+                mockMvc.perform(get(url)).andReturn().getResponse().getContentAsString()).path("items");
+        assertThat(reviews.path(1).path("text").asString()).isEqualTo(writer);
+        String helpful = url + "/" + reviews.path(1).path("id").asString() + "/helpful";
+        String reader = "reader-" + UUID.randomUUID();
+
+        // Twice is once
+        mockMvc.perform(put(helpful).with(asCustomer(reader))).andExpect(status().isNoContent());
+        mockMvc.perform(put(helpful).with(asCustomer(reader))).andExpect(status().isNoContent());
+        mockMvc.perform(put(helpful).with(asCustomer(writer))).andExpect(status().isConflict());
+        mockMvc.perform(put(helpful)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put(url + "/" + UUID.randomUUID() + "/helpful").with(asCustomer(reader)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(url))
+                .andExpect(jsonPath("$.items[0].text").value(writer))
+                .andExpect(jsonPath("$.items[0].helpfulCount").value(1));
+        mockMvc.perform(get(url + "/mine").with(asCustomer(reader)))
+                .andExpect(jsonPath("$.helpfulIds[0]").value(reviews.path(1).path("id").asString()));
+
+        mockMvc.perform(delete(helpful).with(asCustomer(reader))).andExpect(status().isNoContent());
+        mockMvc.perform(delete(helpful).with(asCustomer(reader))).andExpect(status().isNoContent());
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.items[1].helpfulCount").value(0));
+
+        mockMvc.perform(put(helpful).with(asCustomer(reader))).andExpect(status().isNoContent());
+        UUID eventId = UUID.randomUUID();
+        send(AccountDeletedEvent.TOPIC, seller, new EventEnvelope<>(eventId, AccountDeletedEvent.TOPIC, 1,
+                Instant.now(), null, new AccountDeletedEvent(UUID.randomUUID(), reader, Instant.now())));
+        await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.items[1].helpfulCount").value(0));
+    }
+
     private List<String> pictureUrlsOf(String reviewsUrl) throws Exception {
         return jsonMapper.readTree(mockMvc.perform(get(reviewsUrl)).andReturn().getResponse().getContentAsString())
                 .path("items").path(0).path("imageUrls").valueStream().map(JsonNode::asString).toList();

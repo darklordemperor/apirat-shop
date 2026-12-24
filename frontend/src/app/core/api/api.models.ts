@@ -127,6 +127,7 @@ export interface Review {
   readonly sellerReply: string | null;
   readonly sellerRepliedAt: string | null;
   readonly imageUrls: readonly string[];
+  readonly helpfulCount: number;
 }
 
 export interface ShopReview {
@@ -156,6 +157,8 @@ export interface OwnReview {
   /** This customer received the product, so they may write or change a review. */
   readonly allowed: boolean;
   readonly review: Review | null;
+  /** The reviews of others that helped this customer. */
+  readonly helpfulIds: readonly string[];
 }
 
 export interface ProductImport {

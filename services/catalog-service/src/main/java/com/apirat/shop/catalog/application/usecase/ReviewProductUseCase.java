@@ -76,7 +76,9 @@ public class ReviewProductUseCase {
     public OwnReview findOwn(String customerKeycloakSub, UUID productId) {
         ProductDetail product = catalog.getProduct(productId.toString());
         return new OwnReview(
-                mayReview(customerKeycloakSub, product), reviews.findByCustomer(customerKeycloakSub, productId));
+                mayReview(customerKeycloakSub, product),
+                reviews.findByCustomer(customerKeycloakSub, productId),
+                reviews.findVotes(productId, customerKeycloakSub));
     }
 
     /** Writes the review of this customer, or changes the one there is. The seller hears only of the first. */
@@ -90,7 +92,7 @@ public class ReviewProductUseCase {
         change(productId, () -> {
             boolean first = reviews.findByCustomer(customerKeycloakSub, productId).isEmpty();
             reviews.save(new Review(UUID.randomUUID(), productId, customerKeycloakSub, Review.shortened(username),
-                    stars, text, now, now, null, null, List.of()));
+                    stars, text, now, now, null, null, List.of(), 0));
             if (first) {
                 news.tell(product.shop().ownerKeycloakSub(), Kind.REVIEWED, product.product(), product.shop(), now);
             }
@@ -118,6 +120,23 @@ public class ReviewProductUseCase {
                 throw new ResourceNotFoundException("Picture not found");
             }
         });
+    }
+
+    /** Nobody makes their own review, or one of their own shop, more important. */
+    public void setHelpful(String customerKeycloakSub, UUID productId, UUID reviewId, boolean helpful) {
+        ProductDetail product = catalog.getProduct(productId.toString());
+        Review review = reviews.findById(reviewId)
+                .filter(found -> found.productId().equals(productId))
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
+        if (review.customerKeycloakSub().equals(customerKeycloakSub)
+                || product.shop().ownerKeycloakSub().equals(customerKeycloakSub)) {
+            throw new BusinessConflictException("own-review", "Only others can say whether a review helped them");
+        }
+        if (helpful) {
+            reviews.addVote(reviewId, customerKeycloakSub);
+        } else {
+            reviews.removeVote(reviewId, customerKeycloakSub);
+        }
     }
 
     /** The customer can review the product again only after buying it again. */
@@ -161,6 +180,7 @@ public class ReviewProductUseCase {
         });
     }
 
-    public record OwnReview(boolean allowed, Optional<Review> review) {
+    /** {@code helpfulIds}: the reviews of others that helped this customer. */
+    public record OwnReview(boolean allowed, Optional<Review> review, List<UUID> helpfulIds) {
     }
 }

@@ -169,6 +169,29 @@ interface SavedPictures {
                 <p class="mt-1 break-words whitespace-pre-line">{{ review.sellerReply }}</p>
               </div>
             }
+            @if (mayVote(review)) {
+              <button
+                type="button"
+                class="mt-2 mr-3 rounded-full border px-3 py-1 text-xs font-medium"
+                [class]="
+                  helped().has(review.id)
+                    ? 'border-brand-primary text-brand-primary'
+                    : 'border-border-subtle text-ink-muted hover:border-brand-primary'
+                "
+                [attr.aria-pressed]="helped().has(review.id)"
+                [disabled]="busy()"
+                (click)="vote(review)"
+              >
+                <ng-container i18n>มีประโยชน์</ng-container>
+                @if (review.helpfulCount > 0) {
+                  ({{ review.helpfulCount }})
+                }
+              </button>
+            } @else if (review.helpfulCount > 0) {
+              <p i18n class="mt-1 text-xs text-ink-muted">
+                มีประโยชน์กับ {{ review.helpfulCount }} คน
+              </p>
+            }
             <app-report-content [productId]="productId()" [reviewId]="review.id" />
             @if (auth.isAdmin()) {
               @if (deletingId() === review.id) {
@@ -244,6 +267,9 @@ export class ProductReviewsComponent {
   readonly stars = linkedSignal(() =>
     this.own.hasValue() ? (this.own.value().review?.stars ?? 0) : 0,
   );
+  readonly helped = computed(
+    () => new Set(this.own.hasValue() ? this.own.value().helpfulIds : undefined),
+  );
   /** What the form shows. Nothing is sent before the customer saves. */
   private readonly pictures = linkedSignal<SavedPictures, readonly ReviewPicture[]>({
     source: () => ({ productId: this.productId(), urls: this.savedPictures() }),
@@ -305,6 +331,45 @@ export class ProductReviewsComponent {
   async removeAsAdmin(review: Review, reason: string): Promise<void> {
     await this.run($localize`ลบรีวิวแล้ว`, () => this.api.deleteReviewAsAdmin(review.id, reason));
     this.deletingId.set('');
+  }
+
+  /** The shop's own people are told by the server that they may not. */
+  mayVote(review: Review): boolean {
+    return this.own.hasValue() && this.own.value().review?.id !== review.id;
+  }
+
+  /** The order stays until the reviews are loaded again: nothing should move under the finger. */
+  async vote(review: Review): Promise<void> {
+    const helpful = !this.helped().has(review.id);
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.setReviewHelpful(this.productId(), review.id, helpful);
+      this.own.update(
+        (own) =>
+          own && {
+            ...own,
+            helpfulIds: helpful
+              ? [...own.helpfulIds, review.id]
+              : own.helpfulIds.filter((id) => id !== review.id),
+          },
+      );
+      this.reviews.update(
+        (page) =>
+          page && {
+            ...page,
+            items: page.items.map((item) =>
+              item.id === review.id
+                ? { ...item, helpfulCount: item.helpfulCount + (helpful ? 1 : -1) }
+                : item,
+            ),
+          },
+      );
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   /** The pictures the server has. */
