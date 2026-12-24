@@ -22,7 +22,7 @@ import { NotificationStore } from '../../core/notification.store';
           aria-hidden="true"
           data-testid="unread-badge"
           class="absolute -top-0.5 -right-1 min-w-4 rounded-full bg-brand-accent px-1 text-center text-[0.65rem] leading-4 font-bold text-brand-primary"
-          >{{ store.unread() > 99 ? '99+' : store.unread() }}</span
+          >{{ unread() }}</span
         >
       }
     </a>
@@ -30,9 +30,11 @@ import { NotificationStore } from '../../core/notification.store';
 })
 export class NotificationBellComponent {
   protected readonly store = inject(NotificationStore);
+  /** Also in the label: people who speak to their computer say what they see. */
+  readonly unread = computed(() => (this.store.unread() > 99 ? '99+' : `${this.store.unread()}`));
   readonly label = computed(() =>
     this.store.unread() > 0
-      ? $localize`การแจ้งเตือน ยังไม่อ่าน ${this.store.unread()}`
+      ? $localize`การแจ้งเตือน ยังไม่อ่าน ${this.unread()}`
       : $localize`การแจ้งเตือน`,
   );
 }

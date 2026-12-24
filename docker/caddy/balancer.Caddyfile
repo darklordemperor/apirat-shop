@@ -1,0 +1,21 @@
+# In front of several web servers, see compose.ha.yaml
+{
+	admin off
+	auto_https off
+}
+
+:4200 {
+	reverse_proxy {
+		dynamic a {
+			name frontend
+			port {$FRONTEND_PORT:4200}
+			refresh 2s
+		}
+		# One that is gone is left out for a moment, and its requests go to the other one
+		lb_try_duration 5s
+		fail_duration 5s
+		transport http {
+			dial_timeout 1s
+		}
+	}
+}

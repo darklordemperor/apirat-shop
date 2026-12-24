@@ -23,4 +23,5 @@ COPY --from=build /workspace/${SERVICE_MODULE}/target/*.jar /app/app.jar
 RUN addgroup -S app && adduser -S app -G app
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+# A service that starts again has another address, and Java would use the old one for 30 seconds
+ENTRYPOINT ["java", "-Dsun.net.inetaddr.ttl=2", "-jar", "/app/app.jar"]

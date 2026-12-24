@@ -32,7 +32,7 @@ spring:
       port: ${REDIS_PORT:6390}
       password: ${REDIS_PASSWORD:apirat_redis_dev}
       connect-timeout: 2s
-      timeout: 2s
+      timeout: 1s
   session:
     # Without a request; the login page of Keycloak then signs the user in again without a password
     timeout: 30m
@@ -63,7 +63,8 @@ spring:
           metrics:
             enabled: true
           httpclient:
-            connect-timeout: 3000
+            # One that is gone does not answer at all, and then the other one is asked
+            connect-timeout: 1000
             response-timeout: 5s
           default-filters:
             - name: RequestRateLimiter

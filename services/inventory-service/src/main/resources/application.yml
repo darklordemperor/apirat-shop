@@ -20,6 +20,10 @@ spring:
     consumer:
       group-id: inventory-service
       auto-offset-reset: earliest
+      properties:
+        # How long events wait for an instance that is gone before another one gets them; 45 seconds without this
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
     producer:
       acks: all
       properties:

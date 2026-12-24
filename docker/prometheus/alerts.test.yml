@@ -8,8 +8,16 @@ evaluation_interval: 1m
 tests:
   - interval: 1m
     input_series:
-      - series: 'up{job="apirat-services", service="order-service"}'
+      - series: 'up{job="apirat-services", service="order-service", instance="1"}'
         values: 1x3 0x5
+      # Stopped, so that its name leads nowhere
+      - series: 'up{job="apirat-services", service="user-service", instance="2"}'
+        values: 1x3 stale
+      # One of two
+      - series: 'up{job="apirat-services", service="catalog-service", instance="3"}'
+        values: 1x20
+      - series: 'up{job="apirat-services", service="catalog-service", instance="4"}'
+        values: 1x3 stale
     alert_rule_test:
       - alertname: ServiceDown
         eval_time: 3m
@@ -17,8 +25,18 @@ tests:
       - alertname: ServiceDown
         eval_time: 8m
         exp_alerts:
-          - exp_labels: { job: apirat-services, service: order-service }
+          - exp_labels: { service: order-service }
             exp_annotations: { summary: "order-service does not answer" }
+          - exp_labels: { service: user-service }
+            exp_annotations: { summary: "user-service does not answer" }
+      - alertname: InstanceLost
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: InstanceLost
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: catalog-service }
+            exp_annotations: { summary: "catalog-service runs with only 1 instances" }
 
   - interval: 1m
     input_series:

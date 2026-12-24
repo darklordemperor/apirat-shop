@@ -1,0 +1,103 @@
+# Runs everything that the shop consists of twice, so that it goes on when one of them stops:
+#
+#   docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
+#
+# It needs about 3 GB more memory. PostgreSQL, Kafka, Keycloak and the storage still run once.
+x-twice: &twice
+  container_name: !reset null
+  # Two containers cannot share a port of the computer
+  ports: !reset []
+  deploy:
+    replicas: 2
+
+x-redis: &redis
+  image: redis:8-alpine
+  entrypoint: ["sh", "/redis.sh"]
+  command: !reset []
+  volumes:
+    - ./docker/redis/redis.sh:/redis.sh:ro
+
+x-redis-environment: &redis-environment
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-apirat_redis_dev}
+  SENTINELS: redis-sentinel-1 redis-sentinel-2 redis-sentinel-3
+
+x-sentinel: &sentinel
+  image: redis:8-alpine
+  depends_on:
+    redis:
+      condition: service_healthy
+    redis-standby:
+      condition: service_healthy
+  entrypoint: ["sh", "/sentinel.sh"]
+  environment:
+    REDIS_PASSWORD: ${REDIS_PASSWORD:-apirat_redis_dev}
+  volumes:
+    - ./docker/redis/sentinel.sh:/sentinel.sh:ro
+  healthcheck:
+    test: ["CMD-SHELL", "redis-cli -p 26379 sentinel ckquorum shop | grep -q OK"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+
+services:
+  redis:
+    <<: *redis
+    ports: !reset []
+    environment: *redis-environment
+
+  # Has every login too, and takes over within seconds
+  redis-standby:
+    <<: *redis
+    environment: *redis-environment
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis-sentinel-1:
+    <<: *sentinel
+  redis-sentinel-2:
+    <<: *sentinel
+  redis-sentinel-3:
+    <<: *sentinel
+
+  user-service:
+    <<: *twice
+  catalog-service:
+    <<: *twice
+  inventory-service:
+    <<: *twice
+  order-service:
+    <<: *twice
+  mock-payment-service:
+    <<: *twice
+
+  api-gateway:
+    <<: *twice
+    depends_on:
+      redis-sentinel-1:
+        condition: service_healthy
+      redis-sentinel-2:
+        condition: service_healthy
+      redis-sentinel-3:
+        condition: service_healthy
+    environment:
+      SPRING_DATA_REDIS_SENTINEL_MASTER: shop
+      SPRING_DATA_REDIS_SENTINEL_NODES: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+
+  frontend:
+    <<: *twice
+    environment:
+      TRUSTED_PROXY_HOPS: 1
+
+  balancer:
+    profiles: ["app"]
+    image: caddy:2.11-alpine
+    depends_on:
+      frontend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4200:4200"
+    volumes:
+      - ./docker/caddy/balancer.Caddyfile:/etc/caddy/Caddyfile:ro

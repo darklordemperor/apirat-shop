@@ -2,10 +2,14 @@ package com.apirat.shop.support.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +68,26 @@ class CircuitBreakerInterceptorTest {
             assertThrows(HttpClientErrorException.class, this::ask);
         }
         assertEquals(20, asked.get());
+    }
+
+    @Test
+    void aRequestThatDidNotConnectGoesToTheNextAddress() {
+        List<String> hosts = new ArrayList<>();
+        client = RestClient.builder().baseUrl("http://localhost:" + service.getAddress().getPort())
+                .requestInterceptor(new CircuitBreakerInterceptor("service", Duration.ofMillis(200)))
+                .requestInterceptor((request, body, execution) -> {
+                    hosts.add(request.getURI().getHost());
+                    if (hosts.size() == 1) {
+                        throw new ConnectException("Connection refused");
+                    }
+                    return execution.execute(request, body);
+                }).build();
+
+        ask();
+
+        assertEquals("localhost", hosts.getFirst());
+        assertTrue(hosts.size() > 1 && !hosts.contains(null) && !hosts.getLast().equals("localhost"));
+        assertEquals(1, asked.get());
     }
 
     private void ask() {

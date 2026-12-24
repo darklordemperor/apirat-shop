@@ -102,6 +102,8 @@ public class OutboxPublisher implements AutoCloseable {
     }
 
     private int publishBatch() {
+        // An instance that hangs must not keep the lock: the other one takes over. Longer than sending may take
+        jdbcClient.sql("SET LOCAL idle_in_transaction_session_timeout = '30s'").update();
         boolean lockAcquired = jdbcClient.sql("SELECT pg_try_advisory_xact_lock(:key)")
                 .param("key", PUBLISHER_LOCK_KEY)
                 .query(Boolean.class)

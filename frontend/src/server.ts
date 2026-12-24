@@ -42,6 +42,7 @@ app.use((_req, res, next) => {
  * for SSR requests, which resolve relative URLs against this server. The Host header is kept so the
  * OAuth2 redirect and the session cookie stay on the frontend origin.
  */
+const GATEWAY_ATTEMPTS = 3;
 const gatewayUrl = new URL(process.env['API_GATEWAY_INTERNAL_URL'] ?? 'http://localhost:8080');
 
 app.use((req, res, next) => {
@@ -60,28 +61,47 @@ app.use((req, res, next) => {
     'x-forwarded-host': req.headers.host ?? '',
     'x-forwarded-for': (req.ip ?? '').replace(/^::ffff:/, ''),
   };
-  const upstream = httpRequest(
-    {
-      hostname: gatewayUrl.hostname,
-      port: gatewayUrl.port || 80,
-      method: req.method,
-      path: req.url,
-      headers,
-    },
-    (response) => {
-      res.writeHead(response.statusCode ?? 502, response.headers);
-      response.pipe(res);
-    },
-  );
-  upstream.on('error', () => {
-    if (res.headersSent) {
-      res.destroy();
+  const send = (attempt: number): void => {
+    const upstream = httpRequest(
+      {
+        hostname: gatewayUrl.hostname,
+        port: gatewayUrl.port || 80,
+        method: req.method,
+        path: req.url,
+        headers,
+      },
+      (response) => {
+        res.writeHead(response.statusCode ?? 502, response.headers);
+        response.pipe(res);
+      },
+    );
+    const abort = () => upstream.destroy();
+    upstream.on('error', () => {
+      res.off('close', abort);
+      if (res.headersSent) {
+        res.destroy();
+      } else if (attempt < GATEWAY_ATTEMPTS && !req.readableDidRead && !res.destroyed) {
+        // Nothing of the request was sent, or it only reads: another gateway may take it
+        setTimeout(() => send(attempt + 1), 200);
+      } else {
+        res.status(502).json({ status: 502, title: 'Bad Gateway' });
+      }
+    });
+    res.on('close', abort);
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      upstream.end();
     } else {
-      res.status(502).json({ status: 502, title: 'Bad Gateway' });
+      // The body leaves only when somebody is there
+      upstream.on('socket', (socket) => {
+        if (socket.connecting) {
+          socket.once('connect', () => req.pipe(upstream));
+        } else {
+          req.pipe(upstream);
+        }
+      });
     }
-  });
-  res.on('close', () => upstream.destroy());
-  req.pipe(upstream);
+  };
+  send(1);
 });
 
 app.get('/robots.txt', (_req, res) => {

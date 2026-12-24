@@ -2,10 +2,20 @@ groups:
   - name: apirat-shop
     rules:
       - alert: ServiceDown
-        expr: up{job="apirat-services"} == 0
+        # A container that stopped has no address any more, and then Prometheus forgets it
+        expr: >-
+          max by (service) (max_over_time(up{job="apirat-services"}[7d]))
+          unless max by (service) (up{job="apirat-services"}) == 1
         for: 1m
         annotations:
           summary: "{{ $labels.service }} does not answer"
+      - alert: InstanceLost
+        expr: >-
+          count by (service) (up{job="apirat-services"} == 1)
+          < max_over_time(count by (service) (up{job="apirat-services"} == 1)[15m:1m])
+        for: 2m
+        annotations:
+          summary: "{{ $labels.service }} runs with only {{ $value }} instances"
       - alert: DeadLettersWaiting
         expr: apirat_dead_letters_pending > 0
         annotations:

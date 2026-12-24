@@ -5,6 +5,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,11 +17,13 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
 
 /**
  * Answers at once for a service that does not, instead of letting everybody wait for it. An answer of the service, also
@@ -29,6 +33,7 @@ import reactor.core.publisher.Mono;
 public class CircuitBreakerFilter implements GlobalFilter, Ordered {
 
     private static final Logger log = LoggerFactory.getLogger(CircuitBreakerFilter.class);
+    private static final int MAX_RETRIES = 2;
     private static final CircuitBreakerConfig CONFIG = CircuitBreakerConfig.custom()
             .slidingWindowSize(20)
             .minimumNumberOfCalls(10)
@@ -51,10 +56,24 @@ public class CircuitBreakerFilter implements GlobalFilter, Ordered {
         // Two routes can lead to the same service
         CircuitBreaker breaker = breakers.computeIfAbsent(route.getUri().toString(), CircuitBreakerFilter::create);
         return chain.filter(exchange)
+                .retryWhen(Retry.max(MAX_RETRIES)
+                        .filter(ex -> canBeSentAgain(ex, exchange))
+                        .doBeforeRetry(signal -> ServerWebExchangeUtils.reset(exchange))
+                        .onRetryExhaustedThrow((spec, signal) -> signal.failure()))
                 .transformDeferred(CircuitBreakerOperator.of(breaker))
                 .onErrorMap(
                         ex -> ex instanceof IOException || ex instanceof CallNotPermittedException,
                         ex -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The service does not answer", ex));
+    }
+
+    /**
+     * A service may run twice, and the next attempt goes to the other one. Without a connection nobody has seen the
+     * request; when the connection broke, only reading again is safe.
+     */
+    private static boolean canBeSentAgain(Throwable ex, ServerWebExchange exchange) {
+        return !exchange.getResponse().isCommitted()
+                && (ex instanceof ConnectException || ex instanceof NoRouteToHostException
+                || ex instanceof IOException && exchange.getRequest().getMethod() == HttpMethod.GET);
     }
 
     private static CircuitBreaker create(String service) {
