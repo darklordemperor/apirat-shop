@@ -147,6 +147,11 @@ public class JdbcSalesReport implements SalesReport {
                 .single();
     }
 
+    @Override
+    public int forgetAdditionsBefore(LocalDate day) {
+        return jdbcClient.sql("DELETE FROM cart_additions WHERE day < :day").param("day", day).update();
+    }
+
     private JdbcClient.StatementSpec query(
             String sql, String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone) {
         return jdbcClient.sql(sql)

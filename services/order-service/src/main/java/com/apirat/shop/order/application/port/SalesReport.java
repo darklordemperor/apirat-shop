@@ -29,6 +29,9 @@ public interface SalesReport {
     /** The same for all products of the seller together; its product is null. */
     ProductInterest findTotalInterest(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone);
 
+    /** Returns how many entries about additions to carts it deleted. */
+    int forgetAdditionsBefore(LocalDate day);
+
     /** {@code bought} is the number of orders with the product, not of units. */
     record ProductInterest(UUID productId, long carted, long bought) {
     }

@@ -362,8 +362,15 @@ class CheckoutIntegrationTest {
         }
         mockMvc.perform(get("/api/v1/admin/orders").param("q", phone).param("status", "SHIPPED").with(asAdmin()))
                 .andExpect(jsonPath("$.totalItems").value(0));
-        mockMvc.perform(get("/api/v1/admin/orders").param("q", phone.substring(0, 6)).with(asAdmin()))
-                .andExpect(jsonPath("$.totalItems").value(0));
+        for (String text : List.of(phone.substring(0, 6), order.toString() + "0", "a1b2-", "%", "ไทย")) {
+            mockMvc.perform(get("/api/v1/admin/orders").param("q", text).with(asAdmin()))
+                    .andExpect(jsonPath("$.totalItems").value(0));
+        }
+        for (String text : List.of(order.toString(), order.toString().substring(0, 9),
+                order.toString().substring(0, 16))) {
+            mockMvc.perform(get("/api/v1/orders").param("number", text).with(asCustomer(customer)))
+                    .andExpect(jsonPath("$.totalItems").value(1));
+        }
         mockMvc.perform(get("/api/v1/admin/orders").with(asAdmin()))
                 .andExpect(jsonPath("$.items").isNotEmpty());
         for (RequestPostProcessor user : List.of(asCustomer(customer), asSeller("seller-" + shirt.shopId()))) {

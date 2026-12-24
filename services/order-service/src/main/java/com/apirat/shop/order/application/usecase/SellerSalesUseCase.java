@@ -47,6 +47,11 @@ public class SellerSalesUseCase {
                 report.findInterest(sellerKeycloakSub, productIds, from, today, ZONE));
     }
 
+    /** Additions to carts are only counted for reports, and no report is about an earlier day. */
+    public int forgetOldAdditions() {
+        return report.forgetAdditionsBefore(firstOf(MAX_DAYS, today()));
+    }
+
     private LocalDate today() {
         return LocalDate.now(clock.withZone(ZONE));
     }
