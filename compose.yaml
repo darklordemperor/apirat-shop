@@ -425,8 +425,15 @@ services:
     depends_on: [postgres-exporter, redis-exporter, kafka-exporter]
     ports:
       - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
+    # The goals look back 30 days (docker/prometheus/slo.yml)
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=35d
+      - --storage.tsdb.retention.size=5GB
     volumes:
       - ./docker/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
 
   postgres-metrics:
     profiles: ["monitoring"]
@@ -535,3 +542,4 @@ services:
 volumes:
   apirat_postgres_data:
   apirat_storage_data:
+  prometheus_data:

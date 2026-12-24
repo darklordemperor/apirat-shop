@@ -1,5 +1,5 @@
 # Every alert stays quiet while all is well, and tells the truth afterwards:
-#   docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml
+#   docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml /rules/slo.test.yml
 rule_files:
   - alerts.yml
 

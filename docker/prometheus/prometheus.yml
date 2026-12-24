@@ -9,6 +9,7 @@ alerting:
 
 rule_files:
   - alerts.yml
+  - slo.yml
 
 scrape_configs:
   - job_name: apirat-services
