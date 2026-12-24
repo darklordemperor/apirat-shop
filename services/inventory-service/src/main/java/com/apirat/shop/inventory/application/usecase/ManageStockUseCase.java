@@ -2,9 +2,12 @@ package com.apirat.shop.inventory.application.usecase;
 
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import com.apirat.shop.inventory.application.port.StockHistory;
+import com.apirat.shop.inventory.application.port.StockHistory.MovementPage;
 import com.apirat.shop.inventory.application.port.StockRepository;
 import com.apirat.shop.inventory.domain.exception.BusinessConflictException;
 import com.apirat.shop.inventory.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.inventory.domain.model.MovementReason;
 import com.apirat.shop.inventory.domain.model.StockItem;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -14,6 +17,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class ManageStockUseCase {
@@ -24,23 +28,30 @@ public class ManageStockUseCase {
     private static final int MAX_WARNINGS = 100;
 
     private final StockRepository stock;
-    private final ProductStockAnnouncer announcer;
+    private final StockHistory history;
+    private final StockMover mover;
     private final ProcessedEvents processedEvents;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public ManageStockUseCase(
             StockRepository stock,
-            ProductStockAnnouncer announcer,
+            StockHistory history,
+            StockMover mover,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
             Clock clock
     ) {
         this.stock = stock;
-        this.announcer = announcer;
+        this.history = history;
+        this.mover = mover;
         this.processedEvents = processedEvents;
         this.transactions = transactions;
         this.clock = clock;
+    }
+
+    /** The person who changes something: the seller or somebody of the staff. */
+    public record Actor(String keycloakSub, String name) {
     }
 
     public void onVariantCreated(UUID eventId, VariantCreatedEvent event) {
@@ -50,7 +61,7 @@ public class ManageStockUseCase {
                 stock.open(event.variantId(), event.productId(), event.shopId(), event.sellerKeycloakSub(),
                         event.createdAt());
                 if (event.openingStock() != null && event.openingStock() > 0) {
-                    addUnits(Map.of(event.variantId(), event.openingStock()), now);
+                    mover.add(Map.of(event.variantId(), event.openingStock()), MovementReason.OPENED, Map.of(), now);
                 }
             }
             return null;
@@ -64,16 +75,18 @@ public class ManageStockUseCase {
             if (processedEvents.markProcessed(eventId, ReturnRestockedEvent.TOPIC, now)) {
                 Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
                         ReturnRestockedEvent.Item::variantId, ReturnRestockedEvent.Item::quantity));
-                addUnits(returned, now);
+                mover.add(returned, MovementReason.RETURNED, ordersOf(returned.keySet(), event.orderId()), now);
             }
             return null;
         });
     }
 
-    private void addUnits(Map<UUID, Integer> units, Instant now) {
-        List<StockItem> locked = stock.lockAll(units.keySet());
-        stock.adjust(units, 1, 0, now);
-        announcer.announceChanges(locked);
+    static Map<UUID, UUID> ordersOf(Collection<UUID> variantIds, UUID orderId) {
+        return variantIds.stream().collect(Collectors.toMap(Function.identity(), variantId -> orderId));
+    }
+
+    public MovementPage listHistory(String sellerKeycloakSub, UUID productId, int page, int size) {
+        return history.findByProduct(sellerKeycloakSub, productId, Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
     public List<StockItem> getAvailability(Collection<UUID> variantIds) {
@@ -102,7 +115,8 @@ public class ManageStockUseCase {
      * Sets the counted stock. {@code expectedOnHand} is what the seller saw, so a sale that happened
      * in between is not silently overwritten.
      */
-    public StockItem setOnHand(String sellerKeycloakSub, UUID variantId, int onHand, int expectedOnHand) {
+    public StockItem setOnHand(
+            String sellerKeycloakSub, Actor actor, UUID variantId, int onHand, int expectedOnHand) {
         return transactions.inTransaction(() -> {
             StockItem current = stock.lockOwned(sellerKeycloakSub, variantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Stock item not found"));
@@ -114,8 +128,7 @@ public class ManageStockUseCase {
                 throw new BusinessConflictException(
                         "stock-reserved", "%d units are reserved by open checkouts".formatted(current.reserved()));
             }
-            stock.setOnHand(variantId, onHand, Instant.now(clock));
-            announcer.announceChanges(List.of(current));
+            mover.count(current, onHand, actor.keycloakSub(), actor.name(), Instant.now(clock));
             return new StockItem(current.variantId(), current.productId(), onHand, current.reserved());
         });
     }

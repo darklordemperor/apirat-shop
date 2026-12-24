@@ -799,6 +799,18 @@ export interface VariantName {
   readonly optionLabel: string;
 }
 
+/** A change of the units on hand. */
+export interface StockMovement {
+  readonly variantId: string;
+  readonly reason: 'OPENED' | 'COUNTED' | 'SOLD' | 'CANCELLED' | 'RETURNED';
+  readonly change: number;
+  readonly onHandAfter: number;
+  readonly orderId: string | null;
+  /** Who counted. Null as well when the person deleted their account. */
+  readonly actorName: string | null;
+  readonly changedAt: string;
+}
+
 /** A line of the report about orders. */
 export interface OrderReportRow {
   readonly id: string;

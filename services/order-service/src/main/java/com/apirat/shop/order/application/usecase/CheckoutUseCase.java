@@ -310,8 +310,9 @@ public class CheckoutUseCase {
                         checkout.customerKeycloakSub(),
                         CheckoutStatusChangedEvent.Status.valueOf(checkout.status().name()),
                         checkout.grandTotal(),
-                        checkout.lines().stream()
-                                .map(line -> new CheckoutStatusChangedEvent.Item(line.variantId(), line.quantity()))
+                        checkout.orders().stream()
+                                .flatMap(order -> order.items().stream().map(item -> new CheckoutStatusChangedEvent.Item(
+                                        item.variantId(), item.quantity(), order.id())))
                                 .toList(),
                         checkout.paymentExpiresAt(),
                         now));

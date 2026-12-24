@@ -1,5 +1,6 @@
 package com.apirat.shop.inventory.infrastructure.messaging;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
@@ -8,6 +9,7 @@ import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
+import com.apirat.shop.support.messaging.PersonalDataEraser;
 import com.apirat.shop.support.staff.ShopStaffDirectory;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -32,20 +34,25 @@ public class InventoryEventsListener {
     };
     private static final TypeReference<EventEnvelope<ReturnRestockedEvent>> RETURN_RESTOCKED = new TypeReference<>() {
     };
+    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
+    };
 
     private final ManageStockUseCase manageStock;
     private final ReserveStockUseCase reserveStock;
+    private final PersonalDataEraser eraser;
     private final ShopStaffDirectory shopStaff;
     private final JsonMapper jsonMapper;
 
     public InventoryEventsListener(
             ManageStockUseCase manageStock,
             ReserveStockUseCase reserveStock,
+            PersonalDataEraser eraser,
             ShopStaffDirectory shopStaff,
             JsonMapper jsonMapper
     ) {
         this.manageStock = manageStock;
         this.reserveStock = reserveStock;
+        this.eraser = eraser;
         this.shopStaff = shopStaff;
         this.jsonMapper = jsonMapper;
     }
@@ -68,6 +75,12 @@ public class InventoryEventsListener {
     @KafkaListener(topics = ReturnRestockedEvent.TOPIC)
     public void onReturnRestocked(String message) {
         handle(message, RETURN_RESTOCKED, manageStock::onReturnRestocked);
+    }
+
+    @KafkaListener(topics = AccountDeletedEvent.TOPIC)
+    public void onAccountDeleted(String message) {
+        handle(message, ACCOUNT_DELETED,
+                (eventId, event) -> eraser.erase(eventId, AccountDeletedEvent.TOPIC, event.keycloakSub()));
     }
 
     @KafkaListener(topics = ShopStaffChangedEvent.TOPIC)

@@ -3754,6 +3754,38 @@
         <source>ออกจากร้าน <x id="PH"/>?</source>
         <target>Leave <x id="PH"/>?</target>
       </trans-unit>
+      <trans-unit id="7793347471076405814" datatype="html">
+        <source>สต็อกเริ่มต้น</source>
+        <target>Opening stock</target>
+      </trans-unit>
+      <trans-unit id="2504504634706784479" datatype="html">
+        <source>แก้จำนวนเอง</source>
+        <target>Changed by hand</target>
+      </trans-unit>
+      <trans-unit id="8262083954841368321" datatype="html">
+        <source>ขาย</source>
+        <target>Sold</target>
+      </trans-unit>
+      <trans-unit id="9010318064694158339" datatype="html">
+        <source>ลูกค้าคืนสินค้า</source>
+        <target>Returned by the customer</target>
+      </trans-unit>
+      <trans-unit id="1183950795078821248" datatype="html">
+        <source>ประวัติสต็อก</source>
+        <target>Stock history</target>
+      </trans-unit>
+      <trans-unit id="831535408072362118" datatype="html">
+        <source>โดย <x id="INTERPOLATION"/></source>
+        <target>by <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="2045088852847248219" datatype="html">
+        <source>เหลือ <x id="INTERPOLATION"/></source>
+        <target><x id="INTERPOLATION"/> left</target>
+      </trans-unit>
+      <trans-unit id="4152522397160936987" datatype="html">
+        <source>ยังไม่มีการเปลี่ยนแปลง</source>
+        <target>Nothing changed yet</target>
+      </trans-unit>
       <trans-unit id="4496440076384058069" datatype="html">
         <source>จบใน </source>
         <target>Ends in </target>

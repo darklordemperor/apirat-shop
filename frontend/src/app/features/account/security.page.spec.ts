@@ -61,7 +61,7 @@ describe('SecurityPageComponent', () => {
     });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
     const downloading = fixture.componentInstance.download();
-    for (const service of ['user', 'catalog', 'order', 'mock-payment']) {
+    for (const service of ['user', 'catalog', 'inventory', 'order', 'mock-payment']) {
       http.expectOne(`/api/v1/my-data/${service}-service`).flush({ from: service });
     }
     await downloading;

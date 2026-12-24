@@ -5,6 +5,7 @@ import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.inventory.application.port.ReservationRepository;
 import com.apirat.shop.inventory.application.port.StockRepository;
+import com.apirat.shop.inventory.domain.model.MovementReason;
 import com.apirat.shop.inventory.domain.model.ReservationStatus;
 import com.apirat.shop.inventory.domain.model.StockItem;
 import com.apirat.shop.support.port.EventOutbox;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 public class ReserveStockUseCase {
 
     private final StockRepository stock;
+    private final StockMover mover;
     private final ProductStockAnnouncer announcer;
     private final ReservationRepository reservations;
     private final ProcessedEvents processedEvents;
@@ -34,6 +36,7 @@ public class ReserveStockUseCase {
 
     public ReserveStockUseCase(
             StockRepository stock,
+            StockMover mover,
             ProductStockAnnouncer announcer,
             ReservationRepository reservations,
             ProcessedEvents processedEvents,
@@ -42,6 +45,7 @@ public class ReserveStockUseCase {
             Clock clock
     ) {
         this.stock = stock;
+        this.mover = mover;
         this.announcer = announcer;
         this.reservations = reservations;
         this.processedEvents = processedEvents;
@@ -59,8 +63,8 @@ public class ReserveStockUseCase {
                     case PENDING_PAYMENT -> {
                         // Stock stays reserved while the customer pays
                     }
-                    case PAID -> close(event.checkoutId(), ReservationStatus.COMMITTED, now);
-                    case CANCELLED -> close(event.checkoutId(), ReservationStatus.RELEASED, now);
+                    case PAID -> take(event, now);
+                    case CANCELLED -> release(event.checkoutId(), now);
                 }
             }
             return null;
@@ -77,9 +81,8 @@ public class ReserveStockUseCase {
             if (processedEvents.markProcessed(eventId, OrderCancelledEvent.TOPIC, now)) {
                 Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
                         OrderCancelledEvent.Item::variantId, OrderCancelledEvent.Item::quantity));
-                List<StockItem> locked = stock.lockAll(returned.keySet());
-                stock.adjust(returned, 1, 0, now);
-                announcer.announceChanges(locked);
+                mover.add(returned, MovementReason.CANCELLED,
+                        ManageStockUseCase.ordersOf(returned.keySet(), event.orderId()), now);
             }
             return null;
         });
@@ -107,18 +110,27 @@ public class ReserveStockUseCase {
                 new StockReservationDecidedEvent(event.checkoutId(), enough, now));
     }
 
-    private void close(UUID checkoutId, ReservationStatus finalStatus, Instant now) {
-        if (!reservations.close(checkoutId, finalStatus, now)) {
-            // Rejected reservations hold nothing. Without any, remember the cancellation: a request that was
-            // delayed or replayed from the dead-letter topic would otherwise hold stock forever
-            if (finalStatus == ReservationStatus.RELEASED) {
-                reservations.insert(checkoutId, ReservationStatus.RELEASED, Map.of(), now);
-            }
+    private void take(CheckoutStatusChangedEvent event, Instant now) {
+        // Rejected reservations hold nothing
+        if (reservations.close(event.checkoutId(), ReservationStatus.COMMITTED, now)) {
+            Map<UUID, UUID> orders = event.items().stream()
+                    .filter(item -> item.orderId() != null)
+                    .collect(Collectors.toMap(
+                            CheckoutStatusChangedEvent.Item::variantId, CheckoutStatusChangedEvent.Item::orderId));
+            mover.takeReserved(reservations.findQuantities(event.checkoutId()), orders, now);
+        }
+    }
+
+    private void release(UUID checkoutId, Instant now) {
+        if (!reservations.close(checkoutId, ReservationStatus.RELEASED, now)) {
+            // Without any, remember the cancellation: a request that was delayed or replayed from the dead-letter
+            // topic would otherwise hold stock forever
+            reservations.insert(checkoutId, ReservationStatus.RELEASED, Map.of(), now);
             return;
         }
         Map<UUID, Integer> held = reservations.findQuantities(checkoutId);
         List<StockItem> locked = stock.lockAll(held.keySet());
-        stock.adjust(held, finalStatus == ReservationStatus.COMMITTED ? -1 : 0, -1, now);
+        stock.adjust(held, 0, -1, now);
         announcer.announceChanges(locked);
     }
 }

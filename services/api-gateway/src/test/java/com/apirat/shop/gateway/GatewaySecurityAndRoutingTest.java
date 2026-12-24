@@ -75,7 +75,7 @@ class GatewaySecurityAndRoutingTest {
         assertThat(matchingRouteIds("/api/v1/admin/orders")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/wallet")).containsExactly("mock-payment-service");
         assertThat(matchingRouteIds("/api/v1/seller/wallet/withdrawals")).containsExactly("mock-payment-service");
-        for (String service : List.of("user-service", "catalog-service", "order-service", "mock-payment-service")) {
+        for (String service : List.of("user-service", "catalog-service", "inventory-service", "order-service", "mock-payment-service")) {
             assertThat(matchingRouteIds("/api/v1/my-data/" + service)).containsExactly(service);
         }
         assertThat(matchingRouteIds("/internal/v1/variants")).isEmpty();

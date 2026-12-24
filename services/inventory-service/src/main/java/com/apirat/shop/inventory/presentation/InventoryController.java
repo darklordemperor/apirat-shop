@@ -1,7 +1,11 @@
 package com.apirat.shop.inventory.presentation;
 
+import com.apirat.shop.inventory.application.port.StockHistory.MovementPage;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
+import com.apirat.shop.inventory.application.usecase.ManageStockUseCase.Actor;
 import com.apirat.shop.inventory.domain.model.StockItem;
+import com.apirat.shop.inventory.domain.model.StockMovement;
+import com.apirat.shop.support.staff.ShopStaffFilter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotEmpty;
@@ -78,7 +82,35 @@ public class InventoryController {
             @Valid @RequestBody SetStockRequest request
     ) {
         return StockResponse.from(manageStock.setOnHand(
-                jwt.getSubject(), variantId, request.onHand(), request.expectedOnHand()));
+                jwt.getSubject(), actorOf(jwt), variantId, request.onHand(), request.expectedOnHand()));
+    }
+
+    /** When and why the stock of a product changed. */
+    @GetMapping("/api/v1/seller/inventory/history")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
+    public MovementPageResponse listHistory(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam UUID productId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return MovementPageResponse.from(manageStock.listHistory(jwt.getSubject(), productId, page, size));
+    }
+
+    /** The subject is the owner of the shop, also when somebody of the staff asked. */
+    private static Actor actorOf(Jwt jwt) {
+        String staff = jwt.getClaimAsString(ShopStaffFilter.ACTOR);
+        String sub = staff == null ? jwt.getSubject() : staff;
+        String username = jwt.getClaimAsString("preferred_username");
+        return new Actor(sub, username == null ? sub : username);
+    }
+
+    public record MovementPageResponse(
+            List<StockMovement> items, int page, int size, long totalItems, long totalPages) {
+        static MovementPageResponse from(MovementPage page) {
+            return new MovementPageResponse(page.items(), page.page(), page.size(), page.totalItems(),
+                    Math.ceilDiv(page.totalItems(), page.size()));
+        }
     }
 
     /** {@code expectedOnHand} is the value last read by the client; 409 when it changed since. */

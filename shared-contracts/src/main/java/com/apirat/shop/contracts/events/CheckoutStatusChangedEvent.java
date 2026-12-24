@@ -28,6 +28,7 @@ public record CheckoutStatusChangedEvent(
         CANCELLED
     }
 
-    public record Item(UUID variantId, int quantity) {
+    /** {@code orderId} is the order of the shop that sells it, and null in events from before it was added. */
+    public record Item(UUID variantId, int quantity, UUID orderId) {
     }
 }

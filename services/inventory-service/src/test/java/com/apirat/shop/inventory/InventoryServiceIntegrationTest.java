@@ -1,6 +1,7 @@
 package com.apirat.shop.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Item;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
@@ -106,7 +108,7 @@ class InventoryServiceIntegrationTest {
         Variant reserved = stockedVariant(1);
         Variant empty = newVariant();
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(),
-                event(UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(reserved.id(), 1))));
+                event(UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(reserved.id(), 1, null))));
 
         mockMvc.perform(get("/api/v1/inventory/in-stock").param("productIds", inStock.productId().toString(),
                         reserved.productId().toString(), empty.productId().toString(), UUID.randomUUID().toString()))
@@ -122,7 +124,7 @@ class InventoryServiceIntegrationTest {
         Variant variant = stockedVariant(5);
         UUID paid = UUID.randomUUID();
         UUID cancelled = UUID.randomUUID();
-        List<Item> twoUnits = List.of(new Item(variant.id(), 2));
+        List<Item> twoUnits = List.of(new Item(variant.id(), 2, null));
 
         publish(paid, Status.PENDING_STOCK, twoUnits);
         publish(cancelled, Status.PENDING_STOCK, twoUnits);
@@ -140,7 +142,7 @@ class InventoryServiceIntegrationTest {
         Variant plenty = stockedVariant(10);
         Variant scarce = stockedVariant(1);
         UUID checkout = UUID.randomUUID();
-        List<Item> items = List.of(new Item(plenty.id(), 1), new Item(scarce.id(), 2));
+        List<Item> items = List.of(new Item(plenty.id(), 1, null), new Item(scarce.id(), 2, null));
 
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PENDING_STOCK, items));
         assertThat(decision(checkout)).contains(false);
@@ -153,7 +155,7 @@ class InventoryServiceIntegrationTest {
     void aRequestThatArrivesAfterTheCancellationReservesNothing() {
         Variant variant = stockedVariant(5);
         UUID checkout = UUID.randomUUID();
-        List<Item> items = List.of(new Item(variant.id(), 2));
+        List<Item> items = List.of(new Item(variant.id(), 2, null));
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.CANCELLED, items));
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PENDING_STOCK, items));
         assertStock(variant, 5, 0);
@@ -164,7 +166,7 @@ class InventoryServiceIntegrationTest {
     void redeliveredEventsAreAppliedOnce() {
         Variant variant = stockedVariant(5);
         UUID checkout = UUID.randomUUID();
-        List<Item> items = List.of(new Item(variant.id(), 1));
+        List<Item> items = List.of(new Item(variant.id(), 1, null));
         UUID reserveEvent = UUID.randomUUID();
         UUID paidEvent = UUID.randomUUID();
         for (int delivery = 0; delivery < 2; delivery++) {
@@ -185,8 +187,8 @@ class InventoryServiceIntegrationTest {
             List<Callable<Void>> tasks = IntStream.range(0, 20).<Callable<Void>>mapToObj(i -> () -> {
                 // Opposite line order would deadlock without a fixed locking order
                 List<Item> items = i % 2 == 0
-                        ? List.of(new Item(first.id(), 1), new Item(second.id(), 1))
-                        : List.of(new Item(second.id(), 1), new Item(first.id(), 1));
+                        ? List.of(new Item(first.id(), 1, null), new Item(second.id(), 1, null))
+                        : List.of(new Item(second.id(), 1, null), new Item(first.id(), 1, null));
                 reserveStock.onCheckoutStatusChanged(
                         UUID.randomUUID(), event(checkouts.get(i), Status.PENDING_STOCK, items));
                 return null;
@@ -204,7 +206,7 @@ class InventoryServiceIntegrationTest {
     void cancelledPaidOrderGoesBackOnSaleEvenWhenItsEventOvertakesThePayment() {
         Variant variant = stockedVariant(5);
         UUID checkout = UUID.randomUUID();
-        List<Item> items = List.of(new Item(variant.id(), 2));
+        List<Item> items = List.of(new Item(variant.id(), 2, null));
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PENDING_STOCK, items));
 
         UUID eventId = UUID.randomUUID();
@@ -230,7 +232,7 @@ class InventoryServiceIntegrationTest {
     void tellsOtherServicesOnlyWhenAProductSellsOutOrComesBack() {
         Variant variant = stockedVariant(2);
         UUID first = UUID.randomUUID();
-        List<Item> oneUnit = List.of(new Item(variant.id(), 1));
+        List<Item> oneUnit = List.of(new Item(variant.id(), 1, null));
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(first, Status.PENDING_STOCK, oneUnit));
         assertThat(announcedStates(variant)).containsExactly(true);
 
@@ -252,7 +254,7 @@ class InventoryServiceIntegrationTest {
             try (var executor = Executors.newFixedThreadPool(2)) {
                 for (var sale : executor.invokeAll(List.of(red, blue).stream().<Callable<Void>>map(variant -> () -> {
                     reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(
-                            UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(variant.id(), 1))));
+                            UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(variant.id(), 1, null))));
                     return null;
                 }).toList())) {
                     sale.get();

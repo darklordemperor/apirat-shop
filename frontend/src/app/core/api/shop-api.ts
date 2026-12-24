@@ -121,7 +121,13 @@ export class ShopApi {
 
   /** Everything that the services know about the user, by the name of the service. */
   async myData(): Promise<Record<string, unknown>> {
-    const services = ['user-service', 'catalog-service', 'order-service', 'mock-payment-service'];
+    const services = [
+      'user-service',
+      'catalog-service',
+      'inventory-service',
+      'order-service',
+      'mock-payment-service',
+    ];
     const answers = await Promise.all(
       services.map((service) => firstValueFrom(this.http.get(`/api/v1/my-data/${service}`))),
     );

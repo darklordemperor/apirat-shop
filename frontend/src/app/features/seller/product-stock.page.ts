@@ -1,15 +1,30 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SellerProduct, StockItem } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
+import { StockHistoryComponent } from './stock-history.component';
 
 @Component({
   selector: 'app-product-stock-page',
-  imports: [OnlyCharactersDirective, RouterLink, ShopButtonComponent],
+  imports: [
+    OnlyCharactersDirective,
+    RouterLink,
+    ShopButtonComponent,
+    SkeletonComponent,
+    StockHistoryComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a i18n routerLink="/seller" class="text-sm font-medium text-brand-primary hover:underline">
@@ -69,14 +84,15 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           </li>
         }
       </ul>
+      <app-stock-history class="mt-4" [productId]="productId" [labels]="labels()" />
     } @else {
-      <p i18n class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton class="mt-4" shape="rows" [count]="3" />
     }
   `,
 })
 export class ProductStockPageComponent {
   private readonly api = inject(ShopApi);
-  private readonly productId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  readonly productId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
   readonly product = httpResource<SellerProduct>(() => `/api/v1/seller/products/${this.productId}`);
   readonly stock = httpResource<readonly StockItem[]>(() => ({
@@ -95,6 +111,8 @@ export class ProductStockPageComponent {
       stock: byVariant.get(variant.id),
     }));
   });
+  readonly labels = computed(() => new Map(this.rows().map((row) => [row.variant.id, row.label])));
+  private readonly history = viewChild(StockHistoryComponent);
   readonly busy = signal(false);
   readonly notice = signal('');
   readonly error = signal('');
@@ -112,6 +130,7 @@ export class ProductStockPageComponent {
     } finally {
       this.busy.set(false);
       this.stock.reload();
+      this.history()?.reload();
     }
   }
 }
