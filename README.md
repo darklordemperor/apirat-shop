@@ -17,7 +17,7 @@ docker compose up -d
 - **Redis**: `localhost:6390`, holds the logins of the gateway, which does not start without it. It keeps nothing on disk: restarting it signs everybody out.
 
 - **Object storage** (SeaweedFS, speaks S3): `localhost:8333`, holds the uploaded pictures.
-- **Mailpit**: `http://localhost:8025`, the mailbox that receives every email of the system: confirming an email address, a forgotten password, and the alerts. Nothing is really sent.
+- **Mailpit**: `http://localhost:8025`, the mailbox that receives every email of the system: confirming an email address, a forgotten password, news about orders, and the alerts. Nothing is really sent. Services started by hand reach it at port 1025.
 
 Keycloak imports the realm only into an empty database. After a change to `realm-export.json`, give a running one the new settings (accounts and clients stay as they are):
 ```powershell
@@ -102,6 +102,11 @@ The containers use the same ports as services started by hand, so stop those fir
 Set `PUBLIC_BASE_URL` of the frontend to the public address when the shop runs anywhere else than on http://localhost:4200: `sitemap.xml`, `robots.txt` and the previews of shared links need it.
 
 The gateway answers 429 to whoever sends too many requests to `/api`: more than 50 per second for a user, or 100 for the address of a visitor. `RATE_LIMIT_*` changes that (`services/api-gateway/src/main/resources/application.yml`). Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` of the frontend to the number of proxies, otherwise all visitors count as one.
+
+#### Install it like an app, and messages on the phone
+Browsers offer to install the shop. Under `/notifications` → **ตั้งค่าการแจ้งเตือน** everybody can switch on messages that appear while the website is closed. Both need a production build (`npm start` has no `public/sw.js` until messages are switched on) and either `localhost` or HTTPS. On an iPhone the website has to be on the home screen first.
+
+`user-service` sends the messages, encrypted, to the push service of the browser's maker (Google, Mozilla, Apple or Microsoft), so it needs the internet. Its key is made at the first start and stays in `user_db` (`push_key`): when it is lost, everybody has to switch the messages on again.
 
 #### Monitoring: follow one order
 ```powershell

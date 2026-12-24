@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-23` (Phase 9 hardening by **Claude Code**)
+Last updated: `2026-12-24` (Phase 9 hardening by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -428,7 +428,22 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
   - The list of products that are running low stayed empty for shops with about 100 of them: the address was longer than the 4 KB that the gateway accepted, now 8 KB. This one is older than these ten tasks.
   - The language link led to the home page while a page was still loading. The server now remembers the language (`?lang=`), which also works before the page reacts to clicks.
   - The buttons to pay moved when the wallet appeared above them, and the address form in the cart moved with every choice.
-- **Still so**: the products in the cart move once when the shipping costs arrive, and the products of a seller move while the panels above them load. The browser tests need a computer that is not busy: with the processor at its limit, pages can take longer than the 5 seconds that a test waits. Running them dozens of times against one stack fills the cart of `customer2` (50 items).
+- **Still so**: the browser tests need a computer that is not busy: with the processor at its limit, pages can take longer than the 5 seconds that a test waits. Running them dozens of times against one stack fills the cart of `customer2` (50 items).
+
+### Ten more tasks: dark mode, bundles, emails, statistics, an app and others (`2026-12-24`)
+- **Loading**: grey shapes in the size of what comes (`app-skeleton`), so pages stay where they are. `layout.spec.ts` measures it with slow answers.
+- **Dark mode**: see `HANDOFF.md`. `server.ts` writes the choice (cookie `theme`) into the page.
+- **Reviews with pictures**: up to 4, in the object storage like all pictures.
+- **Reports as CSV**: orders for the seller dashboard and movements of the wallet for `/seller/earnings`.
+- **Stock history**: every change with its reason, in `inventory-service`. It starts with the migration; nothing is made up for earlier.
+- **Reported chats**: `/admin/chat-reports`. Admins read a chat only while a report is open, and only as far as it went when it was reported.
+- **Emails about orders**: paid, sent and refunded. They wait in `waiting_emails` until the mail server takes them. New dependency: `spring-boot-starter-mail` in `user-service`.
+- **Bundles**: `/seller/bundles`, rules in `HANDOFF.md`. The discount is part of the price of a line (`order_items.discount`), so all formulas after it stay as they were.
+- **Statistics**: views, carts and orders per product on the seller dashboard. Only counts per product and day are stored, nothing about who looked. Views before this change do not exist.
+- **App**: installable, with a page for "no internet" (`public/sw.js`), and messages while the website is closed. Web Push is written with the JDK alone (`infrastructure/push`, RFC 8291 and 8292) and tested with the example of the standard. Only addresses of the known push services are accepted (`PushSubscription`). When a browser changes its address by itself, messages stop until the user switches them on again.
+- New migrations: user V14-V15, catalog V31-V33, inventory V9, order V26-V27.
+- **Tests**: backend `257/257`, Vitest `163/163`, build in both languages passes. Playwright against a separate Compose stack: Chromium `30/30`, Firefox `20` passed, mobile Safari `25` passed (the rest is skipped on purpose). In Firefox and Safari some tests had to run again, because other programs kept the PC busy. A real message went from a chat through the push service of Google to Chrome.
+- **Not checked**: push messages in Firefox, Safari and on a real phone, and installing the app on one.
 
 ---
 

@@ -10,7 +10,7 @@ The money in the shop stays simulated. Nobody can really pay, and customers shou
 |---|---|
 | A server | Linux with 8 GB of memory, 2 or more processors and 60 GB of disk, from any provider. All containers together use about 4 GB when idle |
 | Two host names | One for the shop, one for the login, such as `shop.example.com` and `login.example.com`. Both point to the address of the server (`A` records) |
-| An email service | SMTP with a user, a password and STARTTLS (usually port 587). Without it nobody can confirm an account |
+| An email service | SMTP with a user, a password and STARTTLS (usually port 587). Without it nobody can confirm an account or hear about an order |
 | Open ports | 80 and 443 for everybody, 22 (SSH) for you. Nothing else |
 
 ## Set up the server once
@@ -85,7 +85,7 @@ The console of Keycloak cannot be reached from the internet. Open a tunnel, then
 ssh -L 8180:localhost:8180 deploy@<server>
 ```
 
-Keycloak reads `production/realm.json` and `SMTP_*` only into an empty database. Change the mail server later in the console under **Realm settings → Email**.
+Keycloak reads `production/realm.json` and `SMTP_*` only into an empty database. Change the mail server later in the console under **Realm settings → Email**, and also in `.env` for the emails about orders (then `docker compose up -d`).
 
 ## Try it on this computer first
 
