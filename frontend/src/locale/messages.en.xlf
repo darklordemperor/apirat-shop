@@ -54,6 +54,10 @@
         <source>ตะกร้าสินค้า</source>
         <target>Shopping cart</target>
       </trans-unit>
+      <trans-unit id="5981876018855720866" datatype="html">
+        <source>ยืนยันคำสั่งซื้อ</source>
+        <target>Confirm order</target>
+      </trans-unit>
       <trans-unit id="9021897295253094610" datatype="html">
         <source>ชำระเงิน</source>
         <target>Payment</target>
@@ -1814,9 +1818,13 @@
         <source>คูปองส่วนลด</source>
         <target>Coupons</target>
       </trans-unit>
-      <trans-unit id="207051187949773352" datatype="html">
-        <source>กำลังคำนวณยอดรวม…</source>
-        <target>Calculating the total…</target>
+      <trans-unit id="2435863315293384607" datatype="html">
+        <source>ใช้กับสินค้าที่เลือกไม่ได้</source>
+        <target>Not for the selected items</target>
+      </trans-unit>
+      <trans-unit id="8403169169736742706" datatype="html">
+        <source>เลือกหรือใส่รหัส</source>
+        <target>Choose or enter a code</target>
       </trans-unit>
       <trans-unit id="8310798103133280838" datatype="html">
         <source>สมาชิก <x id="INTERPOLATION"/> · ใช้คูปองสมาชิกแล้ว <x id="INTERPOLATION_1"/> / <x id="INTERPOLATION_2"/> ครั้งในเดือนนี้</source>
@@ -1842,13 +1850,17 @@
         <source> ระบบเลือกคูปองแพลตฟอร์มที่คุ้มที่สุดให้แทนคูปองร้าน </source>
         <target> We chose the platform coupons that save you the most, instead of the shop coupon </target>
       </trans-unit>
-      <trans-unit id="7717996894094473657" datatype="html">
-        <source>เอาคูปอง <x id="INTERPOLATION"/> ออก</source>
-        <target>Remove coupon <x id="INTERPOLATION"/></target>
+      <trans-unit id="3675466081135430419" datatype="html">
+        <source>เอาออก: <x id="INTERPOLATION"/></source>
+        <target>Remove: <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="4116343778694776070" datatype="html">
         <source> เอาออก </source>
         <target> Remove </target>
+      </trans-unit>
+      <trans-unit id="5417591556274228994" datatype="html">
+        <source>คูปองที่คุณใช้ได้</source>
+        <target>Coupons you can use</target>
       </trans-unit>
       <trans-unit id="2727920506165306145" datatype="html">
         <source>คูปองร้าน</source>
@@ -1861,6 +1873,22 @@
       <trans-unit id="6296092805275098702" datatype="html">
         <source> ใช้ </source>
         <target> Apply </target>
+      </trans-unit>
+      <trans-unit id="834778177987674928" datatype="html">
+        <source>ไม่มีคูปองอื่นที่ใช้ได้กับสินค้าที่เลือก</source>
+        <target>No other coupon can be used for the selected items</target>
+      </trans-unit>
+      <trans-unit id="7833074702915466852" datatype="html">
+        <source>ยังไม่มีคูปองที่ใช้ได้กับสินค้าที่เลือก</source>
+        <target>No coupon can be used for the selected items yet</target>
+      </trans-unit>
+      <trans-unit id="207051187949773352" datatype="html">
+        <source>กำลังคำนวณยอดรวม…</source>
+        <target>Calculating the total…</target>
+      </trans-unit>
+      <trans-unit id="6732121441772873088" datatype="html">
+        <source>เสร็จแล้ว</source>
+        <target>Done</target>
       </trans-unit>
       <trans-unit id="4221335134182420298" datatype="html">
         <source>เลือก <x id="INTERPOLATION"/></source>
@@ -1978,21 +2006,93 @@
         <source> เลือกซื้อสินค้า → </source>
         <target> Browse products → </target>
       </trans-unit>
+      <trans-unit id="3821761491387646256" datatype="html">
+        <source>เลือกทุกชิ้นของร้าน <x id="INTERPOLATION"/></source>
+        <target>Select everything from <x id="INTERPOLATION"/></target>
+      </trans-unit>
       <trans-unit id="4079362492489301567" datatype="html">
         <source> ร้านหยุดพัก เปิดอีกครั้ง <x id="INTERPOLATION"/> สินค้าจะรออยู่ในตะกร้า </source>
         <target> This shop is on holiday and opens again on <x id="INTERPOLATION"/>. The products will wait in your cart </target>
+      </trans-unit>
+      <trans-unit id="3571753531913858092" datatype="html">
+        <source>สรุปตะกร้า</source>
+        <target>Cart summary</target>
+      </trans-unit>
+      <trans-unit id="2412353318679346167" datatype="html">
+        <source>ยังไม่รวมค่าจัดส่ง</source>
+        <target>Delivery not included</target>
+      </trans-unit>
+      <trans-unit id="7418278755453910498" datatype="html">
+        <source> ยืนยันคำสั่งซื้อ </source>
+        <target>Confirm order</target>
+      </trans-unit>
+      <trans-unit id="3986542311317721389" datatype="html">
+        <source>← แก้ไขตะกร้า</source>
+        <target>← Edit cart</target>
+      </trans-unit>
+      <trans-unit id="5547969643691682791" datatype="html">
+        <source>ไม่มีสินค้าที่เลือกไว้ หรือซื้อไม่ได้แล้ว</source>
+        <target>Nothing is selected, or it can no longer be bought</target>
+      </trans-unit>
+      <trans-unit id="4074494804842107364" datatype="html">
+        <source>เลือกจากตะกร้า →</source>
+        <target>Choose from the cart →</target>
+      </trans-unit>
+      <trans-unit id="3445851557228380829" datatype="html">
+        <source> สินค้าบางรายการที่เลือกไว้ซื้อไม่ได้แล้ว จึงไม่อยู่ในคำสั่งซื้อนี้ </source>
+        <target>Some selected items can no longer be bought, so they are not in this order</target>
+      </trans-unit>
+      <trans-unit id="6255549956134413528" datatype="html">
+        <source>คูปองและแต้ม</source>
+        <target>Coupons and points</target>
+      </trans-unit>
+      <trans-unit id="4666737450173491183" datatype="html">
+        <source>วิธีชำระเงิน</source>
+        <target>Payment method</target>
+      </trans-unit>
+      <trans-unit id="3620091349752152812" datatype="html">
+        <source>สรุปยอด</source>
+        <target>Summary</target>
       </trans-unit>
       <trans-unit id="7160406326547405695" datatype="html">
         <source>กำลังดำเนินการ…</source>
         <target>Working…</target>
       </trans-unit>
-      <trans-unit id="5051499210893403496" datatype="html">
-        <source>สั่งซื้อ</source>
+      <trans-unit id="76854187491880344" datatype="html">
+        <source>ยืนยันสั่งซื้อ</source>
         <target>Place order</target>
       </trans-unit>
       <trans-unit id="7604827740445512876" datatype="html">
         <source>กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง</source>
         <target>Please enter a valid delivery address and phone number</target>
+      </trans-unit>
+      <trans-unit id="7389873373410109595" datatype="html">
+        <source>เลือกวิธีชำระเงิน</source>
+        <target>Choose a payment method</target>
+      </trans-unit>
+      <trans-unit id="238826662778744540" datatype="html">
+        <source>คงเหลือ <x id="INTERPOLATION"/> </source>
+        <target>Balance <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="3605423821306945820" datatype="html">
+        <source>ขาดอีก <x id="INTERPOLATION"/> เติมเงิน →</source>
+        <target><x id="INTERPOLATION"/> short, top up →</target>
+      </trans-unit>
+      <trans-unit id="3836216180168610704" datatype="html">
+        <source>บัตรจำลอง</source>
+        <target>Simulated card</target>
+      </trans-unit>
+      <trans-unit id="8475039009348396241" datatype="html">
+        <source>ไม่มีการใช้เงินจริง</source>
+        <target>No real money is used</target>
+      </trans-unit>
+      <trans-unit id="6657720784175436005" datatype="html">
+        <source>เลือกตอนชำระเงิน</source>
+        <target>Choose when paying</target>
+      </trans-unit>
+      <trans-unit id="4852523831216861763" datatype="html">
+        <source>จองสินค้าก่อน แล้วค่อยจ่าย หรือทดสอบการจ่ายที่ไม่สำเร็จ</source>
+        <target>Reserve the items first and pay after that, or try a payment that fails</target>
       </trans-unit>
       <trans-unit id="3243403752288958517" datatype="html">
         <source>เก็บไว้ซื้อทีหลัง (<x id="INTERPOLATION"/>)</source>
@@ -5301,6 +5401,10 @@
       <trans-unit id="7083082635657447563" datatype="html">
         <source>ลูกค้าที่ลบบัญชีแล้ว</source>
         <target>Customer who deleted their account</target>
+      </trans-unit>
+      <trans-unit id="4827129136116636196" datatype="html">
+        <source>ปิด</source>
+        <target>Close</target>
       </trans-unit>
       <trans-unit id="7415343987274033242" datatype="html">
         <source><x id="PH"/> วัน <x id="PH_1"/></source>

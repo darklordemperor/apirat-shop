@@ -98,20 +98,24 @@ class CouponIntegrationTest {
         downstream.ownShopId = null;
         create("seller", terms(code(), "PRODUCT", "FIXED", "10", "0", 5), user("SELLER", "seller-1"))
                 .andExpect(status().isNotFound());
-        UUID shop = UUID.randomUUID();
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "50.00", "30.00");
+        addToCart(shirt);
+        addToCart(mug);
+        UUID shop = shirt.shopId();
         UUID shopCoupon = shopCoupon(shop, code(), "PRODUCT", "10");
         setActive("seller", shopCoupon, user("SELLER", "someone-else"), false).andExpect(status().isNotFound());
         setActive("seller", platform, user("SELLER", "seller-" + shop), false).andExpect(status().isNotFound());
         setActive("admin", shopCoupon, user("ADMIN", "admin"), false).andExpect(status().isNotFound());
 
-        // Customers see shop coupons only for the shops they ask about, and nothing that was stopped
-        mockMvc.perform(get("/api/v1/coupons").with(user("CUSTOMER", customer)))
-                .andExpect(jsonPath("$[*].id").value(hasItem(platform.toString())))
-                .andExpect(jsonPath("$[*].id").value(not(hasItem(shopCoupon.toString()))));
+        // Customers can pick a shop coupon only for goods of that shop, and nothing that was stopped
+        usable(customer, mug)
+                .andExpect(jsonPath("$[*].coupon.id").value(hasItem(platform.toString())))
+                .andExpect(jsonPath("$[*].coupon.id").value(not(hasItem(shopCoupon.toString()))));
         setActive("admin", platform, user("ADMIN", "admin"), false).andExpect(jsonPath("$.active").value(false));
-        mockMvc.perform(get("/api/v1/coupons").param("shopIds", shop.toString()).with(user("CUSTOMER", customer)))
-                .andExpect(jsonPath("$[*].id").value(hasItem(shopCoupon.toString())))
-                .andExpect(jsonPath("$[*].id").value(not(hasItem(platform.toString()))));
+        usable(customer, shirt)
+                .andExpect(jsonPath("$[*].coupon.id").value(hasItem(shopCoupon.toString())))
+                .andExpect(jsonPath("$[*].coupon.id").value(not(hasItem(platform.toString()))));
     }
 
     @Test
@@ -578,8 +582,7 @@ class CouponIntegrationTest {
         }
         assertThat(usedCount(code)).isEqualTo(2);
         preview(List.of(code), shirt).andExpect(jsonPath("$.removedCoupons[0].reason").value("CUSTOMER_LIMIT"));
-        expectListed(customer, code, false);
-        expectListed("someone-else", code, true);
+        expectUsable(code, false, shirt);
 
         // A cancelled checkout gives the use back
         UUID placed = jdbcClient.sql("SELECT id FROM checkouts WHERE customer_keycloak_sub = :sub LIMIT 1")
@@ -599,13 +602,13 @@ class CouponIntegrationTest {
         create("admin", platformBody(withTerm(terms, "\"startsAt\":\"%s\"".formatted(
                 Instant.now().plus(Duration.ofHours(1))))), user("ADMIN", "admin")).andExpect(status().isCreated());
         addToCart(shirt);
-        expectListed(customer, code, false);
+        expectUsable(code, false, shirt);
         preview(List.of(code), shirt).andExpect(jsonPath("$.removedCoupons[0].reason").value("NOT_STARTED"));
         checkout("key-00001", "90.00", List.of(code), shirt).andExpect(status().isConflict());
 
         jdbcClient.sql("UPDATE coupons SET starts_at = now() - interval '1 minute' WHERE code = :code")
                 .param("code", code).update();
-        expectListed(customer, code, true);
+        expectUsable(code, true, shirt);
         checkout("key-00001", "90.00", List.of(code), shirt).andExpect(status().isAccepted());
     }
 
@@ -613,9 +616,15 @@ class CouponIntegrationTest {
         return terms.strip().replaceFirst("\\{", "{" + term + ",");
     }
 
-    private void expectListed(String sub, String code, boolean listed) throws Exception {
-        mockMvc.perform(get("/api/v1/coupons").with(user("CUSTOMER", sub)))
-                .andExpect(jsonPath("$[?(@.code=='%s')]".formatted(code)).value(hasSize(listed ? 1 : 0)));
+    private void expectUsable(String code, boolean expected, VariantSnapshot... variants) throws Exception {
+        usable(customer, variants).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.coupon.code=='%s')]".formatted(code)).value(hasSize(expected ? 1 : 0)));
+    }
+
+    private ResultActions usable(String sub, VariantSnapshot... variants) throws Exception {
+        return mockMvc.perform(post("/api/v1/checkout/coupons").with(user("CUSTOMER", sub))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"variantIds\":%s}".formatted(ids(variants))));
     }
 
     @Test
@@ -629,14 +638,23 @@ class CouponIntegrationTest {
         mockMvc.perform(get("/api/v1/coupons/quota").with(user("CUSTOMER", customer)))
                 .andExpect(status().isNoContent());
         preview(List.of(silver), shirt).andExpect(jsonPath("$.removedCoupons[0].reason").value("TIER_REQUIRED"));
+        expectUsable(shipping, false, shirt);
+        downstream.membership = membership(MemberTier.BRONZE, 3, Instant.parse("2027-01-01T00:00:00.123456Z"));
+        expectUsable(silver, false, shirt);
+        expectUsable(shipping, true, shirt);
 
         downstream.membership = membership(MemberTier.SILVER, 3, Instant.parse("2027-01-01T00:00:00.123456Z"));
+        usable(customer, shirt).andExpect(jsonPath("$[0].discount").value(10.0));
+        expectUsable(silver, true, shirt);
         UUID first = placed(checkout("key-00001", "120.00", List.of(silver, shipping), shirt)
                 .andExpect(status().isAccepted()));
         expectQuotaUsed(2);
         preview(List.of(silver, shipping), shirt)
                 .andExpect(jsonPath("$.appliedCoupons.length()").value(1))
                 .andExpect(jsonPath("$.removedCoupons[0].reason").value("QUOTA_USED_UP"));
+        expectUsable(silver, true, shirt);
+        downstream.membership = membership(MemberTier.SILVER, 2, Instant.parse("2027-01-01T00:00:00.123456Z"));
+        expectUsable(silver, false, shirt);
 
         // The next month starts from zero; the cancelled checkout returns its uses to the month it used
         downstream.membership = membership(MemberTier.SILVER, 3, Instant.parse("2027-02-01T00:00:00Z"));

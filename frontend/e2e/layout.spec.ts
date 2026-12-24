@@ -51,7 +51,15 @@ async function movement(page: Page): Promise<{ total: number; moved: string[] }>
 
 for (const [account, paths] of Object.entries({
   visitor: ['/', '/products/ceramic-mug', '/?mall=true'],
-  customer1: ['/', '/products/ceramic-mug', '/cart', '/orders', '/wishlist', '/notifications'],
+  customer1: [
+    '/',
+    '/products/ceramic-mug',
+    '/cart',
+    '/checkout',
+    '/orders',
+    '/wishlist',
+    '/notifications',
+  ],
   seller1: [
     '/seller',
     '/seller/orders',
@@ -66,9 +74,15 @@ for (const [account, paths] of Object.entries({
       account === 'visitor'
         ? await (await browser.newContext()).newPage()
         : await signIn(browser, account);
+    const { shops } = paths.includes('/checkout')
+      ? await (await page.request.get('/api/v1/cart')).json()
+      : { shops: [] };
+    const items = shops
+      .flatMap((shop: { items: { variantId: string }[] }) => shop.items)
+      .map((item: { variantId: string }) => item.variantId);
     await answerSlowly(page);
     for (const path of paths) {
-      await page.goto(path);
+      await page.goto(path === '/checkout' ? `/checkout?items=${items}` : path);
       const { total, moved } = await movement(page);
       expect.soft(total, `${path} moved: ${moved.join(' | ')}`).toBeLessThan(0.05);
     }

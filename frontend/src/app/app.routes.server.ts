@@ -9,6 +9,7 @@ export const serverRoutes: ServerRoute[] = [
   ...[
     'compare',
     'cart',
+    'checkout',
     'checkout/**',
     'orders/**',
     'membership',

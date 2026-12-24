@@ -66,6 +66,26 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
         return new CouponSelection(List.copyOf(applied), List.copyOf(removed));
     }
 
+    /**
+     * Those of the {@code candidates} that this customer can use for these goods, each on its own; the biggest discount
+     * first. By the same rules as {@link #select}, so what a customer can pick is what a checkout accepts.
+     */
+    public static List<Applied> usable(
+            List<Coupon> candidates,
+            List<ShopLines> shops,
+            MemberBenefits benefits,
+            Set<UUID> usedUp,
+            Instant now
+    ) {
+        return candidates.stream()
+                .flatMap(coupon -> select(List.of(coupon.code()), Map.of(coupon.code(), coupon), List.of(), shops,
+                        benefits, usedUp, now).applied().stream())
+                .sorted(Comparator.comparing(Applied::discount).reversed()
+                        .thenComparing(use -> use.coupon().expiresAt())
+                        .thenComparing(use -> use.coupon().code()))
+                .toList();
+    }
+
     /** The biggest discount; of equal ones, the coupon that expires first. */
     private static Optional<Coupon> bestPlatformCoupon(
             CouponType type,

@@ -6,8 +6,9 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CancelReason, Checkout, PaymentChoice } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
@@ -49,7 +50,7 @@ const CANCEL_REASONS = {
               <p i18n class="text-sm text-ink-muted">
                 สินค้าถูกจองไว้ให้แล้ว กรุณาชำระภายใน {{ deadline() }}
               </p>
-              @if (awaitingResult()) {
+              @if (awaitingResult() || payingAsPlanned()) {
                 <p i18n class="mt-3 text-sm font-medium text-brand-primary">กำลังยืนยันการชำระเงิน…</p>
               } @else {
                 <app-payment-simulator
@@ -123,6 +124,10 @@ export class CheckoutPageComponent {
   /** The charge was decided; the order changes as soon as that event reaches order-service. */
   readonly awaitingResult = signal(false);
   readonly timedOut = signal(false);
+  /** Chosen when the order was confirmed. Used once, and gone when the page is loaded again. */
+  private payWith = inject(Router).currentNavigation()?.extras.state?.['payWith'] as
+    PaymentChoice | undefined;
+  readonly payingAsPlanned = signal(this.payWith !== undefined);
   readonly error = signal('');
   readonly price = formatPrice;
   readonly message = problemMessage;
@@ -149,6 +154,11 @@ export class CheckoutPageComponent {
         return;
       }
       const { status } = this.checkout.value();
+      if (status === 'PENDING_PAYMENT' && this.payWith) {
+        const choice = this.payWith;
+        this.payWith = undefined;
+        void untracked(() => this.pay(choice)).finally(() => this.payingAsPlanned.set(false));
+      }
       if (status !== 'PENDING_STOCK' && status !== 'PENDING_PAYMENT') {
         return;
       }

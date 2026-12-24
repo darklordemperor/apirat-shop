@@ -53,7 +53,6 @@ async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
   await expect(picture).toHaveJSProperty('naturalWidth', 800);
   await customer.getByLabel('จำนวน').fill(String(quantity));
   await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
-  const savedAddresses = customer.waitForResponse('**/api/v1/users/me/addresses');
   await customer.getByRole('link', { name: 'ดูตะกร้า' }).click();
 
   const item = customer.getByTestId('cart-item').filter({ hasText: name });
@@ -67,9 +66,12 @@ async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
   await expect(saved).toHaveCount(0);
   // The demo customer has other things in the cart
   for (const other of await customer.getByTestId('cart-item').filter({ hasNotText: name }).all()) {
-    // Shipping costs arrive after the items and move them once, so a click can miss
-    await expect(() => other.getByRole('checkbox').uncheck({ timeout: 2_000 })).toPass();
+    await other.getByRole('checkbox').uncheck();
   }
+  const savedAddresses = customer.waitForResponse('**/api/v1/users/me/addresses');
+  await customer.getByRole('button', { name: 'ยืนยันคำสั่งซื้อ' }).click();
+  await expect(customer.getByTestId('confirm-item')).toHaveCount(1);
+  await expect(customer.getByTestId('confirm-item')).toContainText(name);
   if ((await (await savedAddresses).json()).length > 0) {
     await customer.getByRole('radio', { name: 'ส่งไปที่อยู่อื่น' }).check();
   }
@@ -78,8 +80,9 @@ async function buy(customer: Page, name: string, quantity = 1): Promise<void> {
   await customer.getByLabel('เบอร์โทรศัพท์').fill('0812345678');
   await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
   await customer.getByLabel('รหัสไปรษณีย์').fill('10110');
-  await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
-  await customer.getByRole('button', { name: 'จ่ายด้วยกระเป๋าเงิน' }).click({ timeout: 20_000 });
+  await customer.getByRole('radio', { name: 'กระเป๋าเงิน' }).check();
+  await customer.getByRole('button', { name: 'ยืนยันสั่งซื้อ' }).click();
+  // It is paid from the wallet by itself, as chosen
   await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
     timeout: 20_000,
   });

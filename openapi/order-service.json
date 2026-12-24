@@ -581,6 +581,37 @@
         "tags" : [ "checkout-controller" ]
       }
     },
+    "/api/v1/checkout/coupons" : {
+      "post" : {
+        "operationId" : "listUsableCoupons",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CheckoutController.PreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CheckoutController.UsableCoupon"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "checkout-controller" ]
+      }
+    },
     "/api/v1/checkout/preview" : {
       "post" : {
         "operationId" : "preview",
@@ -661,42 +692,6 @@
           }
         },
         "tags" : [ "checkout-controller" ]
-      }
-    },
-    "/api/v1/coupons" : {
-      "get" : {
-        "operationId" : "listUsable",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "shopIds",
-          "required" : false,
-          "schema" : {
-            "type" : "array",
-            "default" : [ ],
-            "items" : {
-              "type" : "string",
-              "format" : "uuid"
-            },
-            "maxItems" : 50,
-            "minItems" : 0
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CouponController.CouponResponse"
-                  }
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "coupon-controller" ]
       }
     },
     "/api/v1/coupons/quota" : {
@@ -2585,6 +2580,17 @@
           "weightGrams" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "com.apirat.shop.order.presentation.CheckoutController.UsableCoupon" : {
+        "type" : "object",
+        "properties" : {
+          "coupon" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CouponController.CouponResponse"
+          },
+          "discount" : {
+            "type" : "number"
           }
         }
       },

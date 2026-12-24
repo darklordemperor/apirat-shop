@@ -15,11 +15,9 @@ import com.apirat.shop.order.domain.model.Membership;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -68,14 +66,6 @@ public class ManageCouponsUseCase {
     /** Codes are not case sensitive. */
     static String normalizeCode(String code) {
         return code.strip().toUpperCase(Locale.ROOT);
-    }
-
-    /** Without the coupons that this customer already used as often as allowed. */
-    public List<Coupon> listUsable(String customerKeycloakSub, Collection<UUID> shopIds) {
-        Set<UUID> usedUp = coupons.findUsedUpBy(customerKeycloakSub);
-        return coupons.findUsable(shopIds, Instant.now(clock)).stream()
-                .filter(coupon -> !usedUp.contains(coupon.id()))
-                .toList();
     }
 
     /** Empty without a membership. */

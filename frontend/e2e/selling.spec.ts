@@ -105,6 +105,8 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await expect(items.filter({ hasText: name }).getByRole('checkbox')).toBeChecked();
     await expect(items.getByRole('checkbox', { checked: true })).toHaveCount(1);
     await expect(items.filter({ hasText: name })).toContainText('฿300.00');
+    await expect(customer.getByTestId('cart-total')).toContainText('฿270.00');
+    await customer.getByRole('button', { name: 'ยืนยันคำสั่งซื้อ' }).click();
     await expect(customer.getByTestId('applied-bundle')).toContainText(`Two ${name}`);
     await expect(customer.getByText('−฿30.00')).toBeVisible();
   });
@@ -122,7 +124,8 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     await customer.getByLabel('เบอร์โทรศัพท์').fill('0898765432');
     await customer.getByRole('textbox', { name: 'ที่อยู่' }).fill(`Address of ${name}`);
     await customer.getByLabel('รหัสไปรษณีย์').fill('10110');
-    await customer.getByRole('button', { name: 'สั่งซื้อ' }).click();
+    await customer.getByRole('radio', { name: 'เลือกตอนชำระเงิน' }).check();
+    await customer.getByRole('button', { name: 'ยืนยันสั่งซื้อ' }).click();
     await customer.getByRole('button', { name: 'ชำระเงินสำเร็จ' }).click({ timeout: 20_000 });
     await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
       timeout: 20_000,
@@ -373,20 +376,28 @@ test('a product is ordered before the shop has it', async ({ browser }, testInfo
   await customer.goto('/cart');
   const line = customer.getByTestId('cart-item').filter({ hasText: name });
   await expect(line).toContainText('ร้านเริ่มส่ง');
-  await expect(customer.getByTestId('ships-on').first()).toBeVisible();
 
   // Something of the same shop that is there can come first
   await customer.goto('/products/canvas-tote');
   await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
   await expect(customer.getByText('เพิ่มลงตะกร้าแล้ว')).toBeVisible();
   await customer.goto('/cart');
-  const shop = customer.getByTestId('cart-shop').filter({ hasText: name });
+  const shopName = await customer
+    .getByTestId('cart-shop')
+    .filter({ hasText: name })
+    .getByRole('heading')
+    .innerText();
+  await customer.getByRole('button', { name: 'ยืนยันคำสั่งซื้อ' }).click();
+  const shop = customer
+    .getByTestId('confirm-shipping')
+    .filter({ hasText: shopName.replace(/\s*Mall$/, '') });
   const apart = shop.getByTestId('send-apart').getByRole('checkbox');
   await expect(shop.getByTestId('ships-on')).toContainText('พร้อมกัน');
   await apart.click();
   await expect(shop.getByTestId('ships-on')).toContainText('ส่งก่อน');
   await expect(apart).toBeChecked();
 
+  await customer.getByRole('link', { name: '← แก้ไขตะกร้า' }).click();
   await line.getByRole('button', { name: 'ลบ' }).click();
   await expect(line).toBeHidden();
 });

@@ -21,6 +21,7 @@ import {
   NewShipment,
   SubscriptionPurchase,
   TaxInvoiceRequest,
+  UsableCoupon,
   Units,
   ReportCategory,
   ReportTarget,
@@ -228,6 +229,11 @@ export class ShopApi extends ApiWriter {
 
   previewCheckout(request: PreviewRequest): Promise<CheckoutPreview> {
     return this.send(() => this.http.post<CheckoutPreview>('/api/v1/checkout/preview', request));
+  }
+
+  /** The biggest discount first. The coupons and points of the request make no difference. */
+  findUsableCoupons(request: PreviewRequest): Promise<UsableCoupon[]> {
+    return this.send(() => this.http.post<UsableCoupon[]>('/api/v1/checkout/coupons', request));
   }
 
   /** Repeating a call with the same key returns the first checkout instead of placing another one. */

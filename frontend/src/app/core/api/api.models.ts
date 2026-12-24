@@ -534,6 +534,13 @@ export interface Coupon extends CouponTerms {
   readonly minTier: MemberTier | null;
 }
 
+/** One that this customer can use for what they selected. */
+export interface UsableCoupon {
+  readonly coupon: Coupon;
+  /** What it takes off when it is the only one. */
+  readonly discount: number;
+}
+
 export interface CouponRequest extends CouponTerms {
   readonly usageLimit: number;
 }

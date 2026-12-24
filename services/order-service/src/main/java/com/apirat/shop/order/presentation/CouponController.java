@@ -3,7 +3,6 @@ package com.apirat.shop.order.presentation;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase.MemberQuota;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase.Terms;
-import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Coupon;
 import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponScope;
@@ -19,7 +18,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -34,7 +32,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,16 +42,6 @@ public class CouponController {
 
     public CouponController(ManageCouponsUseCase coupons) {
         this.coupons = coupons;
-    }
-
-    /** What a customer can pick from: platform coupons and those of the shops in the cart. */
-    @GetMapping("/api/v1/coupons")
-    @PreAuthorize("hasRole('CUSTOMER')")
-    public List<CouponResponse> listUsable(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(defaultValue = "") @Size(max = CartLine.MAX_LINES) List<UUID> shopIds
-    ) {
-        return coupons.listUsable(jwt.getSubject(), shopIds).stream().map(CouponResponse::from).toList();
     }
 
     /** Member coupons used this month, or 204 without a membership. */

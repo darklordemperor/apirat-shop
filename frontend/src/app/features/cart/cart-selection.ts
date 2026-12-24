@@ -1,5 +1,7 @@
 import { Cart, CartItem, CartShop } from '../../core/api/api.models';
 
+export const EMPTY_CART: Cart = { shops: [] };
+
 export function isBuyable(item: CartItem): boolean {
   return item.sellable && (item.available === null || item.available >= item.quantity);
 }

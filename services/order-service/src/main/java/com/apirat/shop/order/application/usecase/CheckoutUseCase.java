@@ -170,6 +170,19 @@ public class CheckoutUseCase {
                 .toList(), balance, cheaper.pointsDiscount().intValueExact());
     }
 
+    /** What the customer can pick from for the selected lines: see {@link CouponSelection#usable}. */
+    public List<CouponSelection.Applied> findUsableCoupons(
+            String customerKeycloakSub,
+            Set<UUID> variantIds,
+            DeliveryWish delivery
+    ) {
+        Instant now = Instant.now(clock);
+        List<PricedLine> lines = pricing.priceSelectedLines(customerKeycloakSub, variantIds);
+        return pricing.findUsable(customerKeycloakSub, ShopLines.group(
+                Bundle.apply(pricing.findBundles(lines, now), lines), delivery.zone(), delivery.carriers(),
+                delivery.apart()), now);
+    }
+
     public Checkout place(String customerKeycloakSub, String idempotencyKey, PlaceCommand command) {
         String fingerprint = fingerprint(command);
         Optional<PlacedRequest> replayed = checkouts.findByIdempotencyKey(customerKeycloakSub, idempotencyKey);

@@ -47,6 +47,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPageComponent),
   },
   {
+    path: 'checkout',
+    title: $localize`ยืนยันคำสั่งซื้อ`,
+    canActivate: [requireRole('CUSTOMER')],
+    loadComponent: () =>
+      import('./features/cart/confirm-order.page').then((m) => m.ConfirmOrderPageComponent),
+  },
+  {
     path: 'checkout/:id',
     title: $localize`ชำระเงิน`,
     canActivate: [requireRole('CUSTOMER')],

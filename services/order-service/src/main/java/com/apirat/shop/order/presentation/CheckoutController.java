@@ -81,6 +81,20 @@ public class CheckoutController {
                         wish(request.postalCode(), request.carriers(), request.apart())));
     }
 
+    /**
+     * Reads only: the coupons that this customer can use for the selection, the biggest discount first. The coupons
+     * and points of the request make no difference.
+     */
+    @PostMapping("/api/v1/checkout/coupons")
+    public List<UsableCoupon> listUsableCoupons(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody PreviewRequest request
+    ) {
+        return checkouts.findUsableCoupons(jwt.getSubject(), request.variantIds(),
+                        wish(request.postalCode(), request.carriers(), request.apart())).stream()
+                .map(UsableCoupon::from).toList();
+    }
+
     @GetMapping("/api/v1/checkout/{id}")
     public CheckoutResponse getCheckout(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return CheckoutResponse.from(checkouts.getCheckout(jwt.getSubject(), id));
@@ -219,6 +233,13 @@ public class CheckoutController {
         static AppliedCoupon from(CouponSelection.Applied applied) {
             return new AppliedCoupon(applied.coupon().code(), applied.coupon().issuer(), applied.coupon().type(),
                     applied.discount(), applied.replacement());
+        }
+    }
+
+    /** {@code discount} is what it takes off when it is the only coupon. */
+    public record UsableCoupon(CouponController.CouponResponse coupon, BigDecimal discount) {
+        static UsableCoupon from(CouponSelection.Applied usable) {
+            return new UsableCoupon(CouponController.CouponResponse.from(usable.coupon()), usable.discount());
         }
     }
 

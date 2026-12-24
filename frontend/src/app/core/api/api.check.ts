@@ -124,6 +124,7 @@ export type CheckedAnswers = [
   Answers<Differences<m.Cart, OrderService['CartController.CartResponse']>>,
   Answers<Differences<m.MemberQuota, OrderService['CouponController.MemberQuotaResponse']>>,
   Answers<Differences<m.Coupon, OrderService['CouponController.CouponResponse']>>,
+  Answers<Differences<m.UsableCoupon, OrderService['CheckoutController.UsableCoupon']>>,
   Answers<Differences<m.ManagedCoupon, OrderService['CouponController.ManagedCouponResponse']>>,
   Answers<Differences<m.ManagedBundle, OrderService['BundleController.ManagedBundleResponse']>>,
   Answers<Differences<m.CheckoutPreview, OrderService['CheckoutController.PreviewResponse']>>,

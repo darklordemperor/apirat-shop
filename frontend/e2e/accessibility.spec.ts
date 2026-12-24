@@ -11,6 +11,10 @@ test.skip(({ browserName }) => browserName === 'firefox', 'Covered by the other 
 
 async function expectNoViolations(page: Page, path: string): Promise<void> {
   await page.goto(path);
+  await expectNoViolationsHere(page, path);
+}
+
+async function expectNoViolationsHere(page: Page, path: string): Promise<void> {
   await expect(page.getByRole('heading').first()).toBeVisible();
   await expect(page.getByText('กำลังโหลด')).toHaveCount(0);
   // A button that is just being switched on has a weaker colour for a moment
@@ -58,6 +62,35 @@ test('a receipt is accessible', async ({ browser }) => {
   const receipt = page.getByRole('link', { name: 'ใบเสร็จ' }).first();
   await expectNoViolations(page, (await receipt.getAttribute('href'))!);
   await expect(page.getByRole('heading', { name: 'ใบเสร็จรับเงิน' })).toBeVisible();
+});
+
+test('choosing coupons and confirming an order are accessible', async ({ browser }) => {
+  const page = await signIn(browser, 'customer4');
+  await page.goto('/products/canvas-tote');
+  await page.getByRole('button', { name: 'ซื้อเลย' }).click();
+  const row = page.getByTestId('open-coupons');
+  // With the keyboard: Safari does not focus a button that is clicked
+  await row.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'คูปองส่วนลด' });
+  await expect(sheet.getByTestId('member-quota')).toContainText('Gold');
+  // The list has only what applies, so the first one always does
+  await sheet.getByTestId('coupon-offer').getByRole('button').first().click();
+  await expect(sheet.getByTestId('applied-coupon')).toHaveCount(1);
+  await expect(sheet.getByTestId('removed-coupon')).toHaveCount(0);
+  await expectNoViolationsHere(page, 'coupons');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(row).toBeFocused();
+  await expect(row).toContainText('−฿');
+
+  await page.getByRole('button', { name: 'ยืนยันคำสั่งซื้อ' }).click();
+  await expect(page.getByTestId('confirm-item')).toHaveCount(1);
+  await expect(page.getByTestId('open-coupons')).toContainText('−฿');
+  await expectNoViolationsHere(page, 'confirm');
+  // Going back keeps the choice
+  await page.goBack();
+  await expect(page.getByTestId('open-coupons')).toContainText('−฿');
+  await expect(page.getByRole('checkbox', { name: /^เลือก (?!ทุก)/, checked: true })).toHaveCount(1);
 });
 
 for (const [account, paths] of Object.entries({

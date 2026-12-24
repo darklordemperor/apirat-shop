@@ -92,11 +92,24 @@ public class CheckoutPricing {
         Membership membership = needsMembership(known.values(), replacements)
                 ? memberships.findOwnMembership().orElse(null)
                 : null;
-        MemberBenefits benefits = membership == null ? MemberBenefits.NONE : MemberBenefits.of(
-                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
         return new Choice(
-                CouponSelection.select(codes, known, replacements, shops, benefits,
+                CouponSelection.select(codes, known, replacements, shops, benefits(customerKeycloakSub, membership),
                         coupons.findUsedUpBy(customerKeycloakSub), now), membership);
+    }
+
+    /** The coupons of the platform and of these shops that the customer can use for these goods. */
+    List<CouponSelection.Applied> findUsable(String customerKeycloakSub, List<ShopLines> shops, Instant now) {
+        List<Coupon> running = coupons.findUsable(shops.stream().map(ShopLines::shopId).toList(), now);
+        Membership membership = running.stream().anyMatch(Coupon::membersOnly)
+                ? memberships.findOwnMembership().orElse(null)
+                : null;
+        return CouponSelection.usable(running, shops, benefits(customerKeycloakSub, membership),
+                coupons.findUsedUpBy(customerKeycloakSub), now);
+    }
+
+    private MemberBenefits benefits(String customerKeycloakSub, Membership membership) {
+        return membership == null ? MemberBenefits.NONE : MemberBenefits.of(
+                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
     }
 
     /** Asks user-service only when the answer matters, so other checkouts work without it. */

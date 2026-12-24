@@ -232,6 +232,32 @@ class CouponTest {
     }
 
     @Test
+    void customersPickOnlyFromCouponsTheyCanUse() {
+        List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
+        Coupon used = platform("USED", CouponType.PRODUCT, DiscountKind.FIXED, "50");
+        List<Coupon> candidates = List.of(platform("SMALL", CouponType.PRODUCT, DiscountKind.FIXED, "5"), used,
+                platform("BIG", CouponType.SHIPPING, DiscountKind.FIXED, "30"),
+                new Terms().shop("OWN", SHOP_A), new Terms().shop("OTHER", SHOP_B),
+                new Terms().minSpend("101").platform("DEAR"), new Terms().mall("MALL"),
+                new Terms().tier(MemberTier.BRONZE).platform("BRONZE"), new Terms().tier(MemberTier.GOLD).platform("GOLD"));
+
+        assertThat(usable(candidates, cart, MemberBenefits.NONE, used)).containsExactly("BIG", "SMALL", "OWN");
+        assertThat(usable(candidates, cart, new MemberBenefits(MemberTier.SILVER, 1), used))
+                .containsExactly("BIG", "SMALL", "BRONZE", "OWN");
+        assertThat(usable(candidates, cart, new MemberBenefits(MemberTier.GOLD, 1), used))
+                .containsExactly("BIG", "SMALL", "BRONZE", "GOLD", "OWN");
+        // The quota of this month is used up
+        assertThat(usable(candidates, cart, new MemberBenefits(MemberTier.GOLD, 0), used))
+                .containsExactly("BIG", "SMALL", "OWN");
+    }
+
+    private static List<String> usable(
+            List<Coupon> candidates, List<ShopLines> cart, MemberBenefits benefits, Coupon used) {
+        return CouponSelection.usable(candidates, cart, benefits, Set.of(used.id()), NOW).stream()
+                .map(use -> use.coupon().code()).toList();
+    }
+
+    @Test
     void aCouponThatCannotBeUsedIsNoReplacement() {
         List<ShopLines> cart = List.of(shop(SHOP_A, "100", "40", false));
         Coupon shopCoupon = new Terms().minSpend("999").shop("SHOP", SHOP_A);

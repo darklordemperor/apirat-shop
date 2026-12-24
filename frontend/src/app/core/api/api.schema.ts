@@ -935,6 +935,10 @@ export interface OrderService {
     readonly total?: number;
     readonly weightGrams?: number;
   };
+  readonly 'CheckoutController.UsableCoupon': {
+    readonly coupon?: OrderService['CouponController.CouponResponse'];
+    readonly discount?: number;
+  };
   readonly 'CouponController.ActiveRequest': { readonly active: boolean };
   readonly 'CouponController.CouponResponse': {
     readonly code?: string;

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { Checkout } from '../../core/api/api.models';
 import { CheckoutPageComponent } from './checkout.page';
 
@@ -26,6 +26,7 @@ describe('CheckoutPageComponent', () => {
   async function show(
     change: Partial<Checkout>,
     withWallet = true,
+    state?: object,
   ): Promise<CheckoutPageComponent> {
     TestBed.configureTestingModule({
       providers: [
@@ -38,6 +39,9 @@ describe('CheckoutPageComponent', () => {
         },
       ],
     });
+    if (state) {
+      Object.assign(TestBed.inject(Router), { currentNavigation: () => ({ extras: { state } }) });
+    }
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CheckoutPageComponent);
     fixture.detectChanges();
@@ -113,6 +117,24 @@ describe('CheckoutPageComponent', () => {
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('[data-testid=pay-from-wallet]')).toBeNull();
     expect(text()).toContain('ชำระเงินสำเร็จ');
+  });
+
+  it('pays once as it was chosen when the order was confirmed', async () => {
+    await show({}, false, { payWith: 'WALLET' });
+    expect(text()).toContain('กำลังยืนยันการชำระเงิน');
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    await new Promise((resolve) => setTimeout(resolve));
+    http
+      .expectOne('/api/v1/payments/c1/charge-wallet')
+      .flush({ type: 'https://x/insufficient-balance' }, { status: 409, statusText: 'Conflict' });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    // Now the customer decides
+    http.expectOne('/api/v1/checkout/c1').flush(CHECKOUT);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(text()).toContain('ชำระเงินสำเร็จ');
+    http.expectNone('/api/v1/auth/csrf');
   });
 
   it('explains why a checkout was cancelled', async () => {
