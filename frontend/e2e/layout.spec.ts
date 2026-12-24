@@ -14,7 +14,7 @@ test.use({ serviceWorkers: 'block' });
 /** Everything that the page asks for arrives late and one after the other, as on a slow phone. */
 async function answerSlowly(page: Page): Promise<void> {
   let next = 0;
-  await page.route(/\/api\/v1\/(?!auth|live)/, async (route) => {
+  await page.route(/\/api\/v1\/(?!auth|live|browser-reports)/, async (route) => {
     next += 60;
     await new Promise((resolve) => setTimeout(resolve, 200 + (next % 600)));
     await route.continue().catch(() => undefined);
@@ -52,7 +52,13 @@ async function movement(page: Page): Promise<{ total: number; moved: string[] }>
 for (const [account, paths] of Object.entries({
   visitor: ['/', '/products/ceramic-mug', '/?mall=true'],
   customer1: ['/', '/products/ceramic-mug', '/cart', '/orders', '/wishlist', '/notifications'],
-  seller1: ['/seller', '/seller/orders', '/seller/messages'],
+  seller1: [
+    '/seller',
+    '/seller/orders',
+    '/seller/orders/ship',
+    '/seller/tax-invoices',
+    '/seller/messages',
+  ],
 })) {
   test(`pages of ${account} stay where they are while they load`, async ({ browser }) => {
     test.slow();

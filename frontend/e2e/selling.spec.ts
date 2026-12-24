@@ -374,6 +374,19 @@ test('a product is ordered before the shop has it', async ({ browser }, testInfo
   const line = customer.getByTestId('cart-item').filter({ hasText: name });
   await expect(line).toContainText('ร้านเริ่มส่ง');
   await expect(customer.getByTestId('ships-on').first()).toBeVisible();
+
+  // Something of the same shop that is there can come first
+  await customer.goto('/products/canvas-tote');
+  await customer.getByRole('button', { name: 'เพิ่มลงตะกร้า' }).click();
+  await expect(customer.getByText('เพิ่มลงตะกร้าแล้ว')).toBeVisible();
+  await customer.goto('/cart');
+  const shop = customer.getByTestId('cart-shop').filter({ hasText: name });
+  const apart = shop.getByTestId('send-apart').getByRole('checkbox');
+  await expect(shop.getByTestId('ships-on')).toContainText('พร้อมกัน');
+  await apart.click();
+  await expect(shop.getByTestId('ships-on')).toContainText('ส่งก่อน');
+  await expect(apart).toBeChecked();
+
   await line.getByRole('button', { name: 'ลบ' }).click();
   await expect(line).toBeHidden();
 });

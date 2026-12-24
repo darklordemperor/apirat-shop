@@ -62,13 +62,16 @@ function scanImages() {
     ['ignore', 'pipe', 'inherit'],
   );
   const { name, services } = JSON.parse(stdout);
-  const images = Object.entries(services)
-    .filter(([, service]) => service.build)
-    .map(([service, { image }]) => image ?? `${name}-${service}`);
+  // Two services can share an image
+  const images = new Set(
+    Object.entries(services)
+      .filter(([, service]) => service.build)
+      .map(([service, { image }]) => image ?? `${name}-${service}`),
+  );
   const folder = mkdtempSync(join(tmpdir(), 'scan-'));
   try {
     // From a file, so that the scanner needs no access to Docker itself
-    return images.filter((image) => {
+    return [...images].filter((image) => {
       console.log(`\n== ${image}`);
       const saved = docker(['save', image, '-o', join(folder, 'image.tar')]).ok;
       return !saved || !trivy('image', folder, '--input', '/scan/image.tar');

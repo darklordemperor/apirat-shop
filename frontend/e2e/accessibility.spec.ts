@@ -78,6 +78,8 @@ for (const [account, paths] of Object.entries({
   seller1: [
     '/seller',
     '/seller/orders',
+    '/seller/orders/ship',
+    '/seller/tax-invoices',
     '/seller/shipping',
     '/seller/staff',
     '/seller/earnings',

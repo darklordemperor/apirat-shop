@@ -8,7 +8,7 @@ The money in the shop stays simulated. Nobody can really pay, and customers shou
 
 | What | Details |
 |---|---|
-| A server | Linux with 8 GB of memory, 2 or more processors and 60 GB of disk, from any provider. All containers together use about 4 GB when idle |
+| A server | Linux with 8 GB of memory, 2 or more processors and 60 GB of disk, from any provider. All containers together use about 4 GB when idle, and an update needs up to 1 GB more for a moment |
 | Two host names | One for the shop, one for the login, such as `shop.example.com` and `login.example.com`. Both point to the address of the server (`A` records) |
 | An email service | SMTP with a user, a password and STARTTLS (usually port 587). Without it nobody can confirm an account or hear about an order |
 | Open ports | 80 and 443 for everybody, 22 (SSH) for you. Nothing else |
@@ -60,13 +60,13 @@ A user who may use Docker can do everything on the server, so treat the key like
 
 ## Go back to an earlier version
 
-When a new version does not become healthy, `scripts/deploy.sh` starts the one before again and the workflow fails. To go back later, run on the server:
+An update replaces one service after the other while customers go on shopping (`scripts/update.mjs`). When a new version does not become healthy, `scripts/deploy.sh` starts the one before again and the workflow fails. To go back later, run on the server:
 ```sh
 sh scripts/deploy.sh ghcr.io/<owner>/<repository>/ <commit>
 ```
 The version before is still on the server. For an older one, log in to `ghcr.io` first.
 
-Changes of the databases are not undone. A migration therefore has to suit the version before as well: add first, and remove in a later version.
+Changes of the databases are not undone, and during an update both versions use them. A migration therefore has to suit the version before as well: add first, and remove in a later version.
 
 ## Back up
 
@@ -98,4 +98,4 @@ With names that end in `.localhost`, Caddy makes its own certificate, and the br
 
 ## What is not included
 
-One server means one place that can fail: there is no second database, and an update stops the shop for about a minute. `compose.ha.yaml`, which runs every service twice, is for the development setup and was not tried together with `compose.production.yaml`. Traces, dashboards and alerts (the profile `monitoring`) are for development and are not started.
+One server means one place that can fail: there is no second server, and an update of PostgreSQL, Kafka, Keycloak or the storage itself stops the shop for a moment. `compose.ha.yaml`, which runs every service and the database twice, is for the development setup and was not tried together with `compose.production.yaml`. Traces, dashboards and alerts (the profile `monitoring`) are for development and are not started.

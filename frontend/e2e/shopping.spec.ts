@@ -92,6 +92,23 @@ async function ship(seller: Page, name: string): Promise<string> {
   return number;
 }
 
+/** As {@link ship}, on the page for many orders. */
+async function shipWithOthers(seller: Page, name: string): Promise<void> {
+  await seller.goto('/seller/orders');
+  await seller.getByRole('link', { name: 'จัดส่งหลายรายการ' }).click();
+  const parcel = seller.getByTestId('parcel').filter({ hasText: name });
+  await expect(parcel).toBeVisible();
+  // The other orders belong to other tests
+  await seller.getByLabel('เลือกทั้งหมด').check();
+  await seller.getByLabel('เลือกทั้งหมด').uncheck();
+  await expect(parcel.getByRole('checkbox')).not.toBeChecked();
+  await parcel.getByRole('checkbox').check();
+  await parcel.getByLabel('เลขพัสดุ').fill('TH0123456789B');
+  await seller.getByRole('button', { name: 'จัดส่งที่เลือก (1)' }).click();
+  await expect(seller.getByText('จัดส่งแล้ว 1 รายการ')).toBeVisible();
+  await expect(parcel).toHaveCount(0);
+}
+
 function orderOf(page: Page, name: string): Locator {
   return page.getByTestId('order').filter({ hasText: name });
 }
@@ -133,6 +150,9 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await taxId.fill('1101700230708');
     await customer.getByRole('button', { name: 'ออกใบกำกับภาษี' }).click();
     await expect(customer.getByTestId('invoice-number')).toHaveText(/^20\d\d-\d{6}$/);
+    const invoice = await customer.getByTestId('invoice-number').innerText();
+    await seller.goto('/seller/tax-invoices');
+    await expect(seller.getByTestId('invoice').filter({ hasText: invoice })).toBeVisible();
     await customer.goto('/points');
     await expect(
       customer.getByTestId('points-entry').filter({ hasText: `คำสั่งซื้อ ${number}` }),
@@ -187,6 +207,16 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
     await expect(customer.getByRole('link', { name }).first()).toBeVisible();
   });
 
+  await test.step('another customer finds the review helpful', async () => {
+    const reader = await signIn(browser, 'customer2');
+    await reader.goto(`/?q=${encodeURIComponent(name)}`);
+    await reader.getByTestId('product-grid').getByRole('link', { name }).first().click();
+    const helpful = reader.getByTestId('review').getByRole('button', { name: 'มีประโยชน์' });
+    await helpful.click();
+    await expect(helpful).toContainText('(1)');
+    await expect(helpful).toHaveAttribute('aria-pressed', 'true');
+  });
+
   await test.step('seller answers the review', async () => {
     await seller.goto('/seller/reviews');
     await seller.getByLabel('รีวิวที่จะแสดง').selectOption('ยังไม่ได้ตอบ');
@@ -237,7 +267,7 @@ test('an admin decides about a return that the seller refuses', async ({ browser
   await putInStock(seller, name);
   const customer = await signIn(browser, 'customer1');
   await buy(customer, name);
-  await ship(seller, name);
+  await shipWithOthers(seller, name);
 
   await customer.goto('/orders');
   await orderOf(customer, name).getByRole('button', { name: 'ขอคืนสินค้า' }).click();

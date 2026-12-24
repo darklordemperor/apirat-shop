@@ -455,14 +455,26 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Large files split**, without a change for anybody.
 - **Recently viewed products**: only in the browser, never sent to be stored.
 - **Shop holidays**: `/seller/shop`. **Reports** of products, reviews and questions: `/admin/content-reports`. **Questions**: on the product page and `/seller/questions`. **Tax invoice**: `/orders/<id>/tax-invoice`. **Points**: `/points` and in the cart. **Pre-orders**: in the product form. The rules are in `HANDOFF.md`.
-- Known limits: a shop has no list of its tax invoices; a pre-order has one day and is not split from the other products of the order.
 - **A new page needs its path in `app.routes.server.ts`**, otherwise the server answers 404 (`app.routes.server.spec.ts` finds that), and in `seo.ts` when search engines shall not list it.
 - New migrations: catalog V34-V37, order V28-V30.
 - **Tests**: backend `287/287`, Vitest `187/187`, build in both languages passes. Playwright against a separate Compose stack that started empty: Chromium `33/33`, Firefox `22` passed, mobile Safari `27` passed (the rest is skipped on purpose). With everything running twice, one container of every service was killed and stopped in turn while requests came in: none failed. Scans of packages and images found nothing serious.
 - **Not checked**: `compose.production.yaml` was only read by Docker Compose with the new parts, not started.
 
+### Ten tasks: goals, contracts, updates without a stop, a standby database, and five for customers and sellers (`2026-12-24`)
+- **What browsers notice**: speed of the pages and errors, sent to `POST /api/v1/browser-reports` of the gateway (`core/browser-reports.ts`), as metrics and log lines without a name or address. New dependency: `web-vitals`. Production builds have no source maps, so the stack of an error is hard to read; errors while the server renders a page are not reported here.
+- **Goals**: `docker/prometheus/slo.yml`, dashboard `/d/goals`, with tests in CI.
+- **Contracts**: samples of every event and internal answer in `shared-contracts/src/test/resources/contracts`; both sides are tested against them. The rule is in `HANDOFF.md`.
+- **Updates without a stop**: `scripts/update.mjs`, also used by `scripts/deploy.sh`. PostgreSQL accepts 200 connections, because two versions run for a moment.
+- **PostgreSQL standby**: `compose.ha.yaml` with Patroni and etcd (`docker/postgres-ha.Dockerfile`). Limits are in `README.md`.
+- **Searches**: recent ones in the browser, popular ones from everybody. **Helpful reviews**. **Tax invoices of a shop**: `/seller/tax-invoices`. **Many orders at once** with labels to print: `/seller/orders/ship`. **Pre-orders sent apart**: a choice in the cart. The rules are in `HANDOFF.md`.
+- Fixed on the way: the date on a tax invoice was the day in London, now it is the day in Thailand.
+- New migrations: catalog V38-V39, order V31-V32. PostgreSQL restarts once for its new settings.
+- Found by the browser tests, before anybody used it: the seller menu was printed on the parcel labels, and most reports of browsers were refused because they had no CSRF token yet.
+- **Tests**: backend `331/331`, Vitest `194/194`, build in both languages passes. Playwright against a separate Compose stack: Chromium `33/33`, Firefox `22` passed, mobile Safari `27` passed (the rest is skipped on purpose). While requests came in, 14 containers were replaced in 266 s and none of about 14,000 requests failed. The main database was killed while orders were placed: all 1,181 confirmed ones were there afterwards. Scans of packages and images found nothing serious.
+- **Not checked**: `compose.production.yaml` on a real server, and the browser tests with everything running twice.
+
 ---
 
 ## Next Steps
 
-Known limits: without `compose.ha.yaml`, losing Redis signs everybody out; PostgreSQL, Kafka, Keycloak and the storage always run once; alert emails stay in the local mailbox.
+Known limits: without `compose.ha.yaml`, losing Redis signs everybody out and losing PostgreSQL stops the shop; Kafka, Keycloak and the storage always run once; alert emails stay in the local mailbox.

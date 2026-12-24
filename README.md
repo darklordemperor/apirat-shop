@@ -114,12 +114,22 @@ Browsers offer to install the shop. Under `/notifications` → **ตั้งค
 ```powershell
 $env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile monitoring up -d --build --wait
 ```
-- http://localhost:3300/d/health: whether everything works, how fast it is, which queries take the most time, how far each service is behind with its events, and the age of the last backup.
+- http://localhost:3300/d/health: whether everything works, how fast it is, which queries take the most time, how far each service is behind with its events, the age of the last backup, and what the browsers of customers report: how fast pages feel (LCP, INP, CLS) and errors in the page. The browser sends no name and no address of a customer.
+- http://localhost:3300/d/goals: what the shop promises, and how much of the allowed errors is left (see *Goals* below).
 - http://localhost:3300/d/order: type an order number to see its steps, then choose a trace to see its way through all services with their log lines.
-- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). The rules in `docker/prometheus/alerts.yml` have tests, which CI runs as well:
+- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). The rules in `docker/prometheus/alerts.yml` and `slo.yml` have tests, which CI runs as well:
   ```powershell
-  docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml
+  docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml /rules/slo.test.yml
   ```
+
+##### Goals
+| Goal | Promise, over 30 days |
+|---|---|
+| `requests` | 99.9% of the requests to `/api` are answered without an error of the shop |
+| `speed` | 95% of them within 500 ms |
+| `checkouts` | 99.5% of the checkouts can be paid within 5 seconds. Sold out is an answer too |
+
+An email comes when the share that may go wrong is being used up too fast, not for every single error. To change a goal, change its `slo:budget` in `docker/prometheus/slo.yml`. Prometheus keeps its numbers for 35 days, at most 5 GB.
 
 Services started by hand send their traces and logs too when `OBSERVABILITY_ENABLED` is set for them.
 
@@ -143,11 +153,30 @@ node scripts/database.mjs restore backups/<time> --replace
 ```
 A backup is a folder with one file per database, logins of Keycloak included, and one with the uploaded pictures. It only counts when every file could be read into an empty database. A restore reads all files into new databases first, so a broken file changes nothing, and sends the events of the last ten minutes again: the databases are saved within the same second, but not at the same moment. Backups hold personal data and stay out of Git. They are on the same disk as the shop, so copy them to another place.
 
+#### Update while customers go on shopping
+With everything twice (below), or on the server:
+```powershell
+$env:COMPOSE_FILE = "compose.yaml;compose.ha.yaml"; docker compose --profile app build; node scripts/update.mjs
+```
+Every service gets its new container first, and an old one stops only when the new one is healthy. When it does not become healthy, the old ones stay and the command fails. A service needs its memory twice for about half a minute. It does not work for the plain development setup, where every container has a fixed name and port. The first start with new settings for PostgreSQL still interrupts the shop, so do that at a quiet time.
+
 #### Run everything twice
 ```powershell
 docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
 ```
-Every service and the frontend run in two containers, and a second Redis takes over the logins. It needs about 3 GB more memory. Stopping or killing one container of a service loses no request. When the main Redis dies, people who are logged in get errors for about 5 seconds and stay logged in. A Redis that hangs without dying is not replaced as long as it hangs. PostgreSQL, Kafka, Keycloak and the storage still run once.
+Every service and the frontend run in two containers, a second Redis takes over the logins, and a second PostgreSQL the data. It needs about 3 GB more memory. Stopping or killing one container of a service loses no request. When the main Redis dies, people who are logged in get errors for about 5 seconds and stay logged in. A Redis that hangs without dying is not replaced as long as it hangs. Kafka, Keycloak and the storage still run once.
+
+PostgreSQL is run by [Patroni](https://patroni.readthedocs.io): an order counts as saved only when both databases have it. When the main one dies, there are errors for 20 to 30 seconds until the other one has taken over, and nothing that was confirmed is lost. The one that died joins again by itself when it is back. Both are on this computer, so this does not replace a backup. To see which one is the main one:
+```powershell
+docker compose -f compose.yaml -f compose.ha.yaml exec postgres patronictl list
+```
+The data stays when you change between one and two of everything. Before going back to one, `postgres` has to be the main one again:
+```powershell
+docker compose -f compose.yaml -f compose.ha.yaml exec postgres patronictl switchover apirat-shop --leader postgres-standby --candidate postgres --force
+```
+```powershell
+docker compose --profile app up -d --wait --remove-orphans
+```
 
 #### Look for known vulnerabilities
 ```powershell
