@@ -380,6 +380,33 @@ services:
       # Each uses up to one core and 150 to 500 MB
       WEB_PROCESSES: ${WEB_PROCESSES:-2}
 
+  # Every night, while the shop is running. To make one now: node scripts/database.mjs backup
+  backup:
+    profiles: ["backup"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}backup:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    command: ["daily"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+      S3_BUCKET: apirat-shop
+      RCLONE_CONFIG_SHOP_ENDPOINT: http://storage:8333
+      RCLONE_CONFIG_SHOP_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-apirat_s3}
+      RCLONE_CONFIG_SHOP_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-apirat_s3_dev}
+      TZ: Asia/Bangkok
+      BACKUP_AT: ${BACKUP_AT:-03:00}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - ./backups:/backups
+
   prometheus:
     profiles: ["monitoring"]
     image: prom/prometheus:v3.2.1

@@ -2,7 +2,7 @@
 //
 //   node scripts/scan.mjs packages     npm packages, also those that only build or test
 //   node scripts/scan.mjs images       the images of the shop with their Java libraries. Build them first:
-//                                      docker compose --profile app build
+//                                      docker compose --profile app --profile backup build
 //
 // Exceptions go into .trivyignore.
 import { spawnSync } from 'node:child_process';
@@ -58,7 +58,7 @@ function trivy(kind, folder, ...target) {
 
 function scanImages() {
   const { stdout } = docker(
-    ['compose', '--profile', 'app', 'config', '--format', 'json'],
+    ['compose', '--profile', 'app', '--profile', 'backup', 'config', '--format', 'json'],
     ['ignore', 'pipe', 'inherit'],
   );
   const { name, services } = JSON.parse(stdout);

@@ -80,3 +80,17 @@ groups:
         for: 5m
         annotations:
           summary: "Redis uses {{ $value | humanizePercentage }} of its memory; when it is full, nobody can log in"
+
+  - name: backup
+    rules:
+      # Also when the container ended: nothing is said where it never ran
+      - alert: BackupMissing
+        expr: time() - max_over_time(apirat_backup_last_success_timestamp_seconds[7d]) > 36 * 3600
+        for: 10m
+        annotations:
+          summary: "The last backup is {{ $value | humanizeDuration }} old"
+      - alert: BackupFailing
+        expr: apirat_backup_failed > 0
+        for: 2h
+        annotations:
+          summary: "The nightly backup fails; see: docker compose logs backup"

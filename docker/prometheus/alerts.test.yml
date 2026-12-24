@@ -257,3 +257,31 @@ tests:
         exp_alerts:
           - exp_labels: { service: payment }
             exp_annotations: { summary: "1 wallets have a balance that is not the sum of their entries" }
+
+  - interval: 1h
+    input_series:
+      - series: 'apirat_backup_last_success_timestamp_seconds{service="backup"}'
+        values: 0x20
+    alert_rule_test:
+      - alertname: BackupMissing
+        eval_time: 30h
+        exp_alerts: []
+      - alertname: BackupMissing
+        eval_time: 40h
+        exp_alerts:
+          - exp_labels: { service: backup }
+            exp_annotations: { summary: "The last backup is 1d 16h 0m 0s old" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_backup_failed{service="backup"}'
+        values: 0x60 1x240
+    alert_rule_test:
+      - alertname: BackupFailing
+        eval_time: 1h
+        exp_alerts: []
+      - alertname: BackupFailing
+        eval_time: 4h
+        exp_alerts:
+          - exp_labels: { service: backup }
+            exp_annotations: { summary: "The nightly backup fails; see: docker compose logs backup" }

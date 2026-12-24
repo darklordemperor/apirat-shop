@@ -45,7 +45,7 @@ function init({ shop, login, email }) {
     'COMPOSE_PROJECT_NAME=apirat-shop',
     'COMPOSE_PATH_SEPARATOR=:',
     'COMPOSE_FILE=compose.yaml:compose.production.yaml',
-    'COMPOSE_PROFILES=app',
+    'COMPOSE_PROFILES=app,backup',
     '# scripts/deploy.sh writes the version that runs',
     'IMAGE_PREFIX=apirat-shop-',
     'IMAGE_TAG=latest',

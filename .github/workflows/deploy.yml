@@ -49,8 +49,8 @@ jobs:
           IMAGE_PREFIX: ${{ steps.names.outputs.prefix }}
           IMAGE_TAG: ${{ env.VERSION }}
         run: |
-          docker compose --profile app build
-          docker compose --profile app push user-service catalog-service inventory-service order-service \
+          docker compose --profile app --profile backup build
+          docker compose --profile app --profile backup push backup user-service catalog-service inventory-service order-service \
             mock-payment-service api-gateway frontend
 
   deploy:
