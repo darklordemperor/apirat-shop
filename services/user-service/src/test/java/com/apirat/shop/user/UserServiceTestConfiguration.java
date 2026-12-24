@@ -3,6 +3,9 @@ package com.apirat.shop.user;
 import com.apirat.shop.user.application.port.IdentityProvider;
 import com.apirat.shop.user.application.port.Mailer;
 import com.apirat.shop.user.application.port.OpenBusiness;
+import com.apirat.shop.user.application.port.PushSender;
+import com.apirat.shop.user.domain.model.PushSubscription;
+import com.apirat.shop.user.infrastructure.push.WebPushSender;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +54,50 @@ class UserServiceTestConfiguration {
     @Primary
     FakeMailer fakeMailer() {
         return new FakeMailer();
+    }
+
+    @Bean
+    @Primary
+    FakePushSender fakePushSender(WebPushSender real) {
+        return new FakePushSender(real);
+    }
+
+    /** Remembers what would go to the push services on the internet. */
+    static class FakePushSender implements PushSender {
+
+        record Push(String endpoint, PushMessage message) {
+        }
+
+        final List<Push> sent = new CopyOnWriteArrayList<>();
+        final Map<String, Result> answers = new ConcurrentHashMap<>();
+        private final WebPushSender real;
+
+        FakePushSender(WebPushSender real) {
+            this.real = real;
+        }
+
+        @Override
+        public String publicKey() {
+            return real.publicKey();
+        }
+
+        @Override
+        public boolean canEncryptFor(String browserKey, String authSecret) {
+            return real.canEncryptFor(browserKey, authSecret);
+        }
+
+        @Override
+        public Result send(PushSubscription subscription, PushMessage message) {
+            Result answer = answers.getOrDefault(subscription.endpoint(), Result.SENT);
+            if (answer == Result.SENT) {
+                sent.add(new Push(subscription.endpoint(), message));
+            }
+            return answer;
+        }
+
+        List<PushMessage> sentTo(String endpoint) {
+            return sent.stream().filter(push -> push.endpoint().equals(endpoint)).map(Push::message).toList();
+        }
     }
 
     static class FakeMailer implements Mailer {

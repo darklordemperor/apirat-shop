@@ -51,6 +51,14 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .param("price", notification.price(), Types.NUMERIC)
                 .param("createdAt", JdbcTimestamps.toUtc(notification.createdAt()))
                 .update();
+        jdbcClient.sql("""
+                        INSERT INTO waiting_pushes (notification_id, subscription_id, next_attempt_at)
+                        SELECT :id, id, :now FROM push_subscriptions WHERE keycloak_sub = :recipient
+                        """)
+                .param("id", notification.id())
+                .param("now", JdbcTimestamps.toUtc(Instant.now(clock)))
+                .param("recipient", notification.recipientKeycloakSub())
+                .update();
         outbox.append(NotificationCreatedEvent.TOPIC, "notification", notification.recipientKeycloakSub(),
                 Instant.now(clock), new NotificationCreatedEvent(notification.recipientKeycloakSub()));
     }
@@ -106,7 +114,7 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .update();
     }
 
-    private static Notification mapRow(ResultSet rs, int rowNum) throws SQLException {
+    static Notification mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new Notification(
                 rs.getObject("id", UUID.class),
                 rs.getString("recipient_keycloak_sub"),

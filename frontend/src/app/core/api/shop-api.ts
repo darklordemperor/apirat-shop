@@ -244,6 +244,15 @@ export class ShopApi {
     return this.send(() => this.http.put('/api/v1/users/me/message-settings', settings));
   }
 
+  savePushSubscription(
+    subscription: PushSubscriptionJSON,
+    language: 'th' | 'en',
+  ): Promise<unknown> {
+    return this.send(() =>
+      this.http.post('/api/v1/users/me/push-subscriptions', { ...subscription, language }),
+    );
+  }
+
   reportChat(chat: string, reason: string): Promise<unknown> {
     return this.send(() => this.http.post(`${chat}/report`, { reason }));
   }

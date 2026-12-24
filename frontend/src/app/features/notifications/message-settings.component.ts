@@ -3,14 +3,16 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MessageSettings } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { PushSettingsComponent } from './push-settings.component';
 
 /** What to tell somebody who is not in the shop right now. Every change is saved at once. */
 @Component({
   selector: 'app-message-settings',
+  imports: [PushSettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    <details class="panel text-sm">
+    <details class="panel text-sm" (toggle)="opened.set(true)">
       <summary i18n class="cursor-pointer font-bold">ตั้งค่าการแจ้งเตือน</summary>
       @if (settings.hasValue()) {
         @let current = settings.value();
@@ -39,6 +41,9 @@ import { ShopApi } from '../../core/api/shop-api';
             </select>
           </label>
           <p class="min-h-5" role="status">{{ notice() }}</p>
+          @if (opened()) {
+            <app-push-settings />
+          }
         </div>
       } @else if (settings.error()) {
         <p class="mt-3 text-danger" role="alert">{{ message(settings.error()) }}</p>
@@ -53,6 +58,7 @@ export class MessageSettingsComponent {
   private readonly api = inject(ShopApi);
 
   readonly settings = httpResource<MessageSettings>(() => '/api/v1/users/me/message-settings');
+  readonly opened = signal(false);
   readonly busy = signal(false);
   readonly notice = signal('');
   readonly error = signal('');

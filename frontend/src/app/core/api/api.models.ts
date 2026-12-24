@@ -826,6 +826,12 @@ export interface ChatThread {
 }
 
 /** What a user is told outside of the shop. */
+export interface PushSettings {
+  readonly publicKey: string;
+  /** Of all browsers of the user that show messages. */
+  readonly endpoints: readonly string[];
+}
+
 export interface MessageSettings {
   readonly orderEmails: boolean;
   readonly language: 'th' | 'en';

@@ -7,6 +7,11 @@ server:
 spring:
   application:
     name: user-service
+  task:
+    scheduling:
+      pool:
+        # A slow mail server or push service must not hold up the events
+        size: 3
   config:
     import: classpath:observability.yml
   datasource:

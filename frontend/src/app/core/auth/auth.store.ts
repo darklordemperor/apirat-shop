@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { catchError, firstValueFrom, of, switchMap, tap } from 'rxjs';
 import { AuthSessionResponse, ShopPermission, ShopRole, StaffMembership } from './auth.models';
+import { endPush } from '../browser-app';
 import { rememberLanguage } from '../language';
 
 const ANONYMOUS_SESSION: AuthSessionResponse = {
@@ -133,6 +134,7 @@ export class AuthStore {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    await endPush().catch(() => undefined);
     await firstValueFrom(
       this.http.get('/api/v1/auth/csrf').pipe(
         switchMap(() => this.http.post('/api/v1/auth/logout', {})),

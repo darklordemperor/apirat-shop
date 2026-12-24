@@ -5,6 +5,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map, startWith } from 'rxjs';
 import { ShopPermission } from './core/auth/auth.models';
 import { AuthStore } from './core/auth/auth.store';
+import { BrowserApp } from './core/browser-app';
 import { LANGUAGE, linkTo } from './core/language';
 import { NotificationBellComponent } from './shared/ui/notification-bell.component';
 import { ShopButtonComponent } from './shared/ui/shop-button.component';
@@ -42,6 +43,7 @@ interface SellerLink {
 export class App implements OnInit {
   readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly browserApp = inject(BrowserApp);
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -118,5 +120,6 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     void this.auth.ensureLoaded();
+    this.browserApp.start();
   }
 }

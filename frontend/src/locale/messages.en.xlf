@@ -2954,6 +2954,26 @@
         <source>เก็บไว้ 90 วัน</source>
         <target>Kept for 90 days</target>
       </trans-unit>
+      <trans-unit id="583978669516239658" datatype="html">
+        <source> เบราว์เซอร์นี้เด้งแจ้งเตือนไม่ได้ บน iPhone ให้เพิ่มเว็บนี้ไว้ที่หน้าจอโฮมก่อน แล้วเปิดจากไอคอนนั้น </source>
+        <target>This browser cannot show notifications. On an iPhone, add this website to the home screen first and open it from there.</target>
+      </trans-unit>
+      <trans-unit id="7520475633948450899" datatype="html">
+        <source> คุณเคยบล็อกการแจ้งเตือนของเว็บนี้ไว้ เปิดได้ในการตั้งค่าเว็บไซต์ของเบราว์เซอร์ </source>
+        <target>You blocked notifications from this website. You can allow them in the site settings of your browser.</target>
+      </trans-unit>
+      <trans-unit id="9092299293386624212" datatype="html">
+        <source>เด้งแจ้งเตือนบนเครื่องนี้ แม้ปิดเว็บอยู่</source>
+        <target>Show notifications on this device, even when the website is closed</target>
+      </trans-unit>
+      <trans-unit id="1618822465698102058" datatype="html">
+        <source> ติดตั้งเป็นแอป </source>
+        <target>Install as an app</target>
+      </trans-unit>
+      <trans-unit id="5171812022352949637" datatype="html">
+        <source>เบราว์เซอร์นี้เปิดการแจ้งเตือนไม่สำเร็จ</source>
+        <target>Notifications could not be switched on in this browser</target>
+      </trans-unit>
       <trans-unit id="1811635887643834042" datatype="html">
         <source>เปิดร้านกับ Apirat Shop</source>
         <target>Sell on Apirat Shop</target>

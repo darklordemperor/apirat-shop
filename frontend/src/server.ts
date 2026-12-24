@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { contentSecurityPolicy, NONCE_PLACEHOLDER, SECURITY_HEADERS } from './security-headers';
+import { webManifest } from './manifest';
 import { robotsTxt, SitemapContent, sitemapXml } from './seo';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -84,6 +85,12 @@ app.get('/robots.txt', (_req, res) => {
   res.type('text/plain').send(robotsTxt(publicOrigin));
 });
 
+app.get(['/manifest.webmanifest', '/en/manifest.webmanifest'], (req, res) => {
+  res
+    .type('application/manifest+json')
+    .send(JSON.stringify(webManifest(req.path.startsWith('/en/') ? 'en' : 'th')));
+});
+
 const SITEMAP_MAX_AGE_MS = 10 * 60 * 1000;
 let sitemap: { readonly xml: Promise<string>; readonly loadedAt: number } | undefined;
 
@@ -119,6 +126,12 @@ app.use(
     maxAge: '1y',
     index: false,
     redirect: false,
+    setHeaders: (res, path) => {
+      // These keep their names when they change
+      if (/[\\/](sw\.js|offline\.html)$/.test(path)) {
+        res.set('Cache-Control', 'no-cache');
+      }
+    },
   }),
 );
 

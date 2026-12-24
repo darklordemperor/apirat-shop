@@ -8,6 +8,9 @@ test.skip(
   'Other browsers do not report layout shifts',
 );
 
+// With a service worker, Playwright does not see all requests
+test.use({ serviceWorkers: 'block' });
+
 /** Everything that the page asks for arrives late and one after the other, as on a slow phone. */
 async function answerSlowly(page: Page): Promise<void> {
   let next = 0;

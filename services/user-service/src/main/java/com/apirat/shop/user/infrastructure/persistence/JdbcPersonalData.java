@@ -39,6 +39,10 @@ public class JdbcPersonalData implements PersonalData {
                     FROM shop_staff s JOIN users owner ON owner.keycloak_sub = s.owner_keycloak_sub
                     WHERE s.staff_keycloak_sub = :sub ORDER BY s.invited_at
                 ) t),
+                'pushSubscriptions', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT endpoint, language, created_at
+                    FROM push_subscriptions WHERE keycloak_sub = :sub ORDER BY created_at
+                ) t),
                 'notifications', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT kind, order_id, shop_name, product_name, created_at, read_at
                     FROM notifications WHERE recipient_keycloak_sub = :sub ORDER BY created_at
@@ -58,6 +62,9 @@ public class JdbcPersonalData implements PersonalData {
             """,
             """
             DELETE FROM notifications WHERE recipient_keycloak_sub = :sub
+            """,
+            """
+            DELETE FROM push_subscriptions WHERE keycloak_sub = :sub
             """,
             """
             DELETE FROM waiting_emails WHERE recipient_keycloak_sub = :sub

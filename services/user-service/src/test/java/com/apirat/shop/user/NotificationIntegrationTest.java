@@ -3,6 +3,8 @@ package com.apirat.shop.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasLength;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,6 +22,9 @@ import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
 import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.user.UserServiceTestConfiguration.FakeMailer;
+import com.apirat.shop.user.UserServiceTestConfiguration.FakePushSender;
+import com.apirat.shop.user.application.port.PushSender.PushMessage;
+import com.apirat.shop.user.application.port.PushSender.Result;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -48,6 +53,10 @@ import tools.jackson.databind.json.JsonMapper;
 class NotificationIntegrationTest {
 
     private static final String URL = "/api/v1/notifications";
+    private static final String PUSH_URL = "/api/v1/users/me/push-subscriptions";
+    /** From the example in RFC 8291. */
+    private static final String BROWSER_KEY =
+            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
     /** Whole seconds: PostgreSQL does not keep nanoseconds. */
     private static final Instant START = Instant.ofEpochSecond(Instant.now().getEpochSecond() - 3600);
 
@@ -67,6 +76,8 @@ class NotificationIntegrationTest {
     private NotificationUseCase notifications;
     @Autowired
     private FakeMailer mailer;
+    @Autowired
+    private FakePushSender pushes;
 
     @Test
     void customerAndSellerHearOnlyWhatTheyDidNotDoThemselves() throws Exception {
@@ -179,6 +190,78 @@ class NotificationIntegrationTest {
         awaitUnread(customer, 3);
         await().atMost(Duration.ofSeconds(30)).until(() -> attempts() == null);
         assertThat(mailer.sentTo(address)).hasSize(2);
+    }
+
+    @Test
+    void browsersShowNewsWhileTheWebsiteIsClosed() throws Exception {
+        signIn(customer, "CUSTOMER");
+        String phone = "https://fcm.googleapis.com/fcm/send/" + UUID.randomUUID();
+        String laptop = "https://updates.push.services.mozilla.com/wpush/v2/" + UUID.randomUUID();
+        subscribe(customer, phone, BROWSER_KEY, "th").andExpect(status().isNoContent());
+        subscribe(customer, laptop, BROWSER_KEY, "en").andExpect(status().isNoContent());
+        mockMvc.perform(get(PUSH_URL).with(as(customer, "CUSTOMER")))
+                .andExpect(jsonPath("$.publicKey").value(hasLength(87)))
+                .andExpect(jsonPath("$.endpoints", containsInAnyOrder(phone, laptop)));
+        pushes.answers.put(laptop, Result.TRY_LATER);
+        publish(UUID.randomUUID(), Change.SHIPPED, null, 1);
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> pushes.sentTo(phone).size() == 1);
+        PushMessage shown = pushes.sentTo(phone).getFirst();
+        assertThat(shown.title()).isEqualTo("ร้านส่งสินค้าแล้ว");
+        assertThat(shown.body()).isEqualTo("Mug และอีก 1 รายการ · Shop");
+        assertThat(shown.url()).isEqualTo("/orders");
+        await().atMost(Duration.ofSeconds(30)).until(() -> waitingPushes("attempts = 1") == 1);
+        pushes.answers.put(laptop, Result.SENT);
+        jdbcClient.sql("UPDATE waiting_pushes SET next_attempt_at = now()").update();
+        await().atMost(Duration.ofSeconds(30)).until(() -> pushes.sentTo(laptop).size() == 1);
+        assertThat(pushes.sentTo(laptop).getFirst().url()).isEqualTo("/en/orders");
+
+        // Switched off in the browser, which only the push service knows
+        pushes.answers.put(phone, Result.SUBSCRIPTION_ENDED);
+        // Somebody else uses the laptop now
+        signIn("other-" + customer, "CUSTOMER");
+        subscribe("other-" + customer, laptop, BROWSER_KEY, "en").andExpect(status().isNoContent());
+        publish(UUID.randomUUID(), Change.DELIVERED, null, 2);
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                mockMvc.perform(get(PUSH_URL).with(as(customer, "CUSTOMER")))
+                        .andExpect(jsonPath("$.endpoints").isEmpty()));
+        awaitUnread(customer, 2);
+        assertThat(pushes.sentTo(laptop)).hasSize(1);
+        assertThat(waitingPushes("TRUE")).isZero();
+    }
+
+    @Test
+    void onlySubscriptionsOfRealBrowsersAreAccepted() throws Exception {
+        signIn(customer, "CUSTOMER");
+        for (String endpoint : List.of("http://fcm.googleapis.com/x", "https://localhost/x", "https://10.0.0.1/x",
+                "https://evilfcm.googleapis.com.example.org/x", "https://notfcm.googleapis.com/x",
+                "https://fcm.googleapis.com:8443/x", "https://me@fcm.googleapis.com/x", "not an address")) {
+            subscribe(customer, endpoint, BROWSER_KEY, "th").andExpect(status().isConflict());
+        }
+        String endpoint = "https://web.push.apple.com/" + UUID.randomUUID();
+        subscribe(customer, endpoint, "AAAA", "th").andExpect(status().isConflict());
+        subscribe(customer, endpoint, BROWSER_KEY, "de").andExpect(status().isBadRequest());
+        for (int i = 0; i < 12; i++) {
+            subscribe(customer, endpoint + i, BROWSER_KEY, "th").andExpect(status().isNoContent());
+        }
+        mockMvc.perform(get(PUSH_URL).with(as(customer, "CUSTOMER")))
+                .andExpect(jsonPath("$.endpoints.length()").value(10));
+    }
+
+    private ResultActions subscribe(String sub, String endpoint, String key, String language) throws Exception {
+        return mockMvc.perform(post(PUSH_URL).with(as(sub, "CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"endpoint":"%s","expirationTime":null,"language":"%s",
+                         "keys":{"p256dh":"%s","auth":"BTBZMqHH6r4Tts7J_aSIgg"}}
+                        """.formatted(endpoint, language, key)));
+    }
+
+    private int waitingPushes(String condition) {
+        return jdbcClient.sql("""
+                        SELECT count(*) FROM waiting_pushes w JOIN notifications n ON n.id = w.notification_id
+                        WHERE n.recipient_keycloak_sub = :sub AND\s""" + condition)
+                .param("sub", customer).query(Integer.class).single();
     }
 
     /** Of the only email that waits, or null. */

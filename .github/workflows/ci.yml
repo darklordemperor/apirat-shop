@@ -134,7 +134,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci --ignore-scripts
-          ./node_modules/.bin/playwright install --with-deps --only-shell chromium firefox webkit
+          ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
 
       - name: Start the full stack
         run: docker compose --profile app up -d --build --wait --wait-timeout 300
