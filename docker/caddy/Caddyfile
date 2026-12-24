@@ -11,7 +11,10 @@
 {$SHOP_HOST} {
 	import security
 	encode zstd gzip
-	reverse_proxy frontend:4200
+	reverse_proxy frontend:4200 {
+		# During an update one of two web servers ends
+		lb_try_duration 5s
+	}
 }
 
 {$LOGIN_HOST} {

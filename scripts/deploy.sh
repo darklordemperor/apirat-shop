@@ -21,7 +21,8 @@ if ! docker compose pull --quiet; then
   echo "The images of $2 could not be loaded. Nothing changed" >&2
   exit 1
 fi
-if docker compose up -d --no-build --remove-orphans --wait --wait-timeout 600; then
+# Service by service, so that the shop stays open
+if node scripts/update.mjs; then
   # Keeps the version before, to go back to
   docker image ls --filter "reference=$1*" --format '{{.Repository}}:{{.Tag}}' |
     grep -v -e ":$2\$" -e ":$old_tag\$" | xargs -r docker image rm > /dev/null
@@ -29,8 +30,7 @@ if docker compose up -d --no-build --remove-orphans --wait --wait-timeout 600; t
   exit 0
 fi
 
-docker compose logs --tail 50 >&2
 use "$old_prefix" "$old_tag"
-echo "$2 did not become healthy. Starting $old_tag again" >&2
-docker compose up -d --no-build --remove-orphans --wait --wait-timeout 600 >&2
+echo "$2 did not become healthy. Going back to $old_tag" >&2
+node scripts/update.mjs >&2
 exit 1

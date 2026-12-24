@@ -1,6 +1,5 @@
 package com.apirat.shop.user.presentation.live;
 
-import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -9,6 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -61,7 +62,8 @@ public class LiveConnections {
                 connection -> send(connection, SseEmitter.event().comment("still here"))));
     }
 
-    @PreDestroy
+    // Before the web server waits for all open requests to end
+    @EventListener(ContextClosedEvent.class)
     void closeAll() {
         connections.keySet().forEach(sub -> of(sub).forEach(SseEmitter::complete));
         senders.shutdown();

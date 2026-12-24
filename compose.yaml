@@ -16,7 +16,8 @@ services:
     image: postgres:18-alpine
     container_name: apirat-shop-postgres
     # Remembers which queries take the most time
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    # Each container of a service takes 10 connections. Everything twice, and one more during an update, needs over 100
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "max_connections=200"]
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -116,6 +117,8 @@ services:
     environment:
       JAVA_OPTS_APPEND: "-Xmx512m"
       KC_DB: postgres
+      # Otherwise logins fail for minutes after PostgreSQL has started again
+      QUARKUS_DATASOURCE_JDBC_VALIDATE_ON_BORROW: "true"
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
       KC_DB_USERNAME: keycloak_svc
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_svc_dev}

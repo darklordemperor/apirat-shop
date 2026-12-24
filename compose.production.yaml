@@ -2,6 +2,8 @@
 # command there is a plain `docker compose ...`. Nothing starts with a password of the development setup.
 x-private: &private
   restart: unless-stopped
+  # During an update a service has two containers (scripts/update.mjs)
+  container_name: !reset null
   # Only Caddy can be reached from outside
   ports: !reset []
 

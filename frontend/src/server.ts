@@ -265,6 +265,12 @@ function send(page: RenderedPage, cookies: string, res: express.Response): void 
   );
 }
 
+/** Takes no new requests and finishes those it has. Live updates stay open, so it does not wait without end. */
+function endAfter(finish: (done: () => void) => void): void {
+  finish(() => process.exit(0));
+  setTimeout(() => process.exit(0), 10_000);
+}
+
 /** One process uses one core. Rendering pages can use more, and each process needs its own memory. */
 const processes = Number(process.env['WEB_PROCESSES'] ?? 1);
 
@@ -283,16 +289,19 @@ if (isProductionServer && processes > 1 && cluster.isPrimary) {
       setTimeout(() => cluster.fork(), 1000);
     }
   });
-  process.on('SIGTERM', () => process.exit(0));
+  process.on('SIGTERM', () => endAfter((done) => cluster.disconnect(done)));
 } else if (isProductionServer) {
   const port = process.env['PORT'] || 4000;
-  app.listen(port, (error) => {
+  const server = app.listen(port, (error) => {
     if (error) {
       throw error;
     }
 
     console.log(`Node Express server listening on http://localhost:${port}`);
   });
+  if (cluster.isPrimary) {
+    process.on('SIGTERM', () => endAfter((done) => server.close(done)));
+  }
 }
 
 /**
