@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,6 +21,17 @@ public interface SalesReport {
 
     /** Every order that was placed in the period, whatever became of it. Oldest first. */
     List<OrderRow> findOrders(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit);
+
+    /** How often the products came into a cart and were bought. Products without either are left out. */
+    List<ProductInterest> findInterest(
+            String sellerKeycloakSub, Collection<UUID> productIds, LocalDate from, LocalDate to, ZoneId zone);
+
+    /** The same for all products of the seller together; its product is null. */
+    ProductInterest findTotalInterest(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone);
+
+    /** {@code bought} is the number of orders with the product, not of units. */
+    record ProductInterest(UUID productId, long carted, long bought) {
+    }
 
     /**
      * {@code products} names all of them with their options and quantities. {@code discountByShop} says who paid for the

@@ -586,6 +586,23 @@ class CheckoutIntegrationTest {
         mockMvc.perform(get("/api/v1/seller/orders/summary").with(asCustomer(customer)))
                 .andExpect(status().isForbidden());
 
+        // Three times into a cart, once more than it was bought; the cancelled order does not count
+        String other = UUID.randomUUID().toString();
+        mockMvc.perform(get("/api/v1/seller/orders/interest").param("days", "7").with(asSeller(seller))
+                        .param("productIds", shirt.productId().toString(), other))
+                .andExpect(jsonPath("$.total.carted").value(3))
+                .andExpect(jsonPath("$.total.bought").value(2))
+                .andExpect(jsonPath("$.products.length()").value(1))
+                .andExpect(jsonPath("$.products[0].carted").value(3))
+                .andExpect(jsonPath("$.products[0].bought").value(2));
+        mockMvc.perform(get("/api/v1/seller/orders/interest").param("days", "6").with(asSeller(seller)))
+                .andExpect(jsonPath("$.total.bought").value(1))
+                .andExpect(jsonPath("$.products").isEmpty());
+        mockMvc.perform(get("/api/v1/seller/orders/interest").with(asSeller("another-seller")))
+                .andExpect(jsonPath("$.total.carted").value(0));
+        mockMvc.perform(get("/api/v1/seller/orders/interest").with(asCustomer(customer)))
+                .andExpect(status().isForbidden());
+
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
         orderReport(seller, today.minusDays(6), today).andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].id").value(lastWeek.toString()))

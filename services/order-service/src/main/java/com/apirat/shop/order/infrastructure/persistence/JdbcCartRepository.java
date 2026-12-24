@@ -4,6 +4,7 @@ import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +36,19 @@ public class JdbcCartRepository implements CartRepository {
     public void add(String customerKeycloakSub, CartLine line, Instant addedAt) {
         insert(customerKeycloakSub, line, addedAt,
                 "DO UPDATE SET quantity = LEAST(cart_items.quantity + excluded.quantity, " + CartLine.MAX_QUANTITY + ")");
+    }
+
+    @Override
+    public void countAddition(UUID productId, String sellerKeycloakSub, LocalDate day) {
+        jdbcClient.sql("""
+                        INSERT INTO cart_additions (product_id, day, seller_keycloak_sub, times)
+                        VALUES (:productId, :day, :sub, 1)
+                        ON CONFLICT (product_id, day) DO UPDATE SET times = cart_additions.times + 1
+                        """)
+                .param("productId", productId)
+                .param("day", day)
+                .param("sub", sellerKeycloakSub)
+                .update();
     }
 
     @Override

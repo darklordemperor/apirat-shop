@@ -94,6 +94,7 @@ public class GatewaySecurityConfiguration {
                                 "/api/v1/inventory/availability",
                                 "/api/v1/inventory/in-stock"
                         ).permitAll()
+                        .pathMatchers(HttpMethod.POST, "/api/v1/products/*/views").permitAll()
                         .pathMatchers("/api/v1/admin/**").hasRole(ShopRole.ADMIN.name())
                         // Also below /api/v1/seller/**: the services know who works for a shop, the login does not
                         .anyExchange().authenticated())

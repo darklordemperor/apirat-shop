@@ -11,6 +11,7 @@ import com.apirat.shop.order.domain.model.ShopLines;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,7 +58,7 @@ public class ManageCartUseCase {
     }
 
     public void addItem(String customerKeycloakSub, CartLine line) {
-        catalog.findVariants(List.of(line.variantId())).stream()
+        VariantSnapshot variant = catalog.findVariants(List.of(line.variantId())).stream()
                 .filter(VariantSnapshot::sellable)
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Product is not available"));
@@ -68,6 +69,10 @@ public class ManageCartUseCase {
                     "cart-full", "A cart can hold %d different items".formatted(CartLine.MAX_LINES));
         }
         carts.add(customerKeycloakSub, line, Instant.now(clock));
+        if (newLine) {
+            carts.countAddition(
+                    variant.productId(), variant.sellerKeycloakSub(), LocalDate.now(clock.withZone(SellerSalesUseCase.ZONE)));
+        }
     }
 
     public void setQuantity(String customerKeycloakSub, CartLine line) {

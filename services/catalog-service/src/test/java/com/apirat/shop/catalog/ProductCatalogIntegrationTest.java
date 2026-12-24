@@ -952,6 +952,34 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void sellersSeeWhichOfTheirProductsAreLookedAtMost() throws Exception {
+        Seller seller = approvedSeller();
+        String first = create(seller, keyboard("First", 1)).path("id").asString();
+        String second = create(seller, keyboard("Second", 2)).path("id").asString();
+        // Anybody counts, also without a login
+        for (String id : List.of(second, first, second, UUID.randomUUID().toString())) {
+            mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/{id}/views", id)).andExpect(status().isNoContent());
+        }
+        jdbcClient.sql("INSERT INTO product_views (product_id, day, views) VALUES (:id, current_date - 40, 9)")
+                .param("id", UUID.fromString(first)).update();
+        blockProduct(first, true);
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/{id}/views", first)).andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/seller/products/views").with(asSeller(seller)))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.products[0].productId").value(second))
+                .andExpect(jsonPath("$.products[0].views").value(2))
+                .andExpect(jsonPath("$.products[1].views").value(1));
+        mockMvc.perform(get("/api/v1/seller/products/views").param("days", "90").with(asSeller(seller)))
+                .andExpect(jsonPath("$.products[0].productId").value(first))
+                .andExpect(jsonPath("$.products[0].views").value(10));
+        mockMvc.perform(get("/api/v1/seller/products/views").with(asSeller(approvedSeller())))
+                .andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get("/api/v1/seller/products/views").with(asCustomer("customer")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void aWishlistShowsWhatIsStillOnSaleNewestEntryFirst() throws Exception {
         Seller seller = approvedSeller();
         String first = create(seller, keyboard("First", 1)).path("id").asString();

@@ -10,6 +10,7 @@ import {
   PLATFORM_ID,
   RESPONSE_INIT,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
@@ -20,6 +21,7 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PageMeta } from '../../core/page-meta';
+import { ProductViewsService } from '../../core/product-views';
 import { WishlistStore } from '../../core/wishlist.store';
 import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice, formatShipping } from '../../shared/format-price';
@@ -350,6 +352,14 @@ export class ProductDetailPageComponent {
     const title = inject(Title);
     const meta = inject(PageMeta);
     const responseInit = inject(RESPONSE_INIT, { optional: true });
+    const views = inject(ProductViewsService);
+    const shownId = computed(() => (this.product.hasValue() ? this.product.value().id : undefined));
+    effect(() => {
+      const id = shownId();
+      if (id && this.isBrowser) {
+        void untracked(() => views.record(id));
+      }
+    });
     effect(() => {
       if (this.product.hasValue()) {
         const { name, description, slug, imageUrl } = this.product.value();

@@ -8,6 +8,7 @@ import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.ProductViewCounter;
 import com.apirat.shop.catalog.application.port.RecommendationReader;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
 import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
@@ -17,6 +18,7 @@ import com.apirat.shop.catalog.application.port.WishlistRepository;
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase;
+import com.apirat.shop.catalog.application.usecase.CountProductViewsUseCase;
 import com.apirat.shop.catalog.application.usecase.FollowShopsUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageCategoriesUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
@@ -191,6 +193,11 @@ public class CatalogUseCaseConfiguration {
             Clock clock
     ) {
         return new ManageWishlistUseCase(wishlist, productSearch, catalog, clock);
+    }
+
+    @Bean
+    public CountProductViewsUseCase countProductViewsUseCase(ProductViewCounter views, Clock clock) {
+        return new CountProductViewsUseCase(views, clock);
     }
 
     @Bean

@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ProductInterestComponent } from './product-interest.component';
 import { ReportDownloadComponent } from './report-download.component';
 import { RouterLink } from '@angular/router';
 import { SalesSummary } from '../../core/api/api.models';
@@ -10,7 +11,13 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-sales-summary',
-  imports: [ReportDownloadComponent, RouterLink, SalesChartComponent, SkeletonComponent],
+  imports: [
+    ProductInterestComponent,
+    ReportDownloadComponent,
+    RouterLink,
+    SalesChartComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -66,6 +73,14 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
           นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง
           และยังไม่หักค่าธรรมเนียม
         </p>
+        <details class="text-sm" (toggle)="interestOpen.set($any($event.target).open)">
+          <summary i18n class="cursor-pointer font-medium text-brand-primary">
+            การดู ใส่ตะกร้า และซื้อสินค้า
+          </summary>
+          @if (interestOpen()) {
+            <app-product-interest class="mt-3" [days]="days()" />
+          }
+        </details>
         <details class="text-sm">
           <summary i18n class="cursor-pointer font-medium text-brand-primary">
             ดาวน์โหลดคำสั่งซื้อ
@@ -87,6 +102,7 @@ export class SalesSummaryComponent {
     url: '/api/v1/seller/orders/summary',
     params: { days: this.days() },
   }));
+  readonly interestOpen = signal(false);
   readonly total = computed(() => {
     const days = this.summary.hasValue() ? this.summary.value().days : [];
     return {

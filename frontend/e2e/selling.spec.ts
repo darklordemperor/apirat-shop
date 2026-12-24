@@ -145,6 +145,21 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
     expect(mail).toContain('ยอดเงิน: ฿');
   });
 
+  await test.step('seller sees that it was looked at and bought', async () => {
+    // The customer above does not always count: in another test they work for a shop at the same time
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto(`/?q=${encodeURIComponent(name)}`);
+    const counted = visitor.waitForResponse(/\/views$/);
+    await visitor.getByTestId('product-grid').getByRole('link', { name }).first().click();
+    expect((await counted).status()).toBe(204);
+    await seller.goto('/seller');
+    await seller.getByText('การดู ใส่ตะกร้า และซื้อสินค้า').click();
+    await expect(seller.getByTestId('interest-total')).toContainText('ใส่ตะกร้า');
+    const row = seller.getByTestId('interest-row').filter({ hasText: name });
+    await expect(row.getByRole('cell').nth(1)).toHaveText(/[12]/);
+    await expect(row.getByRole('cell').nth(3)).toHaveText('1');
+  });
+
   await test.step('customer puts the same order into the cart again', async () => {
     await customer.getByRole('link', { name: '← คำสั่งซื้อของฉัน' }).click();
     const order = customer.getByTestId('order').filter({ hasText: name });

@@ -3366,6 +3366,46 @@
         <source>เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPEG, PNG หรือ WebP</source>
         <target>This picture cannot be opened. Please use a JPEG, PNG or WebP file</target>
       </trans-unit>
+      <trans-unit id="7477999750663303840" datatype="html">
+        <source>ดูสินค้า</source>
+        <target>Views</target>
+      </trans-unit>
+      <trans-unit id="6644826210531048606" datatype="html">
+        <source>ใส่ตะกร้า</source>
+        <target>Added to cart</target>
+      </trans-unit>
+      <trans-unit id="6181380790940181684" datatype="html">
+        <source> <x id="INTERPOLATION"/> ของที่ดู </source>
+        <target><x id="INTERPOLATION"/> of views</target>
+      </trans-unit>
+      <trans-unit id="8831207767331648323" datatype="html">
+        <source>ซื้อ</source>
+        <target>Bought</target>
+      </trans-unit>
+      <trans-unit id="4514148895209689343" datatype="html">
+        <source>เฉพาะสินค้าที่มีคนดูแต่ไม่มีคนซื้อ</source>
+        <target>Only products that are looked at but not bought</target>
+      </trans-unit>
+      <trans-unit id="1102319896562680864" datatype="html">
+        <source>ดู</source>
+        <target>Views</target>
+      </trans-unit>
+      <trans-unit id="4722797321264938312" datatype="html">
+        <source> ซื้อต่อการดู </source>
+        <target>Bought per view</target>
+      </trans-unit>
+      <trans-unit id="4225803956617291361" datatype="html">
+        <source> สินค้าที่มีคนดูขายได้ทุกอย่าง </source>
+        <target>Everything that was looked at was also bought</target>
+      </trans-unit>
+      <trans-unit id="4846422802885145877" datatype="html">
+        <source>ยังไม่มีคนดูสินค้าในช่วงนี้</source>
+        <target>Nobody looked at your products in this period</target>
+      </trans-unit>
+      <trans-unit id="3218677673340587886" datatype="html">
+        <source> แสดงสินค้าที่มีคนดูมากที่สุดไม่เกิน 50 อย่าง นับการดูครั้งเดียวต่อสินค้าต่อการเข้าชม ไม่นับคนของร้าน และไม่เก็บว่าใครดู ส่วน &quot;ซื้อ&quot; คือจำนวนคำสั่งซื้อที่มีสินค้านั้น </source>
+        <target>Shows up to 50 products with the most views. A product counts once per visit, shop staff do not count, and nobody is recorded. &quot;Bought&quot; is the number of orders with the product.</target>
+      </trans-unit>
       <trans-unit id="3891630989355355304" datatype="html">
         <source>สต็อก: <x id="INTERPOLATION"/></source>
         <target>Stock: <x id="INTERPOLATION"/></target>
@@ -3501,6 +3541,10 @@
       <trans-unit id="7729559363279818989" datatype="html">
         <source> นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง และยังไม่หักค่าธรรมเนียม </source>
         <target> Counted from the order date, only orders that were paid and not cancelled. After shop coupons, without shipping fees, before our fee </target>
+      </trans-unit>
+      <trans-unit id="511650790512508601" datatype="html">
+        <source> การดู ใส่ตะกร้า และซื้อสินค้า </source>
+        <target>Views, carts and purchases</target>
       </trans-unit>
       <trans-unit id="5066086004525508863" datatype="html">
         <source> ดาวน์โหลดคำสั่งซื้อ </source>

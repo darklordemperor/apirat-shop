@@ -53,6 +53,7 @@ public class CatalogSecurityConfiguration {
                                 "/api/v1/categories/**",
                                 "/api/v1/shops/**"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/products/*/views").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole(ShopRole.ADMIN.name())
                         .requestMatchers("/api/v1/seller/**")
                                 .hasAnyAuthority(ShopRole.SELLER.asAuthority(), ShopStaffFilter.STAFF)

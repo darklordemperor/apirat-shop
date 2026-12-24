@@ -290,6 +290,10 @@ export class ShopApi {
   }
 
   /** As it is now: until a page is quiet, Angular would answer with the copy that came with the page. */
+  countView(productId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/products/${productId}/views`, null));
+  }
+
   getProduct(slug: string): Promise<ProductDetail> {
     return firstValueFrom(
       this.http.get<ProductDetail>(`/api/v1/products/${encodeURIComponent(slug)}`, {

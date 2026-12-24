@@ -339,9 +339,9 @@ function importUsers() {
 function requireTables() {
   for (const [database, table] of [
     ['user_db', 'subscription_terms'],
-    ['catalog_db', 'conversations'],
+    ['catalog_db', 'product_views'],
     ['inventory_db', 'stock_items'],
-    ['order_db', 'order_return_items'],
+    ['order_db', 'cart_additions'],
     ['payment_db', 'refunds'],
   ]) {
     if (!query(database, `SELECT to_regclass('public.${table}') IS NOT NULL AS found`)[0].found) {
@@ -829,7 +829,11 @@ function catalogSql(shops, userIds, subs, categories, existing) {
         })),
       ),
     ) +
-    flashSales(shops)
+    flashSales(shops) +
+    insert(
+      'product_views',
+      attentionRows(shops, (product, day) => ({ product_id: product.id, day, views: attention(product, day).views })),
+    )
   );
 }
 
@@ -877,6 +881,28 @@ function inventorySql(shops, checkouts) {
   );
 }
 
+/** How often a product is looked at on a day, and put into a cart: few of those who look. Not random(), see below. */
+function attention(product, day) {
+  const number = parseInt(createHash('sha256').update(`${product.slug}:${day}`).digest('hex').slice(0, 6), 16);
+  const views = 3 + (number % 25);
+  return { views, carted: Math.floor(views / (4 + (number % 5))) };
+}
+
+/** The last 30 days in Thailand, for all products but those that were made only to have many. */
+function attentionRows(shops, row) {
+  const originals = new Set(SHOPS.flatMap((shop) => shop.products.map(([slug]) => slug)));
+  return shops.flatMap((shop) =>
+    shop.products
+      .filter((product) => originals.has(product.slug))
+      .flatMap((product) =>
+        Array.from({ length: 30 }, (_, back) => {
+          const day = new Date(NOW - back * 24 * 60 * MINUTE + 7 * 60 * MINUTE).toISOString().slice(0, 10);
+          return row(product, day, shop);
+        }),
+      ),
+  );
+}
+
 function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
   const quotas = new Map();
   for (const checkout of checkouts) {
@@ -886,6 +912,15 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
   const orders = checkouts.flatMap((checkout) => checkout.orders.map((order) => ({ checkout, order })));
   const total = (checkout, field) => baht(sum(checkout.orders.map((order) => order[field])));
   return (
+    insert(
+      'cart_additions',
+      attentionRows(shops, (product, day, shop) => ({
+        product_id: product.id,
+        day,
+        seller_keycloak_sub: shop.owner,
+        times: attention(product, day).carted,
+      })).filter(({ times }) => times > 0),
+    ) +
     insert(
       'bundles',
       BUNDLES.map((bundle) => {
@@ -1179,7 +1214,7 @@ function main() {
   console.log('Rows in the databases now:');
   for (const [database, tables] of [
     ['user_db', ['users', 'seller_applications', 'subscription_terms']],
-    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews', 'chat_messages']],
+    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews', 'chat_messages', 'product_views']],
     ['inventory_db', ['stock_items']],
     ['order_db', ['bundles', 'coupons', 'checkouts', 'orders', 'order_items', 'cart_items']],
     ['payment_db', ['payments', 'refunds']],

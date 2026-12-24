@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { ProductDetail } from '../../core/api/api.models';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ProductViewsService } from '../../core/product-views';
 import { ProductDetailPageComponent } from './product-detail.page';
 
 const PRODUCT: ProductDetail = {
@@ -46,6 +47,7 @@ const PRODUCT: ProductDetail = {
 describe('ProductDetailPageComponent', () => {
   let fixture: ComponentFixture<ProductDetailPageComponent>;
   let http: HttpTestingController;
+  const record = vi.fn();
 
   beforeEach(() => {
     const paramMap = convertToParamMap({ slug: 'tee' });
@@ -54,6 +56,7 @@ describe('ProductDetailPageComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: ProductViewsService, useValue: { record } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap }, paramMap: of(paramMap) } },
       ],
     });
@@ -89,6 +92,7 @@ describe('ProductDetailPageComponent', () => {
     await fixture.whenStable();
     expect(price()).toBe('฿100.00');
     expect(text()).toContain('สินค้าหมด');
+    expect(record.mock.calls).toEqual([['p1']]);
 
     const picture = () =>
       fixture.nativeElement.querySelector('app-product-image img').getAttribute('src');

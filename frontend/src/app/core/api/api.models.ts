@@ -853,6 +853,30 @@ export interface SalesDay {
   readonly sales: number;
 }
 
+/** How often the pages of products were opened. The products with most views first. */
+export interface ProductViews {
+  /** Of all products, also of those that are not in the list. */
+  readonly total: number;
+  readonly products: readonly {
+    readonly productId: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly views: number;
+  }[];
+}
+
+/** How often products came into a cart, and in how many orders they were bought. */
+export interface ProductInterest {
+  readonly carted: number;
+  readonly bought: number;
+}
+
+export interface ShopInterest {
+  readonly total: ProductInterest;
+  /** Without those that nobody put into a cart or bought. */
+  readonly products: readonly (ProductInterest & { readonly productId: string })[];
+}
+
 export interface SalesSummary {
   readonly days: readonly SalesDay[];
   readonly bestSellers: readonly {

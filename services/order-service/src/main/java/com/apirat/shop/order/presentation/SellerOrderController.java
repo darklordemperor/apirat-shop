@@ -84,6 +84,16 @@ public class SellerOrderController {
         return sales.summarize(jwt.getSubject(), days);
     }
 
+    /** For the products that catalog-service names as seen most. */
+    @GetMapping("/interest")
+    @PreAuthorize("hasAuthority('SHOP_REPORTS')")
+    public SellerSalesUseCase.Interest getInterest(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(defaultValue = "") @Size(max = 50) List<UUID> productIds) {
+        return sales.findInterest(jwt.getSubject(), productIds, days);
+    }
+
     @GetMapping("/report")
     @PreAuthorize("hasAuthority('SHOP_REPORTS')")
     public List<OrderRow> getReport(

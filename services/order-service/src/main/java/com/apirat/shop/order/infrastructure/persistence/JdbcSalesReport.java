@@ -6,6 +6,7 @@ import com.apirat.shop.order.domain.model.RefundStatus;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,6 +23,19 @@ public class JdbcSalesReport implements SalesReport {
 
     private static final String SOLD =
             PLACED + " AND o.status NOT IN ('PENDING_STOCK', 'PENDING_PAYMENT', 'CANCELLED', 'RETURNED')\n";
+
+    private static final String INTEREST = """
+
+            FROM (
+                SELECT product_id, times AS carted, 0 AS bought FROM cart_additions
+                WHERE seller_keycloak_sub = :sub AND day BETWEEN :from AND :to
+                UNION ALL
+                SELECT i.product_id, 0, count(DISTINCT o.id)
+                FROM orders o JOIN order_items i ON i.order_id = o.id
+                WHERE\s""" + SOLD + """
+                GROUP BY i.product_id
+            ) interest
+            """;
 
     private final JdbcClient jdbcClient;
 
@@ -110,6 +124,26 @@ public class JdbcSalesReport implements SalesReport {
                         rs.getString("refund_status") == null
                                 ? null : RefundStatus.valueOf(rs.getString("refund_status"))))
                 .list();
+    }
+
+    @Override
+    public List<ProductInterest> findInterest(
+            String sellerKeycloakSub, Collection<UUID> productIds, LocalDate from, LocalDate to, ZoneId zone) {
+        return query("SELECT product_id, sum(carted) AS carted, sum(bought) AS bought" + INTEREST + """
+                WHERE product_id = ANY (:productIds)
+                GROUP BY product_id
+                """, sellerKeycloakSub, from, to, zone)
+                .param("productIds", productIds.toArray(UUID[]::new))
+                .query(ProductInterest.class)
+                .list();
+    }
+
+    @Override
+    public ProductInterest findTotalInterest(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone) {
+        return query("SELECT CAST(NULL AS UUID) AS product_id, coalesce(sum(carted), 0) AS carted,"
+                + " coalesce(sum(bought), 0) AS bought" + INTEREST, sellerKeycloakSub, from, to, zone)
+                .query(ProductInterest.class)
+                .single();
     }
 
     private JdbcClient.StatementSpec query(
