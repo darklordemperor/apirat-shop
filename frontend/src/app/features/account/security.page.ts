@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DOCUMENT, inject, signal } from '@angular/core';
 import { Authenticator } from '../../core/api/api.models';
@@ -11,7 +12,7 @@ import { DeleteAccountComponent } from './delete-account.component';
 
 @Component({
   selector: 'app-security-page',
-  imports: [DeleteAccountComponent, ShopButtonComponent],
+  imports: [DeleteAccountComponent, NgTemplateOutlet, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -26,7 +27,7 @@ import { DeleteAccountComponent } from './delete-account.component';
         @if (authenticators.error()) {
           <p class="text-danger" role="alert">{{ message(authenticators.error()) }}</p>
         } @else if (authenticators.hasValue()) {
-          @let apps = authenticators.value();
+          @let apps = appsOf(authenticators.value());
           <p data-testid="two-step-state">
             <ng-container i18n>สถานะ: </ng-container>
             <span class="font-semibold">
@@ -38,26 +39,10 @@ import { DeleteAccountComponent } from './delete-account.component';
             </span>
           </p>
           @if (apps.length > 0) {
-            <ul class="divide-y divide-border-subtle">
-              @for (app of apps; track app.id) {
-                <li class="flex items-center justify-between gap-3 py-2">
-                  <div class="min-w-0">
-                    <p class="truncate font-medium">{{ name(app) }}</p>
-                    <p i18n class="text-xs text-ink-muted">เพิ่มเมื่อ {{ dateTime(app.addedAt) }}</p>
-                  </div>
-                  <button
-                    i18n
-                    type="button"
-                    class="shrink-0 font-medium text-danger hover:underline"
-                    ariaLabel="ลบ {{ name(app) }}"
-                    i18n-ariaLabel
-                    (click)="auth.removeAuthenticator(app.id)"
-                  >
-                    ลบ
-                  </button>
-                </li>
-              }
-            </ul>
+            <ng-container
+              [ngTemplateOutlet]="devices"
+              [ngTemplateOutletContext]="{ items: apps }"
+            />
             <p i18n class="text-xs text-ink-muted">
               ถ้าเปลี่ยนโทรศัพท์ ให้เพิ่มเครื่องใหม่ก่อนลบเครื่องเก่า ถ้าเครื่องหาย ผู้ดูแลระบบปิดการยืนยันสองขั้นให้ได้
             </p>
@@ -77,6 +62,26 @@ import { DeleteAccountComponent } from './delete-account.component';
         }
       </section>
 
+      <section class="panel space-y-3 text-sm" aria-labelledby="passkeys" data-testid="passkeys">
+        <h2 i18n id="passkeys" class="font-bold">พาสคีย์</h2>
+        <p i18n class="text-ink-muted">
+          เข้าสู่ระบบด้วยลายนิ้วมือ ใบหน้า หรือ PIN ของเครื่อง ไม่ต้องพิมพ์รหัสผ่านหรือรหัส 6 หลัก
+          และเว็บปลอมหลอกเอาไปใช้ไม่ได้ รหัสผ่านเดิมยังใช้ได้อยู่
+        </p>
+        @if (authenticators.hasValue()) {
+          @let keys = passkeysOf(authenticators.value());
+          @if (keys.length > 0) {
+            <ng-container
+              [ngTemplateOutlet]="devices"
+              [ngTemplateOutletContext]="{ items: keys }"
+            />
+          }
+          <app-shop-button variant="secondary" (pressed)="auth.addPasskey()">
+            <ng-container i18n>เพิ่มพาสคีย์</ng-container>
+          </app-shop-button>
+        }
+      </section>
+
       <section class="panel space-y-3 text-sm" aria-labelledby="my-data">
         <h2 i18n id="my-data" class="font-bold">ข้อมูลของฉัน</h2>
         <p i18n class="text-ink-muted">
@@ -93,6 +98,29 @@ import { DeleteAccountComponent } from './delete-account.component';
 
       <app-delete-account />
     </section>
+
+    <ng-template #devices let-items="items">
+      <ul class="divide-y divide-border-subtle">
+        @for (item of items; track item.id) {
+          <li class="flex items-center justify-between gap-3 py-2">
+            <div class="min-w-0">
+              <p class="truncate font-medium">{{ name(item) }}</p>
+              <p i18n class="text-xs text-ink-muted">เพิ่มเมื่อ {{ dateTime(item.addedAt) }}</p>
+            </div>
+            <button
+              i18n
+              type="button"
+              class="shrink-0 font-medium text-danger hover:underline"
+              ariaLabel="ลบ {{ name(item) }}"
+              i18n-ariaLabel
+              (click)="auth.removeAuthenticator(item.id)"
+            >
+              ลบ
+            </button>
+          </li>
+        }
+      </ul>
+    </ng-template>
   `,
 })
 export class SecurityPageComponent {
@@ -108,8 +136,16 @@ export class SecurityPageComponent {
   readonly message = problemMessage;
   readonly dateTime = formatDateTime;
 
-  name(app: Authenticator): string {
-    return app.label || $localize`แอปยืนยันตัวตน`;
+  appsOf(items: readonly Authenticator[]): readonly Authenticator[] {
+    return items.filter((item) => !item.passkey);
+  }
+
+  passkeysOf(items: readonly Authenticator[]): readonly Authenticator[] {
+    return items.filter((item) => item.passkey);
+  }
+
+  name(item: Authenticator): string {
+    return item.label || (item.passkey ? $localize`พาสคีย์` : $localize`แอปยืนยันตัวตน`);
   }
 
   async download(): Promise<void> {

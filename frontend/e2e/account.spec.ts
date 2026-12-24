@@ -57,6 +57,19 @@ function codeOf(secret: string, steps = 0): string {
   return String(number % 1_000_000).padStart(6, '0');
 }
 
+/** From the page about security and back to it. Returns the secret of the app. */
+async function turnOnSecondStep(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'เปิดการยืนยันสองขั้น' }).click();
+  await page.locator('#mode-manual').click();
+  const secret = await page.locator('#kc-totp-secret-key').innerText();
+  await page.locator('#totp').fill(codeOf(secret));
+  await page.locator('#userLabel').fill('Test phone');
+  await page.locator('#saveTOTPBtn').click();
+  await expect(page).toHaveURL('/security');
+  await expect(page.getByTestId('two-step-state')).toContainText('เปิดอยู่');
+  return secret;
+}
+
 test('a new customer confirms the email address and later replaces a forgotten password', async ({
   browser,
   request,
@@ -111,14 +124,7 @@ test('a customer turns the second step on, takes the data along and leaves', asy
   await test.step('the second step is set up with an app', async () => {
     await page.goto('/security');
     await expect(page.getByTestId('two-step-state')).toContainText('ปิดอยู่');
-    await page.getByRole('button', { name: 'เปิดการยืนยันสองขั้น' }).click();
-    await page.locator('#mode-manual').click();
-    secret = await page.locator('#kc-totp-secret-key').innerText();
-    await page.locator('#totp').fill(codeOf(secret));
-    await page.locator('#userLabel').fill('Test phone');
-    await page.locator('#saveTOTPBtn').click();
-    await expect(page).toHaveURL('/security');
-    await expect(page.getByTestId('two-step-state')).toContainText('เปิดอยู่');
+    secret = await turnOnSecondStep(page);
     await expect(page.getByText('Test phone')).toBeVisible();
   });
 
@@ -160,6 +166,70 @@ test('a customer turns the second step on, takes the data along and leaves', asy
     const last = await (await browser.newContext()).newPage();
     await enter(last);
     await expect(last.getByText(/ถ้าลองผิดหลายครั้ง กรุณารอสักครู่/)).toBeVisible();
+  });
+});
+
+test('a passkey works instead of the password', async ({
+  browser,
+  browserName,
+  request,
+}, testInfo) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have a fingerprint reader');
+  test.slow();
+  const username =
+    `e2e-key-${testInfo.project.name.replace(/\W/g, '')}-${Date.now()}`.toLowerCase();
+  const page = await (await browser.newContext()).newPage();
+  const passkeys = page.getByTestId('passkeys');
+  const device = await page.context().newCDPSession(page);
+  await device.send('WebAuthn.enable');
+  await device.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+    },
+  });
+  page.on('dialog', (dialog) => dialog.accept('Test laptop'));
+  await register(page, request, username);
+  await choosePassword(page, crypto.randomUUID());
+  await signedIn(page);
+
+  await test.step('it is added', async () => {
+    await page.goto('/security');
+    await passkeys.getByRole('button', { name: 'เพิ่มพาสคีย์' }).click();
+    // The button does nothing until the script of the page is there
+    await page.locator('#registerWebAuthn').waitFor();
+    await page.waitForLoadState();
+    await page.locator('#registerWebAuthn').click();
+    await expect(page).toHaveURL('/security');
+    await expect(passkeys.getByText('Test laptop')).toBeVisible();
+    // It is no second step: the password works as before
+    await expect(page.getByTestId('two-step-state')).toContainText('ปิดอยู่');
+  });
+
+  await test.step('it signs in without the password and the code of the app', async () => {
+    await turnOnSecondStep(page);
+    const header = page.getByTestId('top-header');
+    await header.getByRole('button', { name: 'ออกจากระบบ' }).click();
+    await expect(header.getByRole('button', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+    // The browser offers the passkey right in the field for the name, and this device takes it at once. A person who
+    // does not see that has a button.
+    const answer = page.waitForRequest(
+      (sent) => sent.method() === 'POST' && sent.url().includes('/login-actions/authenticate'),
+    );
+    await openLogin(page);
+    expect((await answer).postData()).toContain('credentialId=');
+    await signedIn(page);
+  });
+
+  await test.step('it is deleted', async () => {
+    await page.goto('/security');
+    await passkeys.getByRole('button', { name: 'ลบ Test laptop' }).click();
+    await submit(page).click();
+    await expect(page).toHaveURL('/security');
+    await expect(passkeys.getByText('Test laptop')).toBeHidden();
   });
 });
 

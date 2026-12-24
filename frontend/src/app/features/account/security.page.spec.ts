@@ -41,9 +41,18 @@ describe('SecurityPageComponent', () => {
     const add = vi.spyOn(auth, 'addAuthenticator').mockImplementation(() => undefined);
     const remove = vi.spyOn(auth, 'removeAuthenticator').mockImplementation(() => undefined);
     const { element, press } = await show(
-      [{ id: 'c1', label: null, addedAt: '2026-12-23T00:00:00Z' }],
+      [
+        { id: 'c1', label: null, addedAt: '2026-12-23T00:00:00Z', passkey: false },
+        { id: 'c2', label: 'Laptop', addedAt: '2026-12-24T00:00:00Z', passkey: true },
+      ],
       'CUSTOMER',
     );
+    const passkeys = element.querySelector('[data-testid=passkeys]')!;
+    expect(passkeys.querySelectorAll('li')).toHaveLength(1);
+    expect(passkeys.textContent).toContain('Laptop');
+    const addKey = vi.spyOn(auth, 'addPasskey').mockImplementation(() => undefined);
+    press('เพิ่มพาสคีย์');
+    expect(addKey).toHaveBeenCalledOnce();
     expect(element.querySelector('[data-testid=two-step-state]')!.textContent).toContain('เปิดอยู่');
     press('เพิ่มอีกเครื่อง');
     press('ลบ');
@@ -101,12 +110,14 @@ describe('SecurityPageComponent', () => {
   });
 
   it('reminds only of a login without a second step', async () => {
-    for (const authenticators of [[], [{ id: 'c1', label: null, addedAt: '' }]]) {
+    const app = { id: 'c1', label: null, addedAt: '', passkey: false };
+    // The password works next to a passkey, but not without the code of an app
+    for (const authenticators of [[], [{ ...app, passkey: true }], [app]]) {
       const fixture = TestBed.createComponent(TwoStepHintComponent);
       fixture.detectChanges();
       http.expectOne('/api/v1/users/me/authenticators').flush(authenticators);
       await fixture.whenStable();
-      expect(fixture.nativeElement.querySelector('a') !== null).toBe(authenticators.length === 0);
+      expect(fixture.nativeElement.querySelector('a') !== null).toBe(!authenticators.includes(app));
     }
   });
 });

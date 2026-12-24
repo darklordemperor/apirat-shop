@@ -140,6 +140,8 @@ class GatewaySecurityAndRoutingTest {
                 .exchange().expectHeader().value("Location", location -> assertThat(location).contains("ui_locales=en"));
         assertThat(loginLocation("?action=add-authenticator"))
                 .contains("kc_action=CONFIGURE_TOTP", "max_age=300", "code_challenge=");
+        assertThat(loginLocation("?action=add-passkey"))
+                .contains("kc_action=webauthn-register-passwordless", "max_age=300");
         UUID credential = UUID.randomUUID();
         assertThat(loginLocation("?action=remove-authenticator&credential=" + credential))
                 .contains("kc_action=delete_credential:" + credential);

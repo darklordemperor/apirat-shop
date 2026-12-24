@@ -162,7 +162,7 @@ export class AdminUsersPageComponent {
 
   /** Only after the admin made sure that it is the user who asks: the password alone is enough afterwards. */
   async removeAuthenticators(user: UserProfile): Promise<void> {
-    const question = $localize`ปิดการยืนยันสองขั้นของ "${user.displayName}" ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น`;
+    const question = $localize`ปิดการยืนยันสองขั้นและลบพาสคีย์ของ "${user.displayName}" ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น`;
     if (confirm(question)) {
       await this.run(user, async () => {
         await this.api.removeAuthenticators(user.id);

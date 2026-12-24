@@ -1086,14 +1086,6 @@
         <source>ปิดอยู่</source>
         <target>Off</target>
       </trans-unit>
-      <trans-unit id="2933033483219597957" datatype="html">
-        <source>เพิ่มเมื่อ <x id="INTERPOLATION"/></source>
-        <target>Added <x id="INTERPOLATION"/></target>
-      </trans-unit>
-      <trans-unit id="1981064886408525000" datatype="html">
-        <source>ลบ <x id="INTERPOLATION"/></source>
-        <target>Delete <x id="INTERPOLATION"/></target>
-      </trans-unit>
       <trans-unit id="7671560743953504776" datatype="html">
         <source> ถ้าเปลี่ยนโทรศัพท์ ให้เพิ่มเครื่องใหม่ก่อนลบเครื่องเก่า ถ้าเครื่องหาย ผู้ดูแลระบบปิดการยืนยันสองขั้นให้ได้ </source>
         <target> If you change your phone, add the new one before you delete the old one. If you lose it, an administrator can turn off two-step login for you </target>
@@ -1106,6 +1098,18 @@
         <source>เปิดการยืนยันสองขั้น</source>
         <target>Turn on two-step login</target>
       </trans-unit>
+      <trans-unit id="2793559858484492182" datatype="html">
+        <source>พาสคีย์</source>
+        <target>Passkeys</target>
+      </trans-unit>
+      <trans-unit id="2501250056920270712" datatype="html">
+        <source> เข้าสู่ระบบด้วยลายนิ้วมือ ใบหน้า หรือ PIN ของเครื่อง ไม่ต้องพิมพ์รหัสผ่านหรือรหัส 6 หลัก และเว็บปลอมหลอกเอาไปใช้ไม่ได้ รหัสผ่านเดิมยังใช้ได้อยู่ </source>
+        <target>Log in with your fingerprint, your face or the PIN of your device, without typing a password or a 6-digit code. Fake websites cannot trick you out of it. Your password keeps working</target>
+      </trans-unit>
+      <trans-unit id="64485826139017075" datatype="html">
+        <source>เพิ่มพาสคีย์</source>
+        <target>Add a passkey</target>
+      </trans-unit>
       <trans-unit id="6190264337939052269" datatype="html">
         <source>ข้อมูลของฉัน</source>
         <target>My data</target>
@@ -1117,6 +1121,14 @@
       <trans-unit id="7445315943030955216" datatype="html">
         <source> ดาวน์โหลดข้อมูลของฉัน </source>
         <target> Download my data </target>
+      </trans-unit>
+      <trans-unit id="2933033483219597957" datatype="html">
+        <source>เพิ่มเมื่อ <x id="INTERPOLATION"/></source>
+        <target>Added <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="1981064886408525000" datatype="html">
+        <source>ลบ <x id="INTERPOLATION"/></source>
+        <target>Delete <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="3779318190976641615" datatype="html">
         <source>แอปยืนยันตัวตน</source>
@@ -1730,9 +1742,9 @@
         <source>ไม่พบผู้ใช้</source>
         <target>No users found</target>
       </trans-unit>
-      <trans-unit id="357798894725139436" datatype="html">
-        <source>ปิดการยืนยันสองขั้นของ &quot;<x id="PH"/>&quot; ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น</source>
-        <target>Turn off two-step login of "<x id="PH"/>"? Only do this when the owner has lost their phone and proved who they are</target>
+      <trans-unit id="7595691022951520449" datatype="html">
+        <source>ปิดการยืนยันสองขั้นและลบพาสคีย์ของ &quot;<x id="PH"/>&quot; ใช่หรือไม่? ทำเมื่อเจ้าของบัญชีทำโทรศัพท์หายและยืนยันตัวตนแล้วเท่านั้น</source>
+        <target>Turn off the two-step login of &quot;<x id="PH"/>&quot; and delete the passkeys? Only do this when the owner of the account lost the phone and has proved who they are</target>
       </trans-unit>
       <trans-unit id="8165780724205036574" datatype="html">
         <source><x id="PH"/> เข้าสู่ระบบด้วยรหัสผ่านอย่างเดียวได้แล้ว</source>

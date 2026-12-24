@@ -60,11 +60,12 @@ class AccountIntegrationTest {
 
     @Test
     void usersSeeTheirAuthenticatorsAndAnAdminRemovesThoseOfALostPhone() throws Exception {
-        identityProvider.authenticators.put(sub, List.of(new Authenticator("c1", "Phone", Instant.EPOCH)));
+        identityProvider.authenticators.put(sub, List.of(new Authenticator("c1", "Phone", Instant.EPOCH, true)));
         UUID id = userId();
         mockMvc.perform(get("/api/v1/users/me/authenticators").with(me()))
                 .andExpect(jsonPath("$[0].id").value("c1"))
-                .andExpect(jsonPath("$[0].label").value("Phone"));
+                .andExpect(jsonPath("$[0].label").value("Phone"))
+                .andExpect(jsonPath("$[0].passkey").value(true));
 
         mockMvc.perform(delete("/api/v1/admin/users/{id}/authenticators", id).with(me()))
                 .andExpect(status().isForbidden());

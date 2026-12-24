@@ -21,6 +21,7 @@ import reactor.core.publisher.Mono;
 class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestResolver {
 
     static final String ADD_AUTHENTICATOR = "add-authenticator";
+    static final String ADD_PASSKEY = "add-passkey";
     static final String REMOVE_AUTHENTICATOR = "remove-authenticator";
 
     private static final String RETURN_PATH = AccountActionRequestResolver.class.getName() + ".returnPath";
@@ -81,7 +82,7 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
         return chosen != null && "en".equals(chosen.getValue()) ? "en" : "th";
     }
 
-    /** Only these two: Keycloak has other actions that the shop does not offer. */
+    /** Only these: Keycloak has other actions that the shop does not offer. */
     private static String keycloakAction(ServerHttpRequest request) {
         String action = request.getQueryParams().getFirst("action");
         if (action == null) {
@@ -89,6 +90,7 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
         }
         return switch (action) {
             case ADD_AUTHENTICATOR -> "CONFIGURE_TOTP";
+            case ADD_PASSKEY -> "webauthn-register-passwordless";
             // Keycloak checks that it belongs to the user, and asks once more
             case REMOVE_AUTHENTICATOR -> "delete_credential:" + credential(request);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown action");

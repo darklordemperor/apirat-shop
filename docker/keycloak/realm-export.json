@@ -27,6 +27,9 @@
     "fromDisplayName": "Apirat Shop"
   },
   "sslRequired": "external",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
+  "webAuthnPolicyPasswordlessRpEntityName": "Apirat Shop",
+  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
   "roles": {
     "realm": [
       {

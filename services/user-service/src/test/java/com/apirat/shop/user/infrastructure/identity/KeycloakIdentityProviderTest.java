@@ -78,15 +78,19 @@ class KeycloakIdentityProviderTest {
     void findsAndRemovesOnlyAuthenticators() {
         String credentials = """
                 [{"id":"c1","type":"password","createdDate":1},
-                 {"id":"c2","type":"otp","userLabel":"Phone","createdDate":1000}]
+                 {"id":"c2","type":"otp","userLabel":"Phone","createdDate":1000},
+                 {"id":"c3","type":"webauthn-passwordless","userLabel":"Laptop","createdDate":2000}]
                 """;
         server.expect(ExpectedCount.twice(), requestTo(ADMIN_API + "/users/u1/credentials"))
                 .andRespond(withSuccess(credentials, MediaType.APPLICATION_JSON));
         server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c2")).andExpect(method(HttpMethod.DELETE))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c3")).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         assertThat(identityProvider.findAuthenticators("u1"))
-                .containsExactly(new Authenticator("c2", "Phone", Instant.ofEpochSecond(1)));
+                .containsExactly(new Authenticator("c2", "Phone", Instant.ofEpochSecond(1), false),
+                        new Authenticator("c3", "Laptop", Instant.ofEpochSecond(2), true));
         identityProvider.removeAuthenticators("u1");
         server.verify();
     }

@@ -1172,6 +1172,7 @@ export interface UserService {
     readonly addedAt?: string;
     readonly id?: string;
     readonly label?: string;
+    readonly passkey?: boolean;
   };
   readonly 'RenewSubscriptionUseCase.NextCharge': {
     readonly active?: boolean;

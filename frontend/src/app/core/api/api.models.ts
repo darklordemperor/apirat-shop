@@ -322,12 +322,14 @@ export interface ManagedCategory extends Category {
   readonly products: number;
 }
 
-/** An app that gives the code of a two-step login. */
+/** An app that gives the code of a two-step login, or a passkey. */
 export interface Authenticator {
   readonly id: string;
   /** What the user called the device. */
   readonly label: string | null;
   readonly addedAt: string;
+  /** Works instead of the password. */
+  readonly passkey: boolean;
 }
 
 export type AdminActionKind =

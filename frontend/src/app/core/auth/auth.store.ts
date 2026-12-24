@@ -126,6 +126,11 @@ export class AuthStore {
     this.startLogin('?action=add-authenticator');
   }
 
+  /** The same for a passkey: a fingerprint, a face or the PIN of the device instead of the password. */
+  addPasskey(): void {
+    this.startLogin('?action=add-passkey');
+  }
+
   removeAuthenticator(id: string): void {
     this.startLogin(`?action=remove-authenticator&credential=${id}`);
   }

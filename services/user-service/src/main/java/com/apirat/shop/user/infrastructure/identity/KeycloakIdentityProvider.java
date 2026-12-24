@@ -23,6 +23,8 @@ import org.springframework.web.client.RestClientException;
  */
 public class KeycloakIdentityProvider implements IdentityProvider {
 
+    private static final String APP = "otp";
+    private static final String PASSKEY = "webauthn-passwordless";
     private static final long TOKEN_EXPIRY_SKEW_SECONDS = 30;
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT =
             new ParameterizedTypeReference<>() {
@@ -127,9 +129,9 @@ public class KeycloakIdentityProvider implements IdentityProvider {
                     .retrieve()
                     .body(CREDENTIAL_LIST);
             return credentials == null ? List.of() : credentials.stream()
-                    .filter(credential -> "otp".equals(credential.type()))
+                    .filter(credential -> APP.equals(credential.type()) || PASSKEY.equals(credential.type()))
                     .map(credential -> new Authenticator(credential.id(), credential.userLabel(),
-                            Instant.ofEpochMilli(credential.createdDate())))
+                            Instant.ofEpochMilli(credential.createdDate()), PASSKEY.equals(credential.type())))
                     .toList();
         });
     }

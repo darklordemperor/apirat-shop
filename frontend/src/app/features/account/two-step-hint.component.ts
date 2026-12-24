@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Authenticator } from '../../core/api/api.models';
 
@@ -10,7 +10,7 @@ import { Authenticator } from '../../core/api/api.models';
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (authenticators.hasValue() && authenticators.value().length === 0) {
+    @if (passwordIsEnough()) {
       <p i18n class="panel text-sm" data-testid="two-step-hint">
         บัญชีนี้เข้าสู่ระบบด้วยรหัสผ่านอย่างเดียว
         <a routerLink="/security" class="font-semibold text-brand-primary hover:underline"
@@ -23,5 +23,9 @@ import { Authenticator } from '../../core/api/api.models';
 export class TwoStepHintComponent {
   readonly authenticators = httpResource<readonly Authenticator[]>(
     () => '/api/v1/users/me/authenticators',
+  );
+  readonly passwordIsEnough = computed(
+    () =>
+      this.authenticators.hasValue() && this.authenticators.value().every((item) => item.passkey),
   );
 }
