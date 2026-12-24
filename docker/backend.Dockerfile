@@ -8,8 +8,14 @@ COPY log-export log-export
 COPY service-support service-support
 COPY services services
 
-# Builds every module without knowing the service, so all images share this one layer
-RUN chmod +x mvnw && ./mvnw -B -T 1C -DskipTests package
+# Builds every module without knowing the service, so all images share this one layer. Maven Central sometimes refuses
+# downloads for a while (429); only then it waits and goes on with what is still missing.
+RUN set -o pipefail; chmod +x mvnw; \
+    for pause in 15 45 90 stop; do \
+        ./mvnw -B -T 1C -DskipTests package 2>&1 | tee /tmp/build.log && exit 0; \
+        [ "$pause" != stop ] && grep -qE "Failed to fetch|Could not transfer" /tmp/build.log || exit 1; \
+        echo "A download failed, trying again in $pause seconds"; sleep "$pause"; \
+    done
 
 FROM eclipse-temurin:21-jre-alpine
 # Fixes that are newer than the base image
