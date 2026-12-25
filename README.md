@@ -14,6 +14,7 @@ A buyer can pay once for items from several shops. Each seller ships independent
 
 | Question | Start here |
 | --- | --- |
+| What runs where, and on which port? | [Infrastructure](docs/architecture/infrastructure.svg): the containers, optional profiles and the development, HA and production setups |
 | Why did my cart change after a failed payment? | [Checkout decisions](docs/concepts.md#one-payment-across-two-shops) and [message sequence](docs/architecture/checkout-sequence.svg) |
 | What can a seller do after shipping? | [Delivery and returns](docs/concepts.md#delivery-and-returns) |
 | Where does a request become a database write? | [Angular flow](docs/architecture/frontend-architecture.svg), [service layers](docs/architecture/backend-architecture.svg) and [purchase relationships](docs/architecture/database-erd.svg) |
