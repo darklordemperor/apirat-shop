@@ -254,7 +254,10 @@ test('many products with one file, and a chat about one of them', async ({ brows
   await test.step('seller answers, and the customer sees it without doing anything', async () => {
     await seller.goto('/seller/messages');
     await seller.getByTestId('conversation').filter({ hasText: 'customer2' }).click();
-    await expect(seller.getByText(`How long is ${name}?`).first()).toBeVisible();
+    // The list of chats has the text too, but phones hide it once a chat is open
+    await expect(
+      seller.getByTestId('chat-message').filter({ hasText: `How long is ${name}?` }),
+    ).toBeVisible();
     await seller.getByLabel('ข้อความถึงลูกค้า').fill(`${name} is 70 cm`);
     await seller.getByRole('button', { name: 'ส่ง', exact: true }).click();
     await expect(
