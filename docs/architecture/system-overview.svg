@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 670" width="1120" height="670" role="img" aria-labelledby="title desc"><title id="title">One storefront, five owners of business data</title><desc id="desc">Local ports shown. The browser uses the web origin. The gateway relays identity to the service handling each route.</desc><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8b2244"/></marker></defs><rect width="1120" height="670" rx="22" fill="#fcf7f4"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="36" y="40" font-size="16" font-weight="700" fill="#881337" text-anchor="start">APIRAT SHOP     /     01     SYSTEM</text>
+<text x="36" y="84" font-size="34" font-weight="700" fill="#2f2028" text-anchor="start">One storefront, five owners of business data</text>
+<text x="36" y="116" font-size="19" font-weight="400" fill="#54424b" text-anchor="start">Local ports shown. The browser uses the web origin. The gateway relays identity to the service handling each route.</text>
+<rect x="32" y="150" rx="12" width="242" height="78" fill="#ffe5cb" stroke="none"/>
+<text x="153" y="181" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Browser</text>
+<text x="153" y="207" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Thai / English</text>
+<rect x="303" y="150" rx="12" width="242" height="78" fill="#ffe5cb" stroke="none"/>
+<text x="424" y="181" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Angular + Express</text>
+<text x="424" y="207" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">4200 · SSR and proxy</text>
+<path d="M274 189 L301 189" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="574" y="150" rx="12" width="242" height="78" fill="#881337" stroke="none"/>
+<text x="695" y="181" font-size="20" font-weight="700" fill="white" text-anchor="middle">API gateway</text>
+<text x="695" y="207" font-size="16" font-weight="500" fill="#ffe5cb" text-anchor="middle">8080 · session and CSRF</text>
+<path d="M545 189 L572 189" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="845" y="150" rx="12" width="242" height="78" fill="#ffe5cb" stroke="none"/>
+<text x="966" y="181" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Keycloak / Redis</text>
+<text x="966" y="207" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Login / session state</text>
+<path d="M816 189 L843 189" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M695 228 L695 270" stroke="#c4adb4" stroke-width="2" />
+<path d="M132 270 L988 270" stroke="#c4adb4" stroke-width="2" />
+<path d="M132 270 L132 304" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="32" y="306" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="132" y="337" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">User · 8081</text>
+<text x="132" y="363" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Profile, membership</text>
+<path d="M132 384 L132 415" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="32" y="417" rx="12" width="200" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="132" y="448" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">user_db</text>
+<text x="132" y="474" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Rows + outbox</text>
+<path d="M132 495 L132 529" stroke="#8b2244" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+<path d="M346 270 L346 304" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="246" y="306" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="346" y="337" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Catalog · 8082</text>
+<text x="346" y="363" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Products, reviews</text>
+<path d="M346 384 L346 415" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="246" y="417" rx="12" width="200" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="346" y="448" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">catalog_db</text>
+<text x="346" y="474" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Rows + outbox</text>
+<path d="M346 495 L346 529" stroke="#8b2244" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+<path d="M560 270 L560 304" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="460" y="306" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="560" y="337" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Inventory · 8083</text>
+<text x="560" y="363" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Stock, holds</text>
+<path d="M560 384 L560 415" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="460" y="417" rx="12" width="200" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="560" y="448" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">inventory_db</text>
+<text x="560" y="474" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Rows + outbox</text>
+<path d="M560 495 L560 529" stroke="#8b2244" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+<path d="M774 270 L774 304" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="674" y="306" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="774" y="337" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Order · 8084</text>
+<text x="774" y="363" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Cart, checkout</text>
+<path d="M774 384 L774 415" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="674" y="417" rx="12" width="200" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="774" y="448" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">order_db</text>
+<text x="774" y="474" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Rows + outbox</text>
+<path d="M774 495 L774 529" stroke="#8b2244" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+<path d="M988 270 L988 304" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="888" y="306" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="988" y="337" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Payment · 8085</text>
+<text x="988" y="363" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Wallet, refunds</text>
+<path d="M988 384 L988 415" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="888" y="417" rx="12" width="200" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="988" y="448" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">payment_db</text>
+<text x="988" y="474" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Rows + outbox</text>
+<path d="M988 495 L988 529" stroke="#8b2244" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+<rect x="32" y="531" rx="12" width="1056" height="78" fill="#881337" stroke="none"/>
+<text x="560" y="562" font-size="20" font-weight="700" fill="white" text-anchor="middle">Kafka  ·  domain events</text>
+<text x="560" y="588" font-size="16" font-weight="500" fill="#ffe5cb" text-anchor="middle">Publishers read committed outbox rows. Consumers update their own database in a later transaction.</text>
+<text x="560" y="645" font-size="17" font-weight="500" fill="#352733" text-anchor="middle">Catalog stores pictures in SeaweedFS. User service sends local email to Mailpit. Monitoring runs under a separate profile.</text>
+</g></svg>

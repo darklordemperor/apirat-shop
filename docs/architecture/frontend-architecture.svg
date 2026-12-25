@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 670" width="1120" height="670" role="img" aria-labelledby="title desc"><title id="title">From a product link to payment</title><desc id="desc">The first response can be server-rendered. Private shopping decisions run in the browser.</desc><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8b2244"/></marker></defs><rect width="1120" height="670" rx="22" fill="#fcf7f4"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="36" y="40" font-size="16" font-weight="700" fill="#881337" text-anchor="start">APIRAT SHOP     /     03     STOREFRONT</text>
+<text x="36" y="84" font-size="34" font-weight="700" fill="#2f2028" text-anchor="start">From a product link to payment</text>
+<text x="36" y="116" font-size="19" font-weight="400" fill="#54424b" text-anchor="start">The first response can be server-rendered. Private shopping decisions run in the browser.</text>
+<rect x="36" y="150" rx="12" width="318" height="78" fill="#fff" stroke="#decacb"/>
+<text x="195" y="181" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Public URL</text>
+<text x="195" y="207" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Product or shop</text>
+<rect x="401" y="150" rx="12" width="318" height="78" fill="#fff" stroke="#decacb"/>
+<text x="560" y="181" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Express + PageStore</text>
+<text x="560" y="207" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Reuse or render HTML</text>
+<path d="M354 189 L399 189" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="766" y="150" rx="12" width="318" height="78" fill="#fff" stroke="#decacb"/>
+<text x="925" y="181" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Angular hydration</text>
+<text x="925" y="207" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Attach browser controls</text>
+<path d="M719 189 L764 189" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="36" y="269" rx="12" width="318" height="78" fill="#ffe5cb" stroke="none"/>
+<text x="195" y="300" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Private URL</text>
+<text x="195" y="326" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Cart or checkout</text>
+<rect x="401" y="269" rx="12" width="318" height="78" fill="#ffe5cb" stroke="none"/>
+<text x="560" y="300" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Role guard</text>
+<text x="560" y="326" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Load AuthStore session</text>
+<path d="M354 308 L399 308" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="766" y="269" rx="12" width="318" height="78" fill="#ffe5cb" stroke="none"/>
+<text x="925" y="300" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Lazy component</text>
+<text x="925" y="326" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Read cart and selection</text>
+<path d="M719 308 L764 308" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="36" y="388" rx="12" width="318" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="195" y="419" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">ConfirmOrderPage</text>
+<text x="195" y="445" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Address and preferences</text>
+<rect x="401" y="388" rx="12" width="318" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="560" y="419" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">checkoutQuote</text>
+<text x="560" y="445" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Preview selected lines</text>
+<path d="M354 427 L399 427" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="766" y="388" rx="12" width="318" height="78" fill="#e0f1ed" stroke="none"/>
+<text x="925" y="419" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">ShopApi</text>
+<text x="925" y="445" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">POST checkout with key</text>
+<path d="M719 427 L764 427" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="36" y="507" rx="12" width="318" height="78" fill="#fff" stroke="#decacb"/>
+<text x="195" y="538" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">CheckoutPage</text>
+<text x="195" y="564" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Navigation payment choice</text>
+<rect x="401" y="507" rx="12" width="318" height="78" fill="#fff" stroke="#decacb"/>
+<text x="560" y="538" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">HTTP resource</text>
+<text x="560" y="564" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Poll checkout status</text>
+<path d="M354 546 L399 546" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="766" y="507" rx="12" width="318" height="78" fill="#fff" stroke="#decacb"/>
+<text x="925" y="538" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Screen state</text>
+<text x="925" y="564" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Pay, wait or show reason</text>
+<path d="M719 546 L764 546" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<text x="560" y="644" font-size="18" font-weight="600" fill="#881337" text-anchor="middle">The checkout URL carries the ID. A payment choice arrives separately through navigation state.</text>
+</g></svg>

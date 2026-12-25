@@ -4,7 +4,52 @@ Multi-vendor marketplace portfolio monorepo (Shopee-like, simulated money) built
 
 See [HANDOFF.md](HANDOFF.md) for the full domain specification and [progress.md](progress.md) for phase-by-phase multi-agent progress and next tasks.
 
+A buyer can pay once for items from several shops. Each seller ships independently, and a refund for one order must leave the others intact. This repository demonstrates that workflow with simulated money.
+
+[Follow a purchase](docs/concepts.md) · [Learning guides](#learning-guides) · [Local setup](#quick-start-windows-powershell) · [Deployment](DEPLOY.md)
+
+## How the shop fits together
+
+[![Browser, Angular web server, gateway, identity, five service databases and Kafka](docs/architecture/system-overview.svg)](docs/architecture/system-overview.svg)
+
+| Question | Start here |
+| --- | --- |
+| Why did my cart change after a failed payment? | [Checkout decisions](docs/concepts.md#one-payment-across-two-shops) and [message sequence](docs/architecture/checkout-sequence.svg) |
+| What can a seller do after shipping? | [Delivery and returns](docs/concepts.md#delivery-and-returns) |
+| Where does a request become a database write? | [Angular flow](docs/architecture/frontend-architecture.svg), [service layers](docs/architecture/backend-architecture.svg) and [purchase relationships](docs/architecture/database-erd.svg) |
+| How can I investigate a stuck order? | [Operator walkthrough](docs/concepts.md#investigate-a-stalled-purchase) and [monitoring configuration](docker/prometheus) |
+
+The [frontend](frontend/README.md) renders public product pages and calls the [gateway](services/api-gateway) on the web origin. Each [domain service](services) owns its SQL migrations. [Service support](service-support) provides shared technical adapters, [shared contracts](shared-contracts) defines messages and [log export](log-export) connects logs to the optional monitoring stack. See the [root build](pom.xml) and [CI checks](.github/workflows/ci.yml).
+
+**API references** · [User](openapi/user-service.json) · [Catalog](openapi/catalog-service.json) · [Inventory](openapi/inventory-service.json) · [Order](openapi/order-service.json) · [Mock payment](openapi/mock-payment-service.json) · [Internal HTTP examples](shared-contracts/src/test/resources/contracts/http) · [Current events](shared-contracts/src/test/resources/contracts/events) · [Earlier events](shared-contracts/src/test/resources/contracts/events-old)
+
+## Learning guides
+
+| Area | Guides in reading order |
+| --- | --- |
+| Boundaries and access | [Service layers](docs/concepts/service-layers.md) · [Internal HTTP](docs/concepts/internal-http.md) · [Wiring](docs/concepts/wiring.md) · [Routing](docs/concepts/routing.md) · [Sessions](docs/concepts/sessions.md) · [CSRF](docs/concepts/csrf.md) · [Login keys](docs/concepts/login-keys.md) · [Account recovery](docs/concepts/account-recovery.md) · [Seller approval](docs/concepts/seller-approval.md) · [Staff](docs/concepts/staff.md) · [Moderation](docs/concepts/moderation.md) · [Account deletion](docs/concepts/account-deletion.md) · [Rate limits](docs/concepts/request-limits.md) |
+| Storefront and catalog | [Rendering](docs/concepts/rendering.md) · [Page cache](docs/concepts/page-cache.md) · [Browser session](docs/concepts/browser-session.md) · [Browser policy](docs/concepts/browser-policy.md) · [Localization](docs/concepts/localization.md) · [Accessible grid](docs/concepts/accessible-grid.md) · [Search input](docs/concepts/search-input.md) · [Catalog query](docs/concepts/catalog-query.md) · [Count cache](docs/concepts/count-cache.md) · [Popular terms](docs/concepts/popular-terms.md) · [Comparison](docs/concepts/comparison.md) · [Recommendations](docs/concepts/recommendations.md) · [Saved interests](docs/concepts/saved-interests.md) · [Variants](docs/concepts/variants.md) · [Product versions](docs/concepts/product-versions.md) · [Categories](docs/concepts/categories.md) · [CSV import](docs/concepts/catalog-import.md) · [Picture storage](docs/concepts/picture-storage.md) · [Reviews](docs/concepts/reviews.md) · [Questions](docs/concepts/questions.md) · [Content reports](docs/concepts/content-reports.md) · [Chat](docs/concepts/chat.md) |
+| Cart and pricing | [Cart](docs/concepts/cart.md) · [Preview](docs/concepts/preview.md) · [Address](docs/concepts/address.md) · [Repricing](docs/concepts/repricing.md) · [Bundles](docs/concepts/bundles.md) · [Shipping](docs/concepts/shipping.md) · [Preorders](docs/concepts/preorders.md) · [Coupons](docs/concepts/coupons.md) · [Coupon limits](docs/concepts/coupon-limits.md) · [Flash sales](docs/concepts/flash-sales.md) · [Points](docs/concepts/points.md) |
+| Order and payment | [Idempotency](docs/concepts/idempotency.md) · [Checkout saga](docs/concepts/saga.md) · [Stock locks](docs/concepts/stock-locks.md) · [Stock history](docs/concepts/stock-history.md) · [Payment page](docs/concepts/payment-page.md) · [Mock charge](docs/concepts/mock-charge.md) · [Expiry](docs/concepts/expiry.md) · [Wallet](docs/concepts/wallet.md) · [Shipment race](docs/concepts/shipment-race.md) · [Compensation](docs/concepts/compensation.md) · [Order clocks](docs/concepts/order-clocks.md) · [Parcels](docs/concepts/parcels.md) · [Returns](docs/concepts/returns.md) · [Refunds](docs/concepts/refunds.md) · [Settlement](docs/concepts/settlement.md) · [Tax invoices](docs/concepts/tax-invoices.md) · [Sales](docs/concepts/sales.md) · [Membership](docs/concepts/membership.md) · [Renewal](docs/concepts/renewal.md) |
+| Persistence and events | [Schema history](docs/concepts/schema-history.md) · [Snapshots](docs/concepts/snapshots.md) · [Order pages](docs/concepts/order-pages.md) · [Transactions](docs/concepts/transactions.md) · [Outbox](docs/concepts/outbox.md) · [Deduplication](docs/concepts/deduplication.md) · [Retention](docs/concepts/retention.md) · [Dead letters](docs/concepts/dead-letters.md) · [Event contracts](docs/concepts/event-contracts.md) · [Nightly reconciliation](docs/concepts/books.md) |
+| Delivery and diagnosis | [Live updates](docs/concepts/live-updates.md) · [Notification inbox](docs/concepts/inbox.md) · [Order email](docs/concepts/order-email.md) · [Web Push](docs/concepts/web-push.md) · [Errors](docs/concepts/errors.md) · [Circuit breakers](docs/concepts/circuit-breakers.md) · [Tracing](docs/concepts/tracing.md) · [Browser health](docs/concepts/browser-health.md) · [Service goals](docs/concepts/service-goals.md) · [Incident triage](docs/concepts/incident-triage.md) |
+| Build and operations | [API contracts](docs/concepts/api-contracts.md) · [Test strategy](docs/concepts/test-strategy.md) · [Mutation tests](docs/concepts/mutation-tests.md) · [CI and delivery](docs/concepts/pipeline.md) · [Scanning](docs/concepts/scanning.md) · [Load tests](docs/concepts/load-tests.md) · [Containers](docs/concepts/containers.md) · [Public edge](docs/concepts/public-edge.md) · [Rolling updates](docs/concepts/rolling-updates.md) · [High availability](docs/concepts/high-availability.md) · [Backup](docs/concepts/backup.md) |
+
 ## Quick Start (Windows PowerShell)
+
+Start at the repository root with Docker Desktop using Linux containers and Compose v2. Host builds use JDK 21 and Node.js 24 with npm. Use the checked-in Maven wrapper. Run `npm.cmd --prefix frontend ci` on a fresh checkout before host frontend commands. Use a disposable development environment with the listed ports free.
+
+**Shortest route to the storefront** · Run `docker compose --profile app up -d --build --wait` and open [localhost:4200](http://localhost:4200). This starts the infrastructure too. For host development use steps 1–4 instead. Return to the root before step 5. Use separate terminals for long-running services.
+
+| Scope | Setting | Effective behavior |
+| --- | --- | --- |
+| Host | [Environment example](.env.example), [Compose](compose.yaml) | Compose interpolates host variables and local environment files. A separately launched JVM reads its own environment and application settings. Match port overrides on both sides. |
+| Gateway | `SPRING_PROFILES_ACTIVE` | Host HTTP needs `local`. Development Compose selects `local,docker`. Secure cookies are the base default. |
+| Services | `DB_URL`, `DB_PASSWORD`, `KEYCLOAK_ISSUER_URI` | Host defaults use local infrastructure. Compose supplies service DNS and database-specific credentials. Keep real values outside Git. |
+| Optional tools | `OBSERVABILITY_ENABLED`, profiles `monitoring`, `alerts`, `backup` | Enable telemetry export and the monitoring processes together. `alerts` is the part of `monitoring` that sends emails. Backups have a separate schedule. |
+| Production | `SHOP_HOST`, `LOGIN_HOST`, `SMTP_HOST`, service credentials | [Production overlay](compose.production.yaml) requires environment values. Follow [deployment setup](DEPLOY.md) only for an authorized server. |
+
+**If startup fails**, use `docker compose --profile app ps` to check dependency health. For a login loop compare the issuer and web origin, then check Redis. For a missing product verify catalog visibility and inventory event delivery. See [operational limits](docs/concepts.md#review-boundaries).
 
 ### 1. Start Infrastructure (PostgreSQL, Kafka KRaft, Keycloak, Redis, Mailpit)
 ```powershell
@@ -30,17 +75,14 @@ Everybody can switch on a second step with an authenticator app at `/security`. 
 
 On the same page they can add a passkey: the fingerprint, the face or the PIN of the device then works instead of the password and the code. The password stays. Passkeys belong to the host name of Keycloak, so they stop working when that changes. A Keycloak that was started before 2026-12-24 gets them with `node scripts/update-realm.mjs`.
 
-Seeded Keycloak test accounts:
-- `customer1` / `Customer123!` (`CUSTOMER`)
-- `seller1` / `Seller123!` (`CUSTOMER`, `SELLER`); has no shop until they apply at `/sell` and `admin1` approves, or the demo data is loaded
-- `admin1` / `Admin123!` (`CUSTOMER`, `ADMIN`)
+Seeded local accounts are defined in the [development realm](docker/keycloak/realm-export.json). The customer, seller and administrator fixtures are for disposable demos. A seller role alone does not create a shop. Apply at `/sell` and obtain approval or use the demo data.
 
 #### Optional: demo data
 After every service has started once (Flyway creates the tables), run:
 ```powershell
 node scripts/seed-demo.mjs
 ```
-It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons, 40 checkouts (50 orders), reviews from the last two months and three chats. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products. `customer2`-`customer8` use the password of `customer1`, `seller2`-`seller6` that of `seller1`.
+It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 coupons, 40 checkouts (50 orders), reviews from the last two months and three chats. Running it again adds only what is missing. For longer lists, `node scripts/seed-demo.mjs --products 1000` fills the shops up to 1,000 products.
 
 | Account | What to look at |
 |---|---|
@@ -55,14 +97,14 @@ It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 cou
 
 Product pictures: [scripts/product-images.md](scripts/product-images.md) lists the 48 files to create. The script connects those it finds in `frontend/public/product-images`; the frontend must be built again to serve them.
 
-A simulated carrier moves every parcel one step further each minute (`PARCEL_STEP` of `order-service`). Orders keep moving too: after 7 days a paid order is cancelled and refunded, a shipped one is completed, and a return without an answer is accepted. Memberships of `customer2` and `customer3` end about 18 days after seeding.
+A simulated carrier moves every parcel one step further each minute (`PARCEL_STEP` of `order-service`). Orders keep moving too: after 7 days from payment or the later pre-order dispatch date, an unshipped paid order is cancelled and refunded, a shipped one is completed, and a return without an answer is accepted. Memberships of `customer2` and `customer3` end about 18 days after seeding.
 
 ### 2. Verify All Backend Modules (JUnit 5 + Testcontainers + ArchUnit)
 ```powershell
 .\mvnw.cmd -B verify
 ```
 
-After a change to what a service answers, write its description again. The website compares its own types with it, and a build fails when they do not fit, or when it asks for an address that does not exist:
+After a service response changes, regenerate its description and then the website types. The order-service example below updates files. For a read-only comparison use the ordinary verification and build commands above and below.
 ```powershell
 .\mvnw.cmd -B test -pl services/order-service -am "-Dtest=ApiDescriptionTest" "-Dopenapi.update=true" "-Dsurefire.failIfNoSpecifiedTests=false"
 ```
@@ -132,7 +174,7 @@ $env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile moni
 - http://localhost:3300/d/health: whether everything works, how fast it is, which queries take the most time, how far each service is behind with its events, the age of the last backup, and what the browsers of customers report: how fast pages feel (LCP, INP, CLS) and errors in the page. The browser sends no name and no address of a customer.
 - http://localhost:3300/d/goals: what the shop promises, and how much of the allowed errors is left (see *Goals* below).
 - http://localhost:3300/d/order: type an order number to see its steps, then choose a trace to see its way through all services with their log lines.
-- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). The rules in `docker/prometheus/alerts.yml` and `slo.yml` have tests, which CI runs as well:
+- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). On a public server they are really sent ([DEPLOY.md](DEPLOY.md#hear-about-problems)). The profile `alerts` starts only this part, without the dashboards, traces and logs. The rules in `docker/prometheus/alerts.yml` and `slo.yml` have tests, which CI runs as well:
   ```powershell
   docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml /rules/slo.test.yml
   ```
@@ -183,11 +225,11 @@ Every service gets its new container first, and an old one stops only when the n
 ```powershell
 docker compose -f compose.yaml -f compose.ha.yaml --profile app up -d --build --wait
 ```
-Every service, the frontend and Keycloak run in two containers, a second Redis takes over the logins, a second PostgreSQL the data, and there are three Kafkas. It needs about 4 GB more memory. Stopping or killing one container of a service loses no request. When the main Redis dies, people who are logged in get errors for about 5 seconds and stay logged in. A Redis that hangs without dying is not replaced as long as it hangs. The storage still runs once.
+The development overlay requests two application instances and two Keycloak instances, Redis with Sentinel, a PostgreSQL standby and three Kafka brokers. Storage remains a single service. Earlier local experiments estimated about 4 GB additional memory and a short Redis interruption. A hung process and an interrupted request can still cause errors.
 
-When one Keycloak dies, the other one goes on: a login that is under way at that moment may have to be repeated. When a Kafka dies, no event is lost, because at least two have it before it counts as sent; some orders wait up to 15 seconds longer until they can be paid. With only one of the three Kafkas left, events wait until a second one is back. The events of Kafka do not move when you change between one and three, so change only when nobody is ordering.
+A login interrupted by Keycloak failover may need to restart. Kafka is configured for three replicas and two in-sync copies for fully acknowledged writes. Losing quorum can delay payment readiness. Switching between broker layouts does not migrate event history.
 
-PostgreSQL is run by [Patroni](https://patroni.readthedocs.io): an order counts as saved only when both databases have it. When the main one dies, there are errors for 20 to 30 seconds until the other one has taken over, and nothing that was confirmed is lost. The one that died joins again by itself when it is back. Both are on this computer, so this does not replace a backup. To see which one is the main one:
+The HA overlay uses [Patroni](docker/postgres/patroni.yml) with synchronous mode. The primary can continue alone when a standby is missing. Earlier local experiments reported a 20–30 second interruption during failover. This is a historical observation. Both instances share one machine and still need independent backups. To inspect the leader, run
 ```powershell
 docker compose -f compose.yaml -f compose.ha.yaml exec postgres patronictl list
 ```
@@ -209,7 +251,7 @@ docker compose --profile app build; node scripts/scan.mjs images
 Both fail when there is a serious one that a newer version fixes. GitHub runs them for every pull request and once a week (`security.yml`), and Dependabot proposes new versions every week. Exceptions go into `.trivyignore`.
 
 #### Load test
-With the whole system running and the demo data loaded:
+Use only an isolated full stack seeded with disposable demo data. The measurements below are historical.
 ```powershell
 docker run --rm --add-host host.docker.internal:host-gateway -v "${PWD}:/shop:ro" grafana/k6:2.4.0 run /shop/load-test/shop.js
 ```

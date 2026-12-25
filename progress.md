@@ -114,7 +114,7 @@ Last updated: `2026-12-25` (Phase 9 hardening by **Claude Code**)
 
 ## Phase 3 Deliverables Completed
 
-- **Saga** (choreographed over Kafka, all events through the outbox, order-service owns the state):
+- **Saga** (order-service owns the state and decides every step; inventory and payment react to its status events, see [saga.md](docs/concepts/saga.md); all events through the outbox):
   1. `POST /api/v1/checkout` stores one checkout and one order per shop in `PENDING_STOCK`.
   2. `inventory-service` reserves every line or none and answers with `inventory.reservation-decided.v1`.
   3. Reserved: `PENDING_PAYMENT` with a 15 minute deadline, bought lines leave the cart. Not reserved: `CANCELLED` / `OUT_OF_STOCK`.
