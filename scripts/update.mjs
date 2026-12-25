@@ -40,8 +40,9 @@ async function docker(...args) {
   return printed.trim();
 }
 
-const compose = (...args) => docker('compose', '--profile', 'app', ...args);
 const lines = (text) => text.split('\n').filter(Boolean);
+let profiles = [];
+const compose = (...args) => docker('compose', ...profiles, ...args);
 
 async function containersOf(service) {
   const ids = lines(await compose('ps', '-q', service));
@@ -83,6 +84,10 @@ async function replace(service, old) {
 }
 
 async function update() {
+  // Naming a profile replaces those in .env, and then the backups and alerts would stay in their old version
+  if (!lines(await compose('config', '--services')).includes('frontend')) {
+    profiles = ['--profile', 'app'];
+  }
   const { services } = JSON.parse(await compose('config', '--format', 'json'));
   const fixed = SERVICES.filter((service) => services[service].container_name);
   if (fixed.length > 0) {
