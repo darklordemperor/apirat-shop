@@ -31,7 +31,7 @@
       "id": 2,
       "type": "stat",
       "title": "บริการที่ทำงานอยู่",
-      "description": "ปกติคือ 9: บริการของร้าน 6 ตัว, PostgreSQL, Redis และ Kafka",
+      "description": "ปกติคือ 12: บริการของร้าน 6 ตัว, หน้าเว็บ, Keycloak, ที่เก็บรูป, PostgreSQL, Redis และ Kafka",
       "fieldConfig": {
         "defaults": {
           "unit": "none",
@@ -46,7 +46,7 @@
               },
               {
                 "color": "green",
-                "value": 9
+                "value": 12
               }
             ]
           }
@@ -69,7 +69,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(max by (service) (up) == 1)",
+          "expr": "count(max by (service) (up{job=~\"apirat-services|infrastructure\", service!=\"blackbox-exporter\"} or probe_success{service=~\"frontend|keycloak|storage\"}) == 1)",
           "legendFormat": ""
         }
       ],

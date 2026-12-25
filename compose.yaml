@@ -427,7 +427,7 @@ services:
     profiles: ["monitoring", "alerts"]
     image: prom/prometheus:v3.2.1
     container_name: apirat-shop-prometheus
-    depends_on: [postgres-exporter, redis-exporter, kafka-exporter]
+    depends_on: [postgres-exporter, redis-exporter, kafka-exporter, blackbox-exporter]
     ports:
       - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
     # The goals look back 30 days (docker/prometheus/slo.yml)
@@ -488,6 +488,11 @@ services:
       kafka:
         condition: service_healthy
     command: ["--kafka.server=kafka:29092"]
+
+  # Asks the website, the login and the storage whether they answer (docker/prometheus/prometheus.yml says what)
+  blackbox-exporter:
+    profiles: ["monitoring", "alerts"]
+    image: prom/blackbox-exporter:v0.30.0
 
   alertmanager:
     profiles: ["monitoring", "alerts"]

@@ -52,6 +52,62 @@ tests:
 
   - interval: 1m
     input_series:
+      # Does not answer
+      - series: 'probe_success{job="probes", service="keycloak", instance="1"}'
+        values: 1x3 0x10
+      # Stopped
+      - series: 'probe_success{job="probes", service="caddy", instance="2"}'
+        values: 1x3 stale
+      - series: 'probe_success{job="probes", service="storage", instance="3"}'
+        values: 1x15
+      # One of two
+      - series: 'probe_success{job="probes", service="frontend", instance="4"}'
+        values: 1x15
+      - series: 'probe_success{job="probes", service="frontend", instance="5"}'
+        values: 1x8 stale
+    alert_rule_test:
+      - alertname: ServiceDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: ServiceDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: keycloak }
+            exp_annotations: { summary: "keycloak does not answer" }
+          - exp_labels: { service: caddy }
+            exp_annotations: { summary: "caddy does not answer" }
+      - alertname: InstanceLost
+        eval_time: 8m
+        exp_alerts: []
+      - alertname: InstanceLost
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: { service: frontend }
+            exp_annotations: { summary: "frontend runs with only 1 instances" }
+
+  - interval: 1m
+    input_series:
+      # Both see the same disk
+      - series: 'disk_free_bytes{service="order-service", path="/app/."}'
+        values: 40x5 10x20
+      - series: 'disk_free_bytes{service="user-service", path="/app/."}'
+        values: 40x5 10x20
+      - series: 'disk_total_bytes{service="order-service", path="/app/."}'
+        values: 100x25
+      - series: 'disk_total_bytes{service="user-service", path="/app/."}'
+        values: 100x25
+    alert_rule_test:
+      - alertname: DiskAlmostFull
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: DiskAlmostFull
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: {  }
+            exp_annotations: { summary: "The disk of the server is 90% full; when it is full, the database stops. See: docker system df" }
+
+  - interval: 1m
+    input_series:
       - series: 'http_server_requests_seconds_count{service="order-service", status="500"}'
         values: 0x5 0+60x15
       - series: 'http_server_requests_seconds_count{service="catalog-service", status="200"}'

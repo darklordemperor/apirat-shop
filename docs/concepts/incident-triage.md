@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[alerts.yml · L19–30](../../docker/prometheus/alerts.yml#L19-L30)
+[alerts.yml · L22–33](../../docker/prometheus/alerts.yml#L22-L33)
 
 ```yaml
 - alert: DeadLettersWaiting

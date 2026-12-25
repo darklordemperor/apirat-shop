@@ -493,6 +493,9 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - Fixed on the way: `scripts/update.mjs` named the profile `app`, which replaced those in `.env`, so a deployment never updated the backup. `InstanceLost` took the old container of every rolling update for a lost one; it now compares with the usual number of the last hour.
 - Tested with a separate copy of the production setup and a mail server that insists on STARTTLS and a login: a stopped service, a broken event and a rule added while it ran each led to an email. A rolling update replaced `order-service` and an exporter without a false alarm. The rule tests pass, and the new one fails with the rule from before. The profile used 109 MB of 3.5 GB a few minutes after the start, without customers.
 - **Not tested**: a real email provider, a real server, and how much memory Prometheus needs after weeks.
+- **Website, Caddy, Keycloak and storage** are asked by `blackbox-exporter` whether they answer (job `probes`), and count for `ServiceDown` and `InstanceLost` like the services. New alert `DiskAlmostFull` (85%). In `compose.production.yaml` each container keeps at most 100 MB of logs.
+- Tested in the same way: with the website frozen and the other three stopped, one email named all four after 86 seconds, and another one said when they were back. The disk alert came with a limit lowered for the test. Updating the website and Keycloak raised no alarm. The new program takes 16 MB.
+- **Not covered**: whether Caddy renews its certificates (only that it accepts connections), and the new probes with `compose.ha.yaml`, which was only checked as a configuration.
 
 ---
 

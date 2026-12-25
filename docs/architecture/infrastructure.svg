@@ -98,7 +98,7 @@
 <text x="736" y="852" font-size="16" font-weight="500" fill="#483b46" text-anchor="end">Top row alone: alerts, on in production</text>
 <rect x="52" y="866" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
 <text x="155" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Exporters</text>
-<text x="155" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Postgres, Redis, Kafka</text>
+<text x="155" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Databases, Kafka, web</text>
 <rect x="291" y="866" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
 <text x="394" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Prometheus · 9090</text>
 <text x="394" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Metrics and alerts</text>

@@ -89,11 +89,13 @@ docker compose up -d --no-build --wait
 
 ## Hear about problems
 
-The profile `alerts` runs with the shop: Prometheus looks at every service, the database, Redis, Kafka and the backup, and Alertmanager sends an email to `ALERT_EMAIL` when something needs a person. An email says what is wrong, comes again every 4 hours while it lasts, and another one says when it is over. The rules are in `docker/prometheus/alerts.yml` and `slo.yml`.
+The profile `alerts` runs with the shop: Prometheus looks at every service, the website, Caddy, Keycloak, the database, the storage of the pictures, Redis, Kafka, the backup and how full the disk is, and Alertmanager sends an email to `ALERT_EMAIL` when something needs a person. An email says what is wrong, comes again every 4 hours while it lasts, and another one says when it is over. The rules are in `docker/prometheus/alerts.yml` and `slo.yml`.
 
 Most emails need a decision in the Admin Console: `/admin/dead-letters` for events that failed, `/admin/books` for money or stock that does not agree.
 
 **It runs on the same server as the shop.** When the whole server is gone, no email comes either. Let a service somewhere else ask for `https://<SHOP_HOST>` every few minutes.
+
+The logs of each container take at most 100 MB, then the oldest lines go.
 
 To see the alerts, or to silence one while you repair something, open a tunnel, then http://localhost:9090/alerts or http://localhost:9093:
 ```sh
