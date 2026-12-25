@@ -5,7 +5,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const names = (text, pattern) => [...text.matchAll(pattern)].map(([, name]) => name);
 
 const alerts = ['alerts.yml', 'slo.yml'].flatMap((file) =>
-  names(read(`docker/prometheus/${file}`), /^\s*- alert: (\w+)/gm),
+  names(read(`docker/prometheus/${file}`), /^ *- alert: (\w+)/gm),
 );
 const sections = names(read('docs/runbook.md'), /^### (\w+)/gm);
 const missing = alerts.filter((name) => !sections.includes(name));

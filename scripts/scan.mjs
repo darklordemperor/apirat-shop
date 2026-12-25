@@ -18,6 +18,13 @@ import { DOCKER } from './docker.mjs';
 const TRIVY =
   'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+/** By its full path and not from PATH, for the same reason as Docker: see docker.mjs. */
+const GIT = [
+  'C:/Program Files/Git/cmd/git.exe',
+  '/usr/bin/git',
+  '/usr/local/bin/git',
+  '/opt/homebrew/bin/git',
+].find((place) => existsSync(place));
 
 function docker(args, stdio = 'inherit') {
   const { status, stdout, error } = spawnSync(DOCKER, args, {
@@ -66,8 +73,11 @@ function trivy(kind, looksFor, folder, ...target) {
 
 /** Not the folder itself: .env and backups are secret and may be there, as Git leaves them out. */
 function scanSecrets() {
+  if (!GIT) {
+    throw new Error('Git is in none of the places that scripts/scan.mjs knows');
+  }
   const { status, stdout } = spawnSync(
-    'git',
+    GIT,
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     { cwd: ROOT, encoding: 'utf8' },
   );
