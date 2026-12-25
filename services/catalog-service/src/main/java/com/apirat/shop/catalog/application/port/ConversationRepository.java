@@ -45,14 +45,17 @@ public interface ConversationRepository {
     SummaryPage findByShop(UUID shopId, int page, int size);
 
     /** The text is empty for a picture. {@code productId} is what the customer was looking at, or null. */
-    record NewMessage(String text, UUID pictureId, UUID productId) {
-    }
+    record NewMessage(String text, UUID pictureId, UUID productId) {}
 
     /** {@code name} is the one of the other side; the last text is empty for a picture. */
     record Summary(
-            UUID id, UUID shopId, String name, String lastText, boolean lastFromShop, Instant lastMessageAt, long unread) {
-    }
+            UUID id,
+            UUID shopId,
+            String name,
+            String lastText,
+            boolean lastFromShop,
+            Instant lastMessageAt,
+            long unread) {}
 
-    record SummaryPage(List<Summary> items, int page, int size, long totalItems) {
-    }
+    record SummaryPage(List<Summary> items, int page, int size, long totalItems) {}
 }

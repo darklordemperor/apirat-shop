@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[PushUseCase.java · L82–98](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/PushUseCase.java#L82-L98)
+[PushUseCase.java · L78–98](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/PushUseCase.java#L78-L98)
 
 ```java
 PushSubscription browser = push.subscription();
@@ -20,12 +20,16 @@ switch (sender.send(browser, PushText.of(push.notification(), browser.language()
     case SENT -> subscriptions.remove(push);
     case SUBSCRIPTION_ENDED -> subscriptions.delete(browser.id());
     case REFUSED -> {
-        log.warn("The push service refused notification {}", push.notification().id());
+        log.warn(
+                "The push service refused notification {}",
+                push.notification().id());
         subscriptions.remove(push);
     }
     case TRY_LATER -> {
         if (push.attempts() + 1 >= MAX_ATTEMPTS) {
-            log.warn("Gave up on sending notification {} to a browser", push.notification().id());
+            log.warn(
+                    "Gave up on sending notification {} to a browser",
+                    push.notification().id());
             subscriptions.remove(push);
         } else {
             // 1, 4, 16, 64 and 256 minutes

@@ -63,6 +63,8 @@ groups:
         expr: >-
           slo:burn:rate1h > 14.4 and slo:burn:rate5m > 14.4
           and avg_over_time(slo:events:rate5m[1h]) * 3600 > 30
+        # Later than the alert about a cause, which holds this one back (alertmanager.yml)
+        for: 2m
         annotations:
           summary: "{{ $labels.slo }}: at this speed the share of errors for 30 days is used up in 2 days; see /d/goals"
       - alert: GoalAtRisk

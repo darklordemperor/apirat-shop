@@ -8,7 +8,7 @@ spring:
   application:
     name: catalog-service
   config:
-    import: classpath:observability.yml
+    import: classpath:observability.yml, classpath:database.yml
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5440/catalog_db}
     username: ${DB_USERNAME:catalog_svc}

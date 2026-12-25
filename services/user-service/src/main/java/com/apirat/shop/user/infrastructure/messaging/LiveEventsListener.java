@@ -26,10 +26,8 @@ public class LiveEventsListener {
     private static final Logger log = LoggerFactory.getLogger(LiveEventsListener.class);
     private static final String OWN_GROUP = "${spring.kafka.consumer.group-id}-live-${random.uuid}";
     private static final String ONLY_NEW = "auto.offset.reset=latest";
-    private static final TypeReference<EventEnvelope<ChatChangedEvent>> CHAT = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<NotificationCreatedEvent>> NOTIFICATION = new TypeReference<>() {
-    };
+    private static final TypeReference<EventEnvelope<ChatChangedEvent>> CHAT = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<NotificationCreatedEvent>> NOTIFICATION = new TypeReference<>() {};
 
     private final LiveConnections connections;
     private final ShopStaffRepository staff;
@@ -54,8 +52,10 @@ public class LiveEventsListener {
 
     @KafkaListener(topics = NotificationCreatedEvent.TOPIC, groupId = OWN_GROUP, properties = ONLY_NEW)
     public void onNotificationCreated(String message) {
-        handle(message, NOTIFICATION, event ->
-                connections.tell(event.recipientKeycloakSub(), "notification", Map.of()));
+        handle(
+                message,
+                NOTIFICATION,
+                event -> connections.tell(event.recipientKeycloakSub(), "notification", Map.of()));
     }
 
     /** Never a dead letter: when it can be tried again, nobody waits for it any more. */

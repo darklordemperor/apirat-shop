@@ -3,8 +3,8 @@ package com.apirat.shop.order.presentation;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.contracts.validation.ThaiPhoneNumber;
 import com.apirat.shop.contracts.validation.ThaiPostalCode;
-import com.apirat.shop.order.application.usecase.CheckoutUseCase.DeliveryWish;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.CheckoutUseCase.DeliveryWish;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase.PlaceCommand;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase.Preview;
 import com.apirat.shop.order.domain.model.BundleKind;
@@ -53,6 +53,7 @@ public class CheckoutController {
 
     /** One product and one shipping coupon. */
     private static final int MAX_COUPONS = 2;
+
     private static final int MAX_PREVIEWED_COUPONS = 5;
 
     private final CheckoutUseCase checkouts;
@@ -67,18 +68,19 @@ public class CheckoutController {
     public CheckoutResponse placeCheckout(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
-            @Valid @RequestBody CheckoutRequest request
-    ) {
+            @Valid @RequestBody CheckoutRequest request) {
         return CheckoutResponse.from(checkouts.place(jwt.getSubject(), idempotencyKey, request.toCommand()));
     }
 
     /** Reads only: prices the selection with the requested coupons and explains those that do not apply. */
     @PostMapping("/api/v1/checkout/preview")
     public PreviewResponse preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewRequest request) {
-        return PreviewResponse.from(
-                checkouts.preview(jwt.getSubject(), request.variantIds(), orNone(request.couponCodes()),
-                        Boolean.TRUE.equals(request.usePoints()),
-                        wish(request.postalCode(), request.carriers(), request.apart())));
+        return PreviewResponse.from(checkouts.preview(
+                jwt.getSubject(),
+                request.variantIds(),
+                orNone(request.couponCodes()),
+                Boolean.TRUE.equals(request.usePoints()),
+                wish(request.postalCode(), request.carriers(), request.apart())));
     }
 
     /**
@@ -87,12 +89,15 @@ public class CheckoutController {
      */
     @PostMapping("/api/v1/checkout/coupons")
     public List<UsableCoupon> listUsableCoupons(
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody PreviewRequest request
-    ) {
-        return checkouts.findUsableCoupons(jwt.getSubject(), request.variantIds(),
-                        wish(request.postalCode(), request.carriers(), request.apart())).stream()
-                .map(UsableCoupon::from).toList();
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewRequest request) {
+        return checkouts
+                .findUsableCoupons(
+                        jwt.getSubject(),
+                        request.variantIds(),
+                        wish(request.postalCode(), request.carriers(), request.apart()))
+                .stream()
+                .map(UsableCoupon::from)
+                .toList();
     }
 
     @GetMapping("/api/v1/checkout/{id}")
@@ -112,16 +117,25 @@ public class CheckoutController {
             @NotNull @PositiveOrZero BigDecimal expectedTotal,
             Boolean usePoints,
             @NotBlank @Size(max = 100) String recipientName,
+
             @NotNull @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE)
             String phone,
+
             @NotBlank @Size(max = 500) String address,
-            @NotNull @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE) String postalCode,
+
+            @NotNull @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE)
+            String postalCode,
+
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
-            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart
-    ) {
+            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart) {
         PlaceCommand toCommand() {
-            return new PlaceCommand(variantIds, orNone(couponCodes), expectedTotal, Boolean.TRUE.equals(usePoints),
-                    ShippingAddress.of(recipientName, phone, address, postalCode), wish(postalCode, carriers, apart));
+            return new PlaceCommand(
+                    variantIds,
+                    orNone(couponCodes),
+                    expectedTotal,
+                    Boolean.TRUE.equals(usePoints),
+                    ShippingAddress.of(recipientName, phone, address, postalCode),
+                    wish(postalCode, carriers, apart));
         }
     }
 
@@ -133,11 +147,12 @@ public class CheckoutController {
             @NotEmpty @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> variantIds,
             @Size(max = MAX_PREVIEWED_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
             Boolean usePoints,
-            @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE) String postalCode,
+
+            @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE)
+            String postalCode,
+
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
-            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart
-    ) {
-    }
+            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart) {}
 
     /** {@code merchandiseTotal} is already without what the {@code bundles} took off. */
     public record PreviewResponse(
@@ -152,8 +167,7 @@ public class CheckoutController {
             List<AppliedCoupon> appliedCoupons,
             List<CouponSelection.Removed> removedCoupons,
             List<PricedLine.BundleShare> bundles,
-            List<BundleHintResponse> bundleHints
-    ) {
+            List<BundleHintResponse> bundleHints) {
         static PreviewResponse from(Preview preview) {
             Quote quote = preview.quote();
             return new PreviewResponse(
@@ -173,14 +187,17 @@ public class CheckoutController {
     }
 
     /** {@code earned} is what the customer gets for receiving the orders. */
-    public record PointsPreview(int balance, int usable, int earned) {
-    }
+    public record PointsPreview(int balance, int usable, int earned) {}
 
     /** A bundle that the customer would get for a little more: {@code missing} units, or products of a set. */
     public record BundleHintResponse(UUID shopId, String name, BundleKind kind, int percent, int missing) {
         static BundleHintResponse from(CheckoutUseCase.BundleHint hint) {
-            return new BundleHintResponse(hint.bundle().shopId(), hint.bundle().name(), hint.bundle().kind(),
-                    hint.bundle().percent(), hint.missing());
+            return new BundleHintResponse(
+                    hint.bundle().shopId(),
+                    hint.bundle().name(),
+                    hint.bundle().kind(),
+                    hint.bundle().percent(),
+                    hint.missing());
         }
     }
 
@@ -197,14 +214,22 @@ public class CheckoutController {
             LocalDate shipsOn,
             Carrier carrier,
             List<CarrierFee> carriers,
-            ParcelChoice parcels
-    ) {
+            ParcelChoice parcels) {
         static ShopPreview from(Quote.ShopQuote shop) {
-            return new ShopPreview(shop.lines().shopId(), shop.lines().shopName(), shop.lines().subtotal(),
-                    shop.lines().shippingFee(), shop.productDiscount(), shop.shippingDiscount(), shop.total(),
-                    shop.lines().weightGrams(), shop.lines().shipsOn(), shop.lines().shipping().carrier(),
+            return new ShopPreview(
+                    shop.lines().shopId(),
+                    shop.lines().shopName(),
+                    shop.lines().subtotal(),
+                    shop.lines().shippingFee(),
+                    shop.productDiscount(),
+                    shop.shippingDiscount(),
+                    shop.total(),
+                    shop.lines().weightGrams(),
+                    shop.lines().shipsOn(),
+                    shop.lines().shipping().carrier(),
                     shop.lines().shippingOptions().stream()
-                            .map(option -> new CarrierFee(option.carrier(), shop.lines().shippingFee(option)))
+                            .map(option -> new CarrierFee(
+                                    option.carrier(), shop.lines().shippingFee(option)))
                             .toList(),
                     shop.lines().canSendApart() ? ParcelChoice.of(shop.lines()) : null);
         }
@@ -214,25 +239,25 @@ public class CheckoutController {
     public record ParcelChoice(boolean apart, BigDecimal feeTogether, BigDecimal feeApart) {
         static ParcelChoice of(ShopLines lines) {
             return new ParcelChoice(
-                    lines.apart(), lines.sentApart(false).shippingFee(), lines.sentApart(true).shippingFee());
+                    lines.apart(),
+                    lines.sentApart(false).shippingFee(),
+                    lines.sentApart(true).shippingFee());
         }
     }
 
     /** What the order of this shop would cost with each carrier. */
-    public record CarrierFee(Carrier carrier, BigDecimal fee) {
-    }
+    public record CarrierFee(Carrier carrier, BigDecimal fee) {}
 
     /** {@code replacement}: chosen by the platform in place of a shop coupon that was removed. */
     public record AppliedCoupon(
-            String code,
-            CouponIssuer issuer,
-            CouponType type,
-            BigDecimal discount,
-            boolean replacement
-    ) {
+            String code, CouponIssuer issuer, CouponType type, BigDecimal discount, boolean replacement) {
         static AppliedCoupon from(CouponSelection.Applied applied) {
-            return new AppliedCoupon(applied.coupon().code(), applied.coupon().issuer(), applied.coupon().type(),
-                    applied.discount(), applied.replacement());
+            return new AppliedCoupon(
+                    applied.coupon().code(),
+                    applied.coupon().issuer(),
+                    applied.coupon().type(),
+                    applied.discount(),
+                    applied.replacement());
         }
     }
 
@@ -244,8 +269,8 @@ public class CheckoutController {
     }
 
     private static DeliveryWish wish(String postalCode, Map<UUID, Carrier> carriers, Set<UUID> apart) {
-        return new DeliveryWish(ShippingZone.of(postalCode), carriers == null ? Map.of() : carriers,
-                apart == null ? Set.of() : apart);
+        return new DeliveryWish(
+                ShippingZone.of(postalCode), carriers == null ? Map.of() : carriers, apart == null ? Set.of() : apart);
     }
 
     private static List<String> orNone(List<String> couponCodes) {
@@ -267,8 +292,7 @@ public class CheckoutController {
             String address,
             Instant paymentExpiresAt,
             Instant createdAt,
-            List<OrderResponse> orders
-    ) {
+            List<OrderResponse> orders) {
         static CheckoutResponse from(Checkout checkout) {
             return new CheckoutResponse(
                     checkout.id(),

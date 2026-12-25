@@ -21,6 +21,5 @@ public interface SaleClaimRepository {
     List<Quota> release(Collection<UUID> orderIds, Instant now);
 
     /** {@code claimed} is how many units are taken now, by everybody. */
-    record Quota(UUID productId, Instant saleStartsAt, int claimed, long revision) {
-    }
+    record Quota(UUID productId, Instant saleStartsAt, int claimed, long revision) {}
 }

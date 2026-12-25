@@ -29,7 +29,8 @@ public class JdbcStockHistory implements StockHistory, PersonalData {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void add(StockMovement movement, String actorSub) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO stock_movements
                             (variant_id, reason, change, on_hand_after, order_id, actor_keycloak_sub, actor_name, changed_at)
                         VALUES (:variantId, :reason, :change, :after, :orderId, :actorSub, :actorName, :changedAt)
@@ -47,13 +48,15 @@ public class JdbcStockHistory implements StockHistory, PersonalData {
 
     @Override
     public MovementPage findByProduct(String sellerKeycloakSub, UUID productId, int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*)" + OF_PRODUCT)
+        long total = jdbcClient
+                .sql("SELECT count(*)" + OF_PRODUCT)
                 .param("sub", sellerKeycloakSub)
                 .param("productId", productId)
                 .query(Long.class)
                 .single();
         return new MovementPage(
-                jdbcClient.sql("""
+                jdbcClient
+                        .sql("""
                                 SELECT m.variant_id, m.reason, m.change, m.on_hand_after, m.order_id, m.actor_name,
                                        m.changed_at
                                 """ + OF_PRODUCT + " ORDER BY m.id DESC LIMIT :limit OFFSET :offset")
@@ -70,7 +73,9 @@ public class JdbcStockHistory implements StockHistory, PersonalData {
                                 rs.getString("actor_name"),
                                 JdbcTimestamps.instant(rs, "changed_at")))
                         .list(),
-                page, size, total);
+                page,
+                size,
+                total);
     }
 
     @Override
@@ -80,10 +85,7 @@ public class JdbcStockHistory implements StockHistory, PersonalData {
                             SELECT variant_id, actor_name AS name, change, on_hand_after, changed_at FROM stock_movements
                             WHERE actor_keycloak_sub = :sub ORDER BY id
                         ) t))::text
-                        """)
-                .param("sub", keycloakSub)
-                .query(String.class)
-                .single();
+                        """).param("sub", keycloakSub).query(String.class).single();
     }
 
     @Override
@@ -92,8 +94,6 @@ public class JdbcStockHistory implements StockHistory, PersonalData {
         jdbcClient.sql("""
                         UPDATE stock_movements SET actor_keycloak_sub = NULL, actor_name = NULL
                         WHERE actor_keycloak_sub = :sub
-                        """)
-                .param("sub", keycloakSub)
-                .update();
+                        """).param("sub", keycloakSub).update();
     }
 }

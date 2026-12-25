@@ -11,8 +11,25 @@ datasources:
     type: loki
     access: proxy
     url: http://loki:3100
+    jsonData:
+      # From a line to the way of its request through all services
+      derivedFields:
+        - name: trace
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: jaeger
+          url: $${__value.raw}
+          urlDisplayLabel: Jaeger
   - name: Jaeger
     uid: jaeger
     type: jaeger
     access: proxy
     url: http://jaeger:16686
+    jsonData:
+      # And back: from a step to what the service wrote meanwhile
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -1m
+        spanEndTimeShift: 1m
+        customQuery: true
+        query: '{service_name=~".+"} | trace_id = "$${__trace.traceId}"'

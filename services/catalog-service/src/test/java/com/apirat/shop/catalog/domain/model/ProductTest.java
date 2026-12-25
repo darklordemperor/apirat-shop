@@ -18,8 +18,10 @@ class ProductTest {
 
     @Test
     void revisionKeepsVariantIdForUnchangedCombination() {
-        Product original = Product.create(UUID.randomUUID(),
-                draft("Keyboard", List.of(COLOR), variant("K-B", "100", "Black"), variant("K-W", "100", "White")), NOW);
+        Product original = Product.create(
+                UUID.randomUUID(),
+                draft("Keyboard", List.of(COLOR), variant("K-B", "100", "Black"), variant("K-W", "100", "White")),
+                NOW);
 
         OptionGroup moreColors = new OptionGroup("Color", List.of("White", "Red"));
         Product revised = original.revise(
@@ -28,9 +30,12 @@ class ProductTest {
 
         assertThat(revised.slug()).isEqualTo(original.slug()).startsWith("keyboard-");
         assertThat(revised.version()).isEqualTo(1);
-        assertThat(revised.variants().getFirst().id()).isEqualTo(original.variants().get(1).id());
+        assertThat(revised.variants().getFirst().id())
+                .isEqualTo(original.variants().get(1).id());
         assertThat(revised.variants().getFirst().price()).isEqualTo(new BigDecimal("120.50"));
-        assertThat(revised.variantsAddedSince(original)).extracting(ProductVariant::sku).containsExactly("K-R");
+        assertThat(revised.variantsAddedSince(original))
+                .extracting(ProductVariant::sku)
+                .containsExactly("K-R");
     }
 
     @Test
@@ -56,8 +61,10 @@ class ProductTest {
     @Test
     void salePricesCountOnlyDuringTheSale() {
         Sale sale = new Sale(NOW, NOW.plusSeconds(60), null, null);
-        Product product = Product.create(UUID.randomUUID(), saleDraft(sale,
-                reduced("B", "100", "79.5", "Black"), variant("W", "90", "White")), NOW);
+        Product product = Product.create(
+                UUID.randomUUID(),
+                saleDraft(sale, reduced("B", "100", "79.5", "Black"), variant("W", "90", "White")),
+                NOW);
         ProductVariant black = product.variants().getFirst();
 
         assertThat(product.priceAt(black, NOW.minusMillis(1))).isEqualByComparingTo("100");
@@ -81,7 +88,8 @@ class ProductTest {
     }
 
     private static void assertInvalidSale(Sale sale, VariantDraft variant) {
-        assertThatThrownBy(() -> new ProductDraft("Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale, null, null))
+        assertThatThrownBy(() -> new ProductDraft(
+                        "Name", "Text", UUID.randomUUID(), List.of(), List.of(variant), sale, null, null))
                 .isInstanceOf(InvalidProductException.class);
     }
 

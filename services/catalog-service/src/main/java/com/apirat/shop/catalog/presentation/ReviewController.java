@@ -50,8 +50,7 @@ public class ReviewController {
     public ReviewPageResponse list(
             @PathVariable UUID productId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
-    ) {
+            @RequestParam(defaultValue = "10") int size) {
         return ReviewPageResponse.from(reviews.list(productId, page, size));
     }
 
@@ -83,7 +82,8 @@ public class ReviewController {
         reviews.deleteOwn(jwt.getSubject(), productId);
     }
 
-    @PostMapping(path = OF_PRODUCT + "/mine/pictures",
+    @PostMapping(
+            path = OF_PRODUCT + "/mine/pictures",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
     @PreAuthorize("hasRole('CUSTOMER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -124,30 +124,46 @@ public class ReviewController {
         reviews.deleteAsAdmin(id, adminOf(jwt), request.reason());
     }
 
-    public record ReviewRequest(@NotNull @Min(1) @Max(5) Integer stars, @Size(max = 1000) String text) {
-    }
+    public record ReviewRequest(
+            @NotNull @Min(1) @Max(5) Integer stars,
+            @Size(max = 1000) String text) {}
 
-    public record DeleteReviewRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+    public record DeleteReviewRequest(
+            @NotBlank @Size(max = 500) String reason) {}
 
     /** {@code allowed}: this customer received the product and may write or change a review. */
-    public record OwnReviewResponse(boolean allowed, ReviewResponse review, List<UUID> helpfulIds) {
-    }
+    public record OwnReviewResponse(boolean allowed, ReviewResponse review, List<UUID> helpfulIds) {}
 
     public record ReviewResponse(
-            UUID id, String reviewerName, int stars, String text, Instant createdAt, Instant updatedAt,
-            String sellerReply, Instant sellerRepliedAt, List<String> imageUrls, int helpfulCount) {
+            UUID id,
+            String reviewerName,
+            int stars,
+            String text,
+            Instant createdAt,
+            Instant updatedAt,
+            String sellerReply,
+            Instant sellerRepliedAt,
+            List<String> imageUrls,
+            int helpfulCount) {
 
         static ReviewResponse from(Review review) {
-            return new ReviewResponse(review.id(), review.reviewerName(), review.stars(), review.text(),
-                    review.createdAt(), review.updatedAt(), review.sellerReply(), review.sellerRepliedAt(),
-                    review.pictureIds().stream().map(id -> ManageSellerCatalogUseCase.PICTURE_PATH + id).toList(),
+            return new ReviewResponse(
+                    review.id(),
+                    review.reviewerName(),
+                    review.stars(),
+                    review.text(),
+                    review.createdAt(),
+                    review.updatedAt(),
+                    review.sellerReply(),
+                    review.sellerRepliedAt(),
+                    review.pictureIds().stream()
+                            .map(id -> ManageSellerCatalogUseCase.PICTURE_PATH + id)
+                            .toList(),
                     review.helpfulCount());
         }
     }
 
-    public record ReviewPageResponse(
-            List<ReviewResponse> items, int page, int size, long totalItems, long totalPages) {
+    public record ReviewPageResponse(List<ReviewResponse> items, int page, int size, long totalItems, long totalPages) {
 
         static ReviewPageResponse from(ReviewPage page) {
             return new ReviewPageResponse(

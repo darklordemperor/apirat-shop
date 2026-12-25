@@ -10,8 +10,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class ShippingOptionsJson {
 
-    private static final TypeReference<List<ShippingOption>> OPTIONS = new TypeReference<>() {
-    };
+    private static final TypeReference<List<ShippingOption>> OPTIONS = new TypeReference<>() {};
 
     private final JsonMapper jsonMapper;
 

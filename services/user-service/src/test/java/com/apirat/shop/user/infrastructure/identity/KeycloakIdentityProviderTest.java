@@ -48,8 +48,8 @@ class KeycloakIdentityProviderTest {
     void grantsSellerRoleReusingOneToken() {
         server.expect(requestTo(ADMIN_API + "/roles/SELLER"))
                 .andExpect(header("Authorization", "Bearer tkn"))
-                .andRespond(withSuccess("{\"id\":\"r1\",\"name\":\"SELLER\",\"composite\":false}",
-                        MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(
+                        "{\"id\":\"r1\",\"name\":\"SELLER\",\"composite\":false}", MediaType.APPLICATION_JSON));
         server.expect(requestTo(ADMIN_API + "/users/u1/role-mappings/realm"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("[{\"id\":\"r1\",\"name\":\"SELLER\"}]"))
@@ -61,13 +61,16 @@ class KeycloakIdentityProviderTest {
 
     @Test
     void disablingLoginKeepsProfileAndEndsSessions() {
-        server.expect(requestTo(ADMIN_API + "/users/u1")).andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess("{\"id\":\"u1\",\"email\":\"a@b.c\",\"enabled\":true}",
-                        MediaType.APPLICATION_JSON));
-        server.expect(requestTo(ADMIN_API + "/users/u1")).andExpect(method(HttpMethod.PUT))
+        server.expect(requestTo(ADMIN_API + "/users/u1"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(
+                        "{\"id\":\"u1\",\"email\":\"a@b.c\",\"enabled\":true}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ADMIN_API + "/users/u1"))
+                .andExpect(method(HttpMethod.PUT))
                 .andExpect(content().json("{\"id\":\"u1\",\"email\":\"a@b.c\",\"enabled\":false}"))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
-        server.expect(requestTo(ADMIN_API + "/users/u1/logout")).andExpect(method(HttpMethod.POST))
+        server.expect(requestTo(ADMIN_API + "/users/u1/logout"))
+                .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         identityProvider.setLoginEnabled("u1", false);
@@ -83,13 +86,16 @@ class KeycloakIdentityProviderTest {
                 """;
         server.expect(ExpectedCount.twice(), requestTo(ADMIN_API + "/users/u1/credentials"))
                 .andRespond(withSuccess(credentials, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c2")).andExpect(method(HttpMethod.DELETE))
+        server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c2"))
+                .andExpect(method(HttpMethod.DELETE))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
-        server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c3")).andExpect(method(HttpMethod.DELETE))
+        server.expect(requestTo(ADMIN_API + "/users/u1/credentials/c3"))
+                .andExpect(method(HttpMethod.DELETE))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         assertThat(identityProvider.findAuthenticators("u1"))
-                .containsExactly(new Authenticator("c2", "Phone", Instant.ofEpochSecond(1), false),
+                .containsExactly(
+                        new Authenticator("c2", "Phone", Instant.ofEpochSecond(1), false),
                         new Authenticator("c3", "Laptop", Instant.ofEpochSecond(2), true));
         identityProvider.removeAuthenticators("u1");
         server.verify();
@@ -97,7 +103,8 @@ class KeycloakIdentityProviderTest {
 
     @Test
     void deletingALoginTwiceIsFine() {
-        server.expect(requestTo(ADMIN_API + "/users/u1")).andExpect(method(HttpMethod.DELETE))
+        server.expect(requestTo(ADMIN_API + "/users/u1"))
+                .andExpect(method(HttpMethod.DELETE))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
         server.expect(requestTo(ADMIN_API + "/users/u1")).andRespond(withStatus(HttpStatus.NOT_FOUND));
 

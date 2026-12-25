@@ -45,11 +45,14 @@ class KeycloakLogoutHandler implements ServerLogoutHandler {
     /** Whoever logs out is logged out of the shop in any case, also while Keycloak does not answer. */
     private Mono<Void> endLogin(OAuth2AuthorizedClient client) {
         ClientRegistration registration = client.getClientRegistration();
-        return webClient.post().uri(logoutUri)
+        return webClient
+                .post()
+                .uri(logoutUri)
                 .body(BodyInserters.fromFormData("client_id", registration.getClientId())
                         .with("client_secret", registration.getClientSecret())
                         .with("refresh_token", client.getRefreshToken().getTokenValue()))
-                .retrieve().toBodilessEntity()
+                .retrieve()
+                .toBodilessEntity()
                 .timeout(Duration.ofSeconds(3))
                 .then()
                 .onErrorResume(error -> {

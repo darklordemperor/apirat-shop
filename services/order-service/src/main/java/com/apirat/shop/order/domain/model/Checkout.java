@@ -22,15 +22,10 @@ public record Checkout(
         ShippingAddress shippingAddress,
         Instant paymentExpiresAt,
         Instant createdAt,
-        List<Order> orders
-) {
+        List<Order> orders) {
 
     public static Checkout place(
-            String customerKeycloakSub,
-            Quote quote,
-            ShippingAddress shippingAddress,
-            Instant now
-    ) {
+            String customerKeycloakSub, Quote quote, ShippingAddress shippingAddress, Instant now) {
         UUID checkoutId = UUID.randomUUID();
         List<Order> orders = quote.shops().stream()
                 .flatMap(shop -> shop.parcels().stream())
@@ -51,7 +46,9 @@ public record Checkout(
                         shop.pointsDiscount(),
                         shop.total(),
                         shippingAddress,
-                        new Delivery(shop.lines().shipping().carrier(), shop.lines().weightGrams(),
+                        new Delivery(
+                                shop.lines().shipping().carrier(),
+                                shop.lines().weightGrams(),
                                 shop.lines().shipsOn()),
                         null,
                         null,

@@ -15,23 +15,14 @@ public record OrderBooksEvent(Instant until, List<Checkout> checkouts) {
     public static final String TOPIC = "order.books.v1";
 
     /** {@code paid} is false when it was cancelled before the payment counted, so nobody may keep money for it. */
-    public record Checkout(UUID checkoutId, boolean paid, BigDecimal amount, List<Order> orders) {
-    }
+    public record Checkout(UUID checkoutId, boolean paid, BigDecimal amount, List<Order> orders) {}
 
     /**
      * {@code refund} is null when nothing has to be paid back, and {@code refunded} tells whether the customer has it.
      * {@code sold} is what the seller gets together with the commission, null until the order is completed.
      */
     public record Order(
-            UUID orderId,
-            boolean cancelled,
-            BigDecimal refund,
-            boolean refunded,
-            BigDecimal sold,
-            List<Item> items
-    ) {
-    }
+            UUID orderId, boolean cancelled, BigDecimal refund, boolean refunded, BigDecimal sold, List<Item> items) {}
 
-    public record Item(UUID variantId, int quantity) {
-    }
+    public record Item(UUID variantId, int quantity) {}
 }

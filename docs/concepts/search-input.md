@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[search-box.component.ts · L113–121](../../frontend/src/app/features/storefront/search-box.component.ts#L113-L121)
+[search-box.component.ts · L115–123](../../frontend/src/app/features/storefront/search-box.component.ts#L115-L123)
 
 ```typescript
 private readonly typed = signal('');
@@ -28,7 +28,7 @@ private readonly popular = httpResource<readonly string[]>(() =>
 
 The timer replaces an earlier pending change. A nonempty value activates suggestions. Starting an empty search separately enables popular terms.
 
-[search-box.component.ts · L164–170](../../frontend/src/app/features/storefront/search-box.component.ts#L164-L170)
+[search-box.component.ts · L166–172](../../frontend/src/app/features/storefront/search-box.component.ts#L166-L172)
 
 ```typescript
 type(text: string): void {

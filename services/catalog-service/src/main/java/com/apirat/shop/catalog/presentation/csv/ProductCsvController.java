@@ -54,11 +54,14 @@ public class ProductCsvController {
 
     @GetMapping(produces = TEXT_CSV + ";charset=UTF-8")
     public ResponseEntity<String> export(@AuthenticationPrincipal Jwt jwt) {
-        Map<UUID, String> names = categories.findAll().stream()
-                .collect(Collectors.toMap(Category::id, Category::name));
+        Map<UUID, String> names = categories.findAll().stream().collect(Collectors.toMap(Category::id, Category::name));
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename("products.csv").build().toString())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename("products.csv")
+                                .build()
+                                .toString())
                 .body(ProductCsv.format(sellerCatalog.listAllProducts(jwt.getSubject()), names::get));
     }
 
@@ -75,8 +78,8 @@ public class ProductCsvController {
         // Without a shop there is no point in reporting every row
         sellerCatalog.getShop(jwt.getSubject());
         Map<String, UUID> categoryIds = categories.findAll().stream()
-                .collect(Collectors.toMap(category -> category.name().toLowerCase(Locale.ROOT), Category::id,
-                        (first, second) -> first));
+                .collect(Collectors.toMap(
+                        category -> category.name().toLowerCase(Locale.ROOT), Category::id, (first, second) -> first));
         Map<Outcome, Integer> saved = new EnumMap<>(Outcome.class);
         List<ImportError> errors = new ArrayList<>();
         for (Group group : ProductCsv.read(content)) {
@@ -87,8 +90,11 @@ public class ProductCsvController {
                     errors.add(new ImportError(group.line(), group.name(), "field-invalid", invalid.get()));
                     continue;
                 }
-                saved.merge(sellerCatalog.importProduct(
-                        jwt.getSubject(), parsed.id(), parsed.product().toDraft(), parsed.openingStock()), 1, Integer::sum);
+                saved.merge(
+                        sellerCatalog.importProduct(
+                                jwt.getSubject(), parsed.id(), parsed.product().toDraft(), parsed.openingStock()),
+                        1,
+                        Integer::sum);
             } catch (InvalidProductException ex) {
                 errors.add(new ImportError(group.line(), group.name(), ex.code(), null));
             } catch (BusinessConflictException ex) {
@@ -113,9 +119,7 @@ public class ProductCsvController {
     }
 
     /** {@code code} is one of those in problem.ts; {@code field} says which value is meant by {@code field-invalid}. */
-    public record ImportError(int line, String product, String code, String field) {
-    }
+    public record ImportError(int line, String product, String code, String field) {}
 
-    public record ImportResponse(int created, int updated, int unchanged, List<ImportError> errors) {
-    }
+    public record ImportResponse(int created, int updated, int unchanged, List<ImportError> errors) {}
 }

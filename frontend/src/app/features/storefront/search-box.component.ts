@@ -71,6 +71,8 @@ interface Suggestion {
       class="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-y-auto rounded-xl border border-border-subtle bg-surface-card py-1 text-sm shadow-lg empty:hidden"
     >
       @for (item of shown(); track item.key) {
+        <!-- The focus stays in the field above, which handles the keys -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
         <div
           role="option"
           class="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-surface-canvas"

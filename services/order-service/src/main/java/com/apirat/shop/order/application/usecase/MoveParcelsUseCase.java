@@ -33,8 +33,7 @@ public class MoveParcelsUseCase {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            Duration stepEvery
-    ) {
+            Duration stepEvery) {
         this.parcels = parcels;
         this.orders = orders;
         this.outbox = outbox;

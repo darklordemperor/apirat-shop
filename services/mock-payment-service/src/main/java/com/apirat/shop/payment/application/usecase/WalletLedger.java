@@ -43,8 +43,7 @@ public class WalletLedger {
             UUID referenceId,
             BigDecimal amount,
             BigDecimal commission,
-            Instant now
-    ) {
+            Instant now) {
         WalletAccount changed = locked.add(amount);
         wallets.save(changed, new WalletEntry(kind, amount, changed.balance(), commission, referenceId, now));
         return changed;

@@ -106,8 +106,8 @@
 <text x="633" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Alertmanager · 9093</text>
 <text x="633" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Alerts to Mailpit</text>
 <rect x="52" y="950" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
-<text x="155" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Loki · 3100</text>
-<text x="155" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Logs</text>
+<text x="155" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Loki · 3100, Alloy</text>
+<text x="155" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Logs of everything</text>
 <rect x="291" y="950" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
 <text x="394" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Grafana · 3300</text>
 <text x="394" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Dashboards</text>
@@ -126,8 +126,8 @@
 <text x="929" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Every night at 03:00</text>
 <path d="M929 928 L929 948" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
 <rect x="790" y="950" rx="12" width="278" height="62" fill="#e0f1ed" stroke="none"/>
-<text x="929" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">./backups/auto</text>
-<text x="929" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">All six databases, pictures</text>
+<text x="929" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">./backups</text>
+<text x="929" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Nights; production: any moment</text>
 <text x="36" y="1074" font-size="18" font-weight="700" fill="#881337" text-anchor="start">THREE SETUPS</text>
 <rect x="32" y="1092" rx="12" width="342" height="178" fill="#ffe5cb" stroke="none"/>
 <text x="52" y="1124" font-size="20" font-weight="700" fill="#661438" text-anchor="start">Development</text>

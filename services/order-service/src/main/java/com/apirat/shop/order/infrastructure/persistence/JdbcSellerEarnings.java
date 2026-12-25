@@ -62,7 +62,8 @@ public class JdbcSellerEarnings implements SellerEarnings {
 
     @Override
     public Earnings ofOrder(UUID orderId, BigDecimal commissionRate) {
-        return jdbcClient.sql(EARNINGS.formatted("o.id = :id"))
+        return jdbcClient
+                .sql(EARNINGS.formatted("o.id = :id"))
                 .param("id", orderId)
                 .param("rate", commissionRate)
                 .query(Earnings.class)
@@ -71,7 +72,8 @@ public class JdbcSellerEarnings implements SellerEarnings {
 
     @Override
     public Earnings pendingOf(String sellerKeycloakSub, BigDecimal commissionRate) {
-        return jdbcClient.sql(EARNINGS.formatted("""
+        return jdbcClient
+                .sql(EARNINGS.formatted("""
                         o.seller_keycloak_sub = :sub
                           AND o.status IN ('PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED')
                         """))

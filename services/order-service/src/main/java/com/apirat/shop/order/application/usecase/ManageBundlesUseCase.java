@@ -3,10 +3,10 @@ package com.apirat.shop.order.application.usecase;
 import com.apirat.shop.order.application.port.BundleRepository;
 import com.apirat.shop.order.application.port.BundleRepository.BundleUse;
 import com.apirat.shop.order.application.port.CatalogClient;
-import com.apirat.shop.order.domain.model.Bundle;
-import com.apirat.shop.order.domain.model.BundleKind;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
+import com.apirat.shop.order.domain.model.Bundle;
+import com.apirat.shop.order.domain.model.BundleKind;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -36,9 +36,7 @@ public class ManageBundlesUseCase {
             Integer minQuantity,
             int percent,
             Instant startsAt,
-            Instant expiresAt
-    ) {
-    }
+            Instant expiresAt) {}
 
     /** What customers get right now in a shop, or only for one of its products. */
     public List<Bundle> listRunning(UUID shopId, UUID productId) {
@@ -53,10 +51,20 @@ public class ManageBundlesUseCase {
 
     /** Products of other shops do no harm: a bundle looks only at what is bought from its own shop. */
     public Bundle create(String sellerKeycloakSub, Terms terms) {
-        UUID shopId = catalog.findOwnShopId()
-                .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
-        Bundle bundle = new Bundle(UUID.randomUUID(), shopId, sellerKeycloakSub, terms.name(), terms.kind(),
-                terms.productIds(), terms.minQuantity(), terms.percent(), terms.startsAt(), terms.expiresAt(), true,
+        UUID shopId =
+                catalog.findOwnShopId().orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
+        Bundle bundle = new Bundle(
+                UUID.randomUUID(),
+                shopId,
+                sellerKeycloakSub,
+                terms.name(),
+                terms.kind(),
+                terms.productIds(),
+                terms.minQuantity(),
+                terms.percent(),
+                terms.startsAt(),
+                terms.expiresAt(),
+                true,
                 Instant.now(clock));
         if (!bundles.insert(bundle, MAX_PER_SHOP)) {
             throw new BusinessConflictException(

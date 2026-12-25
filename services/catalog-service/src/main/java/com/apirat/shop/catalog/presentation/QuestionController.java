@@ -42,8 +42,7 @@ public class QuestionController {
     public QuestionPageResponse list(
             @PathVariable UUID productId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size
-    ) {
+            @RequestParam(defaultValue = "5") int size) {
         return QuestionPageResponse.from(questions.list(productId, page, size));
     }
 
@@ -51,7 +50,9 @@ public class QuestionController {
     @GetMapping(OF_PRODUCT + "/mine")
     @PreAuthorize("hasRole('CUSTOMER')")
     public List<QuestionResponse> findWaiting(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId) {
-        return questions.findWaiting(jwt.getSubject(), productId).stream().map(QuestionResponse::from).toList();
+        return questions.findWaiting(jwt.getSubject(), productId).stream()
+                .map(QuestionResponse::from)
+                .toList();
     }
 
     @PostMapping(OF_PRODUCT)
@@ -60,8 +61,11 @@ public class QuestionController {
     public void ask(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, @Valid @RequestBody AskRequest request) {
         String username = jwt.getClaimAsString("preferred_username");
-        questions.ask(jwt.getSubject(), username == null || username.isBlank() ? jwt.getSubject() : username,
-                productId, request.text().strip());
+        questions.ask(
+                jwt.getSubject(),
+                username == null || username.isBlank() ? jwt.getSubject() : username,
+                productId,
+                request.text().strip());
     }
 
     @DeleteMapping(OF_PRODUCT + "/{id}")
@@ -77,8 +81,7 @@ public class QuestionController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "false") boolean unanswered,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return ShopQuestionPageResponse.from(questions.listOfShop(jwt.getSubject(), unanswered, page, size));
     }
 
@@ -90,18 +93,21 @@ public class QuestionController {
         questions.answer(jwt.getSubject(), id, request.text().strip());
     }
 
-    public record AskRequest(@NotBlank @Size(max = 500) String text) {
-    }
+    public record AskRequest(@NotBlank @Size(max = 500) String text) {}
 
-    public record AnswerRequest(@NotBlank @Size(max = 1000) String text) {
-    }
+    public record AnswerRequest(@NotBlank @Size(max = 1000) String text) {}
 
     public record QuestionResponse(
             UUID id, String customerName, String text, Instant askedAt, String answer, Instant answeredAt) {
 
         static QuestionResponse from(Question question) {
-            return new QuestionResponse(question.id(), question.customerName(), question.text(), question.askedAt(),
-                    question.answer(), question.answeredAt());
+            return new QuestionResponse(
+                    question.id(),
+                    question.customerName(),
+                    question.text(),
+                    question.askedAt(),
+                    question.answer(),
+                    question.answeredAt());
         }
     }
 
@@ -109,8 +115,12 @@ public class QuestionController {
             List<QuestionResponse> items, int page, int size, long totalItems, long totalPages) {
 
         static QuestionPageResponse from(QuestionPage page) {
-            return new QuestionPageResponse(page.items().stream().map(QuestionResponse::from).toList(), page.page(),
-                    page.size(), page.totalItems(), Math.ceilDiv(page.totalItems(), page.size()));
+            return new QuestionPageResponse(
+                    page.items().stream().map(QuestionResponse::from).toList(),
+                    page.page(),
+                    page.size(),
+                    page.totalItems(),
+                    Math.ceilDiv(page.totalItems(), page.size()));
         }
     }
 
@@ -119,7 +129,10 @@ public class QuestionController {
 
         static ShopQuestionResponse from(ShopQuestion item) {
             return new ShopQuestionResponse(
-                    QuestionResponse.from(item.question()), item.question().productId(), item.productName(), item.productSlug());
+                    QuestionResponse.from(item.question()),
+                    item.question().productId(),
+                    item.productName(),
+                    item.productSlug());
         }
     }
 
@@ -127,8 +140,12 @@ public class QuestionController {
             List<ShopQuestionResponse> items, int page, int size, long totalItems, long totalPages) {
 
         static ShopQuestionPageResponse from(ShopQuestionPage page) {
-            return new ShopQuestionPageResponse(page.items().stream().map(ShopQuestionResponse::from).toList(),
-                    page.page(), page.size(), page.totalItems(), Math.ceilDiv(page.totalItems(), page.size()));
+            return new ShopQuestionPageResponse(
+                    page.items().stream().map(ShopQuestionResponse::from).toList(),
+                    page.page(),
+                    page.size(),
+                    page.totalItems(),
+                    Math.ceilDiv(page.totalItems(), page.size()));
         }
     }
 }

@@ -40,7 +40,8 @@ class EventContractTest {
     @MethodSource("oldSamples")
     void eventsOfEarlierVersionsCanStillBeRead(Path file) throws Exception {
         String topic = file.getFileName().toString().replaceFirst("\\.before-.*", "");
-        Class<?> event = events().filter(type -> topicOf(type).equals(topic)).findFirst().orElseThrow();
+        Class<?> event =
+                events().filter(type -> topicOf(type).equals(topic)).findFirst().orElseThrow();
         String json = Files.readString(file);
         assertDoesNotThrow(() -> MAPPER.readValue(json, event));
     }
@@ -52,24 +53,30 @@ class EventContractTest {
     @Test
     void valuesAreAddedOnlyOnPurpose() {
         Map<String, Object> values = new TreeMap<>();
-        events().flatMap(event -> Arrays.stream(event.getDeclaredClasses())).filter(Class::isEnum)
-                .forEach(type -> values.put(type.getDeclaringClass().getSimpleName() + "." + type.getSimpleName(),
-                        Arrays.stream(type.getEnumConstants()).map(Object::toString).toList()));
+        events().flatMap(event -> Arrays.stream(event.getDeclaredClasses()))
+                .filter(Class::isEnum)
+                .forEach(type -> values.put(
+                        type.getDeclaringClass().getSimpleName() + "." + type.getSimpleName(),
+                        Arrays.stream(type.getEnumConstants())
+                                .map(Object::toString)
+                                .toList()));
         assertEquals(MAPPER.readTree(ContractSamples.read("event-values")), MAPPER.valueToTree(values));
     }
 
     @Test
     void samplesWithoutAnEventAreRemoved() throws Exception {
         try (Stream<Path> files = Files.list(folder("/contracts/events"))) {
-            assertEquals(events().map(event -> topicOf(event) + ".json").sorted().toList(),
+            assertEquals(
+                    events().map(event -> topicOf(event) + ".json").sorted().toList(),
                     files.map(file -> file.getFileName().toString()).sorted().toList());
         }
         assertTrue(events().count() > 20);
     }
 
     static Stream<Class<?>> events() {
-        File[] files = folder("/" + EventEnvelope.class.getPackageName().replace('.', '/'),
-                EventEnvelope.class).toFile().listFiles((directory, name) -> name.endsWith("Event.class"));
+        File[] files = folder("/" + EventEnvelope.class.getPackageName().replace('.', '/'), EventEnvelope.class)
+                .toFile()
+                .listFiles((directory, name) -> name.endsWith("Event.class"));
         return Arrays.stream(files).map(File::getName).sorted().map(EventContractTest::load);
     }
 
@@ -105,7 +112,10 @@ class EventContractTest {
         try {
             return neighbour == EventContractTest.class
                     ? Path.of(neighbour.getResource(name).toURI())
-                    : Path.of(neighbour.getResource(neighbour.getSimpleName() + ".class").toURI()).getParent();
+                    : Path.of(neighbour
+                                    .getResource(neighbour.getSimpleName() + ".class")
+                                    .toURI())
+                            .getParent();
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
         }

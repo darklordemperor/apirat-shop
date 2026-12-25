@@ -17,13 +17,13 @@ public class JdbcAdminActionLog implements AdminActionLog {
     }
 
     public record Entry(
-            UUID id, String adminName, String action, UUID targetId, String targetName, String reason, Instant at) {
-    }
+            UUID id, String adminName, String action, UUID targetId, String targetName, String reason, Instant at) {}
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void append(Admin admin, String action, Target target, String reason, Instant at) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO admin_actions
                             (id, admin_keycloak_sub, admin_name, action, target_id, target_name, reason, created_at)
                         VALUES (:id, :sub, :name, :action, :targetId, :targetName, :reason, :at)
@@ -41,7 +41,8 @@ public class JdbcAdminActionLog implements AdminActionLog {
 
     /** Newest first. */
     public List<Entry> find(int limit, long offset) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, admin_name, action, target_id, target_name, reason, created_at
                         FROM admin_actions ORDER BY created_at DESC, id LIMIT :limit OFFSET :offset
                         """)
@@ -59,6 +60,9 @@ public class JdbcAdminActionLog implements AdminActionLog {
     }
 
     public long count() {
-        return jdbcClient.sql("SELECT count(*) FROM admin_actions").query(Long.class).single();
+        return jdbcClient
+                .sql("SELECT count(*) FROM admin_actions")
+                .query(Long.class)
+                .single();
     }
 }

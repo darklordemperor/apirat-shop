@@ -38,7 +38,8 @@ public class JdbcWalletRepository implements WalletRepository {
 
     @Override
     public Optional<BigDecimal> findBalance(String ownerKeycloakSub, WalletKind kind) {
-        return jdbcClient.sql("SELECT balance FROM wallet_accounts WHERE owner_keycloak_sub = :sub AND kind = :kind")
+        return jdbcClient
+                .sql("SELECT balance FROM wallet_accounts WHERE owner_keycloak_sub = :sub AND kind = :kind")
                 .param("sub", ownerKeycloakSub)
                 .param("kind", kind.name())
                 .query(BigDecimal.class)
@@ -47,12 +48,14 @@ public class JdbcWalletRepository implements WalletRepository {
 
     @Override
     public EntryPage findEntries(String ownerKeycloakSub, WalletKind kind, int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*)" + ENTRIES_OF_OWNER)
+        long total = jdbcClient
+                .sql("SELECT count(*)" + ENTRIES_OF_OWNER)
                 .param("sub", ownerKeycloakSub)
                 .param("kind", kind.name())
                 .query(Long.class)
                 .single();
-        var items = jdbcClient.sql(SELECT_ENTRIES + ENTRIES_OF_OWNER + " ORDER BY e.id DESC LIMIT :size OFFSET :offset")
+        var items = jdbcClient
+                .sql(SELECT_ENTRIES + ENTRIES_OF_OWNER + " ORDER BY e.id DESC LIMIT :size OFFSET :offset")
                 .param("sub", ownerKeycloakSub)
                 .param("kind", kind.name())
                 .param("size", size)
@@ -65,7 +68,8 @@ public class JdbcWalletRepository implements WalletRepository {
     @Override
     public List<WalletEntry> findEntries(
             String ownerKeycloakSub, WalletKind kind, Instant from, Instant until, int limit) {
-        return jdbcClient.sql(SELECT_ENTRIES + ENTRIES_OF_OWNER
+        return jdbcClient
+                .sql(SELECT_ENTRIES + ENTRIES_OF_OWNER
                         + " AND e.created_at >= :from AND e.created_at < :until ORDER BY e.id LIMIT :limit")
                 .param("sub", ownerKeycloakSub)
                 .param("kind", kind.name())
@@ -79,7 +83,8 @@ public class JdbcWalletRepository implements WalletRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public WalletAccount lock(String ownerKeycloakSub, WalletKind kind, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO wallet_accounts (id, owner_keycloak_sub, kind, balance, created_at)
                         VALUES (:id, :sub, :kind, 0, :now)
                         ON CONFLICT (owner_keycloak_sub, kind) DO NOTHING
@@ -89,7 +94,8 @@ public class JdbcWalletRepository implements WalletRepository {
                 .param("kind", kind.name())
                 .param("now", JdbcTimestamps.toUtc(now))
                 .update();
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, balance FROM wallet_accounts
                         WHERE owner_keycloak_sub = :sub AND kind = :kind FOR UPDATE
                         """)
@@ -102,11 +108,13 @@ public class JdbcWalletRepository implements WalletRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(WalletAccount changed, WalletEntry entry) {
-        jdbcClient.sql("UPDATE wallet_accounts SET balance = :balance WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE wallet_accounts SET balance = :balance WHERE id = :id")
                 .param("balance", changed.balance())
                 .param("id", changed.id())
                 .update();
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO wallet_entries
                             (account_id, kind, amount, balance_after, commission, reference_id, created_at)
                         VALUES (:accountId, :kind, :amount, :balanceAfter, CAST(:commission AS NUMERIC), :referenceId,
@@ -124,7 +132,8 @@ public class JdbcWalletRepository implements WalletRepository {
 
     @Override
     public Optional<WalletTransfer> findTransfer(UUID accountId, String idempotencyKey) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, kind, amount, outcome, created_at FROM wallet_transfers
                         WHERE account_id = :accountId AND idempotency_key = :key
                         """)
@@ -141,7 +150,8 @@ public class JdbcWalletRepository implements WalletRepository {
 
     @Override
     public void insertTransfer(UUID accountId, String idempotencyKey, WalletTransfer transfer) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO wallet_transfers
                             (id, account_id, idempotency_key, kind, amount, outcome, created_at)
                         VALUES (:id, :accountId, :key, :kind, :amount, :outcome, :createdAt)
@@ -164,9 +174,7 @@ public class JdbcWalletRepository implements WalletRepository {
                             SELECT account_id, sum(amount) AS total FROM wallet_entries GROUP BY account_id
                         ) e ON e.account_id = a.id
                         WHERE a.balance <> coalesce(e.total, 0)
-                        """)
-                .query(Integer.class)
-                .single();
+                        """).query(Integer.class).single();
     }
 
     private static WalletEntry mapEntry(ResultSet rs, int rowNum) throws SQLException {

@@ -21,23 +21,23 @@ public final class LoginKeys {
     private static final int READ_TIMEOUT_MILLIS = 2_000;
     private static final long WAIT_FOR_OTHERS_MILLIS = 10_000;
 
-    private LoginKeys() {
-    }
+    private LoginKeys() {}
 
     public static void rememberDuringOutage(
             JwkSetUriJwtDecoderBuilder decoder, String address, Duration readAgainAfter, Duration longestOutage) {
         JWKSource<SecurityContext> keys = keysAt(address, readAgainAfter, longestOutage);
-        decoder.jwtProcessorCustomizer(processor ->
-                processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys)));
+        decoder.jwtProcessorCustomizer(
+                processor -> processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys)));
     }
 
-    private static JWKSource<SecurityContext> keysAt(
-            String address, Duration readAgainAfter, Duration longestOutage) {
+    private static JWKSource<SecurityContext> keysAt(String address, Duration readAgainAfter, Duration longestOutage) {
         try {
-            return JWKSourceBuilder
-                    .create(URI.create(address).toURL(), new DefaultResourceRetriever(
-                            CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS,
-                            JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT))
+            return JWKSourceBuilder.create(
+                            URI.create(address).toURL(),
+                            new DefaultResourceRetriever(
+                                    CONNECT_TIMEOUT_MILLIS,
+                                    READ_TIMEOUT_MILLIS,
+                                    JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT))
                     .cache(readAgainAfter.toMillis(), WAIT_FOR_OTHERS_MILLIS)
                     .refreshAheadCache(false)
                     // A login with an unknown key makes it read them sooner, but not all the time

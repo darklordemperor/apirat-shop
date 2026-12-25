@@ -36,8 +36,7 @@ public record Order(
         ReturnRequest returnRequest,
         Instant createdAt,
         Instant statusChangedAt,
-        List<OrderItem> items
-) {
+        List<OrderItem> items) {
 
     /**
      * Asks to return some units of this order: {@code wanted} says how many of each variant, and nothing means all of
@@ -46,8 +45,11 @@ public record Order(
      * of a point as money.
      */
     public ReturnRequest requestReturn(
-            Map<UUID, Integer> wanted, String reason, boolean refundToWallet, String simulatedRefundOutcome, Instant now
-    ) {
+            Map<UUID, Integer> wanted,
+            String reason,
+            boolean refundToWallet,
+            String simulatedRefundOutcome,
+            Instant now) {
         Map<UUID, Integer> bought = items.stream().collect(Collectors.toMap(OrderItem::variantId, OrderItem::quantity));
         Map<UUID, Integer> returned = wanted.isEmpty() ? bought : wanted;
         returned.forEach((variantId, quantity) -> {
@@ -63,17 +65,29 @@ public record Order(
                 : pointsDiscount.multiply(itemsAmount).divide(subtotal, 0, RoundingMode.DOWN);
         BigDecimal refund = returned.equals(bought)
                 ? total
-                : subtotal.subtract(productDiscount).multiply(itemsAmount).divide(subtotal, 2, RoundingMode.HALF_UP)
+                : subtotal.subtract(productDiscount)
+                        .multiply(itemsAmount)
+                        .divide(subtotal, 2, RoundingMode.HALF_UP)
                         .subtract(pointsBack);
         if (refund.signum() == 0) {
             throw new BusinessConflictException("return-worth-nothing", "Nothing was paid for these units");
         }
-        return new ReturnRequest(reason, refundToWallet, simulatedRefundOutcome, null, null, now,
+        return new ReturnRequest(
+                reason,
+                refundToWallet,
+                simulatedRefundOutcome,
+                null,
+                null,
+                now,
                 items.stream()
                         .filter(item -> returned.containsKey(item.variantId()))
                         .map(item -> new ReturnItem(item.variantId(), returned.get(item.variantId()), 0))
                         .toList(),
-                itemsAmount, refund, pointsBack.intValueExact(), null, null);
+                itemsAmount,
+                refund,
+                pointsBack.intValueExact(),
+                null,
+                null);
     }
 
     /** True from the moment the seller, an admin or the clock agreed to the return. */
@@ -93,18 +107,37 @@ public record Order(
 
     /** How many units of an item the customer wants to return, or returned. */
     public int returnedQuantity(OrderItem item) {
-        return returnRequest == null ? 0 : returnRequest.items().stream()
-                .filter(returned -> returned.variantId().equals(item.variantId()))
-                .mapToInt(ReturnItem::quantity)
-                .sum();
+        return returnRequest == null
+                ? 0
+                : returnRequest.items().stream()
+                        .filter(returned -> returned.variantId().equals(item.variantId()))
+                        .mapToInt(ReturnItem::quantity)
+                        .sum();
     }
 
     public Order withItems(List<OrderItem> newItems, List<ReturnItem> returnedItems) {
-        return new Order(id, checkoutId, customerKeycloakSub, shopId, shopName, sellerKeycloakSub, status, cancelReason,
-                refundStatus, subtotal, shippingFee, productDiscount, shippingDiscount, pointsDiscount, total,
-                shippingAddress, delivery,
+        return new Order(
+                id,
+                checkoutId,
+                customerKeycloakSub,
+                shopId,
+                shopName,
+                sellerKeycloakSub,
+                status,
+                cancelReason,
+                refundStatus,
+                subtotal,
+                shippingFee,
+                productDiscount,
+                shippingDiscount,
+                pointsDiscount,
+                total,
+                shippingAddress,
+                delivery,
                 shipment,
-                returnRequest == null ? null : returnRequest.withItems(returnedItems), createdAt, statusChangedAt,
+                returnRequest == null ? null : returnRequest.withItems(returnedItems),
+                createdAt,
+                statusChangedAt,
                 newItems);
     }
 }

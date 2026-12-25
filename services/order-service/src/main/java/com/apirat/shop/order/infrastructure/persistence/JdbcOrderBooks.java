@@ -27,17 +27,20 @@ public class JdbcOrderBooks implements OrderBooks {
 
     @Override
     public boolean claim(LocalDate day, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO book_statements (day, created_at) VALUES (:day, :now) ON CONFLICT (day) DO NOTHING
                         """)
-                .param("day", day)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .update() == 1;
+                        .param("day", day)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .update()
+                == 1;
     }
 
     @Override
     public List<UUID> findFinished(Instant since, Instant until) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT c.id FROM checkouts c JOIN orders o ON o.checkout_id = c.id
                         WHERE c.status IN ('PAID', 'CANCELLED')
                         GROUP BY c.id
@@ -56,17 +59,15 @@ public class JdbcOrderBooks implements OrderBooks {
                         SELECT i.order_id, i.variant_id, i.quantity
                         FROM order_items i JOIN orders o ON o.id = i.order_id
                         WHERE o.checkout_id IN (:ids) ORDER BY i.order_id, i.variant_id
-                        """)
-                .param("ids", checkoutIds)
-                .query(rs -> {
-                    items.computeIfAbsent(rs.getObject("order_id", UUID.class), id -> new ArrayList<>())
-                            .add(new OrderBooksEvent.Item(
-                                    rs.getObject("variant_id", UUID.class), rs.getInt("quantity")));
-                });
+                        """).param("ids", checkoutIds).query(rs -> {
+            items.computeIfAbsent(rs.getObject("order_id", UUID.class), id -> new ArrayList<>())
+                    .add(new OrderBooksEvent.Item(rs.getObject("variant_id", UUID.class), rs.getInt("quantity")));
+        });
 
         Map<UUID, List<OrderBooksEvent.Order>> orders = new HashMap<>();
         // A refund is owed from the moment an order has a status for it
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         SELECT o.checkout_id, o.id, o.status = 'CANCELLED' AS cancelled,
                                coalesce(o.refund_status = 'SUCCEEDED', FALSE) AS refunded,
                                CASE WHEN o.refund_status IS NULL THEN NULL
@@ -87,12 +88,16 @@ public class JdbcOrderBooks implements OrderBooks {
                             .add(order(rs, items));
                 });
 
-        return jdbcClient.sql("SELECT id, status, grand_total FROM checkouts WHERE id IN (:ids) ORDER BY id")
+        return jdbcClient
+                .sql("SELECT id, status, grand_total FROM checkouts WHERE id IN (:ids) ORDER BY id")
                 .param("ids", checkoutIds)
                 .query((rs, rowNum) -> {
                     UUID id = rs.getObject("id", UUID.class);
-                    return new OrderBooksEvent.Checkout(id, "PAID".equals(rs.getString("status")),
-                            rs.getBigDecimal("grand_total"), orders.getOrDefault(id, List.of()));
+                    return new OrderBooksEvent.Checkout(
+                            id,
+                            "PAID".equals(rs.getString("status")),
+                            rs.getBigDecimal("grand_total"),
+                            orders.getOrDefault(id, List.of()));
                 })
                 .list();
     }
@@ -101,7 +106,12 @@ public class JdbcOrderBooks implements OrderBooks {
             throws SQLException {
         UUID id = rs.getObject("id", UUID.class);
         BigDecimal refund = rs.getBigDecimal("refund");
-        return new OrderBooksEvent.Order(id, rs.getBoolean("cancelled"), refund, rs.getBoolean("refunded"),
-                rs.getBigDecimal("sold"), items.getOrDefault(id, List.of()));
+        return new OrderBooksEvent.Order(
+                id,
+                rs.getBoolean("cancelled"),
+                refund,
+                rs.getBoolean("refunded"),
+                rs.getBigDecimal("sold"),
+                items.getOrDefault(id, List.of()));
     }
 }

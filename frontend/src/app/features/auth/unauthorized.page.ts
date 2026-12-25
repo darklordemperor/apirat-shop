@@ -17,7 +17,9 @@ const ACCOUNTS: Readonly<Record<string, string>> = {
   imports: [RouterLink, ShopButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto max-w-md rounded-2xl border border-border-subtle bg-surface-card p-6 text-center">
+    <div
+      class="mx-auto max-w-md rounded-2xl border border-border-subtle bg-surface-card p-6 text-center"
+    >
       <h1 i18n class="text-lg font-bold text-ink-primary">ไม่มีสิทธิ์เข้าถึงหน้านี้</h1>
       <p i18n class="mt-2 text-sm text-ink-muted">
         ต้องเข้าสู่ระบบด้วย<span class="font-semibold">{{ requiredAccount() }}</span>
@@ -39,7 +41,9 @@ export class UnauthorizedPageComponent {
   readonly auth = inject(AuthStore);
   private readonly route = inject(ActivatedRoute);
   readonly requiredAccount = toSignal(
-    this.route.queryParamMap.pipe(map((params) => ACCOUNTS[params.get('required') ?? ''] ?? $localize`บัญชีของคุณ`)),
+    this.route.queryParamMap.pipe(
+      map((params) => ACCOUNTS[params.get('required') ?? ''] ?? $localize`บัญชีของคุณ`),
+    ),
     { initialValue: $localize`บัญชีของคุณ` },
   );
 }

@@ -19,7 +19,8 @@ public class JdbcShopFollowerRepository implements ShopFollowerRepository {
 
     @Override
     public List<FollowedShop> findShops(String customerKeycloakSub) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT s.id, s.name, s.is_mall AS mall
                         FROM shop_followers f JOIN shops s ON s.id = f.shop_id
                         WHERE f.customer_keycloak_sub = :sub AND NOT s.seller_blocked
@@ -32,7 +33,8 @@ public class JdbcShopFollowerRepository implements ShopFollowerRepository {
 
     @Override
     public int count(String customerKeycloakSub) {
-        return jdbcClient.sql("SELECT count(*) FROM shop_followers WHERE customer_keycloak_sub = :sub")
+        return jdbcClient
+                .sql("SELECT count(*) FROM shop_followers WHERE customer_keycloak_sub = :sub")
                 .param("sub", customerKeycloakSub)
                 .query(Integer.class)
                 .single();
@@ -40,7 +42,8 @@ public class JdbcShopFollowerRepository implements ShopFollowerRepository {
 
     @Override
     public List<String> findFollowers(UUID shopId) {
-        return jdbcClient.sql("SELECT customer_keycloak_sub FROM shop_followers WHERE shop_id = :shopId")
+        return jdbcClient
+                .sql("SELECT customer_keycloak_sub FROM shop_followers WHERE shop_id = :shopId")
                 .param("shopId", shopId)
                 .query(String.class)
                 .list();
@@ -48,22 +51,25 @@ public class JdbcShopFollowerRepository implements ShopFollowerRepository {
 
     @Override
     public boolean claimNews(UUID shopId, String kind, Instant now, Instant since) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO shop_news (shop_id, kind, sent_at)
                         VALUES (:shopId, :kind, :now)
                         ON CONFLICT (shop_id, kind) DO UPDATE SET sent_at = excluded.sent_at
                         WHERE shop_news.sent_at <= :since
                         """)
-                .param("shopId", shopId)
-                .param("kind", kind)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("since", JdbcTimestamps.toUtc(since))
-                .update() == 1;
+                        .param("shopId", shopId)
+                        .param("kind", kind)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("since", JdbcTimestamps.toUtc(since))
+                        .update()
+                == 1;
     }
 
     @Override
     public void add(String customerKeycloakSub, UUID shopId, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO shop_followers (customer_keycloak_sub, shop_id, followed_at)
                         VALUES (:sub, :shopId, :now)
                         ON CONFLICT DO NOTHING
@@ -76,7 +82,8 @@ public class JdbcShopFollowerRepository implements ShopFollowerRepository {
 
     @Override
     public void remove(String customerKeycloakSub, UUID shopId) {
-        jdbcClient.sql("DELETE FROM shop_followers WHERE customer_keycloak_sub = :sub AND shop_id = :shopId")
+        jdbcClient
+                .sql("DELETE FROM shop_followers WHERE customer_keycloak_sub = :sub AND shop_id = :shopId")
                 .param("sub", customerKeycloakSub)
                 .param("shopId", shopId)
                 .update();

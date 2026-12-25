@@ -77,8 +77,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.json.JsonMapper;
 
 // Traces are followed, but not sent anywhere
-@SpringBootTest(properties = {
-        "management.tracing.export.enabled=true", "management.tracing.export.otlp.enabled=false"})
+@SpringBootTest(properties = {"management.tracing.export.enabled=true", "management.tracing.export.otlp.enabled=false"})
 @AutoConfigureMockMvc
 @Import(OrderServiceTestConfiguration.class)
 class CheckoutIntegrationTest {
@@ -87,24 +86,34 @@ class CheckoutIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
+
     @Autowired
     private JsonMapper jsonMapper;
+
     @Autowired
     private FakeDownstream downstream;
+
     @Autowired
     private CheckoutUseCase checkoutUseCase;
+
     @Autowired
     private OrderLifecycleUseCase orderLifecycle;
+
     @Autowired
     private ReturnOrderUseCase returnOrders;
+
     @Autowired
     private MoveParcelsUseCase parcels;
+
     @Autowired
     private SendBooksUseCase sendBooks;
+
     @Autowired
     private MeterRegistry meterRegistry;
 
@@ -115,7 +124,8 @@ class CheckoutIntegrationTest {
         mockMvc.perform(get("/api/v1/cart"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().exists(HttpHeaderNames.X_REQUEST_ID));
-        mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer))).andExpect(jsonPath("$.shops").isEmpty());
+        mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.shops").isEmpty());
 
         VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
         addToCart(shirt, 60);
@@ -128,13 +138,18 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.shops[0].items[0].available").value(7))
                 .andExpect(jsonPath("$.shops[0].items[0].imageUrl").value("/pictures/" + shirt.variantId()));
 
-        mockMvc.perform(put("/api/v1/cart/items/{id}", shirt.variantId()).with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":0}"))
+        mockMvc.perform(put("/api/v1/cart/items/{id}", shirt.variantId())
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":0}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(put("/api/v1/cart/items/{id}", UUID.randomUUID()).with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":1}"))
+        mockMvc.perform(put("/api/v1/cart/items/{id}", UUID.randomUUID())
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":1}"))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/v1/cart/items").with(asCustomer(customer))
+        mockMvc.perform(post("/api/v1/cart/items")
+                        .with(asCustomer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"variantId\":\"%s\",\"quantity\":1}".formatted(UUID.randomUUID())))
                 .andExpect(status().isNotFound());
@@ -181,7 +196,9 @@ class CheckoutIntegrationTest {
     }
 
     private long checkoutsMeasured(String status) {
-        return meterRegistry.find("apirat.checkout").tag("status", status).timers().stream().mapToLong(Timer::count).sum();
+        return meterRegistry.find("apirat.checkout").tag("status", status).timers().stream()
+                .mapToLong(Timer::count)
+                .sum();
     }
 
     @Test
@@ -192,8 +209,10 @@ class CheckoutIntegrationTest {
         addToCart(shirt, 2);
         addToCart(mug, 1);
         mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
-                .andExpect(jsonPath("$.shops[?(@.shopId == '%s')].freeShippingFrom".formatted(shop)).value(240.0))
-                .andExpect(jsonPath("$.shops[*].items[?(@.unitPrice == 80.0)].regularPrice").value(100.0));
+                .andExpect(jsonPath("$.shops[?(@.shopId == '%s')].freeShippingFrom".formatted(shop))
+                        .value(240.0))
+                .andExpect(jsonPath("$.shops[*].items[?(@.unitPrice == 80.0)].regularPrice")
+                        .value(100.0));
 
         // 160 of this shop is not enough, however much is bought from another one
         checkout("key-00001", "475.00", shirt, mug).andExpect(status().isConflict());
@@ -211,15 +230,22 @@ class CheckoutIntegrationTest {
     void aLimitedSaleIsNeverOversold() throws Exception {
         SaleLimit limit = new SaleLimit(Instant.now().truncatedTo(ChronoUnit.MICROS), 5, 2);
         VariantSnapshot shirt = limited(limit);
-        List<String> customers = IntStream.range(0, 12).mapToObj(i -> customer + "-" + i).toList();
+        List<String> customers =
+                IntStream.range(0, 12).mapToObj(i -> customer + "-" + i).toList();
         for (String sub : customers) {
             putIntoCart(sub, shirt, 1);
         }
         try (var executor = Executors.newFixedThreadPool(12)) {
-            List<Integer> statuses = executor.invokeAll(customers.stream()
-                            .<Callable<Integer>>map(sub -> () -> buy(sub, shirt, "10.00").andReturn().getResponse().getStatus())
+            List<Integer> statuses = executor
+                    .invokeAll(customers.stream()
+                            .<Callable<Integer>>map(sub -> () -> buy(sub, shirt, "10.00")
+                                    .andReturn()
+                                    .getResponse()
+                                    .getStatus())
                             .toList())
-                    .stream().map(Future::resultNow).toList();
+                    .stream()
+                    .map(Future::resultNow)
+                    .toList();
             assertThat(statuses).containsOnly(202, 409);
             assertThat(statuses.stream().filter(status -> status == 202)).hasSize(5);
         }
@@ -227,20 +253,31 @@ class CheckoutIntegrationTest {
         buy(customers.getLast(), shirt, "10.00"); // Whoever it was, nothing is left
         assertThat(claimed(shirt)).isEqualTo(5);
 
-        String winner = jdbcClient.sql("""
+        String winner = jdbcClient
+                .sql("""
                         SELECT o.customer_keycloak_sub FROM sale_claims c JOIN orders o ON o.id = c.order_id
                         WHERE c.product_id = :id LIMIT 1
-                        """).param("id", shirt.productId()).query(String.class).single();
-        UUID checkout = jdbcClient.sql("SELECT id FROM checkouts WHERE customer_keycloak_sub = :sub")
-                .param("sub", winner).query(UUID.class).single();
+                        """)
+                .param("id", shirt.productId())
+                .query(String.class)
+                .single();
+        UUID checkout = jdbcClient
+                .sql("SELECT id FROM checkouts WHERE customer_keycloak_sub = :sub")
+                .param("sub", winner)
+                .query(UUID.class)
+                .single();
         for (int request = 0; request < 2; request++) {
             cancelCheckout(checkout, winner).andExpect(status().isOk());
         }
         assertThat(claimed(shirt)).isEqualTo(4);
-        assertThat(jdbcClient.sql("""
+        assertThat(jdbcClient
+                        .sql("""
                         SELECT concat(payload #>> '{payload,claimed}', ' ', payload #>> '{payload,revision}')
                         FROM outbox_events WHERE aggregate_id = :id
-                        """).param("id", shirt.productId().toString()).query(String.class).list())
+                        """)
+                        .param("id", shirt.productId().toString())
+                        .query(String.class)
+                        .list())
                 .containsExactlyInAnyOrder("1 1", "2 2", "3 3", "4 4", "5 5", "4 6");
     }
 
@@ -248,7 +285,8 @@ class CheckoutIntegrationTest {
     void oneCustomerGetsOnlySoManyUnitsOfASale() throws Exception {
         VariantSnapshot shirt = limited(new SaleLimit(Instant.now().truncatedTo(ChronoUnit.MICROS), null, 2));
         putIntoCart(customer, shirt, 3);
-        buy(customer, shirt, "30.00").andExpect(status().isConflict())
+        buy(customer, shirt, "30.00")
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value(containsString("sale-customer-limit")));
         putIntoCart("another-" + customer, shirt, 2);
         buy("another-" + customer, shirt, "20.00").andExpect(status().isAccepted());
@@ -258,16 +296,35 @@ class CheckoutIntegrationTest {
     @Test
     void nobodyOrdersFromAShopThatIsClosed() throws Exception {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
-        VariantSnapshot closed = new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug", "Shirt", "", "SKU",
-                shirt.price(), null, shirt.shopId(), "Shop", 500, shirt.shippingOptions(), null,
-                shirt.sellerKeycloakSub(), true, false, null, null, LocalDate.of(2099, 1, 5), null);
+        VariantSnapshot closed = new VariantSnapshot(
+                shirt.variantId(),
+                shirt.productId(),
+                "slug",
+                "Shirt",
+                "",
+                "SKU",
+                shirt.price(),
+                null,
+                shirt.shopId(),
+                "Shop",
+                500,
+                shirt.shippingOptions(),
+                null,
+                shirt.sellerKeycloakSub(),
+                true,
+                false,
+                null,
+                null,
+                LocalDate.of(2099, 1, 5),
+                null);
         downstream.variants.put(closed.variantId(), closed);
         // It can wait in the cart
         putIntoCart(customer, closed, 1);
         mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.shops[0].opensOn").value("2099-01-05"))
                 .andExpect(jsonPath("$.shops[0].items[0].sellable").value(true));
-        buy(customer, closed, "10.00").andExpect(status().isConflict())
+        buy(customer, closed, "10.00")
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value(containsString("shop-on-holiday")));
 
         downstream.variants.put(shirt.variantId(), shirt);
@@ -276,9 +333,27 @@ class CheckoutIntegrationTest {
 
     private VariantSnapshot limited(SaleLimit limit) {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
-        VariantSnapshot limited = new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug", "Shirt", "", "SKU",
-                shirt.price(), new BigDecimal("20.00"), shirt.shopId(), "Shop", 500, shirt.shippingOptions(), null,
-                shirt.sellerKeycloakSub(), true, false, null, limit, null, null);
+        VariantSnapshot limited = new VariantSnapshot(
+                shirt.variantId(),
+                shirt.productId(),
+                "slug",
+                "Shirt",
+                "",
+                "SKU",
+                shirt.price(),
+                new BigDecimal("20.00"),
+                shirt.shopId(),
+                "Shop",
+                500,
+                shirt.shippingOptions(),
+                null,
+                shirt.sellerKeycloakSub(),
+                true,
+                false,
+                null,
+                limit,
+                null,
+                null);
         downstream.variants.put(limited.variantId(), limited);
         return limited;
     }
@@ -305,8 +380,12 @@ class CheckoutIntegrationTest {
         moveInCart("saved", shirt, "put-back").andExpect(status().isNoContent());
         moveInCart("saved", shirt, "put-back").andExpect(status().isNotFound());
         assertThat(cartVariantIds()).containsExactlyInAnyOrder(hat.variantId(), shirt.variantId());
-        assertThat(jdbcClient.sql("SELECT quantity FROM cart_items WHERE variant_id = :id")
-                .param("id", shirt.variantId()).query(Integer.class).single()).isEqualTo(99);
+        assertThat(jdbcClient
+                        .sql("SELECT quantity FROM cart_items WHERE variant_id = :id")
+                        .param("id", shirt.variantId())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(99);
 
         moveInCart("items", shirt, "save").andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/v1/cart/saved/{id}", shirt.variantId()).with(asCustomer(customer)))
@@ -321,58 +400,91 @@ class CheckoutIntegrationTest {
         moveInCart("items", shirt, "save").andExpect(status().isNoContent());
         fill("cart_items");
         moveInCart("saved", shirt, "put-back")
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.type").value(containsString("cart-full")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("cart-full")));
         fill("saved_items");
-        UUID other = jdbcClient.sql("SELECT variant_id FROM cart_items WHERE customer_keycloak_sub = :sub LIMIT 1")
-                .param("sub", customer).query(UUID.class).single();
+        UUID other = jdbcClient
+                .sql("SELECT variant_id FROM cart_items WHERE customer_keycloak_sub = :sub LIMIT 1")
+                .param("sub", customer)
+                .query(UUID.class)
+                .single();
         mockMvc.perform(post("/api/v1/cart/items/{id}/save", other).with(asCustomer(customer)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.type").value(containsString("saved-full")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("saved-full")));
     }
 
     private void fill(String table) {
         jdbcClient.sql("""
                         INSERT INTO %s (customer_keycloak_sub, variant_id, quantity, added_at)
                         SELECT :sub, gen_random_uuid(), 1, now() FROM generate_series(1, 50)
-                        """.formatted(table))
-                .param("sub", customer).update();
+                        """.formatted(table)).param("sub", customer).update();
     }
 
     private ResultActions moveInCart(String from, VariantSnapshot variant, String action) throws Exception {
-        return mockMvc.perform(
-                post("/api/v1/cart/" + from + "/{id}/" + action, variant.variantId()).with(asCustomer(customer)));
+        return mockMvc.perform(post("/api/v1/cart/" + from + "/{id}/" + action, variant.variantId())
+                .with(asCustomer(customer)));
     }
 
     private void putIntoCart(String sub, VariantSnapshot variant, int quantity) throws Exception {
-        mockMvc.perform(post("/api/v1/cart/items").with(asCustomer(sub))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"variantId\":\"%s\",\"quantity\":%d}".formatted(variant.variantId(), quantity)))
+        mockMvc.perform(post("/api/v1/cart/items")
+                        .with(asCustomer(sub))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variantId\":\"%s\",\"quantity\":%d}".formatted(variant.variantId(), quantity)))
                 .andExpect(status().isNoContent());
     }
 
     private ResultActions buy(String sub, VariantSnapshot variant, String total) throws Exception {
-        return mockMvc.perform(post("/api/v1/checkout").with(asCustomer(sub))
+        return mockMvc.perform(post("/api/v1/checkout")
+                .with(asCustomer(sub))
                 .header(HttpHeaderNames.IDEMPOTENCY_KEY, "key-" + UUID.randomUUID())
-                .contentType(MediaType.APPLICATION_JSON).content(body(total, variant)));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(total, variant)));
     }
 
     private int claimed(VariantSnapshot variant) {
-        return jdbcClient.sql("SELECT claimed FROM sale_quotas WHERE product_id = :id")
-                .param("id", variant.productId()).query(Integer.class).single();
+        return jdbcClient
+                .sql("SELECT claimed FROM sale_quotas WHERE product_id = :id")
+                .param("id", variant.productId())
+                .query(Integer.class)
+                .single();
     }
 
     @Test
     void customerPaysForTheDistanceTheWeightAndTheCarrierTheyChose() throws Exception {
         VariantSnapshot rice = variant(UUID.randomUUID(), "100.00", "0.00");
-        ShippingOption post = new ShippingOption(Carrier.THAILAND_POST, new BigDecimal("40"), BigDecimal.TEN,
-                new BigDecimal("50"), new BigDecimal("15"));
-        ShippingOption kex = new ShippingOption(Carrier.KEX, new BigDecimal("60"), BigDecimal.TEN,
-                new BigDecimal("50"), new BigDecimal("15"));
-        VariantSnapshot heavy = new VariantSnapshot(rice.variantId(), rice.productId(), "slug", "Rice", "", "SKU",
-                rice.price(), null, rice.shopId(), "Shop", 2500, List.of(post, kex), null, rice.sellerKeycloakSub(),
-                true, false, null, null, null, null);
+        ShippingOption post = new ShippingOption(
+                Carrier.THAILAND_POST,
+                new BigDecimal("40"),
+                BigDecimal.TEN,
+                new BigDecimal("50"),
+                new BigDecimal("15"));
+        ShippingOption kex = new ShippingOption(
+                Carrier.KEX, new BigDecimal("60"), BigDecimal.TEN, new BigDecimal("50"), new BigDecimal("15"));
+        VariantSnapshot heavy = new VariantSnapshot(
+                rice.variantId(),
+                rice.productId(),
+                "slug",
+                "Rice",
+                "",
+                "SKU",
+                rice.price(),
+                null,
+                rice.shopId(),
+                "Shop",
+                2500,
+                List.of(post, kex),
+                null,
+                rice.sellerKeycloakSub(),
+                true,
+                false,
+                null,
+                null,
+                null,
+                null);
         downstream.variants.put(heavy.variantId(), heavy);
         addToCart(heavy, 1);
-        mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
+        mockMvc.perform(post("/api/v1/checkout/preview")
+                        .with(asCustomer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"variantIds\":[\"%s\"],\"postalCode\":\"50200\"}".formatted(heavy.variantId())))
                 .andExpect(jsonPath("$.shops[0].weightGrams").value(2500))
@@ -382,18 +494,26 @@ class CheckoutIntegrationTest {
 
         String request = body("190", heavy).replace("}", ",\"carriers\":{\"%s\":\"%s\"}}");
         checkoutBody("key-00001", request.formatted(heavy.shopId(), "SPX"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.type").value(containsString("carrier-unavailable")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("carrier-unavailable")));
         UUID checkout = placed(checkoutBody("key-00001", request.formatted(heavy.shopId(), "KEX"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.address").value("Bangkok 10110"))
                 .andExpect(jsonPath("$.orders[0].delivery.carrier").value("KEX"))
                 .andExpect(jsonPath("$.orders[0].delivery.weightGrams").value(2500)));
-        jdbcClient.sql("UPDATE orders SET status = 'PAID' WHERE checkout_id = :id").param("id", checkout).update();
-        UUID order = jdbcClient.sql("SELECT id FROM orders WHERE checkout_id = :id")
-                .param("id", checkout).query(UUID.class).single();
+        jdbcClient
+                .sql("UPDATE orders SET status = 'PAID' WHERE checkout_id = :id")
+                .param("id", checkout)
+                .update();
+        UUID order = jdbcClient
+                .sql("SELECT id FROM orders WHERE checkout_id = :id")
+                .param("id", checkout)
+                .query(UUID.class)
+                .single();
         String parcel = "{\"carrier\":\"%s\",\"trackingNumber\":\"TH000111\"}";
         shipment(post("/api/v1/seller/orders/{id}/ship", order), heavy.sellerKeycloakSub(), parcel.formatted("SPX"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.type").value(containsString("carrier-differs")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("carrier-differs")));
         shipment(post("/api/v1/seller/orders/{id}/ship", order), heavy.sellerKeycloakSub(), parcel.formatted("KEX"))
                 .andExpect(status().isOk());
     }
@@ -403,8 +523,11 @@ class CheckoutIntegrationTest {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "0.00");
         UUID order = paidOrder(shirt, "key-00001");
         String phone = "09" + "%08d".formatted(Math.floorMod(order.hashCode(), 100_000_000));
-        jdbcClient.sql("UPDATE checkouts SET recipient_phone = :phone WHERE customer_keycloak_sub = :sub")
-                .param("phone", phone).param("sub", customer).update();
+        jdbcClient
+                .sql("UPDATE checkouts SET recipient_phone = :phone WHERE customer_keycloak_sub = :sub")
+                .param("phone", phone)
+                .param("sub", customer)
+                .update();
 
         mockMvc.perform(get("/api/v1/orders/{id}", order).with(asCustomer(customer)))
                 .andExpect(status().isOk())
@@ -420,13 +543,18 @@ class CheckoutIntegrationTest {
                     .andExpect(jsonPath("$.items[*].order.id").value(contains(order.toString())))
                     .andExpect(jsonPath("$.items[0].shipTo.recipientName").value("Test"));
         }
-        mockMvc.perform(get("/api/v1/admin/orders").param("q", phone).param("status", "SHIPPED").with(asAdmin()))
+        mockMvc.perform(get("/api/v1/admin/orders")
+                        .param("q", phone)
+                        .param("status", "SHIPPED")
+                        .with(asAdmin()))
                 .andExpect(jsonPath("$.totalItems").value(0));
         for (String text : List.of(phone.substring(0, 6), order.toString() + "0", "a1b2-", "%", "ไทย")) {
             mockMvc.perform(get("/api/v1/admin/orders").param("q", text).with(asAdmin()))
                     .andExpect(jsonPath("$.totalItems").value(0));
         }
-        for (String text : List.of(order.toString(), order.toString().substring(0, 9),
+        for (String text : List.of(
+                order.toString(),
+                order.toString().substring(0, 9),
                 order.toString().substring(0, 16))) {
             mockMvc.perform(get("/api/v1/orders").param("number", text).with(asCustomer(customer)))
                     .andExpect(jsonPath("$.totalItems").value(1));
@@ -443,9 +571,13 @@ class CheckoutIntegrationTest {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
         addToCart(shirt, 1);
         try (var executor = Executors.newFixedThreadPool(6)) {
-            List<Callable<UUID>> requests = IntStream.range(0, 6).<Callable<UUID>>mapToObj(i ->
-                    () -> placed(checkout("key-00001", "10.00", shirt).andExpect(status().isAccepted()))).toList();
-            List<UUID> ids = executor.invokeAll(requests).stream().map(result -> result.resultNow()).toList();
+            List<Callable<UUID>> requests = IntStream.range(0, 6)
+                    .<Callable<UUID>>mapToObj(i ->
+                            () -> placed(checkout("key-00001", "10.00", shirt).andExpect(status().isAccepted())))
+                    .toList();
+            List<UUID> ids = executor.invokeAll(requests).stream()
+                    .map(result -> result.resultNow())
+                    .toList();
             assertThat(ids.stream().distinct()).hasSize(1);
             assertThat(publishedStatuses(ids.getFirst())).containsExactly("PENDING_STOCK");
 
@@ -463,23 +595,50 @@ class CheckoutIntegrationTest {
         checkout("key-00001", "15.00", shirt).andExpect(status().isConflict()); // Not in the cart
         addToCart(shirt, 1);
         checkout("key-00001", "14.00", shirt).andExpect(status().isConflict());
-        mockMvc.perform(post("/api/v1/checkout").with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content(body("15.00", shirt)))
+        mockMvc.perform(post("/api/v1/checkout")
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("15.00", shirt)))
                 .andExpect(status().isBadRequest());
         for (String phone : List.of("08123ABCDE", "081-234-5678", "081234567", "1812345678")) {
-            mockMvc.perform(post("/api/v1/checkout").with(asCustomer(customer))
+            mockMvc.perform(post("/api/v1/checkout")
+                            .with(asCustomer(customer))
                             .header(HttpHeaderNames.IDEMPOTENCY_KEY, "key-00001")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("15.00", shirt).replace("0812345678", phone)))
                     .andExpect(status().isBadRequest());
         }
 
-        downstream.variants.put(shirt.variantId(), new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug",
-                "Shirt", "", "SKU", shirt.price(), null, shirt.shopId(), "Shop", 100, shirt.shippingOptions(), null, "seller",
-                false, false, null, null, null, null));
+        downstream.variants.put(
+                shirt.variantId(),
+                new VariantSnapshot(
+                        shirt.variantId(),
+                        shirt.productId(),
+                        "slug",
+                        "Shirt",
+                        "",
+                        "SKU",
+                        shirt.price(),
+                        null,
+                        shirt.shopId(),
+                        "Shop",
+                        100,
+                        shirt.shippingOptions(),
+                        null,
+                        "seller",
+                        false,
+                        false,
+                        null,
+                        null,
+                        null,
+                        null));
         checkout("key-00001", "15.00", shirt).andExpect(status().isConflict());
-        assertThat(jdbcClient.sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
-                .param("sub", customer).query(Long.class).single()).isZero();
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM checkouts WHERE customer_keycloak_sub = :sub")
+                        .param("sub", customer)
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     @Test
@@ -512,15 +671,22 @@ class CheckoutIntegrationTest {
         checkoutUseCase.cancelExpired();
         assertThat(checkoutStatus(open)).isEqualTo("PENDING_PAYMENT");
 
-        jdbcClient.sql("UPDATE checkouts SET payment_expires_at = now() - interval '1 second' WHERE id = :id")
-                .param("id", open).update();
+        jdbcClient
+                .sql("UPDATE checkouts SET payment_expires_at = now() - interval '1 second' WHERE id = :id")
+                .param("id", open)
+                .update();
         checkoutUseCase.cancelExpired();
         checkoutUseCase.cancelExpired();
         assertThat(checkoutStatus(open)).isEqualTo("CANCELLED");
 
         UUID latePayment = paymentDecided(open, true);
-        await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
-                .param("id", latePayment).query(Long.class).single() == 1);
+        await().atMost(TIMEOUT)
+                .until(() -> jdbcClient
+                                .sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
+                                .param("id", latePayment)
+                                .query(Long.class)
+                                .single()
+                        == 1);
         assertThat(checkoutStatus(open)).isEqualTo("CANCELLED");
         assertThat(publishedStatuses(open)).containsExactly("PENDING_STOCK", "PENDING_PAYMENT", "CANCELLED");
     }
@@ -533,8 +699,10 @@ class CheckoutIntegrationTest {
         checkoutUseCase.cancelExpired();
         assertThat(checkoutStatus(unanswered)).isEqualTo("PENDING_STOCK");
 
-        jdbcClient.sql("UPDATE checkouts SET created_at = now() - interval '5 minutes 1 second' WHERE id = :id")
-                .param("id", unanswered).update();
+        jdbcClient
+                .sql("UPDATE checkouts SET created_at = now() - interval '5 minutes 1 second' WHERE id = :id")
+                .param("id", unanswered)
+                .update();
         checkoutUseCase.cancelExpired();
         checkoutUseCase.cancelExpired();
         mockMvc.perform(get("/api/v1/checkout/{id}", unanswered).with(asCustomer(customer)))
@@ -543,8 +711,13 @@ class CheckoutIntegrationTest {
         assertThat(cartVariantIds()).containsExactly(shirt.variantId());
 
         UUID lateAnswer = stockDecided(unanswered, true);
-        await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
-                .param("id", lateAnswer).query(Long.class).single() == 1);
+        await().atMost(TIMEOUT)
+                .until(() -> jdbcClient
+                                .sql("SELECT count(*) FROM processed_events WHERE event_id = :id")
+                                .param("id", lateAnswer)
+                                .query(Long.class)
+                                .single()
+                        == 1);
         assertThat(publishedStatuses(unanswered)).containsExactly("PENDING_STOCK", "CANCELLED");
     }
 
@@ -554,8 +727,7 @@ class CheckoutIntegrationTest {
         addToCart(shirt, 1);
         downstream.catalogDown = true;
         try {
-            mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
-                    .andExpect(status().isServiceUnavailable());
+            mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer))).andExpect(status().isServiceUnavailable());
             checkout("key-00001", "10.00", shirt).andExpect(status().isServiceUnavailable());
         } finally {
             downstream.catalogDown = false;
@@ -655,17 +827,26 @@ class CheckoutIntegrationTest {
         String seller = shirt.sellerKeycloakSub();
         UUID order = paidOrder(shirt, "key-00001");
         String wrongNumber = "{\"carrier\":\"KEX\",\"trackingNumber\":\"%s\"}";
-        for (String body : List.of("{}", "{\"carrier\":\"KEX\"}", "{\"carrier\":\"PIGEON\",\"trackingNumber\":\"TH123456\"}",
-                "{\"trackingNumber\":\"TH123456\"}", wrongNumber.formatted("TH1"), wrongNumber.formatted("TH 123456"))) {
-            shipment(post("/api/v1/seller/orders/{id}/ship", order), seller, body).andExpect(status().isBadRequest());
+        for (String body : List.of(
+                "{}",
+                "{\"carrier\":\"KEX\"}",
+                "{\"carrier\":\"PIGEON\",\"trackingNumber\":\"TH123456\"}",
+                "{\"trackingNumber\":\"TH123456\"}",
+                wrongNumber.formatted("TH1"),
+                wrongNumber.formatted("TH 123456"))) {
+            shipment(post("/api/v1/seller/orders/{id}/ship", order), seller, body)
+                    .andExpect(status().isBadRequest());
         }
         String corrected = "{\"carrier\":\"KEX\",\"trackingNumber\":\"KEX-000111\"}";
-        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, corrected).andExpect(status().isConflict());
+        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, corrected)
+                .andExpect(status().isConflict());
 
-        sellerShips(order, seller).andExpect(jsonPath("$.order.shipment.trackingNumber").value("TH0123456789A"));
+        sellerShips(order, seller)
+                .andExpect(jsonPath("$.order.shipment.trackingNumber").value("TH0123456789A"));
         shipment(put("/api/v1/seller/orders/{id}/shipment", order), "another-seller", corrected)
                 .andExpect(status().isNotFound());
-        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, corrected).andExpect(status().isOk());
+        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, corrected)
+                .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.items[0].status").value("SHIPPED"))
                 .andExpect(jsonPath("$.items[0].shipment.carrier").value("KEX"))
@@ -682,8 +863,10 @@ class CheckoutIntegrationTest {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
         String seller = shirt.sellerKeycloakSub();
         UUID lastWeek = paidOrder(shirt, UUID.randomUUID().toString());
-        jdbcClient.sql("UPDATE orders SET created_at = created_at - INTERVAL '6 days' WHERE id = :id")
-                .param("id", lastWeek).update();
+        jdbcClient
+                .sql("UPDATE orders SET created_at = created_at - INTERVAL '6 days' WHERE id = :id")
+                .param("id", lastWeek)
+                .update();
         paidOrder(shirt, UUID.randomUUID().toString());
         orderAction("cancel", paidOrder(shirt, UUID.randomUUID().toString()), asCustomer(customer))
                 .andExpect(status().isOk());
@@ -694,7 +877,8 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.days[1].orders").value(0))
                 .andExpect(jsonPath("$.days[6].orders").value(1))
                 .andExpect(jsonPath("$.days[6].sales").value(10.0))
-                .andExpect(jsonPath("$.bestSellers[0].productId").value(shirt.productId().toString()))
+                .andExpect(jsonPath("$.bestSellers[0].productId")
+                        .value(shirt.productId().toString()))
                 .andExpect(jsonPath("$.bestSellers[0].units").value(2));
         mockMvc.perform(get("/api/v1/seller/orders/summary").param("days", "6").with(asSeller(seller)))
                 .andExpect(jsonPath("$.bestSellers[0].units").value(1));
@@ -706,7 +890,9 @@ class CheckoutIntegrationTest {
 
         // Three times into a cart, once more than it was bought; the cancelled order does not count
         String other = UUID.randomUUID().toString();
-        mockMvc.perform(get("/api/v1/seller/orders/interest").param("days", "7").with(asSeller(seller))
+        mockMvc.perform(get("/api/v1/seller/orders/interest")
+                        .param("days", "7")
+                        .with(asSeller(seller))
                         .param("productIds", shirt.productId().toString(), other))
                 .andExpect(jsonPath("$.total.carted").value(3))
                 .andExpect(jsonPath("$.total.bought").value(2))
@@ -722,7 +908,8 @@ class CheckoutIntegrationTest {
                 .andExpect(status().isForbidden());
 
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
-        orderReport(seller, today.minusDays(6), today).andExpect(jsonPath("$.length()").value(3))
+        orderReport(seller, today.minusDays(6), today)
+                .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].id").value(lastWeek.toString()))
                 .andExpect(jsonPath("$[0].units").value(1))
                 .andExpect(jsonPath("$[0].products").value(containsString(" x1")))
@@ -736,7 +923,9 @@ class CheckoutIntegrationTest {
 
     private ResultActions orderReport(String seller, LocalDate from, LocalDate to) throws Exception {
         return mockMvc.perform(get("/api/v1/seller/orders/report")
-                .param("from", from.toString()).param("to", to.toString()).with(asSeller(seller)));
+                .param("from", from.toString())
+                .param("to", to.toString())
+                .with(asSeller(seller)));
     }
 
     @Test
@@ -752,21 +941,26 @@ class CheckoutIntegrationTest {
         awaitStatus(checkout, "PAID");
         UUID shirtOrder = orderOf(checkout, shirt);
 
-        mockMvc.perform(post("/api/v1/orders/{id}/cancel", shirtOrder).with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"simulatedRefundOutcome\":\"FAILURE\",\"refundToWallet\":true}"))
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", shirtOrder)
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"simulatedRefundOutcome\":\"FAILURE\",\"refundToWallet\":true}"))
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.cancelReason").value("CUSTOMER_CANCELLED"))
                 .andExpect(jsonPath("$.refundStatus").value("PENDING"));
         orderAction("cancel", shirtOrder, asCustomer(customer)).andExpect(status().isOk());
-        assertThat(jdbcClient.sql("""
+        assertThat(jdbcClient
+                        .sql("""
                         SELECT (payload -> 'payload' ->> 'refundAmount') || ' '
                             || (payload -> 'payload' -> 'items' -> 0 ->> 'quantity') || ' '
                             || (payload -> 'payload' ->> 'simulatedRefundOutcome') || ' '
                             || (payload -> 'payload' ->> 'refundToWallet')
                         FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
                         """)
-                .param("id", shirtOrder.toString()).param("topic", OrderCancelledEvent.TOPIC)
-                .query(String.class).list())
+                        .param("id", shirtOrder.toString())
+                        .param("topic", OrderCancelledEvent.TOPIC)
+                        .query(String.class)
+                        .list())
                 .containsExactly("25.00 2 FAILURE true");
         assertThat(orderStatus(orderOf(checkout, mug))).isEqualTo("PAID");
 
@@ -780,9 +974,27 @@ class CheckoutIntegrationTest {
     void theTimeToSendAPreOrderBeginsWhenTheShopHasIt() throws Exception {
         LocalDate shipsOn = LocalDate.now(ZoneId.of("Asia/Bangkok")).plusDays(20);
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
-        VariantSnapshot ahead = new VariantSnapshot(shirt.variantId(), shirt.productId(), "slug", "Shirt", "", "SKU",
-                shirt.price(), null, shirt.shopId(), "Shop", 100, shirt.shippingOptions(), null,
-                shirt.sellerKeycloakSub(), true, false, null, null, null, shipsOn);
+        VariantSnapshot ahead = new VariantSnapshot(
+                shirt.variantId(),
+                shirt.productId(),
+                "slug",
+                "Shirt",
+                "",
+                "SKU",
+                shirt.price(),
+                null,
+                shirt.shopId(),
+                "Shop",
+                100,
+                shirt.shippingOptions(),
+                null,
+                shirt.sellerKeycloakSub(),
+                true,
+                false,
+                null,
+                null,
+                null,
+                shipsOn);
         downstream.variants.put(ahead.variantId(), ahead);
         UUID order = paidOrder(ahead, "key-00001");
         moveBack(order, "30 days");
@@ -791,7 +1003,10 @@ class CheckoutIntegrationTest {
         mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(shirt.sellerKeycloakSub())))
                 .andExpect(jsonPath("$.items[0].order.delivery.shipsOn").value(shipsOn.toString()))
                 .andExpect(jsonPath("$.items[0].deadline")
-                        .value(shipsOn.plusDays(7).atStartOfDay(ZoneId.of("Asia/Bangkok")).toInstant().toString()));
+                        .value(shipsOn.plusDays(7)
+                                .atStartOfDay(ZoneId.of("Asia/Bangkok"))
+                                .toInstant()
+                                .toString()));
 
         // Today's order is more urgent, although it is newer
         VariantSnapshot ready = variant(shirt.shopId(), "10.00", "0.00");
@@ -799,15 +1014,19 @@ class CheckoutIntegrationTest {
         mockMvc.perform(get("/api/v1/seller/orders/to-ship").with(asSeller(shirt.sellerKeycloakSub())))
                 .andExpect(jsonPath("$.totalItems").value(2))
                 .andExpect(jsonPath("$.items[0].order.id").value(today.toString()));
-        jdbcClient.sql("UPDATE orders SET ships_on = :day WHERE id = :id")
-                .param("day", shipsOn.minusDays(28)).param("id", order).update();
+        jdbcClient
+                .sql("UPDATE orders SET ships_on = :day WHERE id = :id")
+                .param("day", shipsOn.minusDays(28))
+                .param("id", order)
+                .update();
         orderLifecycle.cancelUnshipped();
         assertThat(orderStatus(order)).isEqualTo("CANCELLED");
 
         addToCart(ahead, 1);
         mockMvc.perform(get("/api/v1/cart").with(asCustomer(customer)))
                 .andExpect(jsonPath("$.shops[0].items[0].preorderShipsOn").value(shipsOn.toString()));
-        mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
+        mockMvc.perform(post("/api/v1/checkout/preview")
+                        .with(asCustomer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"variantIds\":[\"%s\"]}".formatted(ahead.variantId())))
                 .andExpect(jsonPath("$.shops[0].shipsOn").value(shipsOn.toString()));
@@ -817,23 +1036,45 @@ class CheckoutIntegrationTest {
     void aShopSendsWhatItHasFirstWhenTheCustomerWantsIt() throws Exception {
         LocalDate shipsOn = LocalDate.now(ZoneId.of("Asia/Bangkok")).plusDays(20);
         VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "30.00");
-        VariantSnapshot ahead = new VariantSnapshot(UUID.randomUUID(), UUID.randomUUID(), "ahead", "Ahead", "", "SKU",
-                new BigDecimal("50.00"), null, shirt.shopId(), shirt.shopName(), 100, shirt.shippingOptions(), null,
-                shirt.sellerKeycloakSub(), true, false, null, null, null, shipsOn);
+        VariantSnapshot ahead = new VariantSnapshot(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "ahead",
+                "Ahead",
+                "",
+                "SKU",
+                new BigDecimal("50.00"),
+                null,
+                shirt.shopId(),
+                shirt.shopName(),
+                100,
+                shirt.shippingOptions(),
+                null,
+                shirt.sellerKeycloakSub(),
+                true,
+                false,
+                null,
+                null,
+                null,
+                shipsOn);
         downstream.variants.put(ahead.variantId(), ahead);
         addToCart(ahead, 1);
         addToCart(shirt, 1);
         String together = body("180.00", shirt, ahead);
         String apart = body("210.00", shirt, ahead)
                 .replace("\"postalCode\"", "\"apart\":[\"%s\"],\"postalCode\"".formatted(shirt.shopId()));
-        mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content(together))
+        mockMvc.perform(post("/api/v1/checkout/preview")
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(together))
                 .andExpect(jsonPath("$.grandTotal").value(180.0))
                 .andExpect(jsonPath("$.shops[0].parcels.apart").value(false))
                 .andExpect(jsonPath("$.shops[0].parcels.feeTogether").value(30.0))
                 .andExpect(jsonPath("$.shops[0].parcels.feeApart").value(60.0));
-        mockMvc.perform(post("/api/v1/checkout/preview").with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content(apart))
+        mockMvc.perform(post("/api/v1/checkout/preview")
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(apart))
                 .andExpect(jsonPath("$.grandTotal").value(210.0))
                 .andExpect(jsonPath("$.shops.length()").value(1))
                 .andExpect(jsonPath("$.shops[0].parcels.apart").value(true));
@@ -846,10 +1087,12 @@ class CheckoutIntegrationTest {
         awaitStatus(checkout, "PAID");
         mockMvc.perform(get("/api/v1/checkout/{id}", checkout).with(asCustomer(customer)))
                 .andExpect(jsonPath("$.orders.length()").value(2))
-                .andExpect(jsonPath("$.orders[0].items[0].variantId").value(shirt.variantId().toString()))
+                .andExpect(jsonPath("$.orders[0].items[0].variantId")
+                        .value(shirt.variantId().toString()))
                 .andExpect(jsonPath("$.orders[0].delivery.shipsOn").isEmpty())
                 .andExpect(jsonPath("$.orders[0].total").value(130.0))
-                .andExpect(jsonPath("$.orders[1].items[0].variantId").value(ahead.variantId().toString()))
+                .andExpect(jsonPath("$.orders[1].items[0].variantId")
+                        .value(ahead.variantId().toString()))
                 .andExpect(jsonPath("$.orders[1].delivery.shipsOn").value(shipsOn.toString()))
                 .andExpect(jsonPath("$.orders[1].total").value(80.0));
     }
@@ -876,7 +1119,8 @@ class CheckoutIntegrationTest {
         assertThat(news(unshipped)).containsExactly("PAID", "CANCELLED NOT_SHIPPED");
         assertThat(news(shipped)).containsExactly("PAID", "SHIPPED", "COMPLETED NOT_CONFIRMED");
         mockMvc.perform(get("/api/v1/orders").with(asCustomer(customer)))
-                .andExpect(jsonPath("$.items[?(@.id == '" + unshipped + "')].cancelReason").value("NOT_SHIPPED"));
+                .andExpect(jsonPath("$.items[?(@.id == '" + unshipped + "')].cancelReason")
+                        .value("NOT_SHIPPED"));
     }
 
     @Test
@@ -891,7 +1135,8 @@ class CheckoutIntegrationTest {
         answerReturn(order, seller, "accept", "").andExpect(status().isConflict());
 
         requestReturn(order, customer, "Torn").andExpect(jsonPath("$.status").value("RETURN_REQUESTED"));
-        requestReturn(order, customer, "Too late to change it").andExpect(jsonPath("$.returnRequest.reason").value("Torn"));
+        requestReturn(order, customer, "Too late to change it")
+                .andExpect(jsonPath("$.returnRequest.reason").value("Torn"));
         moveBack(order, "6 days 23 hours");
         orderLifecycle.completeUnconfirmed();
         returnOrders.acceptUnanswered();
@@ -904,7 +1149,8 @@ class CheckoutIntegrationTest {
 
         answerReturn(order, "another-seller", "accept", "").andExpect(status().isNotFound());
         for (int request = 0; request < 2; request++) {
-            answerReturn(order, seller, "accept", "").andExpect(jsonPath("$.order.status").value("RETURNED"));
+            answerReturn(order, seller, "accept", "")
+                    .andExpect(jsonPath("$.order.status").value("RETURNED"));
         }
         orderAction("complete", order, asCustomer(customer)).andExpect(status().isConflict());
         assertThat(returnedEvents(order)).containsExactly("15.00 FAILURE true");
@@ -930,16 +1176,19 @@ class CheckoutIntegrationTest {
         mockMvc.perform(get("/api/v1/admin/returns").with(asAdmin()))
                 .andExpect(jsonPath("$.items[0].id").value(forCustomer.toString()))
                 .andExpect(jsonPath("$.items[0].returnRequest.refusal").value("It was fine"));
-        orderAction("complete", withdrawn, asCustomer(customer)).andExpect(jsonPath("$.status").value("COMPLETED"));
+        orderAction("complete", withdrawn, asCustomer(customer))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
 
         decide(forCustomer, asSeller(seller), true, "Photo").andExpect(status().isForbidden());
         decide(forCustomer, asAdmin(), true, "").andExpect(status().isBadRequest());
         decide(UUID.randomUUID(), asAdmin(), true, "Photo").andExpect(status().isNotFound());
         decide(withdrawn, asAdmin(), true, "Photo").andExpect(status().isConflict());
-        decide(forCustomer, asAdmin(), true, "Photo").andExpect(jsonPath("$.status").value("RETURNED"))
+        decide(forCustomer, asAdmin(), true, "Photo")
+                .andExpect(jsonPath("$.status").value("RETURNED"))
                 .andExpect(jsonPath("$.returnRequest.decision").value("Photo"));
         decide(forCustomer, asAdmin(), false, "Changed my mind").andExpect(status().isConflict());
-        decide(forSeller, asAdmin(), false, "Worn").andExpect(jsonPath("$.status").value("COMPLETED"));
+        decide(forSeller, asAdmin(), false, "Worn")
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
 
         assertThat(returnedEvents(forCustomer)).hasSize(1);
         assertThat(completedEvents(forCustomer)).isEmpty();
@@ -974,12 +1223,16 @@ class CheckoutIntegrationTest {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "0.00");
         String seller = shirt.sellerKeycloakSub();
         UUID order = paidOrder(shirt, "key-00001");
-        sellerShips(order, seller).andExpect(jsonPath("$.order.shipment.progress").isArray());
+        sellerShips(order, seller)
+                .andExpect(jsonPath("$.order.shipment.progress").isArray());
         String byShop = "{\"carrier\":\"SHOP\"}";
         shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller, byShop)
                 .andExpect(jsonPath("$.order.shipment.progress").isEmpty());
-        shipment(put("/api/v1/seller/orders/{id}/shipment", order), seller,
-                "{\"carrier\":\"KEX\",\"trackingNumber\":\"KEX-000111\"}").andExpect(status().isOk());
+        shipment(
+                        put("/api/v1/seller/orders/{id}/shipment", order),
+                        seller,
+                        "{\"carrier\":\"KEX\",\"trackingNumber\":\"KEX-000111\"}")
+                .andExpect(status().isOk());
         deliver(order, false);
         mockMvc.perform(get("/api/v1/orders/{id}", order).with(asCustomer(customer)))
                 .andExpect(jsonPath("$.order.shipment.progress[0].step").value("PICKED_UP"))
@@ -993,16 +1246,20 @@ class CheckoutIntegrationTest {
         answerReturn(order, seller, "accept", "").andExpect(status().isOk());
         sendBack(order, customer, byShop).andExpect(status().isBadRequest());
         sendBack(order, "someone-else", back).andExpect(status().isNotFound());
-        sendBack(order, customer, back).andExpect(jsonPath("$.returnRequest.shipment.trackingNumber").value("SPX-000222"));
+        sendBack(order, customer, back)
+                .andExpect(jsonPath("$.returnRequest.shipment.trackingNumber").value("SPX-000222"));
         deliver(order, true);
         mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
-                .andExpect(jsonPath("$.items[0].order.returnRequest.shipment.progress.length()").value(4));
+                .andExpect(jsonPath("$.items[0].order.returnRequest.shipment.progress.length()")
+                        .value(4));
         assertThat(news(order)).endsWith("RETURNED", "RETURN_DELIVERED");
     }
 
     private ResultActions sendBack(UUID order, String sub, String body) throws Exception {
-        return mockMvc.perform(put("/api/v1/orders/{id}/return/shipment", order).with(asCustomer(sub))
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+        return mockMvc.perform(put("/api/v1/orders/{id}/return/shipment", order)
+                .with(asCustomer(sub))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     /** The scheduled job may take some of the steps. */
@@ -1011,11 +1268,14 @@ class CheckoutIntegrationTest {
             jdbcClient.sql("""
                             UPDATE parcels SET next_step_at = now() - INTERVAL '1 second'
                             WHERE order_id = :id AND is_return = :returning AND next_step_at IS NOT NULL
-                            """)
-                    .param("id", order).param("returning", returning).update();
+                            """).param("id", order).param("returning", returning).update();
             parcels.moveDue();
-            return jdbcClient.sql("SELECT next_step_at IS NULL FROM parcels WHERE order_id = :id AND is_return = :returning")
-                    .param("id", order).param("returning", returning).query(Boolean.class).single();
+            return jdbcClient
+                    .sql("SELECT next_step_at IS NULL FROM parcels WHERE order_id = :id AND is_return = :returning")
+                    .param("id", order)
+                    .param("returning", returning)
+                    .query(Boolean.class)
+                    .single();
         });
     }
 
@@ -1035,7 +1295,8 @@ class CheckoutIntegrationTest {
         UUID order = orderId(checkout);
         sellerShips(order, seller).andExpect(status().isOk());
 
-        returnUnits(order, shirt, 3).andExpect(status().isConflict())
+        returnUnits(order, shirt, 3)
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value(containsString("return-items-invalid")));
         returnUnits(order, shirt, 0).andExpect(status().isBadRequest());
         returnUnits(order, shirt, 1)
@@ -1064,14 +1325,19 @@ class CheckoutIntegrationTest {
         restock(order, seller, shirt, 1)
                 .andExpect(jsonPath("$.order.returnRequest.items[0].restocked").value(1))
                 .andExpect(jsonPath("$.order.returnRequest.restockedAt").isNotEmpty());
-        restock(order, seller, shirt, 1).andExpect(status().isConflict())
+        restock(order, seller, shirt, 1)
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value(containsString("already-restocked")));
-        assertThat(jdbcClient.sql("""
+        assertThat(jdbcClient
+                        .sql("""
                         SELECT payload #>> '{payload,items,0,quantity}' FROM outbox_events
                         WHERE aggregate_id = :id AND event_type = :topic
                         """)
-                .param("id", order.toString()).param("topic", ReturnRestockedEvent.TOPIC)
-                .query(String.class).list()).containsExactly("1");
+                        .param("id", order.toString())
+                        .param("topic", ReturnRestockedEvent.TOPIC)
+                        .query(String.class)
+                        .list())
+                .containsExactly("1");
     }
 
     @Test
@@ -1093,12 +1359,19 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.savedForLater").isEmpty());
         moveInCart("items", variant, "save").andExpect(status().isNoContent());
 
-        send(AccountDeletedEvent.TOPIC, UUID.randomUUID(),
+        send(
+                AccountDeletedEvent.TOPIC,
+                UUID.randomUUID(),
                 new AccountDeletedEvent(UUID.randomUUID(), customer, Instant.now()));
-        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(addressOf(finished)).isEmpty());
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(addressOf(finished)).isEmpty());
         assertThat(addressOf(open)).isEqualTo("Test0812345678Bangkok 10110");
-        assertThat(jdbcClient.sql("SELECT count(*) FROM saved_items WHERE customer_keycloak_sub = :sub")
-                .param("sub", customer).query(Integer.class).single()).isZero();
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM saved_items WHERE customer_keycloak_sub = :sub")
+                        .param("sub", customer)
+                        .query(Integer.class)
+                        .single())
+                .isZero();
         assertThat(orderStatus(finished)).isEqualTo("COMPLETED");
     }
 
@@ -1113,20 +1386,24 @@ class CheckoutIntegrationTest {
         return jdbcClient.sql("""
                         SELECT c.recipient_name || c.recipient_phone || c.shipping_address
                         FROM checkouts c JOIN orders o ON o.checkout_id = c.id WHERE o.id = :id
-                        """)
-                .param("id", order).query(String.class).single();
+                        """).param("id", order).query(String.class).single();
     }
 
     private ResultActions returnUnits(UUID order, VariantSnapshot variant, int quantity) throws Exception {
-        return mockMvc.perform(post("/api/v1/orders/{id}/return", order).with(asCustomer(customer))
-                .contentType(MediaType.APPLICATION_JSON).content("""
+        return mockMvc.perform(post("/api/v1/orders/{id}/return", order)
+                .with(asCustomer(customer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
                         {"reason":"Too small","simulatedRefundOutcome":"FAILURE","refundToWallet":true,
                          "items":[{"variantId":"%s","quantity":%d}]}
                         """.formatted(variant.variantId(), quantity)));
     }
 
     private ResultActions restock(UUID order, String seller, VariantSnapshot variant, int quantity) throws Exception {
-        return answerReturn(order, seller, "restock",
+        return answerReturn(
+                order,
+                seller,
+                "restock",
                 "{\"items\":[{\"variantId\":\"%s\",\"quantity\":%d}]}".formatted(variant.variantId(), quantity));
     }
 
@@ -1140,32 +1417,40 @@ class CheckoutIntegrationTest {
     }
 
     private ResultActions requestReturn(UUID order, String sub, String reason) throws Exception {
-        return mockMvc.perform(post("/api/v1/orders/{id}/return", order).with(asCustomer(sub))
-                .contentType(MediaType.APPLICATION_JSON).content(
-                        "{\"reason\":\"%s\",\"simulatedRefundOutcome\":\"FAILURE\",\"refundToWallet\":true}"
-                                .formatted(reason)));
+        return mockMvc.perform(post("/api/v1/orders/{id}/return", order)
+                .with(asCustomer(sub))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"%s\",\"simulatedRefundOutcome\":\"FAILURE\",\"refundToWallet\":true}"
+                        .formatted(reason)));
     }
 
     private ResultActions answerReturn(UUID order, String seller, String answer, String body) throws Exception {
-        return mockMvc.perform(post("/api/v1/seller/orders/{id}/return/" + answer, order).with(asSeller(seller))
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+        return mockMvc.perform(post("/api/v1/seller/orders/{id}/return/" + answer, order)
+                .with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
-    private ResultActions decide(UUID order, RequestPostProcessor user, boolean refund, String reason) throws Exception {
-        return mockMvc.perform(post("/api/v1/admin/returns/{id}/decision", order).with(user)
+    private ResultActions decide(UUID order, RequestPostProcessor user, boolean refund, String reason)
+            throws Exception {
+        return mockMvc.perform(post("/api/v1/admin/returns/{id}/decision", order)
+                .with(user)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refund\":%s,\"reason\":\"%s\"}".formatted(refund, reason)));
     }
 
     private List<String> returnedEvents(UUID order) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT (payload -> 'payload' ->> 'refundAmount') || ' '
                             || (payload -> 'payload' ->> 'simulatedRefundOutcome') || ' '
                             || (payload -> 'payload' ->> 'refundToWallet')
                         FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
                         """)
-                .param("id", order.toString()).param("topic", OrderReturnedEvent.TOPIC)
-                .query(String.class).list();
+                .param("id", order.toString())
+                .param("topic", OrderReturnedEvent.TOPIC)
+                .query(String.class)
+                .list();
     }
 
     @Test
@@ -1184,8 +1469,12 @@ class CheckoutIntegrationTest {
         send(UserBlockedEvent.TOPIC, UUID.randomUUID(), new UserBlockedEvent(UUID.randomUUID(), seller, true, now));
         await().atMost(TIMEOUT).until(() -> orderStatus(paid).equals("CANCELLED"));
         awaitStatus(unpaid, "CANCELLED");
-        assertThat(jdbcClient.sql("SELECT DISTINCT cancel_reason FROM orders WHERE id = :paid OR checkout_id = :unpaid")
-                .param("paid", paid).param("unpaid", unpaid).query(String.class).list())
+        assertThat(jdbcClient
+                        .sql("SELECT DISTINCT cancel_reason FROM orders WHERE id = :paid OR checkout_id = :unpaid")
+                        .param("paid", paid)
+                        .param("unpaid", unpaid)
+                        .query(String.class)
+                        .list())
                 .containsExactly("SELLER_BLOCKED");
         assertThat(cartVariantIds()).contains(blocked.variantId());
         assertThat(orderStatus(shipped)).isEqualTo("SHIPPED");
@@ -1193,7 +1482,9 @@ class CheckoutIntegrationTest {
         expectRefundRequested(paid);
 
         // Unblocking stops it; an older block that arrives late changes nothing
-        send(UserBlockedEvent.TOPIC, UUID.randomUUID(),
+        send(
+                UserBlockedEvent.TOPIC,
+                UUID.randomUUID(),
                 new UserBlockedEvent(UUID.randomUUID(), seller, false, now.plusSeconds(1)));
         await().atMost(TIMEOUT).until(() -> !isBlocked(seller));
         orderLifecycle.onUserBlocked(UUID.randomUUID(), new UserBlockedEvent(UUID.randomUUID(), seller, true, now));
@@ -1213,13 +1504,16 @@ class CheckoutIntegrationTest {
         awaitStatus(checkout, "PAID");
         sellerShips(orderOf(checkout, shirt), shirt.sellerKeycloakSub()).andExpect(status().isOk());
         orderAction("complete", orderOf(checkout, shirt), asCustomer(customer)).andExpect(status().isOk());
-        mockMvc.perform(post("/api/v1/orders/{id}/cancel", orderOf(checkout, mug)).with(asCustomer(customer))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"simulatedRefundOutcome\":\"FAILURE\"}"))
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", orderOf(checkout, mug))
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"simulatedRefundOutcome\":\"FAILURE\"}"))
                 .andExpect(status().isOk());
         UUID abandoned = awaitingPayment(mug);
         cancelCheckout(abandoned, customer).andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/admin/books/checks").with(asSeller("seller"))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/admin/books/checks").with(asSeller("seller")))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/admin/books/checks").with(asAdmin())).andExpect(status().isAccepted());
         assertThat(statement(checkout)).as("changed a moment ago").isEmpty();
 
@@ -1237,41 +1531,61 @@ class CheckoutIntegrationTest {
             assertThat(sent.paid()).isTrue();
             assertThat(sent.amount()).isEqualByComparingTo("270");
             assertThat(sent.orders()).hasSize(2);
-            assertThat(sent.orders()).filteredOn(order -> !order.cancelled()).singleElement().satisfies(order -> {
-                assertThat(order.sold()).isEqualByComparingTo("240");
-                assertThat(order.refund()).isNull();
-                assertThat(order.items()).containsExactly(new OrderBooksEvent.Item(shirt.variantId(), 2));
-            });
-            assertThat(sent.orders()).filteredOn(OrderBooksEvent.Order::cancelled).singleElement().satisfies(order -> {
-                assertThat(order.refund()).isEqualByComparingTo("30");
-                assertThat(order.refunded()).isFalse();
-                assertThat(order.sold()).isNull();
-            });
+            assertThat(sent.orders())
+                    .filteredOn(order -> !order.cancelled())
+                    .singleElement()
+                    .satisfies(order -> {
+                        assertThat(order.sold()).isEqualByComparingTo("240");
+                        assertThat(order.refund()).isNull();
+                        assertThat(order.items()).containsExactly(new OrderBooksEvent.Item(shirt.variantId(), 2));
+                    });
+            assertThat(sent.orders())
+                    .filteredOn(OrderBooksEvent.Order::cancelled)
+                    .singleElement()
+                    .satisfies(order -> {
+                        assertThat(order.refund()).isEqualByComparingTo("30");
+                        assertThat(order.refunded()).isFalse();
+                        assertThat(order.sold()).isNull();
+                    });
         });
         assertThat(statement(abandoned)).singleElement().satisfies(sent -> {
             assertThat(sent.paid()).isFalse();
-            assertThat(sent.orders()).allSatisfy(order -> assertThat(order.refund()).isNull());
+            assertThat(sent.orders())
+                    .allSatisfy(order -> assertThat(order.refund()).isNull());
         });
     }
 
     private List<OrderBooksEvent.Checkout> statement(UUID checkout) {
-        return jdbcClient.sql("SELECT payload -> 'payload' FROM outbox_events WHERE event_type = :topic")
-                .param("topic", OrderBooksEvent.TOPIC).query(String.class).list().stream()
+        return jdbcClient
+                .sql("SELECT payload -> 'payload' FROM outbox_events WHERE event_type = :topic")
+                .param("topic", OrderBooksEvent.TOPIC)
+                .query(String.class)
+                .list()
+                .stream()
                 .flatMap(payload -> jsonMapper.readValue(payload, OrderBooksEvent.class).checkouts().stream())
                 .filter(sent -> sent.checkoutId().equals(checkout))
                 .toList();
     }
 
     private boolean isBlocked(String seller) {
-        return jdbcClient.sql("SELECT blocked FROM user_block_states WHERE keycloak_sub = :sub")
-                .param("sub", seller).query(Boolean.class).single();
+        return jdbcClient
+                .sql("SELECT blocked FROM user_block_states WHERE keycloak_sub = :sub")
+                .param("sub", seller)
+                .query(Boolean.class)
+                .single();
     }
 
     private void expectRefundRequested(UUID order) {
-        assertThat(jdbcClient.sql("""
+        assertThat(jdbcClient
+                        .sql("""
                         SELECT count(*) FROM outbox_events
                         WHERE event_type = :type AND aggregate_id = :id
-                        """).param("type", OrderCancelledEvent.TOPIC).param("id", order.toString()).query(Long.class).single()).isEqualTo(1);
+                        """)
+                        .param("type", OrderCancelledEvent.TOPIC)
+                        .param("id", order.toString())
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
     }
 
     /** What a consumer publishes belongs to the trace of the event it received. */
@@ -1282,19 +1596,24 @@ class CheckoutIntegrationTest {
         UUID checkout = placed(checkout("key-00001", "100.00", shirt));
         String trace = UUID.randomUUID().toString().replace("-", "");
         var event = new StockReservationDecidedEvent(checkout, true, Instant.now());
-        var message = new ProducerRecord<String, String>(StockReservationDecidedEvent.TOPIC, jsonMapper.writeValueAsString(
-                new EventEnvelope<>(UUID.randomUUID(), StockReservationDecidedEvent.TOPIC, 1, Instant.now(), "req-trace",
-                        event)));
+        var message = new ProducerRecord<String, String>(
+                StockReservationDecidedEvent.TOPIC,
+                jsonMapper.writeValueAsString(new EventEnvelope<>(
+                        UUID.randomUUID(), StockReservationDecidedEvent.TOPIC, 1, Instant.now(), "req-trace", event)));
         message.headers().add("traceparent", ("00-" + trace + "-00f067aa0ba902b7-01").getBytes(StandardCharsets.UTF_8));
         // Not the template of the application: it would replace the trace with its own
         try (var producer = kafkaTemplate.getProducerFactory().createNonTransactionalProducer()) {
             producer.send(message).get();
         }
         awaitStatus(checkout, "PENDING_PAYMENT");
-        assertThat(jdbcClient.sql("""
+        assertThat(jdbcClient
+                        .sql("""
                         SELECT trace_parent FROM outbox_events
                         WHERE aggregate_id = :id ORDER BY created_at DESC LIMIT 1
-                        """).param("id", checkout.toString()).query(String.class).single())
+                        """)
+                        .param("id", checkout.toString())
+                        .query(String.class)
+                        .single())
                 .startsWith("00-" + trace + "-");
     }
 
@@ -1310,17 +1629,25 @@ class CheckoutIntegrationTest {
         for (var list : List.of(
                 Map.entry("/api/v1/orders", "$.items[*].id"),
                 Map.entry("/api/v1/seller/orders", "$.items[*].order.id"))) {
-            RequestPostProcessor user = list.getKey().contains("seller")
-                    ? asSeller("seller-" + shopId) : asCustomer(customer);
-            mockMvc.perform(get(list.getKey()).param("number", " " + number + " ").with(user))
+            RequestPostProcessor user =
+                    list.getKey().contains("seller") ? asSeller("seller-" + shopId) : asCustomer(customer);
+            mockMvc.perform(get(list.getKey())
+                            .param("number", " " + number + " ")
+                            .with(user))
                     .andExpect(jsonPath(list.getValue()).value(contains(paid.toString())));
-            mockMvc.perform(get(list.getKey()).param("status", "SHIPPED", "COMPLETED").with(user))
+            mockMvc.perform(get(list.getKey())
+                            .param("status", "SHIPPED", "COMPLETED")
+                            .with(user))
                     .andExpect(jsonPath(list.getValue()).value(contains(shipped.toString())));
-            mockMvc.perform(get(list.getKey()).param("status", "SHIPPED").param("number", number).with(user))
+            mockMvc.perform(get(list.getKey())
+                            .param("status", "SHIPPED")
+                            .param("number", number)
+                            .with(user))
                     .andExpect(jsonPath("$.totalItems").value(0));
             mockMvc.perform(get(list.getKey()).param("number", "%").with(user))
                     .andExpect(jsonPath("$.totalItems").value(0));
-            mockMvc.perform(get(list.getKey()).with(user)).andExpect(jsonPath("$.totalItems").value(2));
+            mockMvc.perform(get(list.getKey()).with(user))
+                    .andExpect(jsonPath("$.totalItems").value(2));
         }
         mockMvc.perform(get("/api/v1/orders").param("number", number).with(asCustomer("someone-else")))
                 .andExpect(jsonPath("$.totalItems").value(0));
@@ -1333,10 +1660,17 @@ class CheckoutIntegrationTest {
             for (int round = 0; round < 5; round++) {
                 UUID order = paidOrder(shirt, "key-0000" + round);
                 List<Callable<Integer>> race = List.of(
-                        () -> sellerShips(order, shirt.sellerKeycloakSub()).andReturn().getResponse().getStatus(),
+                        () -> sellerShips(order, shirt.sellerKeycloakSub())
+                                .andReturn()
+                                .getResponse()
+                                .getStatus(),
                         () -> orderAction("cancel", order, asCustomer(customer))
-                                .andReturn().getResponse().getStatus());
-                assertThat(executor.invokeAll(race).stream().map(result -> result.resultNow()).toList())
+                                .andReturn()
+                                .getResponse()
+                                .getStatus());
+                assertThat(executor.invokeAll(race).stream()
+                                .map(result -> result.resultNow())
+                                .toList())
                         .containsExactlyInAnyOrder(200, 409);
             }
         }
@@ -1350,21 +1684,29 @@ class CheckoutIntegrationTest {
 
     /** What other services were told about an order, with the reason if the platform did it. */
     private List<String> news(UUID order) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT concat_ws(' ', payload -> 'payload' ->> 'change', payload -> 'payload' ->> 'reason')
                         FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic ORDER BY created_at
                         """)
-                .param("id", order.toString()).param("topic", OrderChangedEvent.TOPIC).query(String.class).list();
+                .param("id", order.toString())
+                .param("topic", OrderChangedEvent.TOPIC)
+                .query(String.class)
+                .list();
     }
 
     private List<String> completedEvents(UUID order) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT (payload -> 'payload' ->> 'sellerKeycloakSub') || ' '
                             || (payload -> 'payload' ->> 'sellerAmount') || ' '
                             || (payload -> 'payload' ->> 'commission')
                         FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
                         """)
-                .param("id", order.toString()).param("topic", OrderCompletedEvent.TOPIC).query(String.class).list();
+                .param("id", order.toString())
+                .param("topic", OrderCompletedEvent.TOPIC)
+                .query(String.class)
+                .list();
     }
 
     private UUID paidOrder(VariantSnapshot variant, String key) throws Exception {
@@ -1386,48 +1728,72 @@ class CheckoutIntegrationTest {
     }
 
     private ResultActions sellerShips(UUID order, String seller) throws Exception {
-        return shipment(post("/api/v1/seller/orders/{id}/ship", order), seller,
+        return shipment(
+                post("/api/v1/seller/orders/{id}/ship", order),
+                seller,
                 "{\"carrier\":\"FLASH_EXPRESS\",\"trackingNumber\":\"th0123456789a\"}");
     }
 
     private ResultActions shipment(MockHttpServletRequestBuilder request, String seller, String body) throws Exception {
-        return mockMvc.perform(request.with(asSeller(seller)).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mockMvc.perform(request.with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private UUID orderId(UUID checkout) {
-        return jdbcClient.sql("SELECT id FROM orders WHERE checkout_id = :id")
-                .param("id", checkout).query(UUID.class).single();
+        return jdbcClient
+                .sql("SELECT id FROM orders WHERE checkout_id = :id")
+                .param("id", checkout)
+                .query(UUID.class)
+                .single();
     }
 
     private UUID orderOf(UUID checkout, VariantSnapshot variant) {
-        return jdbcClient.sql("SELECT id FROM orders WHERE checkout_id = :id AND shop_id = :shop")
-                .param("id", checkout).param("shop", variant.shopId()).query(UUID.class).single();
+        return jdbcClient
+                .sql("SELECT id FROM orders WHERE checkout_id = :id AND shop_id = :shop")
+                .param("id", checkout)
+                .param("shop", variant.shopId())
+                .query(UUID.class)
+                .single();
     }
 
     private String orderStatus(UUID order) {
-        return jdbcClient.sql("SELECT status FROM orders WHERE id = :id")
-                .param("id", order).query(String.class).single();
+        return jdbcClient
+                .sql("SELECT status FROM orders WHERE id = :id")
+                .param("id", order)
+                .query(String.class)
+                .single();
     }
 
     private void moveBack(UUID order, String age) {
-        jdbcClient.sql("UPDATE orders SET status_changed_at = now() - CAST(:age AS INTERVAL) WHERE id = :id")
-                .param("age", age).param("id", order).update();
+        jdbcClient
+                .sql("UPDATE orders SET status_changed_at = now() - CAST(:age AS INTERVAL) WHERE id = :id")
+                .param("age", age)
+                .param("id", order)
+                .update();
     }
 
     private void refundChanged(UUID order, RefundStatusChangedEvent.Status status) {
-        send(RefundStatusChangedEvent.TOPIC, order,
+        send(
+                RefundStatusChangedEvent.TOPIC,
+                order,
                 new RefundStatusChangedEvent(order, UUID.randomUUID(), status, Instant.now()));
     }
 
     private void awaitRefund(UUID order, String expected) {
-        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
-                jdbcClient.sql("SELECT refund_status FROM orders WHERE id = :id")
-                        .param("id", order).query(String.class).single()).isEqualTo(expected));
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(jdbcClient
+                                .sql("SELECT refund_status FROM orders WHERE id = :id")
+                                .param("id", order)
+                                .query(String.class)
+                                .single())
+                        .isEqualTo(expected));
     }
 
     private UUID awaitingPayment(VariantSnapshot variant) throws Exception {
         addToCart(variant, 1);
-        UUID checkout = placed(checkout("key-00001", variant.price().add(fee(variant)).toString(), variant));
+        UUID checkout =
+                placed(checkout("key-00001", variant.price().add(fee(variant)).toString(), variant));
         stockDecided(checkout, true);
         awaitStatus(checkout, "PENDING_PAYMENT");
         return checkout;
@@ -1440,11 +1806,28 @@ class CheckoutIntegrationTest {
     private VariantSnapshot variant(
             UUID shopId, String price, String regularPrice, String shippingFee, String freeShippingFrom) {
         UUID id = UUID.randomUUID();
-        VariantSnapshot variant = new VariantSnapshot(id, UUID.randomUUID(), "slug-" + id, "Product", "Size: M", "SKU",
-                new BigDecimal(price), decimal(regularPrice), shopId, "Shop " + shopId, 400,
-                List.of(new ShippingOption(Carrier.OTHER, new BigDecimal(shippingFee), BigDecimal.TEN, BigDecimal.TEN,
-                        BigDecimal.ZERO)),
-                decimal(freeShippingFrom), "seller-" + shopId, true, false, "/pictures/" + id, null, null, null);
+        VariantSnapshot variant = new VariantSnapshot(
+                id,
+                UUID.randomUUID(),
+                "slug-" + id,
+                "Product",
+                "Size: M",
+                "SKU",
+                new BigDecimal(price),
+                decimal(regularPrice),
+                shopId,
+                "Shop " + shopId,
+                400,
+                List.of(new ShippingOption(
+                        Carrier.OTHER, new BigDecimal(shippingFee), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ZERO)),
+                decimal(freeShippingFrom),
+                "seller-" + shopId,
+                true,
+                false,
+                "/pictures/" + id,
+                null,
+                null,
+                null);
         downstream.variants.put(id, variant);
         return variant;
     }
@@ -1458,26 +1841,32 @@ class CheckoutIntegrationTest {
     }
 
     private void addToCart(VariantSnapshot variant, int quantity) throws Exception {
-        mockMvc.perform(post("/api/v1/cart/items").with(asCustomer(customer))
+        mockMvc.perform(post("/api/v1/cart/items")
+                        .with(asCustomer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"variantId\":\"%s\",\"quantity\":%d}".formatted(variant.variantId(), quantity)))
                 .andExpect(status().isNoContent());
     }
 
     private ResultActions checkout(String key, String expectedTotal, VariantSnapshot... variants) throws Exception {
-        return mockMvc.perform(post("/api/v1/checkout").with(asCustomer(customer))
+        return mockMvc.perform(post("/api/v1/checkout")
+                .with(asCustomer(customer))
                 .header(HttpHeaderNames.IDEMPOTENCY_KEY, key)
-                .contentType(MediaType.APPLICATION_JSON).content(body(expectedTotal, variants)));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(expectedTotal, variants)));
     }
 
     private ResultActions checkoutBody(String key, String body) throws Exception {
-        return mockMvc.perform(post("/api/v1/checkout").with(asCustomer(customer))
+        return mockMvc.perform(post("/api/v1/checkout")
+                .with(asCustomer(customer))
                 .header(HttpHeaderNames.IDEMPOTENCY_KEY, key)
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private static String body(String expectedTotal, VariantSnapshot... variants) {
-        String ids = Arrays.stream(variants).map(variant -> "\"" + variant.variantId() + "\"")
+        String ids = Arrays.stream(variants)
+                .map(variant -> "\"" + variant.variantId() + "\"")
                 .collect(Collectors.joining(","));
         return """
                 {"variantIds":[%s],"expectedTotal":%s,"recipientName":"Test","phone":"0812345678","address":"Bangkok",
@@ -1486,47 +1875,68 @@ class CheckoutIntegrationTest {
     }
 
     private UUID placed(ResultActions response) throws Exception {
-        return UUID.fromString(jsonMapper.readTree(response.andReturn().getResponse().getContentAsByteArray())
-                .path("id").asString());
+        return UUID.fromString(jsonMapper
+                .readTree(response.andReturn().getResponse().getContentAsByteArray())
+                .path("id")
+                .asString());
     }
 
     private UUID stockDecided(UUID checkout, boolean reserved) {
-        return send(StockReservationDecidedEvent.TOPIC, checkout,
+        return send(
+                StockReservationDecidedEvent.TOPIC,
+                checkout,
                 new StockReservationDecidedEvent(checkout, reserved, Instant.now()));
     }
 
     private UUID paymentDecided(UUID checkout, boolean succeeded) {
-        return send(PaymentDecidedEvent.TOPIC, checkout,
+        return send(
+                PaymentDecidedEvent.TOPIC,
+                checkout,
                 new PaymentDecidedEvent(checkout, UUID.randomUUID(), succeeded, Instant.now()));
     }
 
     private UUID send(String topic, UUID key, Object payload) {
         UUID eventId = UUID.randomUUID();
-        kafkaTemplate.send(topic, key.toString(), jsonMapper.writeValueAsString(
-                new EventEnvelope<>(eventId, topic, 1, Instant.now(), null, payload))).join();
+        kafkaTemplate
+                .send(
+                        topic,
+                        key.toString(),
+                        jsonMapper.writeValueAsString(
+                                new EventEnvelope<>(eventId, topic, 1, Instant.now(), null, payload)))
+                .join();
         return eventId;
     }
 
     private void awaitStatus(UUID checkout, String expected) {
-        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(checkoutStatus(checkout)).isEqualTo(expected));
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(checkoutStatus(checkout)).isEqualTo(expected));
     }
 
     private String checkoutStatus(UUID checkout) {
-        return jdbcClient.sql("SELECT status FROM checkouts WHERE id = :id")
-                .param("id", checkout).query(String.class).single();
+        return jdbcClient
+                .sql("SELECT status FROM checkouts WHERE id = :id")
+                .param("id", checkout)
+                .query(String.class)
+                .single();
     }
 
     private List<UUID> cartVariantIds() {
-        return jdbcClient.sql("SELECT variant_id FROM cart_items WHERE customer_keycloak_sub = :sub")
-                .param("sub", customer).query(UUID.class).list();
+        return jdbcClient
+                .sql("SELECT variant_id FROM cart_items WHERE customer_keycloak_sub = :sub")
+                .param("sub", customer)
+                .query(UUID.class)
+                .list();
     }
 
     private List<String> publishedStatuses(UUID checkout) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT payload -> 'payload' ->> 'status' FROM outbox_events
                         WHERE aggregate_id = :id ORDER BY created_at
                         """)
-                .param("id", checkout.toString()).query(String.class).list();
+                .param("id", checkout.toString())
+                .query(String.class)
+                .list();
     }
 
     private static RequestPostProcessor asSeller(String sub) {

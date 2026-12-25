@@ -24,21 +24,14 @@ import tools.jackson.databind.json.JsonMapper;
 public class CheckoutEventsListener {
 
     private static final TypeReference<EventEnvelope<CheckoutStatusChangedEvent>> CHECKOUT_CHANGED =
-            new TypeReference<>() {
-            };
+            new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<SubscriptionPurchaseChangedEvent>> PURCHASE_CHANGED =
-            new TypeReference<>() {
-            };
-    private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<OrderReturnedEvent>> ORDER_RETURNED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<OrderCompletedEvent>> ORDER_COMPLETED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<OrderBooksEvent>> ORDER_BOOKS = new TypeReference<>() {
-    };
+            new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderReturnedEvent>> ORDER_RETURNED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderCompletedEvent>> ORDER_COMPLETED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderBooksEvent>> ORDER_BOOKS = new TypeReference<>() {};
 
     private final ProcessPaymentUseCase processPayment;
     private final RefundOrderUseCase refundOrder;
@@ -51,8 +44,7 @@ public class CheckoutEventsListener {
             RefundOrderUseCase refundOrder,
             ManageWalletUseCase wallets,
             CompareBooksUseCase compareBooks,
-            JsonMapper jsonMapper
-    ) {
+            JsonMapper jsonMapper) {
         this.processPayment = processPayment;
         this.refundOrder = refundOrder;
         this.wallets = wallets;

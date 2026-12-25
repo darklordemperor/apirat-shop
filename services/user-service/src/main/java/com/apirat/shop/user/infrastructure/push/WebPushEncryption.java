@@ -32,8 +32,7 @@ final class WebPushEncryption {
     /** Ends the last record, and there is only one. */
     private static final byte LAST_RECORD = 2;
 
-    private WebPushEncryption() {
-    }
+    private WebPushEncryption() {}
 
     static KeyPair newKeyPair() throws GeneralSecurityException {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
@@ -60,7 +59,11 @@ final class WebPushEncryption {
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(contentKey, "AES"), new GCMParameterSpec(128, nonce));
         byte[] encrypted = cipher.doFinal(concat(message, new byte[] {LAST_RECORD}));
         return ByteBuffer.allocate(salt.length + 4 + 1 + senderPoint.length + encrypted.length)
-                .put(salt).putInt(RECORD_SIZE).put((byte) senderPoint.length).put(senderPoint).put(encrypted)
+                .put(salt)
+                .putInt(RECORD_SIZE)
+                .put((byte) senderPoint.length)
+                .put(senderPoint)
+                .put(encrypted)
                 .array();
     }
 
@@ -80,8 +83,8 @@ final class WebPushEncryption {
         BigInteger x = new BigInteger(1, point, 1, COORDINATE_LENGTH);
         BigInteger y = new BigInteger(1, point, 1 + COORDINATE_LENGTH, COORDINATE_LENGTH);
         ECPublicKey anyKey = (ECPublicKey) newKeyPair().getPublic();
-        return (ECPublicKey) KeyFactory.getInstance("EC")
-                .generatePublic(new ECPublicKeySpec(new ECPoint(x, y), anyKey.getParams()));
+        return (ECPublicKey)
+                KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(new ECPoint(x, y), anyKey.getParams()));
     }
 
     static byte[] decodeAuthSecret(String encoded) throws GeneralSecurityException {
@@ -113,7 +116,8 @@ final class WebPushEncryption {
     }
 
     private static byte[] concat(byte[]... parts) {
-        ByteBuffer all = ByteBuffer.allocate(Arrays.stream(parts).mapToInt(part -> part.length).sum());
+        ByteBuffer all = ByteBuffer.allocate(
+                Arrays.stream(parts).mapToInt(part -> part.length).sum());
         Arrays.stream(parts).forEach(all::put);
         return all.array();
     }

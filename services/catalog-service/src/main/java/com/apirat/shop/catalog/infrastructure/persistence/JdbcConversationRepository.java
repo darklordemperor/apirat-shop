@@ -39,7 +39,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public Optional<Conversation> find(UUID shopId, String customerKeycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                          FROM conversations WHERE shop_id = :shopId AND customer_keycloak_sub = :sub
                         """)
                 .param("shopId", shopId)
@@ -50,7 +51,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public Optional<Conversation> findById(UUID id) {
-        return jdbcClient.sql("SELECT " + COLUMNS + " FROM conversations WHERE id = :id")
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + " FROM conversations WHERE id = :id")
                 .param("id", id)
                 .query(Conversation.class)
                 .optional();
@@ -59,7 +61,8 @@ public class JdbcConversationRepository implements ConversationRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Conversation> lock(UUID id) {
-        return jdbcClient.sql("SELECT " + COLUMNS + " FROM conversations WHERE id = :id FOR UPDATE")
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + " FROM conversations WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query(Conversation.class)
                 .optional();
@@ -68,7 +71,8 @@ public class JdbcConversationRepository implements ConversationRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Conversation openAndLock(UUID shopId, String customerKeycloakSub, String customerName, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         INSERT INTO conversations (id, shop_id, customer_keycloak_sub, customer_name, last_message_at)
                         VALUES (:id, :shopId, :sub, :name, :now)
                         ON CONFLICT (customer_keycloak_sub, shop_id) DO UPDATE SET customer_name = excluded.customer_name
@@ -89,7 +93,8 @@ public class JdbcConversationRepository implements ConversationRepository {
         if (message.pictureId() != null) {
             files.use(message.pictureId());
         }
-        long id = jdbcClient.sql("""
+        long id = jdbcClient
+                .sql("""
                         INSERT INTO chat_messages (conversation_id, from_shop, text, product_id, picture_id, sent_at)
                         VALUES (:conversationId, :fromShop, :text, :productId, :pictureId, :now)
                         RETURNING id
@@ -102,7 +107,8 @@ public class JdbcConversationRepository implements ConversationRepository {
                 .param("now", JdbcTimestamps.toUtc(now))
                 .query(Long.class)
                 .single();
-        jdbcClient.sql("UPDATE conversations SET last_message_at = :now WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE conversations SET last_message_at = :now WHERE id = :id")
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", conversationId)
                 .update();
@@ -111,7 +117,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public long countUnread(Conversation conversation, boolean fromShop) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT count(*) FROM chat_messages
                         WHERE conversation_id = :id AND from_shop = :fromShop AND id > :readId
                         """)
@@ -124,7 +131,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public List<ChatMessage> findAfter(UUID conversationId, long after, int limit) {
-        return jdbcClient.sql(SELECT_MESSAGES + " AND m.id > :after ORDER BY m.id LIMIT :limit")
+        return jdbcClient
+                .sql(SELECT_MESSAGES + " AND m.id > :after ORDER BY m.id LIMIT :limit")
                 .param("id", conversationId)
                 .param("after", after)
                 .param("limit", limit)
@@ -134,7 +142,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public List<ChatMessage> findBefore(UUID conversationId, long before, int limit) {
-        return jdbcClient.sql(SELECT_MESSAGES + " AND m.id < :before ORDER BY m.id DESC LIMIT :limit")
+        return jdbcClient
+                .sql(SELECT_MESSAGES + " AND m.id < :before ORDER BY m.id DESC LIMIT :limit")
                 .param("id", conversationId)
                 .param("before", before)
                 .param("limit", limit)
@@ -145,7 +154,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public boolean hasPicture(UUID conversationId, UUID pictureId, long until) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT EXISTS (
                             SELECT 1 FROM chat_messages
                             WHERE conversation_id = :id AND picture_id = :pictureId AND id <= :until)
@@ -159,7 +169,8 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public void close(UUID id, Instant now) {
-        jdbcClient.sql("UPDATE conversations SET closed_at = :now WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE conversations SET closed_at = :now WHERE id = :id")
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", id)
                 .update();
@@ -169,34 +180,49 @@ public class JdbcConversationRepository implements ConversationRepository {
     public boolean markRead(UUID conversationId, boolean byShop, long until) {
         String column = byShop ? "shop_read_id" : "customer_read_id";
         // Never past the newest message: what is not written yet cannot be read
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE conversations c SET %1$s = newest.id
                         FROM (SELECT least(:until, max(id)) AS id FROM chat_messages WHERE conversation_id = :id) newest
                         WHERE c.id = :id AND c.%1$s < newest.id
                         """.formatted(column))
-                .param("until", until)
-                .param("id", conversationId)
-                .update() == 1;
+                        .param("until", until)
+                        .param("id", conversationId)
+                        .update()
+                == 1;
     }
 
     @Override
     public SummaryPage findByCustomer(String customerKeycloakSub, int page, int size) {
-        return findPage("c.customer_keycloak_sub = :owner", "s.name", "m.from_shop AND m.id > c.customer_read_id",
-                customerKeycloakSub, page, size);
+        return findPage(
+                "c.customer_keycloak_sub = :owner",
+                "s.name",
+                "m.from_shop AND m.id > c.customer_read_id",
+                customerKeycloakSub,
+                page,
+                size);
     }
 
     @Override
     public SummaryPage findByShop(UUID shopId, int page, int size) {
-        return findPage("c.shop_id = :owner", "c.customer_name", "NOT m.from_shop AND m.id > c.shop_read_id",
-                shopId, page, size);
+        return findPage(
+                "c.shop_id = :owner",
+                "c.customer_name",
+                "NOT m.from_shop AND m.id > c.shop_read_id",
+                shopId,
+                page,
+                size);
     }
 
     private SummaryPage findPage(String mine, String name, String unread, Object owner, int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*) FROM conversations c WHERE " + mine)
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM conversations c WHERE " + mine)
                 .param("owner", owner)
                 .query(Long.class)
                 .single();
-        return new SummaryPage(jdbcClient.sql("""
+        return new SummaryPage(
+                jdbcClient
+                        .sql("""
                         SELECT c.id, c.shop_id, %s AS name, last.text AS last_text, last.from_shop AS last_from_shop,
                                c.last_message_at,
                                (SELECT count(*) FROM chat_messages m WHERE m.conversation_id = c.id AND %s) AS unread
@@ -210,11 +236,14 @@ public class JdbcConversationRepository implements ConversationRepository {
                         ORDER BY c.last_message_at DESC, c.id
                         LIMIT :limit OFFSET :offset
                         """.formatted(name, unread, mine))
-                .param("owner", owner)
-                .param("limit", size)
-                .param("offset", (long) page * size)
-                .query(JdbcConversationRepository::mapSummary)
-                .list(), page, size, total);
+                        .param("owner", owner)
+                        .param("limit", size)
+                        .param("offset", (long) page * size)
+                        .query(JdbcConversationRepository::mapSummary)
+                        .list(),
+                page,
+                size,
+                total);
     }
 
     private static Summary mapSummary(ResultSet rs, int rowNum) throws SQLException {

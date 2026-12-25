@@ -42,13 +42,15 @@ class RestClientsTest {
 
     @BeforeEach
     void setUp() {
-        RestClient.Builder builder = RestClient.builder()
-                .baseUrl("http://service")
-                .requestInterceptor(new RequestContextInterceptor());
+        RestClient.Builder builder =
+                RestClient.builder().baseUrl("http://service").requestInterceptor(new RequestContextInterceptor());
         server = MockRestServiceServer.bindTo(builder).build();
         restClient = builder.build();
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(
-                Jwt.withTokenValue("user-token").header("alg", "none").subject("sub").build()));
+        SecurityContextHolder.getContext()
+                .setAuthentication(new JwtAuthenticationToken(Jwt.withTokenValue("user-token")
+                        .header("alg", "none")
+                        .subject("sub")
+                        .build()));
         MDC.put("requestId", "req-12345678");
     }
 
@@ -74,7 +76,8 @@ class RestClientsTest {
                 .andRespond(withSuccess(ContractSamples.read("http/catalog-variants"), MediaType.APPLICATION_JSON));
 
         var variants = new RestCatalogClient(restClient).findVariants(List.of(FIRST, SECOND));
-        assertThat(variants).singleElement()
+        assertThat(variants)
+                .singleElement()
                 .satisfies(variant -> assertThat(variant.price()).isEqualByComparingTo("10.50"));
         server.verify();
     }
@@ -82,8 +85,8 @@ class RestClientsTest {
     @Test
     void tellsASellerWithoutAShopFromACatalogFailure() {
         String uri = "http://service/api/v1/seller/shop";
-        server.expect(requestTo(uri)).andRespond(withSuccess(
-                ContractSamples.read("http/catalog-own-shop"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri))
+                .andRespond(withSuccess(ContractSamples.read("http/catalog-own-shop"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(uri)).andRespond(withResourceNotFound());
         server.expect(requestTo(uri)).andRespond(withServerError());
 
@@ -96,14 +99,19 @@ class RestClientsTest {
     @Test
     void readsTheMembershipOrNoneFromAnEmptyAnswer() {
         String uri = "http://service/internal/v1/memberships/me";
-        server.expect(requestTo(uri)).andExpect(header("Authorization", "Bearer user-token"))
+        server.expect(requestTo(uri))
+                .andExpect(header("Authorization", "Bearer user-token"))
                 .andRespond(withSuccess(ContractSamples.read("http/user-membership"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(uri)).andRespond(withNoContent());
         server.expect(requestTo(uri)).andRespond(withServerError());
 
         RestMembershipClient memberships = new RestMembershipClient(restClient);
-        assertThat(memberships.findOwnMembership()).contains(new Membership(MemberTier.SILVER, 4,
-                Instant.parse("2027-01-01T00:00:00.123456Z"), Instant.parse("2027-02-01T00:00:00.123456Z")));
+        assertThat(memberships.findOwnMembership())
+                .contains(new Membership(
+                        MemberTier.SILVER,
+                        4,
+                        Instant.parse("2027-01-01T00:00:00.123456Z"),
+                        Instant.parse("2027-02-01T00:00:00.123456Z")));
         assertThat(memberships.findOwnMembership()).isEmpty();
         assertThatThrownBy(memberships::findOwnMembership).isInstanceOf(DownstreamUnavailableException.class);
     }
@@ -111,8 +119,9 @@ class RestClientsTest {
     @Test
     void readsAvailabilityAndWrapsFailures() {
         String uri = "http://service/api/v1/inventory/availability?variantIds=" + FIRST;
-        server.expect(requestTo(uri)).andRespond(withSuccess(
-                ContractSamples.read("http/inventory-availability"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri))
+                .andRespond(
+                        withSuccess(ContractSamples.read("http/inventory-availability"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(uri)).andRespond(withServerError());
 
         RestInventoryClient inventory = new RestInventoryClient(restClient);

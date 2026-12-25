@@ -33,8 +33,7 @@ public class WishlistController {
     public PageResponse<ProductCardResponse> list(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return PageResponse.from(wishlist.list(jwt.getSubject(), page, size), ProductCardResponse::from);
     }
 

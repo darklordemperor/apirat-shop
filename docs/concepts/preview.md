@@ -30,15 +30,17 @@ return { preview, quote: quote.asReadonly(), awaiting };
 
 A reactive resource requests preview when parameters change. The linked signal keeps the last quote and awaiting includes errors. The endpoint prices the selection for the current subject.
 
-[CheckoutController.java · L76–85](../../services/order-service/src/main/java/com/apirat/shop/order/presentation/CheckoutController.java#L76-L85)
+[CheckoutController.java · L76–87](../../services/order-service/src/main/java/com/apirat/shop/order/presentation/CheckoutController.java#L76-L87)
 
 ```java
 @PostMapping("/api/v1/checkout/preview")
 public PreviewResponse preview(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreviewRequest request) {
-    return PreviewResponse.from(
-            checkouts.preview(jwt.getSubject(), request.variantIds(), orNone(request.couponCodes()),
-                    Boolean.TRUE.equals(request.usePoints()),
-                    wish(request.postalCode(), request.carriers(), request.apart())));
+    return PreviewResponse.from(checkouts.preview(
+            jwt.getSubject(),
+            request.variantIds(),
+            orNone(request.couponCodes()),
+            Boolean.TRUE.equals(request.usePoints()),
+            wish(request.postalCode(), request.carriers(), request.apart())));
 }
 
 /**

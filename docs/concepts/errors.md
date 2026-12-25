@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ProblemDetailSupport.java · L66–76](../../service-support/src/main/java/com/apirat/shop/support/web/ProblemDetailSupport.java#L66-L76)
+[ProblemDetailSupport.java · L74–84](../../service-support/src/main/java/com/apirat/shop/support/web/ProblemDetailSupport.java#L74-L84)
 
 ```java
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);

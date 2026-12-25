@@ -54,4 +54,4 @@ Related · [How do shop and login traffic reach different servers?](public-edge.
 
 ---
 
-Previous · [Which dependency findings stop the security workflow?](scanning.md) · Next · [What runs inside a deployed web or service container?](containers.md)
+Previous · [Which findings stop the security workflow?](scanning.md) · Next · [What runs inside a deployed web or service container?](containers.md)

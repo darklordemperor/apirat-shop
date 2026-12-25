@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcRecommendationReader.java · L30–42](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcRecommendationReader.java#L30-L42)
+[JdbcRecommendationReader.java · L31–43](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcRecommendationReader.java#L31-L43)
 
 ```java
 WITH customers AS (

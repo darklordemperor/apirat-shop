@@ -23,24 +23,27 @@ public class JdbcRefundRepository implements RefundRepository {
 
     @Override
     public boolean insert(Refund refund, Instant createdAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO refunds (id, payment_id, order_id, amount, to_wallet, status, created_at, updated_at)
                         VALUES (:id, :paymentId, :orderId, :amount, :toWallet, :status, :now, :now)
                         ON CONFLICT (order_id) DO NOTHING
                         """)
-                .param("id", refund.id())
-                .param("paymentId", refund.paymentId())
-                .param("orderId", refund.orderId())
-                .param("amount", refund.amount())
-                .param("toWallet", refund.toWallet())
-                .param("status", refund.status().name())
-                .param("now", JdbcTimestamps.toUtc(createdAt))
-                .update() == 1;
+                        .param("id", refund.id())
+                        .param("paymentId", refund.paymentId())
+                        .param("orderId", refund.orderId())
+                        .param("amount", refund.amount())
+                        .param("toWallet", refund.toWallet())
+                        .param("status", refund.status().name())
+                        .param("now", JdbcTimestamps.toUtc(createdAt))
+                        .update()
+                == 1;
     }
 
     @Override
     public Optional<Refund> findByOrder(UUID orderId) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, payment_id, order_id, amount, to_wallet, status, automatic_retries, next_retry_at
                         FROM refunds WHERE order_id = :id
                         """)
@@ -59,7 +62,8 @@ public class JdbcRefundRepository implements RefundRepository {
 
     @Override
     public List<UUID> findOrdersToRetry(Instant now, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT order_id FROM refunds WHERE next_retry_at <= :now ORDER BY next_retry_at LIMIT :limit
                         """)
                 .param("now", JdbcTimestamps.toUtc(now))
@@ -70,7 +74,8 @@ public class JdbcRefundRepository implements RefundRepository {
 
     @Override
     public void updateStatus(Refund refund, Instant updatedAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE refunds SET status = :status, automatic_retries = :retries,
                                next_retry_at = CAST(:nextRetryAt AS TIMESTAMPTZ), updated_at = :now
                         WHERE id = :id
@@ -85,7 +90,8 @@ public class JdbcRefundRepository implements RefundRepository {
 
     @Override
     public Optional<SimulatedOutcome> findAttempt(UUID refundId, String idempotencyKey) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT outcome FROM refund_attempts
                         WHERE refund_id = :refundId AND idempotency_key = :key
                         """)
@@ -98,7 +104,8 @@ public class JdbcRefundRepository implements RefundRepository {
 
     @Override
     public void insertAttempt(UUID refundId, String idempotencyKey, SimulatedOutcome outcome, Instant createdAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO refund_attempts (refund_id, idempotency_key, outcome, created_at)
                         VALUES (:refundId, :key, :outcome, :now)
                         """)

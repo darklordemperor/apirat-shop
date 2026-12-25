@@ -10,8 +10,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
 
 @SpringBootApplication
-@Import({ServiceSupportConfiguration.class, BookDifferencesConfiguration.class, ShopStaffConfiguration.class,
-        PersonalDataController.class, PersonalDataEraser.class})
+@Import({
+    ServiceSupportConfiguration.class,
+    BookDifferencesConfiguration.class,
+    ShopStaffConfiguration.class,
+    PersonalDataController.class,
+    PersonalDataEraser.class
+})
 public class InventoryServiceApplication {
 
     public static void main(String[] args) {

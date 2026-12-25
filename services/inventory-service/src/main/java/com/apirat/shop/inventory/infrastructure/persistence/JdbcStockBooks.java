@@ -30,20 +30,20 @@ public class JdbcStockBooks implements StockBooks {
                         SELECT r.checkout_id, r.status, r.updated_at, i.variant_id, i.quantity
                         FROM reservations r LEFT JOIN reservation_items i ON i.checkout_id = r.checkout_id
                         WHERE r.checkout_id IN (:ids)
-                        """)
-                .param("ids", checkoutIds)
-                .query(rs -> {
-                    Reserved reserved = found.get(rs.getObject("checkout_id", UUID.class));
-                    if (reserved == null) {
-                        reserved = new Reserved(ReservationStatus.valueOf(rs.getString("status")), new HashMap<>(),
-                                JdbcTimestamps.instant(rs, "updated_at"));
-                        found.put(rs.getObject("checkout_id", UUID.class), reserved);
-                    }
-                    UUID variantId = rs.getObject("variant_id", UUID.class);
-                    if (variantId != null) {
-                        reserved.units().put(variantId, rs.getInt("quantity"));
-                    }
-                });
+                        """).param("ids", checkoutIds).query(rs -> {
+            Reserved reserved = found.get(rs.getObject("checkout_id", UUID.class));
+            if (reserved == null) {
+                reserved = new Reserved(
+                        ReservationStatus.valueOf(rs.getString("status")),
+                        new HashMap<>(),
+                        JdbcTimestamps.instant(rs, "updated_at"));
+                found.put(rs.getObject("checkout_id", UUID.class), reserved);
+            }
+            UUID variantId = rs.getObject("variant_id", UUID.class);
+            if (variantId != null) {
+                reserved.units().put(variantId, rs.getInt("quantity"));
+            }
+        });
         return found;
     }
 
@@ -53,7 +53,8 @@ public class JdbcStockBooks implements StockBooks {
         if (orderIds.isEmpty()) {
             return found;
         }
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         SELECT order_id, variant_id, coalesce(sum(change) FILTER (
                             WHERE reason = 'CANCELLED' AND changed_at <= :until), 0) AS back
                         FROM stock_movements WHERE order_id IN (:ids)
@@ -85,8 +86,6 @@ public class JdbcStockBooks implements StockBooks {
                             WHERE m.variant_id = s.variant_id ORDER BY m.id DESC LIMIT 1
                         ) latest ON TRUE
                         WHERE s.reserved <> coalesce(open.units, 0) OR s.on_hand <> coalesce(latest.on_hand_after, s.on_hand)
-                        """)
-                .query(Integer.class)
-                .single();
+                        """).query(Integer.class).single();
     }
 }

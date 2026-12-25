@@ -40,8 +40,7 @@ public class EventMessagingConfiguration {
             KafkaTemplate<String, String> kafkaTemplate,
             PlatformTransactionManager transactionManager,
             Clock clock,
-            EventTraces traces
-    ) {
+            EventTraces traces) {
         return new OutboxPublisher(jdbcClient, kafkaTemplate, transactionManager, clock, traces);
     }
 
@@ -58,11 +57,12 @@ public class EventMessagingConfiguration {
     /** Retries until the database is back: a dead letter must not become a dead letter again. */
     @Bean
     public ConcurrentKafkaListenerContainerFactory<String, String> deadLetterListenerContainerFactory(
-            ConsumerFactory<String, String> consumerFactory
-    ) {
-        ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
+            ConsumerFactory<String, String> consumerFactory) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory);
-        factory.setCommonErrorHandler(new DefaultErrorHandler(new FixedBackOff(5_000, FixedBackOff.UNLIMITED_ATTEMPTS)));
+        factory.setCommonErrorHandler(
+                new DefaultErrorHandler(new FixedBackOff(5_000, FixedBackOff.UNLIMITED_ATTEMPTS)));
         return factory;
     }
 
@@ -74,10 +74,14 @@ public class EventMessagingConfiguration {
             PlatformTransactionManager transactionManager,
             Clock clock,
             @Value("${spring.kafka.consumer.group-id}") String consumerGroup,
-            @Value("${app.dead-letters.replay-within:14d}") Duration replayWithin
-    ) {
-        return new DeadLetterInbox(jdbcClient, kafkaTemplate, new TransactionTemplate(transactionManager), clock,
-                consumerGroup, replayWithin);
+            @Value("${app.dead-letters.replay-within:14d}") Duration replayWithin) {
+        return new DeadLetterInbox(
+                jdbcClient,
+                kafkaTemplate,
+                new TransactionTemplate(transactionManager),
+                clock,
+                consumerGroup,
+                replayWithin);
     }
 
     /** Spring Boot hands it to every listener. */

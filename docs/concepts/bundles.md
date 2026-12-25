@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[Bundle.java · L50–61](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/Bundle.java#L50-L61)
+[Bundle.java · L49–60](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/Bundle.java#L49-L60)
 
 ```java
 Bundle best = null;
@@ -31,13 +31,13 @@ if (best == null) {
 
 It compares candidate savings, records discounts and removes covered units from subsequent consideration. The lowered line prices feed shipping eligibility, coupons and seller earnings.
 
-[Bundle.java · L63–75](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/Bundle.java#L63-L75)
+[Bundle.java · L62–76](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/Bundle.java#L62-L76)
 
 ```java
         BigDecimal discount = bestDiscounts.get(line.variant().variantId());
         if (discount != null) {
-            shares.put(line.variant().variantId(),
-                    new PricedLine.BundleShare(best.id(), best.name(), discount));
+            shares.put(
+                    line.variant().variantId(), new PricedLine.BundleShare(best.id(), best.name(), discount));
         }
         if (best.covers(line)) {
             taken.add(line.variant().productId());
@@ -46,7 +46,9 @@ It compares candidate savings, records discounts and removes covered units from 
 }
 return lines.stream()
         .map(line -> new PricedLine(
-                line.variant(), line.quantity(), shares.get(line.variant().variantId())))
+                line.variant(),
+                line.quantity(),
+                shares.get(line.variant().variantId())))
 ```
 
 ## Failure and limits

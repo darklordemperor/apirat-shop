@@ -45,8 +45,7 @@ public class CompareBooksUseCase {
             BookDifferences differences,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.books = books;
         this.differences = differences;
         this.processedEvents = processedEvents;
@@ -61,16 +60,24 @@ public class CompareBooksUseCase {
                 List<Difference> found = compare(event);
                 found.forEach(difference -> log.error("The records differ from those of the order: {}", difference));
                 differences.replace(
-                        event.checkouts().stream().map(OrderBooksEvent.Checkout::checkoutId).toList(), found, now);
+                        event.checkouts().stream()
+                                .map(OrderBooksEvent.Checkout::checkoutId)
+                                .toList(),
+                        found,
+                        now);
             }
             return null;
         });
     }
 
     private List<Difference> compare(OrderBooksEvent event) {
-        List<UUID> checkoutIds = event.checkouts().stream().map(OrderBooksEvent.Checkout::checkoutId).toList();
+        List<UUID> checkoutIds = event.checkouts().stream()
+                .map(OrderBooksEvent.Checkout::checkoutId)
+                .toList();
         List<UUID> orderIds = event.checkouts().stream()
-                .flatMap(checkout -> checkout.orders().stream()).map(OrderBooksEvent.Order::orderId).toList();
+                .flatMap(checkout -> checkout.orders().stream())
+                .map(OrderBooksEvent.Order::orderId)
+                .toList();
         Map<UUID, Charged> payments = books.findPayments(checkoutIds);
         Map<UUID, PaidBack> refunds = books.findRefunds(orderIds);
         Map<UUID, Sold> sales = books.findSales(orderIds);
@@ -111,8 +118,12 @@ public class CompareBooksUseCase {
         if (!same(order.refund(), amount)) {
             found.add(Difference.ofAmounts(checkoutId, "REFUND", order.orderId(), order.refund(), amount));
         } else if (refund != null && order.refunded() != (refund.status() == RefundStatus.SUCCEEDED)) {
-            found.add(new Difference(checkoutId, "REFUND_STATUS", order.orderId(),
-                    order.refunded() ? RefundStatus.SUCCEEDED.name() : null, refund.status().name()));
+            found.add(new Difference(
+                    checkoutId,
+                    "REFUND_STATUS",
+                    order.orderId(),
+                    order.refunded() ? RefundStatus.SUCCEEDED.name() : null,
+                    refund.status().name()));
         }
     }
 

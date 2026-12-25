@@ -50,8 +50,7 @@ public class OrderController {
             @RequestParam(defaultValue = "") Set<OrderStatus> status,
             @RequestParam(required = false) String number,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return OrderPageResponse.from(
                 orders.listForCustomer(jwt.getSubject(), new OrderFilter(status, number), page, size),
                 OrderResponse::from);
@@ -73,8 +72,7 @@ public class OrderController {
     public OrderResponse cancel(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
-            @RequestBody(required = false) CancelRequest request
-    ) {
+            @RequestBody(required = false) CancelRequest request) {
         RefundOutcome outcome = request == null || request.simulatedRefundOutcome() == null
                 ? RefundOutcome.SUCCESS
                 : request.simulatedRefundOutcome();
@@ -98,17 +96,21 @@ public class OrderController {
     /** After the return was accepted, so the seller can follow the parcel. */
     @PutMapping("/{id}/return/shipment")
     public OrderResponse sendBack(
-            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReturnShipmentRequest request) {
-        return OrderResponse.from(returns.sendBack(jwt.getSubject(), id,
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody ReturnShipmentRequest request) {
+        return OrderResponse.from(returns.sendBack(
+                jwt.getSubject(),
+                id,
                 new Shipment(request.carrier(), request.trackingNumber().toUpperCase(Locale.ROOT))));
     }
 
     public record ReturnShipmentRequest(
             @NotNull Carrier carrier,
+
             @NotNull
             @Pattern(regexp = ShipmentRequest.TRACKING_NUMBER, message = ShipmentRequest.TRACKING_NUMBER_MESSAGE)
-            String trackingNumber
-    ) {
+            String trackingNumber) {
         @AssertTrue(message = "must be a carrier")
         boolean isSentByACarrier() {
             return carrier != Carrier.SHOP;
@@ -123,14 +125,11 @@ public class OrderController {
             @NotBlank @Size(max = 500) String reason,
             @Size(max = 100) List<@Valid @NotNull UnitsRequest> items,
             RefundOutcome simulatedRefundOutcome,
-            Boolean refundToWallet
-    ) {
-    }
+            Boolean refundToWallet) {}
 
     /**
      * Both are optional: which provider result to simulate (SUCCESS when left out), and whether the money goes to the
      * wallet of the customer instead of back the way it was paid. An order paid by wallet always goes there.
      */
-    public record CancelRequest(RefundOutcome simulatedRefundOutcome, Boolean refundToWallet) {
-    }
+    public record CancelRequest(RefundOutcome simulatedRefundOutcome, Boolean refundToWallet) {}
 }

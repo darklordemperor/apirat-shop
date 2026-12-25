@@ -38,8 +38,7 @@ public class BookDifferenceController {
     /** Somebody looked into it. It changes no money and no stock. */
     @PostMapping("/{id}/settle")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void settle(
-            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody SettleRequest request) {
+    public void settle(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody SettleRequest request) {
         if (request.note() == null || request.note().isBlank() || request.note().length() > MAX_NOTE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A note of at most 500 characters is needed");
         }
@@ -48,6 +47,5 @@ public class BookDifferenceController {
         }
     }
 
-    public record SettleRequest(String note) {
-    }
+    public record SettleRequest(String note) {}
 }

@@ -29,8 +29,7 @@ public class ModerateProductUseCase {
             ProductSearch productSearch,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.products = products;
         this.productSearch = productSearch;
         this.actions = actions;
@@ -44,7 +43,11 @@ public class ModerateProductUseCase {
 
     /** {@code reason} is null when a product is unblocked. */
     public void setBlocked(UUID productId, boolean blocked, Admin admin, String reason) {
-        change(productId, admin, blocked ? "PRODUCT_BLOCKED" : "PRODUCT_UNBLOCKED", reason,
+        change(
+                productId,
+                admin,
+                blocked ? "PRODUCT_BLOCKED" : "PRODUCT_UNBLOCKED",
+                reason,
                 now -> products.setBlocked(productId, blocked, now));
     }
 
@@ -55,8 +58,8 @@ public class ModerateProductUseCase {
     private void change(UUID productId, Admin admin, String action, String reason, Predicate<Instant> change) {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            Product product = products.findById(productId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+            Product product =
+                    products.findById(productId).orElseThrow(() -> new ResourceNotFoundException("Product not found"));
             if (!change.test(now)) {
                 throw new ResourceNotFoundException("Product not found");
             }

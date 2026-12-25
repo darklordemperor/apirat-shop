@@ -20,8 +20,7 @@ public record SubscriptionPurchase(
         PurchaseStatus status,
         Instant expiresAt,
         Instant createdAt,
-        boolean renewal
-) {
+        boolean renewal) {
 
     public boolean isPayableAt(Instant now) {
         return status == PurchaseStatus.PENDING_PAYMENT && now.isBefore(expiresAt);

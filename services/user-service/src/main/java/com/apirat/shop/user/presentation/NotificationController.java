@@ -37,8 +37,7 @@ public class NotificationController {
     public NotificationPageResponse list(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return NotificationPageResponse.from(notifications.list(jwt.getSubject(), page, size));
     }
 
@@ -54,11 +53,9 @@ public class NotificationController {
         notifications.markRead(jwt.getSubject(), request.until());
     }
 
-    public record ReadRequest(@NotNull Instant until) {
-    }
+    public record ReadRequest(@NotNull Instant until) {}
 
-    public record UnreadCount(long unread) {
-    }
+    public record UnreadCount(long unread) {}
 
     public record NotificationResponse(
             UUID id,
@@ -70,8 +67,7 @@ public class NotificationController {
             String productSlug,
             BigDecimal price,
             Instant createdAt,
-            boolean read
-    ) {
+            boolean read) {
 
         static NotificationResponse from(Notification notification) {
             return new NotificationResponse(

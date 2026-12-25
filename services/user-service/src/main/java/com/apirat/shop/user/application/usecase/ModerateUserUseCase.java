@@ -35,8 +35,7 @@ public class ModerateUserUseCase {
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.users = users;
         this.identityProvider = identityProvider;
         this.staff = staff;
@@ -52,14 +51,14 @@ public class ModerateUserUseCase {
      */
     public void removeAuthenticators(UUID userId, Admin admin) {
         transactions.inTransaction(() -> {
-            UserAccount user = users.findByIdForUpdate(userId)
-                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            UserAccount user =
+                    users.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             if (identityProvider.isAdmin(user.keycloakSub())) {
                 throw new BusinessConflictException(
                         "admin-login-protected", "The authenticator of an admin cannot be removed here");
             }
-            actions.append(admin, "AUTHENTICATOR_REMOVED", new Target(userId, user.username()), null,
-                    Instant.now(clock));
+            actions.append(
+                    admin, "AUTHENTICATOR_REMOVED", new Target(userId, user.username()), null, Instant.now(clock));
             identityProvider.removeAuthenticators(user.keycloakSub());
             return null;
         });
@@ -67,8 +66,8 @@ public class ModerateUserUseCase {
 
     public UserAccount setBlocked(UUID userId, boolean blocked, Admin admin, String reason) {
         return transactions.inTransaction(() -> {
-            UserAccount user = users.findByIdForUpdate(userId)
-                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            UserAccount user =
+                    users.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             if (blocked && identityProvider.isAdmin(user.keycloakSub())) {
                 throw new BusinessConflictException("admin-not-blockable", "Admin accounts cannot be blocked");
             }
@@ -77,8 +76,12 @@ public class ModerateUserUseCase {
             if (user.blocked() != blocked) {
                 Instant now = Instant.now(clock);
                 result = users.updateBlocked(userId, blocked, now);
-                actions.append(admin, blocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
-                        new Target(userId, user.username()), reason, now);
+                actions.append(
+                        admin,
+                        blocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
+                        new Target(userId, user.username()),
+                        reason,
+                        now);
                 outbox.append(
                         UserBlockedEvent.TOPIC,
                         "user",

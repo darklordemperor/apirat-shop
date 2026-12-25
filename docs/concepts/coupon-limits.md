@@ -12,25 +12,29 @@ flowchart TD
 
 ## How it works
 
-[JdbcCouponRepository.java · L174–184](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcCouponRepository.java#L174-L184)
+[JdbcCouponRepository.java · L198–212](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcCouponRepository.java#L198-L212)
 
 ```java
 UUID couponId = applied.coupon().id();
-boolean taken = jdbcClient.sql("""
+boolean taken = jdbcClient
+                .sql("""
                 UPDATE coupons SET used_count = used_count + 1, updated_at = :now
                 WHERE id = :id AND active AND expires_at > :now AND used_count < usage_limit
                   AND (starts_at IS NULL OR starts_at <= :now)
                 """)
-        .param("now", JdbcTimestamps.toUtc(now))
-        .param("id", couponId)
-        .update() == 1;
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", couponId)
+                .update()
+        == 1;
 // The update above locked the coupon, so another checkout of this customer is either counted here or waits
-return taken && jdbcClient.sql("""
+return taken
+        && jdbcClient
+                        .sql("""
 ```
 
 The conditional update checks time, activity and remaining uses. The row lock also serializes later customer checks. Redemption belongs to the transaction with checkout and points.
 
-[CheckoutUseCase.java · L218–227](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L218-L227)
+[CheckoutUseCase.java · L224–233](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L224-L233)
 
 ```java
 boolean inserted = transactions.inTransaction(() -> {

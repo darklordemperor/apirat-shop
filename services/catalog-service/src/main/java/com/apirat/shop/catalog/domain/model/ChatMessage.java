@@ -11,6 +11,4 @@ public record ChatMessage(
         String productName,
         String productSlug,
         UUID pictureId,
-        Instant sentAt
-) {
-}
+        Instant sentAt) {}

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[OrderLifecycleUseCase.java · L257–267](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L257-L267)
+[OrderLifecycleUseCase.java · L270–289](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L270-L289)
 
 ```java
 if (!orders.cancelPaid(orderId, reason, now)) {
@@ -23,24 +23,35 @@ Order order = orders.findById(orderId).orElseThrow();
 saleClaims.giveBack(List.of(orderId), now);
 coupons.returnUses(order.checkoutId(), now);
 points.giveBack(order, now);
-OrderNews.publish(outbox, order, Change.CANCELLED,
-        reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()), now);
-outbox.append(OrderCancelledEvent.TOPIC, "order", orderId.toString(), now, new OrderCancelledEvent(
+OrderNews.publish(
+        outbox,
+        order,
+        Change.CANCELLED,
+        reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()),
+        now);
+outbox.append(
+        OrderCancelledEvent.TOPIC,
+        "order",
+        orderId.toString(),
+        now,
+        new OrderCancelledEvent(
 ```
 
 After a successful paid cancellation, the use case returns sale claims and points and queues cancellation news. The coupon repository locks the checkout and checks all sibling orders.
 
-[JdbcCouponRepository.java · L206–219](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcCouponRepository.java#L206-L219)
+[JdbcCouponRepository.java · L236–251](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcCouponRepository.java#L236-L251)
 
 ```java
 public void returnUses(UUID checkoutId, Instant now) {
     // When the last two orders are cancelled at the same time, the second one waits here and then sees both
-    jdbcClient.sql("SELECT id FROM checkouts WHERE id = :id FOR UPDATE")
+    jdbcClient
+            .sql("SELECT id FROM checkouts WHERE id = :id FOR UPDATE")
             .param("id", checkoutId)
             .query(UUID.class)
             .single();
     // Quota first, then by coupon id: the order in which checkouts take them, so the two can never deadlock
-    List<UUID> returnable = jdbcClient.sql("""
+    List<UUID> returnable = jdbcClient
+            .sql("""
                     SELECT c.id
                     FROM checkout_coupons used JOIN coupons c ON c.id = used.coupon_id
                     WHERE used.checkout_id = :id AND used.returned_at IS NULL AND c.expires_at > :now

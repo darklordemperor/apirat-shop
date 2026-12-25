@@ -54,29 +54,21 @@ public class JdbcPersonalData implements PersonalData {
             )::text
             """;
 
-    private static final List<String> ERASE = List.of(
-            """
+    private static final List<String> ERASE = List.of("""
             DELETE FROM subscription_renewals WHERE user_id = (SELECT id FROM users WHERE keycloak_sub = :sub)
-            """,
-            """
+            """, """
             DELETE FROM delivery_addresses WHERE user_id = (SELECT id FROM users WHERE keycloak_sub = :sub)
-            """,
-            """
+            """, """
             DELETE FROM seller_applications WHERE user_id = (SELECT id FROM users WHERE keycloak_sub = :sub)
-            """,
-            """
+            """, """
             DELETE FROM shop_staff WHERE staff_keycloak_sub = :sub
-            """,
-            """
+            """, """
             DELETE FROM notifications WHERE recipient_keycloak_sub = :sub
-            """,
-            """
+            """, """
             DELETE FROM push_subscriptions WHERE keycloak_sub = :sub
-            """,
-            """
+            """, """
             DELETE FROM waiting_emails WHERE recipient_keycloak_sub = :sub
-            """,
-            """
+            """, """
             UPDATE users SET username = 'deleted-' || id, email = '', display_name = '', deleted_at = now()
             WHERE keycloak_sub = :sub AND deleted_at IS NULL
             """);
@@ -89,12 +81,17 @@ public class JdbcPersonalData implements PersonalData {
 
     @Override
     public String export(String keycloakSub) {
-        return jdbcClient.sql(EXPORT).param("sub", keycloakSub).query(String.class).single();
+        return jdbcClient
+                .sql(EXPORT)
+                .param("sub", keycloakSub)
+                .query(String.class)
+                .single();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void erase(String keycloakSub) {
-        ERASE.forEach(statement -> jdbcClient.sql(statement).param("sub", keycloakSub).update());
+        ERASE.forEach(
+                statement -> jdbcClient.sql(statement).param("sub", keycloakSub).update());
     }
 }

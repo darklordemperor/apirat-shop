@@ -10,6 +10,4 @@ public record Conversation(
         String customerName,
         long customerReadId,
         long shopReadId,
-        boolean closed
-) {
-}
+        boolean closed) {}

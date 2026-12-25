@@ -42,13 +42,16 @@ public class PushSubscriptionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void subscribe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SubscribeRequest request) {
         currentUser.requireActive(jwt);
-        pushes.subscribe(jwt.getSubject(), request.endpoint(), request.keys().p256dh(), request.keys().auth(),
+        pushes.subscribe(
+                jwt.getSubject(),
+                request.endpoint(),
+                request.keys().p256dh(),
+                request.keys().auth(),
                 Language.valueOf(request.language().toUpperCase(Locale.ROOT)));
     }
 
     /** With {@code endpoints}, a browser knows whether its own subscription is one of this user. */
-    public record PushSettings(String publicKey, List<String> endpoints) {
-    }
+    public record PushSettings(String publicKey, List<String> endpoints) {}
 
     /** As browsers write a subscription, and the language of the website. */
     public record SubscribeRequest(
@@ -56,7 +59,8 @@ public class PushSubscriptionController {
             @NotNull @Valid Keys keys,
             @NotNull @Pattern(regexp = "th|en") String language) {
 
-        public record Keys(@NotBlank @Size(max = 100) String p256dh, @NotBlank @Size(max = 50) String auth) {
-        }
+        public record Keys(
+                @NotBlank @Size(max = 100) String p256dh,
+                @NotBlank @Size(max = 50) String auth) {}
     }
 }

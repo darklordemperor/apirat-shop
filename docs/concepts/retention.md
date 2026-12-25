@@ -12,24 +12,24 @@ flowchart TD
 
 ## How it works
 
-[ServiceSupportConfiguration.java · L53–59](../../service-support/src/main/java/com/apirat/shop/support/ServiceSupportConfiguration.java#L53-L59)
+[ServiceSupportConfiguration.java · L58–63](../../service-support/src/main/java/com/apirat/shop/support/ServiceSupportConfiguration.java#L58-L63)
 
 ```java
 public EventHistoryCleanup eventHistoryCleanup(
         JdbcClient jdbcClient,
         Clock clock,
         @Value("${app.event-history.keep-published:7d}") Duration keepPublished,
-        @Value("${app.event-history.keep-processed:30d}") Duration keepProcessed
-) {
+        @Value("${app.event-history.keep-processed:30d}") Duration keepProcessed) {
     return new EventHistoryCleanup(jdbcClient, clock, keepPublished, keepProcessed);
 ```
 
 Published rows default to seven days and processed markers to thirty. Cleanup begins after one minute, repeats hourly and skips locked rows in batches. The normal dead-letter replay window is fourteen days.
 
-[EventHistoryCleanup.java · L34–47](../../service-support/src/main/java/com/apirat/shop/support/messaging/EventHistoryCleanup.java#L34-L47)
+[EventHistoryCleanup.java · L34–48](../../service-support/src/main/java/com/apirat/shop/support/messaging/EventHistoryCleanup.java#L34-L48)
 
 ```java
-@Scheduled(initialDelayString = "${app.event-history.initial-delay:1m}",
+@Scheduled(
+        initialDelayString = "${app.event-history.initial-delay:1m}",
         fixedDelayString = "${app.event-history.cleanup-interval:1h}")
 public void deleteOld() {
     Instant now = Instant.now(clock);

@@ -23,7 +23,8 @@ public class JdbcOrderEmailQueue implements OrderEmailQueue {
 
     @Override
     public void add(OrderEmail email) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO waiting_emails (id, recipient_keycloak_sub, kind, order_id, shop_name, product_name,
                                                     other_products, amount, created_at, next_attempt_at)
                         VALUES (:id, :recipient, :kind, :orderId, :shopName, :productName, :otherProducts, :amount,
@@ -43,7 +44,8 @@ public class JdbcOrderEmailQueue implements OrderEmailQueue {
 
     @Override
     public Optional<OrderEmail> lockNextDue(Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, recipient_keycloak_sub, kind, order_id, shop_name, product_name, other_products,
                                amount, attempts, created_at
                         FROM waiting_emails WHERE next_attempt_at <= :now
@@ -66,12 +68,16 @@ public class JdbcOrderEmailQueue implements OrderEmailQueue {
 
     @Override
     public void remove(UUID id) {
-        jdbcClient.sql("DELETE FROM waiting_emails WHERE id = :id").param("id", id).update();
+        jdbcClient
+                .sql("DELETE FROM waiting_emails WHERE id = :id")
+                .param("id", id)
+                .update();
     }
 
     @Override
     public void retryAt(UUID id, Instant nextAttempt) {
-        jdbcClient.sql("UPDATE waiting_emails SET attempts = attempts + 1, next_attempt_at = :next WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE waiting_emails SET attempts = attempts + 1, next_attempt_at = :next WHERE id = :id")
                 .param("next", JdbcTimestamps.toUtc(nextAttempt))
                 .param("id", id)
                 .update();

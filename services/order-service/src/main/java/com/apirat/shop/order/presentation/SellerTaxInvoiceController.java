@@ -28,17 +28,32 @@ public class SellerTaxInvoiceController {
     @GetMapping("/api/v1/seller/orders/tax-invoices")
     public List<IssuedInvoice> list(
             @AuthenticationPrincipal Jwt jwt, @RequestParam LocalDate from, @RequestParam LocalDate to) {
-        return invoices.listForSeller(jwt.getSubject(), from, to).stream().map(IssuedInvoice::from).toList();
+        return invoices.listForSeller(jwt.getSubject(), from, to).stream()
+                .map(IssuedInvoice::from)
+                .toList();
     }
 
     /** Without the address, which a list of sales does not need. The name is empty when the account was deleted. */
     public record IssuedInvoice(
-            UUID orderId, String number, String name, String taxId, BigDecimal net, BigDecimal vat, BigDecimal total,
+            UUID orderId,
+            String number,
+            String name,
+            String taxId,
+            BigDecimal net,
+            BigDecimal vat,
+            BigDecimal total,
             Instant issuedAt) {
 
         static IssuedInvoice from(TaxInvoice invoice) {
-            return new IssuedInvoice(invoice.orderId(), invoice.number(), invoice.buyer().name(),
-                    invoice.buyer().taxId(), invoice.net(), invoice.vat(), invoice.total(), invoice.issuedAt());
+            return new IssuedInvoice(
+                    invoice.orderId(),
+                    invoice.number(),
+                    invoice.buyer().name(),
+                    invoice.buyer().taxId(),
+                    invoice.net(),
+                    invoice.vat(),
+                    invoice.total(),
+                    invoice.issuedAt());
         }
     }
 }

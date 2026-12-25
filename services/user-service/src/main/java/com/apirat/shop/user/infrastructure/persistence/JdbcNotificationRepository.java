@@ -33,7 +33,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void insert(Notification notification) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO notifications
                             (id, recipient_keycloak_sub, kind, order_id, shop_name, product_name, other_products,
                              product_slug, price, created_at)
@@ -51,7 +52,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .param("price", notification.price(), Types.NUMERIC)
                 .param("createdAt", JdbcTimestamps.toUtc(notification.createdAt()))
                 .update();
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO waiting_pushes (notification_id, subscription_id, next_attempt_at)
                         SELECT :id, id, :now FROM push_subscriptions WHERE keycloak_sub = :recipient
                         """)
@@ -59,17 +61,24 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 .param("now", JdbcTimestamps.toUtc(Instant.now(clock)))
                 .param("recipient", notification.recipientKeycloakSub())
                 .update();
-        outbox.append(NotificationCreatedEvent.TOPIC, "notification", notification.recipientKeycloakSub(),
-                Instant.now(clock), new NotificationCreatedEvent(notification.recipientKeycloakSub()));
+        outbox.append(
+                NotificationCreatedEvent.TOPIC,
+                "notification",
+                notification.recipientKeycloakSub(),
+                Instant.now(clock),
+                new NotificationCreatedEvent(notification.recipientKeycloakSub()));
     }
 
     @Override
     public NotificationPage find(String recipientKeycloakSub, int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*) FROM notifications WHERE recipient_keycloak_sub = :recipient")
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM notifications WHERE recipient_keycloak_sub = :recipient")
                 .param("recipient", recipientKeycloakSub)
                 .query(Long.class)
                 .single();
-        return new NotificationPage(jdbcClient.sql("""
+        return new NotificationPage(
+                jdbcClient
+                        .sql("""
                         SELECT id, recipient_keycloak_sub, kind, order_id, shop_name, product_name, other_products,
                                product_slug, price, created_at, read_at IS NOT NULL AS read
                         FROM notifications
@@ -77,16 +86,20 @@ public class JdbcNotificationRepository implements NotificationRepository {
                         ORDER BY created_at DESC, id
                         LIMIT :limit OFFSET :offset
                         """)
-                .param("recipient", recipientKeycloakSub)
-                .param("limit", size)
-                .param("offset", (long) page * size)
-                .query(JdbcNotificationRepository::mapRow)
-                .list(), page, size, total);
+                        .param("recipient", recipientKeycloakSub)
+                        .param("limit", size)
+                        .param("offset", (long) page * size)
+                        .query(JdbcNotificationRepository::mapRow)
+                        .list(),
+                page,
+                size,
+                total);
     }
 
     @Override
     public long countUnread(String recipientKeycloakSub) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT count(*) FROM notifications
                         WHERE recipient_keycloak_sub = :recipient AND read_at IS NULL
                         """)
@@ -97,7 +110,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
 
     @Override
     public void markRead(String recipientKeycloakSub, Instant createdUntil, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE notifications SET read_at = :now
                         WHERE recipient_keycloak_sub = :recipient AND read_at IS NULL AND created_at <= :until
                         """)
@@ -109,7 +123,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
 
     @Override
     public int deleteCreatedBefore(Instant before) {
-        return jdbcClient.sql("DELETE FROM notifications WHERE created_at < :before")
+        return jdbcClient
+                .sql("DELETE FROM notifications WHERE created_at < :before")
                 .param("before", JdbcTimestamps.toUtc(before))
                 .update();
     }

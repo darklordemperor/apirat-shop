@@ -41,6 +41,7 @@ class CategoryManagementIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
 
@@ -49,14 +50,23 @@ class CategoryManagementIntegrationTest {
     /** Other tests count on the categories of the migration. */
     @AfterEach
     void removeCategory() {
-        jdbcClient.sql("UPDATE products SET category_id = CAST(:id AS UUID) WHERE category_id IN (SELECT id FROM categories WHERE slug = :slug)")
-                .param("id", FASHION).param("slug", slug).update();
-        jdbcClient.sql("DELETE FROM categories WHERE slug = :slug").param("slug", slug).update();
+        jdbcClient
+                .sql(
+                        "UPDATE products SET category_id = CAST(:id AS UUID) WHERE category_id IN (SELECT id FROM categories WHERE slug = :slug)")
+                .param("id", FASHION)
+                .param("slug", slug)
+                .update();
+        jdbcClient
+                .sql("DELETE FROM categories WHERE slug = :slug")
+                .param("slug", slug)
+                .update();
     }
 
     @Test
     void aNewCategoryIsListedLastAndRenamed() throws Exception {
-        send(post(PATH), create(slug, " Pets ")).andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("Pets"));
+        send(post(PATH), create(slug, " Pets "))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Pets"));
         send(post(PATH), create(slug, "Again")).andExpect(status().isConflict());
         for (String wrong : List.of("Upper", "two--dashes", "-start", "ไทย", "with space", "")) {
             send(post(PATH), create(wrong, "Name")).andExpect(status().isBadRequest());
@@ -91,25 +101,42 @@ class CategoryManagementIntegrationTest {
         send(post(PATH), create(slug, "Short-lived"));
         UUID category = id();
         UUID product = UUID.randomUUID();
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO shops (id, owner_user_id, owner_keycloak_sub, name, description, created_at, updated_at)
                         VALUES (:id, :id, :sub, 'Shop', '', now(), now())
-                        """).param("id", product).param("sub", product.toString()).update();
-        jdbcClient.sql("""
+                        """)
+                .param("id", product)
+                .param("sub", product.toString())
+                .update();
+        jdbcClient
+                .sql("""
                         INSERT INTO products (id, shop_id, category_id, slug, name, description, min_price, created_at, updated_at)
                         VALUES (:id, :id, :category, :slug, 'Moved', '', 1, now(), now())
-                        """).param("id", product).param("category", category).param("slug", product.toString()).update();
+                        """)
+                .param("id", product)
+                .param("category", category)
+                .param("slug", product.toString())
+                .update();
         mockMvc.perform(get(PATH).with(as("ADMIN")))
-                .andExpect(jsonPath("$[?(@.id=='%s')].products".formatted(category)).value(contains(1)));
+                .andExpect(jsonPath("$[?(@.id=='%s')].products".formatted(category))
+                        .value(contains(1)));
 
         send(delete(PATH + "/{id}", category), deletion(category, "Unused")).andExpect(status().isConflict());
-        send(delete(PATH + "/{id}", category), deletion(UUID.randomUUID(), "Unused")).andExpect(status().isNotFound());
-        send(delete(PATH + "/{id}", category), deletion(UUID.fromString(FASHION), " ")).andExpect(status().isBadRequest());
+        send(delete(PATH + "/{id}", category), deletion(UUID.randomUUID(), "Unused"))
+                .andExpect(status().isNotFound());
+        send(delete(PATH + "/{id}", category), deletion(UUID.fromString(FASHION), " "))
+                .andExpect(status().isBadRequest());
         send(delete(PATH + "/{id}", category), deletion(UUID.fromString(FASHION), "Unused"))
                 .andExpect(status().isNoContent());
-        assertThat(jdbcClient.sql("SELECT category_id FROM products WHERE id = :id").param("id", product)
-                .query(String.class).single()).isEqualTo(FASHION);
-        mockMvc.perform(get("/api/v1/categories")).andExpect(jsonPath("$[*].slug").value(not(hasItem(slug))));
+        assertThat(jdbcClient
+                        .sql("SELECT category_id FROM products WHERE id = :id")
+                        .param("id", product)
+                        .query(String.class)
+                        .single())
+                .isEqualTo(FASHION);
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[*].slug").value(not(hasItem(slug))));
         assertThat(history(category)).containsExactly("CATEGORY_CREATED:Short-lived", "CATEGORY_DELETED:Short-lived");
     }
 
@@ -117,21 +144,32 @@ class CategoryManagementIntegrationTest {
     void onlyAdminsManageCategories() throws Exception {
         mockMvc.perform(get(PATH)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(PATH).with(as("SELLER"))).andExpect(status().isForbidden());
-        mockMvc.perform(post(PATH).with(as("SELLER")).contentType(MediaType.APPLICATION_JSON).content(create(slug, "Mine")))
+        mockMvc.perform(post(PATH)
+                        .with(as("SELLER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(create(slug, "Mine")))
                 .andExpect(status().isForbidden());
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mockMvc.perform(request.with(as("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mockMvc.perform(request.with(as("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private UUID id() {
-        return jdbcClient.sql("SELECT id FROM categories WHERE slug = :slug").param("slug", slug)
-                .query(UUID.class).single();
+        return jdbcClient
+                .sql("SELECT id FROM categories WHERE slug = :slug")
+                .param("slug", slug)
+                .query(UUID.class)
+                .single();
     }
 
     private List<String> ids() {
-        return jdbcClient.sql("SELECT CAST(id AS TEXT) FROM categories ORDER BY position").query(String.class).list();
+        return jdbcClient
+                .sql("SELECT CAST(id AS TEXT) FROM categories ORDER BY position")
+                .query(String.class)
+                .list();
     }
 
     private List<String> history(UUID category) {

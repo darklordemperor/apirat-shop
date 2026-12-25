@@ -16,15 +16,21 @@ class ServiceSupportArchitectureTest {
     /** Use cases of every service depend on the ports. */
     @Test
     void portsMustRemainPureJava() {
-        noClasses().that().resideInAPackage("..port..")
-                .should().dependOnClassesThat()
+        noClasses()
+                .that()
+                .resideInAPackage("..port..")
+                .should()
+                .dependOnClassesThat()
                 .resideInAnyPackage("org.springframework..", "jakarta..", "..messaging..", "..persistence..", "..web..")
                 .check(classes);
     }
 
     @Test
     void knowsNoBusinessEvents() {
-        noClasses().should().dependOnClassesThat().haveNameMatching("com\\.apirat\\.shop\\.contracts\\.events\\.\\w+Event")
+        noClasses()
+                .should()
+                .dependOnClassesThat()
+                .haveNameMatching("com\\.apirat\\.shop\\.contracts\\.events\\.\\w+Event")
                 .check(classes);
     }
 }

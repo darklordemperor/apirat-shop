@@ -18,6 +18,7 @@ class EventHistoryCleanupIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private EventHistoryCleanup cleanup;
 
@@ -40,26 +41,36 @@ class EventHistoryCleanupIntegrationTest {
     }
 
     private void insertOutbox(String name, int rows, String publishedAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO outbox_events
                             (id, aggregate_type, aggregate_id, event_type, payload, created_at, published_at)
                         SELECT gen_random_uuid(), 'cleanup-' || :name, 'x', 'cleanup-test', '{}',
                                now() - interval '40 days', %s
                         FROM generate_series(1, :rows)
                         """.formatted(publishedAt))
-                .param("name", name).param("rows", rows).update();
+                .param("name", name)
+                .param("rows", rows)
+                .update();
     }
 
     private void insertProcessed(String name, int rows, String age) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO processed_events (event_id, event_type, processed_at)
                         SELECT gen_random_uuid(), 'cleanup-' || :name, now() - CAST(:age AS INTERVAL)
                         FROM generate_series(1, :rows)
                         """)
-                .param("name", name).param("age", age).param("rows", rows).update();
+                .param("name", name)
+                .param("age", age)
+                .param("rows", rows)
+                .update();
     }
 
     private long count(String table, String where) {
-        return jdbcClient.sql("SELECT count(*) FROM " + table + " WHERE " + where).query(Long.class).single();
+        return jdbcClient
+                .sql("SELECT count(*) FROM " + table + " WHERE " + where)
+                .query(Long.class)
+                .single();
     }
 }

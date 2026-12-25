@@ -38,8 +38,10 @@ class BrowserReportTest {
 
     @BeforeEach
     void setUp() {
-        client = WebTestClient.bindToApplicationContext(applicationContext).apply(springSecurity())
-                .configureClient().build();
+        client = WebTestClient.bindToApplicationContext(applicationContext)
+                .apply(springSecurity())
+                .configureClient()
+                .build();
     }
 
     @Test
@@ -51,12 +53,26 @@ class BrowserReportTest {
                  "failures": [{"page": "cart", "message": "x is undefined\\n2026-12-24 ERROR a made up line", "stack": null}]}
                 """)).isEqualTo(204);
 
-        assertThat(meters.get("apirat.browser.vital").tag("page", "products/:slug").tag("name", "LCP").timer()
-                .totalTime(TimeUnit.MILLISECONDS)).isEqualTo(1234.5);
-        assertThat(meters.get("apirat.browser.layout.shift").tag("page", "products/:slug").summary().count()).isEqualTo(1);
-        assertThat(meters.find("apirat.browser.vital").tag("name", "INP").timer()).isNull();
-        assertThat(meters.find("apirat.browser.vital").tag("name", "MADE_UP").timer()).isNull();
-        assertThat(meters.get("apirat.browser.errors").tag("page", "cart").counter().count()).isEqualTo(1);
+        assertThat(meters.get("apirat.browser.vital")
+                        .tag("page", "products/:slug")
+                        .tag("name", "LCP")
+                        .timer()
+                        .totalTime(TimeUnit.MILLISECONDS))
+                .isEqualTo(1234.5);
+        assertThat(meters.get("apirat.browser.layout.shift")
+                        .tag("page", "products/:slug")
+                        .summary()
+                        .count())
+                .isEqualTo(1);
+        assertThat(meters.find("apirat.browser.vital").tag("name", "INP").timer())
+                .isNull();
+        assertThat(meters.find("apirat.browser.vital").tag("name", "MADE_UP").timer())
+                .isNull();
+        assertThat(meters.get("apirat.browser.errors")
+                        .tag("page", "cart")
+                        .counter()
+                        .count())
+                .isEqualTo(1);
         assertThat(output).contains("Browser error on cart: x is undefined 2026-12-24 ERROR a made up line");
     }
 
@@ -65,28 +81,43 @@ class BrowserReportTest {
         for (int i = 0; i < 120; i++) {
             send("198.51.100." + i, "{\"page\": \"page-" + i + "\", \"vitals\": [{\"name\": \"FCP\", \"value\": 10}]}");
         }
-        assertThat(send("203.0.113.8", "{\"page\": \"<script>\", \"vitals\": null}")).isEqualTo(204);
+        assertThat(send("203.0.113.8", "{\"page\": \"<script>\", \"vitals\": null}"))
+                .isEqualTo(204);
 
-        Collection<?> pages = meters.find("apirat.browser.vital").tag("name", "FCP").timers();
+        Collection<?> pages =
+                meters.find("apirat.browser.vital").tag("name", "FCP").timers();
         assertThat(pages).hasSizeLessThanOrEqualTo(80);
     }
 
     @Test
     void aBrowserThatFailsAgainAndAgainIsStopped() {
         String address = "2001:db8::" + UUID.randomUUID().toString().substring(0, 4);
-        assertThat(IntStream.range(0, 40).map(i -> send(address, "{\"page\": \"cart\"}"))).startsWith(204, 204).contains(429);
+        assertThat(IntStream.range(0, 40).map(i -> send(address, "{\"page\": \"cart\"}")))
+                .startsWith(204, 204)
+                .contains(429);
     }
 
     @Test
     void anotherWebsiteCannotReport() {
-        client.post().uri("/api/v1/browser-reports").contentType(MediaType.APPLICATION_JSON).bodyValue("{}")
-                .exchange().expectStatus().isForbidden();
+        client.post()
+                .uri("/api/v1/browser-reports")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{}")
+                .exchange()
+                .expectStatus()
+                .isForbidden();
     }
 
     private int send(String address, String body) {
-        return client.mutateWith(csrf()).post().uri("/api/v1/browser-reports")
+        return client.mutateWith(csrf())
+                .post()
+                .uri("/api/v1/browser-reports")
                 .header("X-Forwarded-For", address)
-                .contentType(MediaType.APPLICATION_JSON).bodyValue(body)
-                .exchange().returnResult(Void.class).getStatus().value();
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange()
+                .returnResult(Void.class)
+                .getStatus()
+                .value();
     }
 }

@@ -8,6 +8,5 @@ public final class HttpHeaderNames {
     public static final String X_REQUEST_ID = "X-Request-Id";
     public static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
-    private HttpHeaderNames() {
-    }
+    private HttpHeaderNames() {}
 }

@@ -15,6 +15,5 @@ public interface ProductViewCounter {
     /** Most views first, without products that were deleted. */
     List<ViewedProduct> findMostViewed(String sellerKeycloakSub, LocalDate from, int limit);
 
-    record ViewedProduct(UUID productId, String slug, String name, long views) {
-    }
+    record ViewedProduct(UUID productId, String slug, String name, long views) {}
 }

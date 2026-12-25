@@ -22,7 +22,8 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
 
     @Override
     public List<DeliveryAddress> findByUserId(UUID userId) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, user_id, recipient_name, phone, address, postal_code, is_default, created_at
                           FROM delivery_addresses
                          WHERE user_id = :userId
@@ -35,7 +36,8 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
 
     @Override
     public void insert(DeliveryAddress address) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO delivery_addresses
                             (id, user_id, recipient_name, phone, address, postal_code, is_default, created_at)
                         VALUES (:id, :userId, :recipientName, :phone, :address, :postalCode, :isDefault, :createdAt)
@@ -53,7 +55,8 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
 
     @Override
     public void update(DeliveryAddress address) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE delivery_addresses
                            SET recipient_name = :recipientName, phone = :phone, address = :address,
                                postal_code = :postalCode
@@ -69,16 +72,23 @@ public class JdbcDeliveryAddressRepository implements DeliveryAddressRepository 
 
     @Override
     public void delete(UUID id) {
-        jdbcClient.sql("DELETE FROM delivery_addresses WHERE id = :id").param("id", id).update();
+        jdbcClient
+                .sql("DELETE FROM delivery_addresses WHERE id = :id")
+                .param("id", id)
+                .update();
     }
 
     @Override
     public void setDefault(UUID userId, UUID id) {
         // Two statements, because the unique index is checked row by row
-        jdbcClient.sql("UPDATE delivery_addresses SET is_default = FALSE WHERE user_id = :userId AND is_default")
+        jdbcClient
+                .sql("UPDATE delivery_addresses SET is_default = FALSE WHERE user_id = :userId AND is_default")
                 .param("userId", userId)
                 .update();
-        jdbcClient.sql("UPDATE delivery_addresses SET is_default = TRUE WHERE id = :id").param("id", id).update();
+        jdbcClient
+                .sql("UPDATE delivery_addresses SET is_default = TRUE WHERE id = :id")
+                .param("id", id)
+                .update();
     }
 
     private static DeliveryAddress mapRow(ResultSet rs, int rowNum) throws SQLException {

@@ -11,8 +11,7 @@ public final class Preorder {
 
     public static final int MAX_DAYS = 180;
 
-    private Preorder() {
-    }
+    private Preorder() {}
 
     /** Null unless the day is still to come. */
     public static LocalDate ahead(LocalDate shipsOn) {
@@ -21,9 +20,11 @@ public final class Preorder {
 
     /** {@code current} is what the product has now; that can stay, also after the day has come. */
     public static void check(LocalDate shipsOn, LocalDate current, LocalDate today) {
-        if (shipsOn != null && !shipsOn.equals(current)
+        if (shipsOn != null
+                && !shipsOn.equals(current)
                 && (!shipsOn.isAfter(today) || shipsOn.isAfter(today.plusDays(MAX_DAYS)))) {
-            throw new InvalidProductException("preorder-date-invalid",
+            throw new InvalidProductException(
+                    "preorder-date-invalid",
                     "The shop has to start sending after today, and within %d days".formatted(MAX_DAYS));
         }
     }

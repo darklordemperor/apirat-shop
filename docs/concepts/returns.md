@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ReturnOrderUseCase.java · L190–205](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L190-L205)
+[ReturnOrderUseCase.java · L199–219](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L199-L219)
 
 ```java
 private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
@@ -24,18 +24,23 @@ private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
     Order order = orders.findById(orderId).orElseThrow();
     points.giveBack(order, order.returnRequest().pointsBack(), now);
     OrderNews.publish(outbox, order, Change.RETURNED, reason, now);
-    outbox.append(OrderReturnedEvent.TOPIC, "order", orderId.toString(), now, new OrderReturnedEvent(
-            orderId,
-            order.checkoutId(),
-            order.returnRequest().refundAmount(),
-            RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
-            order.returnRequest().refundToWallet(),
-            now));
+    outbox.append(
+            OrderReturnedEvent.TOPIC,
+            "order",
+            orderId.toString(),
+            now,
+            new OrderReturnedEvent(
+                    orderId,
+                    order.checkoutId(),
+                    order.returnRequest().refundAmount(),
+                    RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
+                    order.returnRequest().refundToWallet(),
+                    now));
 ```
 
 Acceptance restores applicable points and queues the refund. Returning only some units completes the rest. Separate restocking checks the quantities that can be sold again.
 
-[ReturnOrderUseCase.java · L126–137](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L126-L137)
+[ReturnOrderUseCase.java · L125–138](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L125-L138)
 
 ```java
 public Order restock(String sellerKeycloakSub, UUID orderId, Map<UUID, Integer> quantities) {
@@ -45,8 +50,10 @@ public Order restock(String sellerKeycloakSub, UUID orderId, Map<UUID, Integer> 
     }
     Map<UUID, Integer> returned = order.returnRequest().items().stream()
             .collect(Collectors.toMap(ReturnItem::variantId, ReturnItem::quantity));
-    if (quantities.isEmpty() || quantities.entrySet().stream().anyMatch(entry ->
-            entry.getValue() < 1 || entry.getValue() > returned.getOrDefault(entry.getKey(), 0))) {
+    if (quantities.isEmpty()
+            || quantities.entrySet().stream()
+                    .anyMatch(entry ->
+                            entry.getValue() < 1 || entry.getValue() > returned.getOrDefault(entry.getKey(), 0))) {
         throw new BusinessConflictException("return-items-invalid", "These units were not returned");
     }
     return lifecycle.change(orderId, current -> false, () -> {

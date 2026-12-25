@@ -6,12 +6,7 @@ import java.math.BigDecimal;
  * One way in which a shop sends orders. {@code baseFee} is for the first kilogram in and around Bangkok.
  */
 public record ShippingOption(
-        Carrier carrier,
-        BigDecimal baseFee,
-        BigDecimal upcountryExtra,
-        BigDecimal remoteExtra,
-        BigDecimal extraKgFee
-) {
+        Carrier carrier, BigDecimal baseFee, BigDecimal upcountryExtra, BigDecimal remoteExtra, BigDecimal extraKgFee) {
     private static final int GRAMS_PER_KG = 1000;
 
     /** Every further kilogram that is begun counts. */

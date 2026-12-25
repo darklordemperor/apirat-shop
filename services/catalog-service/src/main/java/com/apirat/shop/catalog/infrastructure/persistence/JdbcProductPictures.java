@@ -32,24 +32,28 @@ public class JdbcProductPictures implements ProductPictures {
         // Also locks the product, so uploads for the same product run one after the other
         setUrl(productId, url, now);
         insert(productId, picture, Use.PRODUCT, now);
-        files.release(jdbcClient.sql("""
+        files.release(
+                jdbcClient
+                        .sql("""
                         DELETE FROM product_pictures WHERE id IN (
                             SELECT id FROM product_pictures WHERE product_id = :productId AND NOT for_option AND NOT in_gallery
                             ORDER BY created_at DESC, id OFFSET :kept)
                         RETURNING id
                         """)
-                .param("productId", productId)
-                .param("kept", KEPT_PER_PRODUCT)
-                .query(UUID.class).list(), now);
+                        .param("productId", productId)
+                        .param("kept", KEPT_PER_PRODUCT)
+                        .query(UUID.class)
+                        .list(),
+                now);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void replaceForOption(
-            UUID productId, String optionValue, StoredPicture picture, String url, Instant now) {
+    public void replaceForOption(UUID productId, String optionValue, StoredPicture picture, String url, Instant now) {
         touch(productId, now);
         insert(productId, picture, Use.OPTION, now);
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO product_option_pictures (product_id, option_value, image_url)
                         VALUES (:productId, :optionValue, :url)
                         ON CONFLICT (product_id, option_value) DO UPDATE SET image_url = EXCLUDED.image_url
@@ -59,7 +63,9 @@ public class JdbcProductPictures implements ProductPictures {
                 .param("url", url)
                 .update();
         // The address of a picture ends with its id
-        files.release(jdbcClient.sql("""
+        files.release(
+                jdbcClient
+                        .sql("""
                         DELETE FROM product_pictures WHERE id IN (
                             SELECT i.id FROM product_pictures i
                             WHERE i.product_id = :productId AND i.for_option AND NOT EXISTS (
@@ -68,16 +74,19 @@ public class JdbcProductPictures implements ProductPictures {
                             ORDER BY i.created_at DESC, i.id OFFSET :kept)
                         RETURNING id
                         """)
-                .param("productId", productId)
-                .param("kept", KEPT_OLD_OPTION_PICTURES)
-                .query(UUID.class).list(), now);
+                        .param("productId", productId)
+                        .param("kept", KEPT_OLD_OPTION_PICTURES)
+                        .query(UUID.class)
+                        .list(),
+                now);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void removeForOption(UUID productId, String optionValue, Instant now) {
         touch(productId, now);
-        jdbcClient.sql("DELETE FROM product_option_pictures WHERE product_id = :id AND option_value = :value")
+        jdbcClient
+                .sql("DELETE FROM product_option_pictures WHERE product_id = :id AND option_value = :value")
                 .param("id", productId)
                 .param("value", optionValue)
                 .update();
@@ -87,7 +96,8 @@ public class JdbcProductPictures implements ProductPictures {
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean addToGallery(UUID productId, StoredPicture picture, int max, Instant now) {
         touch(productId, now);
-        long existing = jdbcClient.sql("SELECT count(*) FROM product_pictures WHERE product_id = :id AND in_gallery")
+        long existing = jdbcClient
+                .sql("SELECT count(*) FROM product_pictures WHERE product_id = :id AND in_gallery")
                 .param("id", productId)
                 .query(Long.class)
                 .single();
@@ -102,7 +112,8 @@ public class JdbcProductPictures implements ProductPictures {
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean removeFromGallery(UUID productId, UUID pictureId, Instant now) {
         touch(productId, now);
-        List<UUID> removed = jdbcClient.sql("""
+        List<UUID> removed = jdbcClient
+                .sql("""
                         DELETE FROM product_pictures WHERE id = :id AND product_id = :productId AND in_gallery RETURNING id
                         """)
                 .param("id", pictureId)
@@ -121,7 +132,8 @@ public class JdbcProductPictures implements ProductPictures {
     @Override
     public Optional<StoredPicture> findVisible(UUID pictureId) {
         // Deleted and hidden products stay visible: orders still show them
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT i.id, i.content_type, i.has_small
                         FROM (
                             SELECT id, product_id, content_type, has_small FROM product_pictures WHERE id = :id
@@ -138,11 +150,16 @@ public class JdbcProductPictures implements ProductPictures {
                 .optional();
     }
 
-    private enum Use { PRODUCT, OPTION, GALLERY }
+    private enum Use {
+        PRODUCT,
+        OPTION,
+        GALLERY
+    }
 
     private void insert(UUID productId, StoredPicture picture, Use use, Instant now) {
         files.use(picture.id());
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO product_pictures
                             (id, product_id, content_type, has_small, for_option, in_gallery, created_at)
                         VALUES (:id, :productId, :contentType, :hasSmall, :forOption, :inGallery, :now)
@@ -159,7 +176,8 @@ public class JdbcProductPictures implements ProductPictures {
 
     /** Locks the product, so changes of its pictures run one after the other. */
     private void touch(UUID productId, Instant now) {
-        jdbcClient.sql("UPDATE products SET updated_at = :now WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE products SET updated_at = :now WHERE id = :id")
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", productId)
                 .update();
@@ -167,7 +185,8 @@ public class JdbcProductPictures implements ProductPictures {
 
     /** Does not change the version: an open product form stays valid. */
     private void setUrl(UUID productId, String url, Instant now) {
-        jdbcClient.sql("UPDATE products SET image_url = :url, updated_at = :now WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE products SET image_url = :url, updated_at = :now WHERE id = :id")
                 .param("url", url)
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("id", productId)

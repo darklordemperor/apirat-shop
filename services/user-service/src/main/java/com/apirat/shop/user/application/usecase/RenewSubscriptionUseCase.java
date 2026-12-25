@@ -52,8 +52,7 @@ public class RenewSubscriptionUseCase {
             SubscriptionUseCase purchases,
             TransactionRunner transactions,
             Clock clock,
-            Settings settings
-    ) {
+            Settings settings) {
         this.subscriptions = subscriptions;
         this.renewals = renewals;
         this.users = users;
@@ -66,21 +65,30 @@ public class RenewSubscriptionUseCase {
 
     /** What is charged next and when, or what would be if it were {@code active}. */
     public record NextCharge(
-            boolean active, MembershipTier tier, BillingPeriod period, BigDecimal amount, Instant chargesAt,
-            boolean failed) {
-    }
+            boolean active,
+            MembershipTier tier,
+            BillingPeriod period,
+            BigDecimal amount,
+            Instant chargesAt,
+            boolean failed) {}
 
     /** Empty for somebody without a membership. */
     public Optional<NextCharge> getNextCharge(UUID userId) {
         Instant now = Instant.now(clock);
         Optional<SubscriptionRenewal> renewal = renewals.find(userId);
-        return subscriptions.findLastTerm(userId)
+        return subscriptions
+                .findLastTerm(userId)
                 .filter(last -> renewal.isPresent() || now.isBefore(last.endsAt()))
                 .map(last -> {
                     Optional<SubscriptionRenewal> told = renewal.filter(active -> active.hasToldAbout(last));
                     Notice notice = told.map(SubscriptionRenewal::notice).orElseGet(() -> notice(last, now));
-                    return new NextCharge(renewal.isPresent(), notice.tier(), notice.period(), notice.price(),
-                            notice.nextAttemptAt(), told.isPresent() && told.get().failed());
+                    return new NextCharge(
+                            renewal.isPresent(),
+                            notice.tier(),
+                            notice.period(),
+                            notice.price(),
+                            notice.nextAttemptAt(),
+                            told.isPresent() && told.get().failed());
                 });
     }
 
@@ -88,7 +96,9 @@ public class RenewSubscriptionUseCase {
         transactions.inTransaction(() -> {
             users.findByIdForUpdate(user.id()).orElseThrow();
             Instant now = Instant.now(clock);
-            subscriptions.findLastTerm(user.id()).filter(last -> now.isBefore(last.endsAt()))
+            subscriptions
+                    .findLastTerm(user.id())
+                    .filter(last -> now.isBefore(last.endsAt()))
                     .orElseThrow(() -> new BusinessConflictException(
                             "no-membership", "There is no membership that could be renewed"));
             renewals.switchOn(user.id(), now);
@@ -101,7 +111,9 @@ public class RenewSubscriptionUseCase {
         transactions.inTransaction(() -> {
             users.findByIdForUpdate(user.id()).orElseThrow();
             renewals.switchOff(user.id());
-            subscriptions.findPendingPurchase(user.id()).filter(SubscriptionPurchase::renewal)
+            subscriptions
+                    .findPendingPurchase(user.id())
+                    .filter(SubscriptionPurchase::renewal)
                     .ifPresent(purchase -> purchases.cancel(user, purchase, Instant.now(clock)));
             return null;
         });
@@ -119,7 +131,8 @@ public class RenewSubscriptionUseCase {
             // Read again under the lock: another instance may have done it, or the customer changed something
             Optional<SubscriptionRenewal> renewal = renewals.find(userId);
             if (renewal.isPresent()) {
-                doNextStep(user, renewal.get(), subscriptions.findLastTerm(userId).orElseThrow(), Instant.now(clock));
+                doNextStep(
+                        user, renewal.get(), subscriptions.findLastTerm(userId).orElseThrow(), Instant.now(clock));
             }
             return null;
         });
@@ -154,11 +167,23 @@ public class RenewSubscriptionUseCase {
         SubscriptionRenewal charged = renewal.chargedAt(now);
         renewals.save(charged);
         Notice notice = renewal.notice();
-        purchases.open(user, new SubscriptionPurchase(
-                UUID.randomUUID(), user.id(), last.isRunningAt(now) ? PurchaseKind.NEXT_TERM : PurchaseKind.START,
-                notice.tier(), notice.period(), notice.price(), notice.price(), null, PurchaseStatus.PENDING_PAYMENT,
-                // Long enough for a payment service that is down for a while
-                charged.notice().nextAttemptAt(), now, true), now);
+        purchases.open(
+                user,
+                new SubscriptionPurchase(
+                        UUID.randomUUID(),
+                        user.id(),
+                        last.isRunningAt(now) ? PurchaseKind.NEXT_TERM : PurchaseKind.START,
+                        notice.tier(),
+                        notice.period(),
+                        notice.price(),
+                        notice.price(),
+                        null,
+                        PurchaseStatus.PENDING_PAYMENT,
+                        // Long enough for a payment service that is down for a while
+                        charged.notice().nextAttemptAt(),
+                        now,
+                        true),
+                now);
     }
 
     private Notice notice(SubscriptionTerm last, Instant now) {

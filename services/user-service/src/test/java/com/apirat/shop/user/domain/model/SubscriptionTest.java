@@ -25,9 +25,11 @@ class SubscriptionTest {
     void aTermLastsOneCalendarMonthOrYearInTheShopTimeZone() {
         // 31 January 00:30 in Bangkok, still 30 January in UTC
         Instant endOfJanuary = Instant.parse("2027-01-30T17:30:00Z");
-        assertThat(term(MembershipTier.BRONZE, BillingPeriod.MONTHLY, endOfJanuary).endsAt())
+        assertThat(term(MembershipTier.BRONZE, BillingPeriod.MONTHLY, endOfJanuary)
+                        .endsAt())
                 .isEqualTo(Instant.parse("2027-02-27T17:30:00Z"));
-        assertThat(term(MembershipTier.BRONZE, BillingPeriod.ANNUAL, endOfJanuary).endsAt())
+        assertThat(term(MembershipTier.BRONZE, BillingPeriod.ANNUAL, endOfJanuary)
+                        .endsAt())
                 .isEqualTo(Instant.parse("2028-01-30T17:30:00Z"));
     }
 
@@ -39,12 +41,14 @@ class SubscriptionTest {
         assertThat(term.quotaMonthAt(february.minusMillis(1), BANGKOK))
                 .isEqualTo(new QuotaMonth(term.startsAt(), february));
         assertThat(term.quotaMonthAt(february, BANGKOK)).isEqualTo(new QuotaMonth(february, march));
-        assertThat(term.quotaMonthAt(term.endsAt().minusMillis(1), BANGKOK).endsAt()).isEqualTo(term.endsAt());
+        assertThat(term.quotaMonthAt(term.endsAt().minusMillis(1), BANGKOK).endsAt())
+                .isEqualTo(term.endsAt());
     }
 
     @Test
     void withoutAMembershipEveryPlanStartsNowAtFullPrice() {
-        Offer offer = offer(new Subscription(List.of()), SILVER, BillingPeriod.ANNUAL, START).orElseThrow();
+        Offer offer = offer(new Subscription(List.of()), SILVER, BillingPeriod.ANNUAL, START)
+                .orElseThrow();
         assertThat(offer.kind()).isEqualTo(PurchaseKind.START);
         assertThat(offer.amount()).isEqualByComparingTo("1290");
         assertThat(offer.startsAt()).isEqualTo(START);
@@ -55,7 +59,8 @@ class SubscriptionTest {
         SubscriptionTerm running = term(MembershipTier.BRONZE, BillingPeriod.MONTHLY, START);
         Subscription subscription = new Subscription(List.of(running));
 
-        Offer upgrade = offer(subscription, GOLD, BillingPeriod.MONTHLY, HALFWAY).orElseThrow();
+        Offer upgrade =
+                offer(subscription, GOLD, BillingPeriod.MONTHLY, HALFWAY).orElseThrow();
         assertThat(upgrade.kind()).isEqualTo(PurchaseKind.UPGRADE);
         assertThat(upgrade.amount()).isEqualByComparingTo("95.00"); // (249 - 59) / 2
         assertThat(upgrade.endsAt()).isEqualTo(running.endsAt());
@@ -72,14 +77,15 @@ class SubscriptionTest {
         SubscriptionTerm running = term(MembershipTier.SILVER, BillingPeriod.MONTHLY, START);
         Subscription subscription = new Subscription(List.of(running));
         for (SubscriptionPlan plan : List.of(BRONZE, SILVER)) {
-            Offer next = offer(subscription, plan, BillingPeriod.ANNUAL, HALFWAY).orElseThrow();
+            Offer next =
+                    offer(subscription, plan, BillingPeriod.ANNUAL, HALFWAY).orElseThrow();
             assertThat(next.kind()).isEqualTo(PurchaseKind.NEXT_TERM);
             assertThat(next.amount()).isEqualByComparingTo(plan.annualPrice());
             assertThat(next.startsAt()).isEqualTo(running.endsAt());
         }
 
-        Subscription paidAhead = new Subscription(List.of(
-                running, term(MembershipTier.BRONZE, BillingPeriod.MONTHLY, running.endsAt())));
+        Subscription paidAhead = new Subscription(
+                List.of(running, term(MembershipTier.BRONZE, BillingPeriod.MONTHLY, running.endsAt())));
         assertThat(offer(paidAhead, BRONZE, BillingPeriod.MONTHLY, HALFWAY)).isEmpty();
         assertThat(offer(paidAhead, GOLD, BillingPeriod.MONTHLY, HALFWAY)).isPresent();
         assertThat(paidAhead.current(running.endsAt()).orElseThrow().tier()).isEqualTo(MembershipTier.BRONZE);
@@ -96,14 +102,27 @@ class SubscriptionTest {
 
     @Test
     void aPurchaseIsPaidOnceAndInTime() {
-        assertThat(purchase(PurchaseStatus.PENDING_PAYMENT).isPayableAt(HALFWAY.minusMillis(1))).isTrue();
-        assertThat(purchase(PurchaseStatus.PENDING_PAYMENT).isPayableAt(HALFWAY)).isFalse();
+        assertThat(purchase(PurchaseStatus.PENDING_PAYMENT).isPayableAt(HALFWAY.minusMillis(1)))
+                .isTrue();
+        assertThat(purchase(PurchaseStatus.PENDING_PAYMENT).isPayableAt(HALFWAY))
+                .isFalse();
         assertThat(purchase(PurchaseStatus.PAID).isPayableAt(START)).isFalse();
     }
 
     private static SubscriptionPurchase purchase(PurchaseStatus status) {
-        return new SubscriptionPurchase(UUID.randomUUID(), UUID.randomUUID(), PurchaseKind.START, MembershipTier.BRONZE,
-                BillingPeriod.MONTHLY, BigDecimal.TEN, BigDecimal.TEN, null, status, HALFWAY, START, false);
+        return new SubscriptionPurchase(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                PurchaseKind.START,
+                MembershipTier.BRONZE,
+                BillingPeriod.MONTHLY,
+                BigDecimal.TEN,
+                BigDecimal.TEN,
+                null,
+                status,
+                HALFWAY,
+                START,
+                false);
     }
 
     private static Optional<Offer> offer(

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ProductCsvController.java · L71–76](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L71-L76)
+[ProductCsvController.java · L74–79](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L74-L79)
 
 ```java
 byte[] content = body.readNBytes(ProductCsv.MAX_BYTES + 1);
@@ -25,7 +25,7 @@ sellerCatalog.getShop(jwt.getSubject());
 
 After the file size check, each parsed draft goes through validation and the seller import operation. The response collects successes and errors.
 
-[ProductCsvController.java · L82–96](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L82-L96)
+[ProductCsvController.java · L85–102](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L85-L102)
 
 ```java
 for (Group group : ProductCsv.read(content)) {
@@ -36,8 +36,11 @@ for (Group group : ProductCsv.read(content)) {
             errors.add(new ImportError(group.line(), group.name(), "field-invalid", invalid.get()));
             continue;
         }
-        saved.merge(sellerCatalog.importProduct(
-                jwt.getSubject(), parsed.id(), parsed.product().toDraft(), parsed.openingStock()), 1, Integer::sum);
+        saved.merge(
+                sellerCatalog.importProduct(
+                        jwt.getSubject(), parsed.id(), parsed.product().toDraft(), parsed.openingStock()),
+                1,
+                Integer::sum);
     } catch (InvalidProductException ex) {
         errors.add(new ImportError(group.line(), group.name(), ex.code(), null));
     } catch (BusinessConflictException ex) {

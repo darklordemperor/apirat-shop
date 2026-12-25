@@ -29,7 +29,8 @@ public class UnusedPictures {
     /** From now on something in the database refers to the picture. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void use(UUID pictureId) {
-        int announced = jdbcClient.sql("DELETE FROM unused_pictures WHERE picture_id = :id")
+        int announced = jdbcClient
+                .sql("DELETE FROM unused_pictures WHERE picture_id = :id")
                 .param("id", pictureId)
                 .update();
         if (announced == 0) {
@@ -45,7 +46,8 @@ public class UnusedPictures {
 
     @Transactional(readOnly = true)
     public List<UUID> findDue(Instant now, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT picture_id FROM unused_pictures WHERE delete_after <= :now ORDER BY delete_after LIMIT :limit
                         """)
                 .param("now", JdbcTimestamps.toUtc(now))
@@ -55,12 +57,16 @@ public class UnusedPictures {
     }
 
     public void forget(UUID pictureId) {
-        jdbcClient.sql("DELETE FROM unused_pictures WHERE picture_id = :id").param("id", pictureId).update();
+        jdbcClient
+                .sql("DELETE FROM unused_pictures WHERE picture_id = :id")
+                .param("id", pictureId)
+                .update();
     }
 
     private void insert(Collection<UUID> pictureIds, Instant deleteAfter) {
         if (!pictureIds.isEmpty()) {
-            jdbcClient.sql("""
+            jdbcClient
+                    .sql("""
                             INSERT INTO unused_pictures (picture_id, delete_after)
                             SELECT id, :deleteAfter FROM unnest(:ids) AS id
                             """)

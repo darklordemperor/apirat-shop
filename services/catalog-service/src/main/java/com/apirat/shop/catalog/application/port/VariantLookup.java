@@ -43,11 +43,8 @@ public interface VariantLookup {
             String imageUrl,
             SaleLimit saleLimit,
             LocalDate shopOpensOn,
-            LocalDate preorderShipsOn
-    ) {
-    }
+            LocalDate preorderShipsOn) {}
 
     /** A sale is known by its product and its start. Null means no such limit. */
-    record SaleLimit(Instant startsAt, Integer quantity, Integer perCustomer) {
-    }
+    record SaleLimit(Instant startsAt, Integer quantity, Integer perCustomer) {}
 }

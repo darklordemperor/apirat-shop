@@ -26,7 +26,8 @@ public class JdbcRecommendationReader implements RecommendationReader {
 
     @Override
     public List<UUID> findSimilar(UUID productId, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         WITH customers AS (
                             SELECT customer_keycloak_sub FROM purchases
                             WHERE product_id = :productId ORDER BY completed_at DESC LIMIT :compared
@@ -55,7 +56,8 @@ public class JdbcRecommendationReader implements RecommendationReader {
 
     @Override
     public List<UUID> findFor(String customerKeycloakSub, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         WITH known AS (
                             SELECT product_id FROM purchases WHERE customer_keycloak_sub = :sub
                             UNION SELECT product_id FROM wishlist_items WHERE customer_keycloak_sub = :sub

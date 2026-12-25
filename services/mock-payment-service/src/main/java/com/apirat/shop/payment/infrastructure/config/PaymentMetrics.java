@@ -18,9 +18,12 @@ public class PaymentMetrics implements MeterBinder {
 
     @Override
     public void bindTo(MeterRegistry registry) {
-        Gauge.builder("apirat.refunds.given.up", () -> jdbcClient.sql("""
+        Gauge.builder(
+                        "apirat.refunds.given.up",
+                        () -> jdbcClient.sql("""
                         SELECT count(*) FROM refunds WHERE status <> 'SUCCEEDED' AND next_retry_at IS NULL
                         """).query(Double.class).single())
-                .description("Refunds that are still owed after the last automatic retry").register(registry);
+                .description("Refunds that are still owed after the last automatic retry")
+                .register(registry);
     }
 }

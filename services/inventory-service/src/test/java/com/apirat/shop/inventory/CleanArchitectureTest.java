@@ -22,9 +22,16 @@ class CleanArchitectureTest {
     @Test
     void domainMustRemainPureJava() {
         noClasses()
-                .that().resideInAPackage("..domain..")
-                .should().dependOnClassesThat()
-                .resideInAnyPackage("org.springframework..", "jakarta..", "..application..", "..infrastructure..", "..presentation..")
+                .that()
+                .resideInAPackage("..domain..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework..",
+                        "jakarta..",
+                        "..application..",
+                        "..infrastructure..",
+                        "..presentation..")
                 .allowEmptyShould(true)
                 .check(importedClasses);
     }
@@ -32,8 +39,10 @@ class CleanArchitectureTest {
     @Test
     void applicationMustNotDependOnOuterLayers() {
         noClasses()
-                .that().resideInAPackage("..application..")
-                .should().dependOnClassesThat()
+                .that()
+                .resideInAPackage("..application..")
+                .should()
+                .dependOnClassesThat()
                 .resideInAnyPackage("org.springframework..", "..infrastructure..", "..presentation..")
                 .allowEmptyShould(true)
                 .check(importedClasses);

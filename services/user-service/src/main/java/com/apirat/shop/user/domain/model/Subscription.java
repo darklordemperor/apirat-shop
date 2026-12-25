@@ -19,9 +19,7 @@ public record Subscription(List<SubscriptionTerm> terms) {
             BigDecimal amount,
             BigDecimal fullPrice,
             Instant startsAt,
-            Instant endsAt
-    ) {
-    }
+            Instant endsAt) {}
 
     public Optional<SubscriptionTerm> current(Instant now) {
         return terms.stream().filter(term -> term.isRunningAt(now)).findFirst();
@@ -40,9 +38,16 @@ public record Subscription(List<SubscriptionTerm> terms) {
         BigDecimal fullPrice = plan.price(period);
         if (current.isPresent() && plan.tier().compareTo(current.get().tier()) > 0) {
             SubscriptionTerm term = current.get();
-            return term.period() != period ? Optional.empty() : Optional.of(new Offer(
-                    PurchaseKind.UPGRADE, plan.tier(), period, term.upgradePrice(fullPrice, now), fullPrice,
-                    now, term.endsAt()));
+            return term.period() != period
+                    ? Optional.empty()
+                    : Optional.of(new Offer(
+                            PurchaseKind.UPGRADE,
+                            plan.tier(),
+                            period,
+                            term.upgradePrice(fullPrice, now),
+                            fullPrice,
+                            now,
+                            term.endsAt()));
         }
         if (next(now).isPresent()) {
             return Optional.empty();
@@ -50,13 +55,20 @@ public record Subscription(List<SubscriptionTerm> terms) {
         SubscriptionTerm term = SubscriptionTerm.startingAt(
                 current.map(SubscriptionTerm::endsAt).orElse(now), null, plan.tier(), period, fullPrice, zone);
         return Optional.of(new Offer(
-                current.isPresent() ? PurchaseKind.NEXT_TERM : PurchaseKind.START, plan.tier(), period, fullPrice,
-                fullPrice, term.startsAt(), term.endsAt()));
+                current.isPresent() ? PurchaseKind.NEXT_TERM : PurchaseKind.START,
+                plan.tier(),
+                period,
+                fullPrice,
+                fullPrice,
+                term.startsAt(),
+                term.endsAt()));
     }
 
     /** Right after the last paid term, or now when there is none left. */
     public Instant nextStart(Instant now) {
-        return terms.stream().map(SubscriptionTerm::endsAt).max(Instant::compareTo)
+        return terms.stream()
+                .map(SubscriptionTerm::endsAt)
+                .max(Instant::compareTo)
                 .filter(now::isBefore)
                 .orElse(now);
     }

@@ -12,14 +12,17 @@ flowchart TD
 
 ## How it works
 
-[RestCatalogClient.java · L27–36](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/client/RestCatalogClient.java#L27-L36)
+[RestCatalogClient.java · L26–38](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/client/RestCatalogClient.java#L26-L38)
 
 ```java
 @Override
 public List<VariantSnapshot> findVariants(Collection<UUID> variantIds) {
     try {
-        return restClient.get()
-                .uri(uri -> uri.path("/internal/v1/variants").queryParam("ids", variantIds).build())
+        return restClient
+                .get()
+                .uri(uri -> uri.path("/internal/v1/variants")
+                        .queryParam("ids", variantIds)
+                        .build())
                 .retrieve()
                 .body(VARIANTS);
     } catch (RestClientException ex) {
@@ -29,7 +32,7 @@ public List<VariantSnapshot> findVariants(Collection<UUID> variantIds) {
 
 The adapter passes IDs in one internal GET and decodes a typed list. The contract test checks the sample fields order service expects and the open-order response it promises.
 
-[RestClientsTest.java · L62–67](../../services/order-service/src/test/java/com/apirat/shop/order/infrastructure/client/RestClientsTest.java#L62-L67)
+[RestClientsTest.java · L64–69](../../services/order-service/src/test/java/com/apirat/shop/order/infrastructure/client/RestClientsTest.java#L64-L69)
 
 ```java
 void theOtherServicesPromiseEverythingThatIsRead() {

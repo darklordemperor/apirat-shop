@@ -42,8 +42,7 @@ public class ReserveStockUseCase {
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.stock = stock;
         this.mover = mover;
         this.announcer = announcer;
@@ -79,18 +78,23 @@ public class ReserveStockUseCase {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, OrderCancelledEvent.TOPIC, now)) {
-                Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
-                        OrderCancelledEvent.Item::variantId, OrderCancelledEvent.Item::quantity));
-                mover.add(returned, MovementReason.CANCELLED,
-                        ManageStockUseCase.ordersOf(returned.keySet(), event.orderId()), now);
+                Map<UUID, Integer> returned = event.items().stream()
+                        .collect(Collectors.toMap(
+                                OrderCancelledEvent.Item::variantId, OrderCancelledEvent.Item::quantity));
+                mover.add(
+                        returned,
+                        MovementReason.CANCELLED,
+                        ManageStockUseCase.ordersOf(returned.keySet(), event.orderId()),
+                        now);
             }
             return null;
         });
     }
 
     private void reserve(CheckoutStatusChangedEvent event, Instant now) {
-        Map<UUID, Integer> wanted = event.items().stream().collect(Collectors.toMap(
-                CheckoutStatusChangedEvent.Item::variantId, CheckoutStatusChangedEvent.Item::quantity));
+        Map<UUID, Integer> wanted = event.items().stream()
+                .collect(Collectors.toMap(
+                        CheckoutStatusChangedEvent.Item::variantId, CheckoutStatusChangedEvent.Item::quantity));
         Map<UUID, StockItem> locked = stock.lockAll(wanted.keySet()).stream()
                 .collect(Collectors.toMap(StockItem::variantId, Function.identity()));
         boolean enough = wanted.entrySet().stream().allMatch(line -> {
@@ -106,7 +110,11 @@ public class ReserveStockUseCase {
             stock.adjust(wanted, 0, 1, now);
             announcer.announceChanges(locked.values());
         }
-        outbox.append(StockReservationDecidedEvent.TOPIC, "checkout", event.checkoutId().toString(), now,
+        outbox.append(
+                StockReservationDecidedEvent.TOPIC,
+                "checkout",
+                event.checkoutId().toString(),
+                now,
                 new StockReservationDecidedEvent(event.checkoutId(), enough, now));
     }
 

@@ -62,22 +62,31 @@ public class ChatReportController {
         reports.decide(id, request.closeChat(), request.reason().strip(), adminOf(jwt));
     }
 
-    public record DecisionRequest(@NotNull Boolean closeChat, @NotBlank @Size(max = 500) String reason) {
-    }
+    public record DecisionRequest(
+            @NotNull Boolean closeChat,
+            @NotBlank @Size(max = 500) String reason) {}
 
     public record ReportResponse(
             UUID id, String shopName, String customerName, boolean byShop, String reason, Instant createdAt) {
         static ReportResponse from(ChatReport report) {
-            return new ReportResponse(report.id(), report.shopName(), report.customerName(), report.byShop(),
-                    report.reason(), report.createdAt());
+            return new ReportResponse(
+                    report.id(),
+                    report.shopName(),
+                    report.customerName(),
+                    report.byShop(),
+                    report.reason(),
+                    report.createdAt());
         }
     }
 
-    public record ReportPageResponse(
-            List<ReportResponse> items, int page, int size, long totalItems, long totalPages) {
+    public record ReportPageResponse(List<ReportResponse> items, int page, int size, long totalItems, long totalPages) {
         static ReportPageResponse from(ReportPage page) {
-            return new ReportPageResponse(page.items().stream().map(ReportResponse::from).toList(), page.page(),
-                    page.size(), page.totalItems(), Math.ceilDiv(page.totalItems(), page.size()));
+            return new ReportPageResponse(
+                    page.items().stream().map(ReportResponse::from).toList(),
+                    page.page(),
+                    page.size(),
+                    page.totalItems(),
+                    Math.ceilDiv(page.totalItems(), page.size()));
         }
     }
 }

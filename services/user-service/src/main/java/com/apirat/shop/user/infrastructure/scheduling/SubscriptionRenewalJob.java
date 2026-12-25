@@ -19,7 +19,8 @@ public class SubscriptionRenewalJob {
         this.renewals = renewals;
     }
 
-    @Scheduled(initialDelayString = "${app.subscription.renewal-interval:5m}",
+    @Scheduled(
+            initialDelayString = "${app.subscription.renewal-interval:5m}",
             fixedDelayString = "${app.subscription.renewal-interval:5m}")
     public void renew() {
         for (UUID userId : renewals.findDue()) {

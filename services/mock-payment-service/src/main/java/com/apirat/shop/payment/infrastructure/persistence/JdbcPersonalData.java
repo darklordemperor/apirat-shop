@@ -30,7 +30,11 @@ public class JdbcPersonalData implements PersonalData {
 
     @Override
     public String export(String keycloakSub) {
-        return jdbcClient.sql(EXPORT).param("sub", keycloakSub).query(String.class).single();
+        return jdbcClient
+                .sql(EXPORT)
+                .param("sub", keycloakSub)
+                .query(String.class)
+                .single();
     }
 
     /** The ledger stays as it is: without the account, nobody can tell any more whose money it was. */

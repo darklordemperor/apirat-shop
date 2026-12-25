@@ -42,6 +42,5 @@ public interface UserAccountRepository {
         }
     }
 
-    record UserPage(List<UserAccount> items, int page, int size, long totalItems) {
-    }
+    record UserPage(List<UserAccount> items, int page, int size, long totalItems) {}
 }

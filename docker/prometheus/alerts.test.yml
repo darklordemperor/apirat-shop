@@ -454,6 +454,20 @@ tests:
 
   - interval: 1m
     input_series:
+      - series: 'pg_stat_archiver_failed_count{service="postgres"}'
+        values: 3x20 3+1x40
+    alert_rule_test:
+      - alertname: ChangesNotArchived
+        eval_time: 20m
+        exp_alerts: []
+      - alertname: ChangesNotArchived
+        eval_time: 45m
+        exp_alerts:
+          - exp_labels: { service: postgres }
+            exp_annotations: { summary: "PostgreSQL cannot archive its changes to backups/pitr; see: docker compose logs postgres" }
+
+  - interval: 1m
+    input_series:
       - series: 'apirat_backup_failed{service="backup"}'
         values: 0x60 1x240
     alert_rule_test:

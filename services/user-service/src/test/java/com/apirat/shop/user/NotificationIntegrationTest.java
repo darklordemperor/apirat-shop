@@ -19,8 +19,8 @@ import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
-import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
+import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.user.UserServiceTestConfiguration.FakeMailer;
 import com.apirat.shop.user.UserServiceTestConfiguration.FakePushSender;
 import com.apirat.shop.user.application.port.PushSender.PushMessage;
@@ -66,16 +66,22 @@ class NotificationIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
+
     @Autowired
     private JsonMapper jsonMapper;
+
     @Autowired
     private NotificationUseCase notifications;
+
     @Autowired
     private FakeMailer mailer;
+
     @Autowired
     private FakePushSender pushes;
 
@@ -117,10 +123,19 @@ class NotificationIntegrationTest {
         publish(UUID.randomUUID(), Change.RETURN_DELIVERED, null, 7);
         awaitUnread(customer, 5);
         awaitUnread(seller, 4);
-        list(customer).andExpect(jsonPath("$.items[*].kind", contains("ORDER_DELIVERED", "ORDER_RETURN_ACCEPTED",
-                "ORDER_RETURN_ACCEPTED", "ORDER_RETURN_REJECTED", "ORDER_RETURN_REFUSED")));
-        list(seller).andExpect(jsonPath("$.items[*].kind",
-                contains("SALE_RETURN_DELIVERED", "SALE_RETURNED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED")));
+        list(customer)
+                .andExpect(jsonPath(
+                        "$.items[*].kind",
+                        contains(
+                                "ORDER_DELIVERED",
+                                "ORDER_RETURN_ACCEPTED",
+                                "ORDER_RETURN_ACCEPTED",
+                                "ORDER_RETURN_REJECTED",
+                                "ORDER_RETURN_REFUSED")));
+        list(seller)
+                .andExpect(jsonPath(
+                        "$.items[*].kind",
+                        contains("SALE_RETURN_DELIVERED", "SALE_RETURNED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED")));
     }
 
     @Test
@@ -131,8 +146,8 @@ class NotificationIntegrationTest {
         signIn(formerAdmin, "ADMIN");
         signIn(formerAdmin, "CUSTOMER");
         publish(UUID.randomUUID(), Change.RETURN_REFUSED, null, 1);
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
-                mockMvc.perform(get(URL).with(as(admin, "ADMIN")))
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> mockMvc.perform(get(URL).with(as(admin, "ADMIN")))
                         .andExpect(jsonPath("$.items[*].kind", contains("ADMIN_RETURN_DISPUTED")))
                         .andExpect(jsonPath("$.items[0].orderId").value(order.toString())));
         list(formerAdmin).andExpect(jsonPath("$.totalItems").value(0));
@@ -142,18 +157,32 @@ class NotificationIntegrationTest {
     void openPagesHearOfNewsAtOnce() throws Exception {
         MockHttpServletResponse page = mockMvc.perform(get("/api/v1/live").with(as(customer, "CUSTOMER")))
                 .andExpect(request().asyncStarted())
-                .andReturn().getResponse();
+                .andReturn()
+                .getResponse();
         MockHttpServletResponse other = mockMvc.perform(get("/api/v1/live").with(as("other", "CUSTOMER")))
-                .andReturn().getResponse();
+                .andReturn()
+                .getResponse();
         UUID conversation = UUID.randomUUID();
         // Again and again, because only what comes after the listener has started counts
-        await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(300)).untilAsserted(() -> {
-            publish(UUID.randomUUID(), Change.SHIPPED, null, 1);
-            kafkaTemplate.send(ChatChangedEvent.TOPIC, "chat", jsonMapper.writeValueAsString(new EventEnvelope<>(
-                    UUID.randomUUID(), ChatChangedEvent.TOPIC, 1, Instant.now(), null,
-                    new ChatChangedEvent(customer, seller, UUID.randomUUID(), conversation)))).join();
-            assertThat(page.getContentAsString()).contains("event:notification", "event:chat", conversation.toString());
-        });
+        await().atMost(Duration.ofSeconds(30))
+                .pollInterval(Duration.ofMillis(300))
+                .untilAsserted(() -> {
+                    publish(UUID.randomUUID(), Change.SHIPPED, null, 1);
+                    kafkaTemplate
+                            .send(
+                                    ChatChangedEvent.TOPIC,
+                                    "chat",
+                                    jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                            UUID.randomUUID(),
+                                            ChatChangedEvent.TOPIC,
+                                            1,
+                                            Instant.now(),
+                                            null,
+                                            new ChatChangedEvent(customer, seller, UUID.randomUUID(), conversation))))
+                            .join();
+                    assertThat(page.getContentAsString())
+                            .contains("event:notification", "event:chat", conversation.toString());
+                });
         assertThat(page.getContentType()).startsWith("text/event-stream");
         assertThat(other.getContentAsString()).doesNotContain("event:");
     }
@@ -169,23 +198,29 @@ class NotificationIntegrationTest {
 
         // Tried again a minute later
         mailer.refused = "";
-        jdbcClient.sql("UPDATE waiting_emails SET next_attempt_at = now() WHERE recipient_keycloak_sub = :sub")
-                .param("sub", customer).update();
-        await().atMost(Duration.ofSeconds(30)).until(() -> mailer.sentTo(address).size() == 1);
-        assertThat(mailer.sentTo(address).getFirst().subject()).contains("ชำระเงิน", order.toString().substring(0, 8).toUpperCase());
+        jdbcClient
+                .sql("UPDATE waiting_emails SET next_attempt_at = now() WHERE recipient_keycloak_sub = :sub")
+                .param("sub", customer)
+                .update();
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> mailer.sentTo(address).size() == 1);
+        assertThat(mailer.sentTo(address).getFirst().subject())
+                .contains("ชำระเงิน", order.toString().substring(0, 8).toUpperCase());
         assertThat(mailer.sentTo(address).getFirst().text())
                 .contains("Shop", "Mug และอีก", "฿1,234.50", "http://localhost:4200/orders");
 
         changeSettings(true, "en").andExpect(status().isNoContent());
         publish(UUID.randomUUID(), Change.DELIVERED, null, 2);
         publish(UUID.randomUUID(), Change.SHIPPED, null, 3);
-        await().atMost(Duration.ofSeconds(30)).until(() -> mailer.sentTo(address).size() == 2);
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> mailer.sentTo(address).size() == 2);
         assertThat(mailer.sentTo(address).getLast().subject()).contains("on its way");
 
         changeSettings(false, "en").andExpect(status().isNoContent());
         changeSettings(false, "de").andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/v1/users/me/message-settings").with(as(customer, "CUSTOMER")))
-                .andExpect(jsonPath("$.orderEmails").value(false)).andExpect(jsonPath("$.language").value("en"));
+                .andExpect(jsonPath("$.orderEmails").value(false))
+                .andExpect(jsonPath("$.language").value("en"));
         publish(UUID.randomUUID(), Change.REFUNDED, null, 4);
         awaitUnread(customer, 3);
         await().atMost(Duration.ofSeconds(30)).until(() -> attempts() == null);
@@ -222,8 +257,8 @@ class NotificationIntegrationTest {
         signIn("other-" + customer, "CUSTOMER");
         subscribe("other-" + customer, laptop, BROWSER_KEY, "en").andExpect(status().isNoContent());
         publish(UUID.randomUUID(), Change.DELIVERED, null, 2);
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
-                mockMvc.perform(get(PUSH_URL).with(as(customer, "CUSTOMER")))
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> mockMvc.perform(get(PUSH_URL).with(as(customer, "CUSTOMER")))
                         .andExpect(jsonPath("$.endpoints").isEmpty()));
         awaitUnread(customer, 2);
         assertThat(pushes.sentTo(laptop)).hasSize(1);
@@ -233,9 +268,15 @@ class NotificationIntegrationTest {
     @Test
     void onlySubscriptionsOfRealBrowsersAreAccepted() throws Exception {
         signIn(customer, "CUSTOMER");
-        for (String endpoint : List.of("http://fcm.googleapis.com/x", "https://localhost/x", "https://10.0.0.1/x",
-                "https://evilfcm.googleapis.com.example.org/x", "https://notfcm.googleapis.com/x",
-                "https://fcm.googleapis.com:8443/x", "https://me@fcm.googleapis.com/x", "not an address")) {
+        for (String endpoint : List.of(
+                "http://fcm.googleapis.com/x",
+                "https://localhost/x",
+                "https://10.0.0.1/x",
+                "https://evilfcm.googleapis.com.example.org/x",
+                "https://notfcm.googleapis.com/x",
+                "https://fcm.googleapis.com:8443/x",
+                "https://me@fcm.googleapis.com/x",
+                "not an address")) {
             subscribe(customer, endpoint, BROWSER_KEY, "th").andExpect(status().isConflict());
         }
         String endpoint = "https://web.push.apple.com/" + UUID.randomUUID();
@@ -249,7 +290,8 @@ class NotificationIntegrationTest {
     }
 
     private ResultActions subscribe(String sub, String endpoint, String key, String language) throws Exception {
-        return mockMvc.perform(post(PUSH_URL).with(as(sub, "CUSTOMER"))
+        return mockMvc.perform(post(PUSH_URL)
+                .with(as(sub, "CUSTOMER"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"endpoint":"%s","expirationTime":null,"language":"%s",
@@ -258,28 +300,37 @@ class NotificationIntegrationTest {
     }
 
     private int waitingPushes(String condition) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT count(*) FROM waiting_pushes w JOIN notifications n ON n.id = w.notification_id
                         WHERE n.recipient_keycloak_sub = :sub AND\s""" + condition)
-                .param("sub", customer).query(Integer.class).single();
+                .param("sub", customer)
+                .query(Integer.class)
+                .single();
     }
 
     /** Of the only email that waits, or null. */
     private Integer attempts() {
-        return jdbcClient.sql("SELECT attempts FROM waiting_emails WHERE recipient_keycloak_sub = :sub")
-                .param("sub", customer).query(Integer.class).optional().orElse(null);
+        return jdbcClient
+                .sql("SELECT attempts FROM waiting_emails WHERE recipient_keycloak_sub = :sub")
+                .param("sub", customer)
+                .query(Integer.class)
+                .optional()
+                .orElse(null);
     }
 
     private ResultActions changeSettings(boolean orderEmails, String language) throws Exception {
-        return mockMvc.perform(put("/api/v1/users/me/message-settings").with(as(customer, "CUSTOMER"))
+        return mockMvc.perform(put("/api/v1/users/me/message-settings")
+                .with(as(customer, "CUSTOMER"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"orderEmails\":%b,\"language\":\"%s\"}".formatted(orderEmails, language)));
     }
 
     private void signIn(String sub, String role) throws Exception {
-        mockMvc.perform(get("/api/v1/users/me").with(jwt()
-                        .authorities(new SimpleGrantedAuthority("ROLE_" + role))
-                        .jwt(builder -> builder.subject(sub).claim("realm_access", Map.of("roles", List.of(role))))))
+        mockMvc.perform(get("/api/v1/users/me")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role))
+                                .jwt(builder ->
+                                        builder.subject(sub).claim("realm_access", Map.of("roles", List.of(role))))))
                 .andExpect(status().isOk());
     }
 
@@ -287,10 +338,22 @@ class NotificationIntegrationTest {
     void newsAboutAProductReachesEverybodyItIsMeantFor() throws Exception {
         UUID repeated = UUID.randomUUID();
         for (int i = 0; i < 2; i++) {
-            ProductNewsEvent event = new ProductNewsEvent(List.of(customer, seller), Kind.PRICE_DROPPED,
-                    UUID.randomUUID(), "mug-1", "Mug", "Shop", new BigDecimal("99.50"), START);
-            kafkaTemplate.send(ProductNewsEvent.TOPIC, "mug", jsonMapper.writeValueAsString(
-                    new EventEnvelope<>(repeated, ProductNewsEvent.TOPIC, 1, Instant.now(), null, event))).join();
+            ProductNewsEvent event = new ProductNewsEvent(
+                    List.of(customer, seller),
+                    Kind.PRICE_DROPPED,
+                    UUID.randomUUID(),
+                    "mug-1",
+                    "Mug",
+                    "Shop",
+                    new BigDecimal("99.50"),
+                    START);
+            kafkaTemplate
+                    .send(
+                            ProductNewsEvent.TOPIC,
+                            "mug",
+                            jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                    repeated, ProductNewsEvent.TOPIC, 1, Instant.now(), null, event)))
+                    .join();
         }
         awaitUnread(customer, 1);
         awaitUnread(seller, 1);
@@ -302,11 +365,20 @@ class NotificationIntegrationTest {
 
     @Test
     void anUnreadChatMessageIsNews() throws Exception {
-        for (boolean fromShop : new boolean[]{true, false}) {
+        for (boolean fromShop : new boolean[] {true, false}) {
             String recipient = fromShop ? customer : seller;
-            kafkaTemplate.send(ChatMessageSentEvent.TOPIC, "chat", jsonMapper.writeValueAsString(
-                    new EventEnvelope<>(UUID.randomUUID(), ChatMessageSentEvent.TOPIC, 1, Instant.now(), null,
-                            new ChatMessageSentEvent(recipient, fromShop, UUID.randomUUID(), "Shop", START)))).join();
+            kafkaTemplate
+                    .send(
+                            ChatMessageSentEvent.TOPIC,
+                            "chat",
+                            jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                    UUID.randomUUID(),
+                                    ChatMessageSentEvent.TOPIC,
+                                    1,
+                                    Instant.now(),
+                                    null,
+                                    new ChatMessageSentEvent(recipient, fromShop, UUID.randomUUID(), "Shop", START))))
+                    .join();
             awaitUnread(recipient, 1);
         }
         list(customer).andExpect(jsonPath("$.items[0].kind").value("CHAT_FROM_SHOP"));
@@ -317,13 +389,19 @@ class NotificationIntegrationTest {
         publish(UUID.randomUUID(), Change.SHIPPED, null, 1);
         publish(UUID.randomUUID(), Change.REFUNDED, null, 2);
         awaitUnread(customer, 2);
-        mockMvc.perform(post(URL + "/read").with(as(customer, "CUSTOMER")).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"until\":\"%s\"}".formatted(START.plusSeconds(1)))).andExpect(status().isNoContent());
+        mockMvc.perform(post(URL + "/read")
+                        .with(as(customer, "CUSTOMER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"until\":\"%s\"}".formatted(START.plusSeconds(1))))
+                .andExpect(status().isNoContent());
         list(customer)
                 .andExpect(jsonPath("$.items[0].read").value(false))
                 .andExpect(jsonPath("$.items[1].read").value(true));
-        mockMvc.perform(post(URL + "/read").with(as(customer, "CUSTOMER")).contentType(MediaType.APPLICATION_JSON)
-                .content("{}")).andExpect(status().isBadRequest());
+        mockMvc.perform(post(URL + "/read")
+                        .with(as(customer, "CUSTOMER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
         mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
     }
 
@@ -335,24 +413,36 @@ class NotificationIntegrationTest {
         jdbcClient.sql("""
                         UPDATE notifications SET created_at = created_at - INTERVAL '91 days'
                         WHERE recipient_keycloak_sub = :customer AND kind = 'ORDER_SHIPPED'
-                        """)
-                .param("customer", customer).update();
+                        """).param("customer", customer).update();
         notifications.deleteOld();
         list(customer).andExpect(jsonPath("$.items[*].kind", contains("ORDER_REFUNDED")));
     }
 
     private void publish(UUID eventId, Change change, Reason reason, int second) {
-        OrderChangedEvent event = new OrderChangedEvent(order, customer, seller, "Shop", change, reason,
-                List.of(new OrderChangedEvent.Item(UUID.randomUUID(), "Mug"),
+        OrderChangedEvent event = new OrderChangedEvent(
+                order,
+                customer,
+                seller,
+                "Shop",
+                change,
+                reason,
+                List.of(
+                        new OrderChangedEvent.Item(UUID.randomUUID(), "Mug"),
                         new OrderChangedEvent.Item(UUID.randomUUID(), "Tee")),
-                change == Change.PAID ? new BigDecimal("1234.50") : null, START.plusSeconds(second));
-        kafkaTemplate.send(OrderChangedEvent.TOPIC, order.toString(), jsonMapper.writeValueAsString(
-                new EventEnvelope<>(eventId, OrderChangedEvent.TOPIC, 1, Instant.now(), null, event))).join();
+                change == Change.PAID ? new BigDecimal("1234.50") : null,
+                START.plusSeconds(second));
+        kafkaTemplate
+                .send(
+                        OrderChangedEvent.TOPIC,
+                        order.toString(),
+                        jsonMapper.writeValueAsString(
+                                new EventEnvelope<>(eventId, OrderChangedEvent.TOPIC, 1, Instant.now(), null, event)))
+                .join();
     }
 
     private void awaitUnread(String sub, int expected) {
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
-                mockMvc.perform(get(URL + "/unread-count").with(as(sub, "CUSTOMER")))
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> mockMvc.perform(get(URL + "/unread-count").with(as(sub, "CUSTOMER")))
                         .andExpect(jsonPath("$.unread").value(expected)));
     }
 

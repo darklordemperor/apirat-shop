@@ -20,6 +20,5 @@ public interface ContentReportRepository {
     /** Decides all reports about it. Returns false when there was none. */
     boolean decide(Target target, boolean removed, Instant now);
 
-    record ReportPage(List<ContentReport> items, int page, int size, long totalItems) {
-    }
+    record ReportPage(List<ContentReport> items, int page, int size, long totalItems) {}
 }

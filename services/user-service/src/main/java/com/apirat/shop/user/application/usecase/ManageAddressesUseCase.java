@@ -15,8 +15,7 @@ import java.util.function.Function;
 /** The address book of a customer. As long as it has an address, exactly one of them is the default. */
 public class ManageAddressesUseCase {
 
-    public record AddressDetails(String recipientName, String phone, String address, String postalCode) {
-    }
+    public record AddressDetails(String recipientName, String phone, String address, String postalCode) {}
 
     private final DeliveryAddressRepository addresses;
     private final UserAccountRepository users;
@@ -27,8 +26,7 @@ public class ManageAddressesUseCase {
             DeliveryAddressRepository addresses,
             UserAccountRepository users,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.addresses = addresses;
         this.users = users;
         this.transactions = transactions;
@@ -42,11 +40,19 @@ public class ManageAddressesUseCase {
     public DeliveryAddress add(UUID userId, AddressDetails details) {
         return change(userId, saved -> {
             if (saved.size() >= DeliveryAddress.MAX_PER_USER) {
-                throw new BusinessConflictException("address-book-full",
+                throw new BusinessConflictException(
+                        "address-book-full",
                         "At most %d addresses can be saved".formatted(DeliveryAddress.MAX_PER_USER));
             }
-            DeliveryAddress added = new DeliveryAddress(UUID.randomUUID(), userId, details.recipientName().strip(),
-                    details.phone(), details.address().strip(), details.postalCode(), saved.isEmpty(), Instant.now(clock));
+            DeliveryAddress added = new DeliveryAddress(
+                    UUID.randomUUID(),
+                    userId,
+                    details.recipientName().strip(),
+                    details.phone(),
+                    details.address().strip(),
+                    details.postalCode(),
+                    saved.isEmpty(),
+                    Instant.now(clock));
             addresses.insert(added);
             return added;
         });
@@ -55,8 +61,15 @@ public class ManageAddressesUseCase {
     public DeliveryAddress update(UUID userId, UUID id, AddressDetails details) {
         return change(userId, saved -> {
             DeliveryAddress current = require(saved, id);
-            DeliveryAddress updated = new DeliveryAddress(id, userId, details.recipientName().strip(),
-                    details.phone(), details.address().strip(), details.postalCode(), current.isDefault(), current.createdAt());
+            DeliveryAddress updated = new DeliveryAddress(
+                    id,
+                    userId,
+                    details.recipientName().strip(),
+                    details.phone(),
+                    details.address().strip(),
+                    details.postalCode(),
+                    current.isDefault(),
+                    current.createdAt());
             addresses.update(updated);
             return updated;
         });

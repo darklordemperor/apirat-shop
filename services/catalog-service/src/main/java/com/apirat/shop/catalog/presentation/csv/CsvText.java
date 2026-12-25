@@ -13,17 +13,18 @@ final class CsvText {
     /** Tells Excel that the file is UTF-8; without it Thai text is garbled. */
     static final String BYTE_ORDER_MARK = "\uFEFF";
 
-    private CsvText() {
-    }
+    private CsvText() {}
 
     /** {@code line} is where the record starts in the file, counted from one. */
-    record Row(int line, List<String> values) {
-    }
+    record Row(int line, List<String> values) {}
 
     static String decode(byte[] content) {
         try {
             // Unlike new String(...), this refuses bytes that are not UTF-8 instead of replacing them
-            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
+            String text = StandardCharsets.UTF_8
+                    .newDecoder()
+                    .decode(ByteBuffer.wrap(content))
+                    .toString();
             return text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
         } catch (CharacterCodingException ex) {
             throw new InvalidProductException("csv-not-utf8", "The file is not UTF-8");

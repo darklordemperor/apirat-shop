@@ -39,8 +39,7 @@ public class ReportChatUseCase {
             PictureStorage storage,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.reports = reports;
         this.conversations = conversations;
         this.chat = chat;
@@ -51,8 +50,12 @@ public class ReportChatUseCase {
     }
 
     public void reportAsCustomer(String customerSub, UUID shopId, String reason) {
-        report(conversations.find(shopId, customerSub)
-                .orElseThrow(() -> new ResourceNotFoundException("Conversation not found")), false, reason);
+        report(
+                conversations
+                        .find(shopId, customerSub)
+                        .orElseThrow(() -> new ResourceNotFoundException("Conversation not found")),
+                false,
+                reason);
     }
 
     public void reportAsShop(String sellerSub, UUID conversationId, String reason) {
@@ -85,7 +88,8 @@ public class ReportChatUseCase {
             Instant now = Instant.now(clock);
             ChatReport report = require(reportId);
             // Nobody can write between the decision and the end of the conversation
-            Conversation conversation = conversations.lock(report.conversationId())
+            Conversation conversation = conversations
+                    .lock(report.conversationId())
                     .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
             boolean decided = closeChat ? reports.closeChat(conversation.id(), now) : reports.dismiss(reportId, now);
             if (!decided) {
@@ -95,8 +99,12 @@ public class ReportChatUseCase {
                 conversations.close(conversation.id(), now);
                 chat.tellOpenPages(conversation, now);
             }
-            actions.append(admin, closeChat ? "CHAT_CLOSED" : "CHAT_REPORT_DISMISSED",
-                    new Target(conversation.id(), report.shopName() + " – " + report.customerName()), reason, now);
+            actions.append(
+                    admin,
+                    closeChat ? "CHAT_CLOSED" : "CHAT_REPORT_DISMISSED",
+                    new Target(conversation.id(), report.shopName() + " – " + report.customerName()),
+                    reason,
+                    now);
             return null;
         });
     }

@@ -23,7 +23,7 @@ blocked-seller-poll-interval-ms: 5000
 
 The job polls every five seconds for steps due at one-minute intervals by default. A successful final step selects normal delivery or return news.
 
-[MoveParcelsUseCase.java · L54–66](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/MoveParcelsUseCase.java#L54-L66)
+[MoveParcelsUseCase.java · L53–65](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/MoveParcelsUseCase.java#L53-L65)
 
 ```java
 Instant now = Instant.now(clock);

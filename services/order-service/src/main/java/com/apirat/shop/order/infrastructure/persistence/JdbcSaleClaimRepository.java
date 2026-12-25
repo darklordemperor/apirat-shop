@@ -25,7 +25,8 @@ public class JdbcSaleClaimRepository implements SaleClaimRepository {
 
     @Override
     public Quota claim(UUID orderId, UUID productId, Instant saleStartsAt, int quantity) {
-        Quota quota = jdbcClient.sql("""
+        Quota quota = jdbcClient
+                .sql("""
                         INSERT INTO sale_quotas AS quota (product_id, sale_starts_at, claimed, revision)
                         VALUES (:productId, :startsAt, :quantity, 1)
                         ON CONFLICT (product_id, sale_starts_at) DO UPDATE
@@ -37,7 +38,8 @@ public class JdbcSaleClaimRepository implements SaleClaimRepository {
                 .param("quantity", quantity)
                 .query(JdbcSaleClaimRepository::mapQuota)
                 .single();
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO sale_claims (order_id, product_id, sale_starts_at, quantity)
                         VALUES (:orderId, :productId, :startsAt, :quantity)
                         """)
@@ -51,7 +53,8 @@ public class JdbcSaleClaimRepository implements SaleClaimRepository {
 
     @Override
     public int countOf(String customerKeycloakSub, UUID productId, Instant saleStartsAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT coalesce(sum(c.quantity), 0)
                         FROM sale_claims c JOIN orders o ON o.id = c.order_id
                         WHERE c.product_id = :productId AND c.sale_starts_at = :startsAt AND c.released_at IS NULL
@@ -66,7 +69,8 @@ public class JdbcSaleClaimRepository implements SaleClaimRepository {
 
     @Override
     public List<Quota> release(Collection<UUID> orderIds, Instant now) {
-        List<Claim> released = jdbcClient.sql("""
+        List<Claim> released = jdbcClient
+                .sql("""
                         WITH released AS (
                             UPDATE sale_claims SET released_at = :now
                             WHERE order_id IN (:orderIds) AND released_at IS NULL
@@ -85,7 +89,8 @@ public class JdbcSaleClaimRepository implements SaleClaimRepository {
                 .list();
         // One by one in this order: that of the checkouts that take them, so the two can never deadlock
         return released.stream()
-                .map(claim -> jdbcClient.sql("""
+                .map(claim -> jdbcClient
+                        .sql("""
                                 UPDATE sale_quotas SET claimed = claimed - :quantity, revision = revision + 1
                                 WHERE product_id = :productId AND sale_starts_at = :startsAt
                                 RETURNING product_id, sale_starts_at, claimed, revision
@@ -106,6 +111,5 @@ public class JdbcSaleClaimRepository implements SaleClaimRepository {
                 rs.getLong("revision"));
     }
 
-    private record Claim(UUID productId, Instant saleStartsAt, int quantity) {
-    }
+    private record Claim(UUID productId, Instant saleStartsAt, int quantity) {}
 }

@@ -36,8 +36,12 @@ public class RequestIdWebFilter implements WebFilter {
         Duration duration = Duration.between(start, Instant.now());
         if (status != null && status.is5xxServerError() || duration.compareTo(SLOW) > 0) {
             try (var ignored = MDC.putCloseable("requestId", requestId)) {
-                log.warn("{} {} answered {} after {} ms", request.getMethod(), request.getURI().getRawPath(),
-                        status == null ? 200 : status.value(), duration.toMillis());
+                log.warn(
+                        "{} {} answered {} after {} ms",
+                        request.getMethod(),
+                        request.getURI().getRawPath(),
+                        status == null ? 200 : status.value(),
+                        duration.toMillis());
             }
         }
     }
@@ -45,18 +49,21 @@ public class RequestIdWebFilter implements WebFilter {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String incoming = exchange.getRequest().getHeaders().getFirst(HttpHeaderNames.X_REQUEST_ID);
-        String requestId = (incoming != null && SAFE_REQUEST_ID.matcher(incoming).matches())
-                ? incoming
-                : UUID.randomUUID().toString();
+        String requestId =
+                (incoming != null && SAFE_REQUEST_ID.matcher(incoming).matches())
+                        ? incoming
+                        : UUID.randomUUID().toString();
 
-        ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
+        ServerHttpRequest mutatedRequest = exchange.getRequest()
+                .mutate()
                 .headers(headers -> headers.set(HttpHeaderNames.X_REQUEST_ID, requestId))
                 .build();
 
         exchange.getResponse().getHeaders().set(HttpHeaderNames.X_REQUEST_ID, requestId);
         Instant start = Instant.now();
-        exchange.getResponse().beforeCommit(() -> Mono.fromRunnable(() ->
-                logFailedOrSlow(mutatedRequest, exchange.getResponse().getStatusCode(), requestId, start)));
+        exchange.getResponse()
+                .beforeCommit(() -> Mono.fromRunnable(() ->
+                        logFailedOrSlow(mutatedRequest, exchange.getResponse().getStatusCode(), requestId, start)));
         return chain.filter(exchange.mutate().request(mutatedRequest).build());
     }
 }

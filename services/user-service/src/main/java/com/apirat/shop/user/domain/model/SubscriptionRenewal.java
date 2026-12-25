@@ -27,8 +27,7 @@ public record SubscriptionRenewal(UUID userId, Notice notice, boolean failed) {
 
     /** What the customer was told. Only this is charged, also when the price of the plan has changed since. */
     public record Notice(
-            UUID termId, MembershipTier tier, BillingPeriod period, BigDecimal price, Instant nextAttemptAt) {
-    }
+            UUID termId, MembershipTier tier, BillingPeriod period, BigDecimal price, Instant nextAttemptAt) {}
 
     /** {@code last} is the last paid term, also when it is over. */
     public Step stepAt(SubscriptionTerm last, Instant now) {
@@ -50,7 +49,11 @@ public record SubscriptionRenewal(UUID userId, Notice notice, boolean failed) {
     public static Notice noticeAt(SubscriptionTerm last, SubscriptionPlan plan, Instant now) {
         Instant earliest = now.plus(NOTICE_TIME);
         Instant usual = last.endsAt().minus(CHARGE_BEFORE_END);
-        return new Notice(last.id(), last.tier(), last.period(), plan.price(last.period()),
+        return new Notice(
+                last.id(),
+                last.tier(),
+                last.period(),
+                plan.price(last.period()),
                 earliest.isAfter(usual) ? earliest : usual);
     }
 
@@ -64,7 +67,9 @@ public record SubscriptionRenewal(UUID userId, Notice notice, boolean failed) {
     }
 
     public SubscriptionRenewal triedAgainAt(Instant nextAttemptAt) {
-        return new SubscriptionRenewal(userId, new Notice(
-                notice.termId(), notice.tier(), notice.period(), notice.price(), nextAttemptAt), failed);
+        return new SubscriptionRenewal(
+                userId,
+                new Notice(notice.termId(), notice.tier(), notice.period(), notice.price(), nextAttemptAt),
+                failed);
     }
 }

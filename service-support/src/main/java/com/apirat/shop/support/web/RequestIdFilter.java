@@ -19,15 +19,13 @@ public class RequestIdFilter extends OncePerRequestFilter {
     private static final Pattern SAFE_REQUEST_ID = Pattern.compile("^[A-Za-z0-9._-]{8,128}$");
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
         String incoming = request.getHeader(HttpHeaderNames.X_REQUEST_ID);
-        String requestId = (incoming != null && SAFE_REQUEST_ID.matcher(incoming).matches())
-                ? incoming
-                : UUID.randomUUID().toString();
+        String requestId =
+                (incoming != null && SAFE_REQUEST_ID.matcher(incoming).matches())
+                        ? incoming
+                        : UUID.randomUUID().toString();
 
         MDC.put("requestId", requestId);
         request.setAttribute(HttpHeaderNames.X_REQUEST_ID, requestId);

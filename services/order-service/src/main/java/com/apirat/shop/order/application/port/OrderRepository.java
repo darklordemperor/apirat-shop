@@ -68,6 +68,5 @@ public interface OrderRepository {
         }
     }
 
-    record OrderPage(List<Order> items, int page, int size, long totalItems) {
-    }
+    record OrderPage(List<Order> items, int page, int size, long totalItems) {}
 }

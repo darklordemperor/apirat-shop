@@ -26,8 +26,7 @@ public class ReplicateStockUseCase {
             ProductNews news,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.products = products;
         this.news = news;
         this.processedEvents = processedEvents;

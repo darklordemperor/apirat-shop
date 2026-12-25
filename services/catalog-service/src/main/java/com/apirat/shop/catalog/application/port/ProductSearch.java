@@ -21,8 +21,7 @@ public interface ProductSearch {
     /** Shops that customers can visit, by a part of their name. */
     List<ShopName> findShops(String text, int limit);
 
-    record ShopName(UUID id, String name) {
-    }
+    record ShopName(UUID id, String name) {}
 
     enum Sort {
         /** Whatever fits the text best. */
@@ -56,39 +55,74 @@ public interface ProductSearch {
             boolean flashSale,
             Sort sort,
             int page,
-            int size
-    ) {
+            int size) {
         private static final int MAX_SIZE = 60;
 
         /** The same for every page and every order of one search. */
         public Criteria withoutPage() {
-            return new Criteria(publicOnly, wishedBy, followedBy, text, categorySlug, shopId, blocked, price, mallOnly,
-                    flashSale, Sort.NEWEST, 0, 1);
+            return new Criteria(
+                    publicOnly,
+                    wishedBy,
+                    followedBy,
+                    text,
+                    categorySlug,
+                    shopId,
+                    blocked,
+                    price,
+                    mallOnly,
+                    flashSale,
+                    Sort.NEWEST,
+                    0,
+                    1);
         }
 
         public Criteria {
             text = text == null || text.isBlank() ? null : text.strip();
             categorySlug = categorySlug == null || categorySlug.isBlank() ? null : categorySlug;
-            sort = sort != null ? sort : flashSale ? Sort.SALE_ENDS : publicOnly && text != null ? Sort.RELEVANCE : Sort.NEWEST;
+            sort = sort != null
+                    ? sort
+                    : flashSale ? Sort.SALE_ENDS : publicOnly && text != null ? Sort.RELEVANCE : Sort.NEWEST;
             page = Math.max(0, page);
             size = Math.clamp(size, 1, MAX_SIZE);
         }
 
         /** For sellers and admins, who also see what customers cannot. */
         public static Criteria managed(String text, UUID shopId, Boolean blocked, int page, int size) {
-            return new Criteria(false, null, null, text, null, shopId, blocked, PriceRange.ANY, false, false, null, page,
-                    size);
+            return new Criteria(
+                    false, null, null, text, null, shopId, blocked, PriceRange.ANY, false, false, null, page, size);
         }
 
         public static Criteria followed(String customerKeycloakSub, int page, int size) {
             return new Criteria(
-                    true, null, customerKeycloakSub, null, null, null, null, PriceRange.ANY, false, false, null, page,
+                    true,
+                    null,
+                    customerKeycloakSub,
+                    null,
+                    null,
+                    null,
+                    null,
+                    PriceRange.ANY,
+                    false,
+                    false,
+                    null,
+                    page,
                     size);
         }
 
         public static Criteria wishlist(String customerKeycloakSub, int page, int size) {
             return new Criteria(
-                    true, customerKeycloakSub, null, null, null, null, null, PriceRange.ANY, false, false, null, page,
+                    true,
+                    customerKeycloakSub,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    PriceRange.ANY,
+                    false,
+                    false,
+                    null,
+                    page,
                     size);
         }
     }
@@ -123,9 +157,7 @@ public interface ProductSearch {
             boolean sellerBlocked,
             Rating rating,
             LocalDate preorderShipsOn,
-            Instant createdAt
-    ) {
-    }
+            Instant createdAt) {}
 
     /** {@code approximate} means that nothing fits the text, and these have names that look like it. */
     record Page(List<Summary> items, int page, int size, long totalItems, boolean approximate) {

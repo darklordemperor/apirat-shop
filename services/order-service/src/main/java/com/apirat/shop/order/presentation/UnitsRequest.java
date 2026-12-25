@@ -8,11 +8,14 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /** Some units of a variant of an order. */
-public record UnitsRequest(@NotNull UUID variantId, @NotNull @Positive Integer quantity) {
+public record UnitsRequest(
+        @NotNull UUID variantId, @NotNull @Positive Integer quantity) {
 
     /** Naming a variant twice means both together. */
     static Map<UUID, Integer> sum(List<UnitsRequest> units) {
-        return units == null ? Map.of() : units.stream()
-                .collect(Collectors.toMap(UnitsRequest::variantId, UnitsRequest::quantity, Math::addExact));
+        return units == null
+                ? Map.of()
+                : units.stream()
+                        .collect(Collectors.toMap(UnitsRequest::variantId, UnitsRequest::quantity, Math::addExact));
     }
 }

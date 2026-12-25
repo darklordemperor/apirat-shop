@@ -31,7 +31,8 @@ public class EventHistoryCleanup {
         this.keepProcessed = keepProcessed;
     }
 
-    @Scheduled(initialDelayString = "${app.event-history.initial-delay:1m}",
+    @Scheduled(
+            initialDelayString = "${app.event-history.initial-delay:1m}",
             fixedDelayString = "${app.event-history.cleanup-interval:1h}")
     public void deleteOld() {
         Instant now = Instant.now(clock);
@@ -59,7 +60,8 @@ public class EventHistoryCleanup {
         int total = 0;
         int deleted;
         do {
-            deleted = jdbcClient.sql(sql)
+            deleted = jdbcClient
+                    .sql(sql)
                     .param("before", JdbcTimestamps.toUtc(before))
                     .param("limit", BATCH_SIZE)
                     .update();

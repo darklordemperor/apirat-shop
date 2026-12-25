@@ -31,8 +31,7 @@ public class PaymentUseCaseConfiguration {
             WalletLedger ledger,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ManageWalletUseCase(wallets, ledger, processedEvents, transactions, clock);
     }
 
@@ -43,8 +42,7 @@ public class PaymentUseCaseConfiguration {
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ProcessPaymentUseCase(payments, ledger, processedEvents, outbox, transactions, clock);
     }
 
@@ -56,8 +54,7 @@ public class PaymentUseCaseConfiguration {
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new RefundOrderUseCase(payments, refunds, ledger, processedEvents, outbox, transactions, clock);
     }
 
@@ -67,8 +64,7 @@ public class PaymentUseCaseConfiguration {
             BookDifferences differences,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new CompareBooksUseCase(books, differences, processedEvents, transactions, clock);
     }
 }

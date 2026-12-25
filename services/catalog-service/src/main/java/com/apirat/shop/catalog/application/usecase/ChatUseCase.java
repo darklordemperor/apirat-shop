@@ -53,8 +53,7 @@ public class ChatUseCase {
             PictureStorage storage,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.conversations = conversations;
         this.reports = reports;
         this.shops = shops;
@@ -77,13 +76,10 @@ public class ChatUseCase {
             boolean closedByAdmin,
             boolean reported,
             long otherReadId,
-            List<ChatMessage> messages
-    ) {
-    }
+            List<ChatMessage> messages) {}
 
     /** Which messages to read: those after one, those before one, or with neither the newest. */
-    public record Range(Long before, Long after) {
-    }
+    public record Range(Long before, Long after) {}
 
     public SummaryPage listOfCustomer(String customerSub, int page, int size) {
         return conversations.findByCustomer(customerSub, Math.max(0, page), Math.clamp(size, 1, 50));
@@ -97,7 +93,8 @@ public class ChatUseCase {
     /** Empty when the customer has not written to the shop yet. */
     public Thread readAsCustomer(String customerSub, UUID shopId, Range range) {
         Shop shop = requireShop(shopId);
-        return conversations.find(shopId, customerSub)
+        return conversations
+                .find(shopId, customerSub)
                 .map(conversation -> thread(shop.name(), shop, conversation, false, range))
                 .orElseGet(() -> new Thread(shop.name(), !shop.sellerBlocked(), false, false, 0, List.of()));
     }
@@ -142,8 +139,8 @@ public class ChatUseCase {
 
     public void sendPictureAsShop(String sellerSub, UUID conversationId, byte[] content) {
         PictureFile file = PictureFile.check(content);
-        checkCanWrite(requireOwn(
-                sellerCatalog.requireActiveShop(sellerSub), conversations.findById(conversationId)), true);
+        checkCanWrite(
+                requireOwn(sellerCatalog.requireActiveShop(sellerSub), conversations.findById(conversationId)), true);
         StoredPicture picture = storage.save(file, false);
         sendAsShop(sellerSub, conversationId, new NewMessage("", picture.id(), null));
     }
@@ -157,7 +154,8 @@ public class ChatUseCase {
     }
 
     public void markReadByCustomer(String customerSub, UUID shopId, long until) {
-        conversations.find(shopId, customerSub)
+        conversations
+                .find(shopId, customerSub)
                 .ifPresent(conversation -> markRead(conversation, requireShop(shopId), false, until));
     }
 
@@ -171,7 +169,9 @@ public class ChatUseCase {
             Shop shop = requireWritable(customerSub, shopId);
             UUID productId = message.productId();
             if (productId != null
-                    && products.findById(productId).filter(product -> product.shopId().equals(shopId)).isEmpty()) {
+                    && products.findById(productId)
+                            .filter(product -> product.shopId().equals(shopId))
+                            .isEmpty()) {
                 throw new ResourceNotFoundException("Product not found");
             }
             Instant now = Instant.now(clock);
@@ -194,10 +194,17 @@ public class ChatUseCase {
         conversations.add(conversation.id(), fromShop, message, now);
         tellOpenPages(conversation, shop, now);
         if (unread == 0) {
-            outbox.append(ChatMessageSentEvent.TOPIC, "conversation", conversation.id().toString(), now,
+            outbox.append(
+                    ChatMessageSentEvent.TOPIC,
+                    "conversation",
+                    conversation.id().toString(),
+                    now,
                     new ChatMessageSentEvent(
                             fromShop ? conversation.customerKeycloakSub() : shop.ownerKeycloakSub(),
-                            fromShop, shop.id(), shop.name(), now));
+                            fromShop,
+                            shop.id(),
+                            shop.name(),
+                            now));
         }
     }
 
@@ -215,8 +222,13 @@ public class ChatUseCase {
     }
 
     private void tellOpenPages(Conversation conversation, Shop shop, Instant now) {
-        outbox.append(ChatChangedEvent.TOPIC, "conversation", conversation.id().toString(), now, new ChatChangedEvent(
-                conversation.customerKeycloakSub(), shop.ownerKeycloakSub(), shop.id(), conversation.id()));
+        outbox.append(
+                ChatChangedEvent.TOPIC,
+                "conversation",
+                conversation.id().toString(),
+                now,
+                new ChatChangedEvent(
+                        conversation.customerKeycloakSub(), shop.ownerKeycloakSub(), shop.id(), conversation.id()));
     }
 
     /** Returns how many messages the other side has not read. */
@@ -252,8 +264,8 @@ public class ChatUseCase {
     private List<ChatMessage> read(UUID conversationId, Range range) {
         return range.after() != null
                 ? conversations.findAfter(conversationId, range.after(), MESSAGES_AT_ONCE)
-                : conversations.findBefore(conversationId,
-                        range.before() == null ? Long.MAX_VALUE : range.before(), MESSAGES_AT_ONCE);
+                : conversations.findBefore(
+                        conversationId, range.before() == null ? Long.MAX_VALUE : range.before(), MESSAGES_AT_ONCE);
     }
 
     private Shop requireShop(UUID shopId) {
@@ -261,8 +273,7 @@ public class ChatUseCase {
     }
 
     private static Conversation requireOwn(Shop shop, Optional<Conversation> found) {
-        return found
-                .filter(conversation -> conversation.shopId().equals(shop.id()))
+        return found.filter(conversation -> conversation.shopId().equals(shop.id()))
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
     }
 }

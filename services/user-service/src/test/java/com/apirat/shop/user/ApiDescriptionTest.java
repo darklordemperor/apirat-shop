@@ -15,9 +15,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** The website checks its types against this file, so it has to say what the service really answers. */
-@SpringBootTest(properties = {
-        "springdoc.use-fqn=true", "springdoc.writer-with-order-by-keys=true",
-        "springdoc.writer-with-default-pretty-printer=true"})
+@SpringBootTest(
+        properties = {
+            "springdoc.use-fqn=true",
+            "springdoc.writer-with-order-by-keys=true",
+            "springdoc.writer-with-default-pretty-printer=true"
+        })
 @AutoConfigureMockMvc
 @Import(UserServiceTestConfiguration.class)
 class ApiDescriptionTest {
@@ -29,8 +32,13 @@ class ApiDescriptionTest {
 
     @Test
     void theDescriptionOfTheApiIsUpToDate() throws Exception {
-        String now = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8).replace("\r\n", "\n") + "\n";
+        String now = mockMvc.perform(get("/v3/api-docs"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8)
+                        .replace("\r\n", "\n")
+                + "\n";
         if (Boolean.getBoolean("openapi.update")) {
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, now);

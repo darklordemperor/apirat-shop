@@ -56,12 +56,9 @@ public interface ReviewRepository {
     /** Counts the reviews again. Call it after {@link #lockProduct}. */
     void refreshRating(UUID productId);
 
-    record ShopReview(Review review, String productName, String productSlug) {
-    }
+    record ShopReview(Review review, String productName, String productSlug) {}
 
-    record ShopReviewPage(List<ShopReview> items, int page, int size, long totalItems) {
-    }
+    record ShopReviewPage(List<ShopReview> items, int page, int size, long totalItems) {}
 
-    record ReviewPage(List<Review> items, int page, int size, long totalItems) {
-    }
+    record ReviewPage(List<Review> items, int page, int size, long totalItems) {}
 }

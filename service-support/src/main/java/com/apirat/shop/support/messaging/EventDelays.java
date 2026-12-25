@@ -28,11 +28,15 @@ public class EventDelays implements RecordInterceptor<Object, Object> {
     }
 
     static void stamp(ProducerRecord<String, String> event, long createdAtMillis) {
-        event.headers().add(CREATED_AT, ByteBuffer.allocate(Long.BYTES).putLong(createdAtMillis).array());
+        event.headers()
+                .add(
+                        CREATED_AT,
+                        ByteBuffer.allocate(Long.BYTES).putLong(createdAtMillis).array());
     }
 
     @Override
-    public ConsumerRecord<Object, Object> intercept(ConsumerRecord<Object, Object> event, Consumer<Object, Object> consumer) {
+    public ConsumerRecord<Object, Object> intercept(
+            ConsumerRecord<Object, Object> event, Consumer<Object, Object> consumer) {
         return event;
     }
 
@@ -45,8 +49,9 @@ public class EventDelays implements RecordInterceptor<Object, Object> {
                     .description("Time from a change until another service has worked on its event")
                     .tag("topic", event.topic())
                     .register(registry)
-                    .record(Duration.ofMillis(
-                            Math.max(0, clock.millis() - ByteBuffer.wrap(createdAt.value()).getLong())));
+                    .record(Duration.ofMillis(Math.max(
+                            0,
+                            clock.millis() - ByteBuffer.wrap(createdAt.value()).getLong())));
         }
     }
 }

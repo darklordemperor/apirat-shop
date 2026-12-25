@@ -57,10 +57,9 @@ public class PaymentController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID checkoutId,
             @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
-            @Valid @RequestBody ChargeRequest request
-    ) {
-        return PaymentResponse.from(processPayment.charge(
-                jwt.getSubject(), checkoutId, idempotencyKey, request.outcome()));
+            @Valid @RequestBody ChargeRequest request) {
+        return PaymentResponse.from(
+                processPayment.charge(jwt.getSubject(), checkoutId, idempotencyKey, request.outcome()));
     }
 
     /** 409 with code wallet-insufficient leaves the payment open. */
@@ -68,8 +67,7 @@ public class PaymentController {
     public PaymentResponse chargeFromWallet(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID checkoutId,
-            @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey
-    ) {
+            @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey) {
         return PaymentResponse.from(processPayment.chargeFromWallet(jwt.getSubject(), checkoutId, idempotencyKey));
     }
 
@@ -79,14 +77,11 @@ public class PaymentController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID orderId,
             @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
-            @Valid @RequestBody ChargeRequest request
-    ) {
-        return RefundResponse.from(refundOrder.retry(
-                jwt.getSubject(), orderId, idempotencyKey, request.outcome()));
+            @Valid @RequestBody ChargeRequest request) {
+        return RefundResponse.from(refundOrder.retry(jwt.getSubject(), orderId, idempotencyKey, request.outcome()));
     }
 
-    public record ChargeRequest(@NotNull SimulatedOutcome outcome) {
-    }
+    public record ChargeRequest(@NotNull SimulatedOutcome outcome) {}
 
     public record PaymentResponse(
             UUID id,
@@ -95,12 +90,16 @@ public class PaymentController {
             BigDecimal refundedAmount,
             PaymentStatus status,
             Instant expiresAt,
-            boolean fromWallet
-    ) {
+            boolean fromWallet) {
         static PaymentResponse from(Payment payment) {
             return new PaymentResponse(
-                    payment.id(), payment.checkoutId(), payment.amount(), payment.refundedAmount(),
-                    payment.status(), payment.expiresAt(), payment.fromWallet());
+                    payment.id(),
+                    payment.checkoutId(),
+                    payment.amount(),
+                    payment.refundedAmount(),
+                    payment.status(),
+                    payment.expiresAt(),
+                    payment.fromWallet());
         }
     }
 

@@ -20,12 +20,9 @@ public interface PaymentBooks {
     /** By order: what the seller got, together with the commission. */
     Map<UUID, Sold> findSales(Collection<UUID> orderIds);
 
-    record Charged(BigDecimal amount, PaymentStatus status, Instant changedAt) {
-    }
+    record Charged(BigDecimal amount, PaymentStatus status, Instant changedAt) {}
 
-    record PaidBack(BigDecimal amount, RefundStatus status, Instant changedAt) {
-    }
+    record PaidBack(BigDecimal amount, RefundStatus status, Instant changedAt) {}
 
-    record Sold(BigDecimal amount, Instant bookedAt) {
-    }
+    record Sold(BigDecimal amount, Instant bookedAt) {}
 }

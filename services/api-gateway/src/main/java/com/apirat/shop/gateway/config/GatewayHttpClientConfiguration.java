@@ -36,14 +36,14 @@ public class GatewayHttpClientConfiguration {
                 .clientConnector(new ReactorClientHttpConnector(client))
                 // It ended in the middle of the answer. A code that was already used is refused the second time
                 .filter((request, next) -> next.exchange(request)
-                        .retryWhen(Retry.max(1).filter(WebClientRequestException.class::isInstance)
+                        .retryWhen(Retry.max(1)
+                                .filter(WebClientRequestException.class::isInstance)
                                 .onRetryExhaustedThrow((spec, signal) -> signal.failure())))
                 .build();
     }
 
     private static HttpClient forgetAddressesSoon(HttpClient client) {
-        return client.resolver(names -> names
-                .cacheMaxTimeToLive(Duration.ofSeconds(2))
+        return client.resolver(names -> names.cacheMaxTimeToLive(Duration.ofSeconds(2))
                 .cacheNegativeTimeToLive(Duration.ZERO)
                 .roundRobinSelection(true));
     }

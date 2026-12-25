@@ -44,12 +44,19 @@ public class TaxInvoiceController {
     @PostMapping
     public TaxInvoiceResponse issue(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody TaxInvoiceRequest request) {
-        return TaxInvoiceResponse.from(invoices.issue(jwt.getSubject(), id,
-                new Buyer(request.name().strip(), request.taxId(), request.address().strip())));
+        return TaxInvoiceResponse.from(invoices.issue(
+                jwt.getSubject(),
+                id,
+                new Buyer(
+                        request.name().strip(),
+                        request.taxId(),
+                        request.address().strip())));
     }
 
     public record TaxInvoiceRequest(
-            @NotBlank @Size(max = 200) String name, String taxId, @NotBlank @Size(max = 500) String address) {
+            @NotBlank @Size(max = 200) String name,
+            String taxId,
+            @NotBlank @Size(max = 500) String address) {
 
         @AssertTrue(message = "must be a Thai tax ID")
         boolean isTaxIdValid() {
@@ -65,11 +72,17 @@ public class TaxInvoiceController {
             BigDecimal net,
             BigDecimal vat,
             BigDecimal total,
-            Instant issuedAt
-    ) {
+            Instant issuedAt) {
         static TaxInvoiceResponse from(TaxInvoice invoice) {
-            return new TaxInvoiceResponse(invoice.number(), invoice.buyer().name(), invoice.buyer().taxId(),
-                    invoice.buyer().address(), invoice.net(), invoice.vat(), invoice.total(), invoice.issuedAt());
+            return new TaxInvoiceResponse(
+                    invoice.number(),
+                    invoice.buyer().name(),
+                    invoice.buyer().taxId(),
+                    invoice.buyer().address(),
+                    invoice.net(),
+                    invoice.vat(),
+                    invoice.total(),
+                    invoice.issuedAt());
         }
     }
 }

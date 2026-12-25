@@ -48,8 +48,7 @@ public class WalletController {
     public EntryPageResponse listEntries(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return EntryPageResponse.from(wallets.listEntries(jwt.getSubject(), WalletKind.CUSTOMER, page, size));
     }
 
@@ -58,8 +57,7 @@ public class WalletController {
     public TransferResponse topUp(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
-            @Valid @RequestBody TopUpRequest request
-    ) {
+            @Valid @RequestBody TopUpRequest request) {
         return TransferResponse.from(
                 wallets.topUp(jwt.getSubject(), idempotencyKey, request.amount(), request.outcome()));
     }
@@ -75,8 +73,7 @@ public class WalletController {
     public EntryPageResponse listEarnings(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return EntryPageResponse.from(wallets.listEntries(jwt.getSubject(), WalletKind.SELLER, page, size));
     }
 
@@ -92,24 +89,23 @@ public class WalletController {
     public TransferResponse withdraw(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
-            @Valid @RequestBody WithdrawalRequest request
-    ) {
+            @Valid @RequestBody WithdrawalRequest request) {
         return TransferResponse.from(
                 wallets.withdraw(jwt.getSubject(), idempotencyKey, request.amount(), request.outcome()));
     }
 
     /** {@code outcome} is what the simulated bank should answer. */
     public record TopUpRequest(
-            @NotNull @DecimalMin("1") @DecimalMax("50000") @Digits(integer = 5, fraction = 2) BigDecimal amount,
-            @NotNull SimulatedOutcome outcome
-    ) {
-    }
+            @NotNull @DecimalMin("1") @DecimalMax("50000") @Digits(integer = 5, fraction = 2)
+            BigDecimal amount,
+
+            @NotNull SimulatedOutcome outcome) {}
 
     public record WithdrawalRequest(
-            @NotNull @DecimalMin("1") @Digits(integer = 12, fraction = 2) BigDecimal amount,
-            @NotNull SimulatedOutcome outcome
-    ) {
-    }
+            @NotNull @DecimalMin("1") @Digits(integer = 12, fraction = 2)
+            BigDecimal amount,
+
+            @NotNull SimulatedOutcome outcome) {}
 
     public record TransferResponse(UUID id, BigDecimal amount, SimulatedOutcome outcome) {
         static TransferResponse from(WalletTransfer transfer) {
@@ -117,13 +113,12 @@ public class WalletController {
         }
     }
 
-    public record BalanceResponse(BigDecimal balance) {
-    }
+    public record BalanceResponse(BigDecimal balance) {}
 
     public record EntryPageResponse(List<WalletEntry> items, int page, int size, long totalItems, int totalPages) {
         static EntryPageResponse from(EntryPage page) {
-            return new EntryPageResponse(page.items(), page.page(), page.size(), page.totalItems(),
-                    (int) Math.ceilDiv(page.totalItems(), page.size()));
+            return new EntryPageResponse(page.items(), page.page(), page.size(), page.totalItems(), (int)
+                    Math.ceilDiv(page.totalItems(), page.size()));
         }
     }
 }

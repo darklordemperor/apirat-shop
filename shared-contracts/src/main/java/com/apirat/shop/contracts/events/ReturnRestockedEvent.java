@@ -12,6 +12,5 @@ public record ReturnRestockedEvent(UUID orderId, List<Item> items, Instant resto
 
     public static final String TOPIC = "order.return-restocked.v1";
 
-    public record Item(UUID variantId, int quantity) {
-    }
+    public record Item(UUID variantId, int quantity) {}
 }

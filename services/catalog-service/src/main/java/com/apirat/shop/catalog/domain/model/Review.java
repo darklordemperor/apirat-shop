@@ -20,8 +20,7 @@ public record Review(
         String sellerReply,
         Instant sellerRepliedAt,
         List<UUID> pictureIds,
-        int helpfulCount
-) {
+        int helpfulCount) {
 
     public static final int MAX_PICTURES = 4;
 

@@ -13,6 +13,5 @@ public interface StockHistory {
     /** Of all variants of a product of this seller, newest first. */
     MovementPage findByProduct(String sellerKeycloakSub, UUID productId, int page, int size);
 
-    record MovementPage(List<StockMovement> items, int page, int size, long totalItems) {
-    }
+    record MovementPage(List<StockMovement> items, int page, int size, long totalItems) {}
 }

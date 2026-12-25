@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ci.yml · L172–177](../../.github/workflows/ci.yml#L172-L177)
+[ci.yml · L195–200](../../.github/workflows/ci.yml#L195-L200)
 
 ```yaml
 deploy:
@@ -51,4 +51,4 @@ Related · [What proves that the last item cannot be sold twice?](test-strategy.
 
 ---
 
-Previous · [Would a wrong rounding rule be noticed?](mutation-tests.md) · Next · [Which dependency findings stop the security workflow?](scanning.md)
+Previous · [Would a wrong rounding rule be noticed?](mutation-tests.md) · Next · [Which findings stop the security workflow?](scanning.md)

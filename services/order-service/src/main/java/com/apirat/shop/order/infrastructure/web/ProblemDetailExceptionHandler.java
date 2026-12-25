@@ -30,7 +30,11 @@ public class ProblemDetailExceptionHandler extends ProblemDetailSupport {
     @ExceptionHandler(DownstreamUnavailableException.class)
     public ProblemDetail handleDownstream(DownstreamUnavailableException ex, HttpServletRequest request) {
         log.warn("Downstream call failed", ex);
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "downstream-unavailable",
-                ex.getMessage(), request);
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                "downstream-unavailable",
+                ex.getMessage(),
+                request);
     }
 }

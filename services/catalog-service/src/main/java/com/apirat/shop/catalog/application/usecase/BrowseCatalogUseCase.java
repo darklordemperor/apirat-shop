@@ -27,11 +27,11 @@ import java.util.regex.Pattern;
  */
 public class BrowseCatalogUseCase {
 
-    private static final Pattern UUID_FORMAT =
-            Pattern.compile("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$");
+    private static final Pattern UUID_FORMAT = Pattern.compile("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$");
 
     /** One sitemap may list 50,000 addresses. */
     private static final int MAX_SITEMAP_PRODUCTS = 40_000;
+
     private static final int MAX_SITEMAP_SHOPS = 9_000;
 
     private static final int MAX_SUGGESTED_PRODUCTS = 6;
@@ -56,8 +56,7 @@ public class BrowseCatalogUseCase {
             CategoryRepository categories,
             ReviewRepository reviews,
             SitemapReader sitemap,
-            Clock clock
-    ) {
+            Clock clock) {
         this.productSearch = productSearch;
         this.products = products;
         this.pictures = pictures;
@@ -70,12 +69,10 @@ public class BrowseCatalogUseCase {
     }
 
     /** {@code readAt} decides which prices count. */
-    public record ProductDetail(Product product, Shop shop, Category category, Rating rating, Instant readAt) {
-    }
+    public record ProductDetail(Product product, Shop shop, Category category, Rating rating, Instant readAt) {}
 
     public record Suggestions(
-            List<ProductSearch.Summary> products, List<Category> categories, List<ProductSearch.ShopName> shops) {
-    }
+            List<ProductSearch.Summary> products, List<Category> categories, List<ProductSearch.ShopName> shops) {}
 
     public List<Category> listCategories() {
         return categories.findAll();
@@ -93,9 +90,22 @@ public class BrowseCatalogUseCase {
                 .limit(MAX_OTHER_SUGGESTIONS)
                 .toList();
         return new Suggestions(
-                productSearch.search(new ProductSearch.Criteria(
-                        true, null, null, typed, null, null, null, ProductSearch.PriceRange.ANY, false, false, null, 0,
-                        MAX_SUGGESTED_PRODUCTS)).items(),
+                productSearch
+                        .search(new ProductSearch.Criteria(
+                                true,
+                                null,
+                                null,
+                                typed,
+                                null,
+                                null,
+                                null,
+                                ProductSearch.PriceRange.ANY,
+                                false,
+                                false,
+                                null,
+                                0,
+                                MAX_SUGGESTED_PRODUCTS))
+                        .items(),
                 matching,
                 productSearch.findShops(typed, MAX_OTHER_SUGGESTIONS));
     }
@@ -108,15 +118,13 @@ public class BrowseCatalogUseCase {
         Optional<Product> found = UUID_FORMAT.matcher(idOrSlug).matches()
                 ? products.findById(UUID.fromString(idOrSlug))
                 : products.findBySlug(idOrSlug);
-        Product product = found
-                .filter(Product::offered)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Product product =
+                found.filter(Product::offered).orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Shop shop = shops.findById(product.shopId())
                 .filter(candidate -> !candidate.sellerBlocked())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Category category = categories.findById(product.categoryId()).orElseThrow();
-        return new ProductDetail(
-                product, shop, category, reviews.findRating(product.id()), Instant.now(clock));
+        return new ProductDetail(product, shop, category, reviews.findRating(product.id()), Instant.now(clock));
     }
 
     public PictureFile getPicture(UUID id, boolean small) {

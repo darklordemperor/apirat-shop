@@ -26,7 +26,8 @@ class CsvTextTest {
         List<String> values = List.of("plain", "", "a,b", "say \"hi\"", "two\nlines", "เสื้อ");
         String text = CsvText.format(values);
         assertThat(CsvText.parse(text)).containsExactly(new Row(1, values));
-        assertThat(CsvText.decode((CsvText.BYTE_ORDER_MARK + text).getBytes(StandardCharsets.UTF_8))).isEqualTo(text);
+        assertThat(CsvText.decode((CsvText.BYTE_ORDER_MARK + text).getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(text);
     }
 
     @Test

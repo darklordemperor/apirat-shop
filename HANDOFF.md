@@ -20,6 +20,8 @@ Project directory: `C:\projects\apirat-shop` (`com.apirat.shop`).
 - Read `progress.md` before starting a new phase, and update `progress.md` upon completing a phase so the next agent (`Antigravity`, `Claude Code`, `Codex`) can pick up cleanly.
 - Give commands for PowerShell (`.\mvnw.cmd`, `npm.cmd`). Keep `mvnw` and `*.sh` LF via `.gitattributes`.
 - Check version compatibility before adding dependencies.
+- Before a commit: `.\mvnw.cmd spotless:apply` for Java, `npm.cmd run format` and `npm.cmd run lint` in `frontend/`. CI refuses anything else.
+- A new alert needs a test in `alerts.test.yml` and a section in `docs/runbook.md`. If it only follows from another one, also a line under `inhibit_rules` in `alertmanager.yml`.
 
 ## Stack
 - Backend: Java 21, Maven multi-module with `mvnw`, Spring Boot `4.2.1`, Spring Cloud `2026.0.1` (`spring-cloud-gateway` `5.1.1`), Keycloak `26.8.4`, Kafka `3.9.2` (KRaft), PostgreSQL `18-alpine`, Flyway, `springdoc-openapi` `3.3.0`.

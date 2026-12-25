@@ -41,8 +41,7 @@ public class ProductQuestionsUseCase {
             ProductNews news,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.questions = questions;
         this.catalog = catalog;
         this.sellerCatalog = sellerCatalog;
@@ -72,8 +71,15 @@ public class ProductQuestionsUseCase {
         }
         Instant now = Instant.now(clock);
         transactions.inTransaction(() -> {
-            questions.add(new Question(UUID.randomUUID(), productId, customerKeycloakSub,
-                    Review.shortened(username), text, now, null, null));
+            questions.add(new Question(
+                    UUID.randomUUID(),
+                    productId,
+                    customerKeycloakSub,
+                    Review.shortened(username),
+                    text,
+                    now,
+                    null,
+                    null));
             news.tell(product.shop().ownerKeycloakSub(), Kind.QUESTION_ASKED, product.product(), product.shop(), now);
             return null;
         });
@@ -108,7 +114,9 @@ public class ProductQuestionsUseCase {
     public void deleteAsAdmin(UUID questionId, Admin admin, String reason) {
         transactions.inTransaction(() -> {
             Question question = questions.findById(questionId).orElseThrow(ProductQuestionsUseCase::notFound);
-            String product = catalog.getProduct(question.productId().toString()).product().name();
+            String product = catalog.getProduct(question.productId().toString())
+                    .product()
+                    .name();
             questions.delete(questionId);
             actions.append(admin, "QUESTION_DELETED", new Target(questionId, product), reason, Instant.now(clock));
             return null;
@@ -116,7 +124,8 @@ public class ProductQuestionsUseCase {
     }
 
     private Question require(UUID questionId, String customerKeycloakSub) {
-        return questions.findById(questionId)
+        return questions
+                .findById(questionId)
                 .filter(question -> question.customerKeycloakSub().equals(customerKeycloakSub))
                 .orElseThrow(ProductQuestionsUseCase::notFound);
     }

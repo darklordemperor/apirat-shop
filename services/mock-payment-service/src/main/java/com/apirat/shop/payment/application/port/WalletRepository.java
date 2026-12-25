@@ -12,8 +12,7 @@ import java.util.UUID;
 
 public interface WalletRepository {
 
-    record EntryPage(List<WalletEntry> items, int page, int size, long totalItems) {
-    }
+    record EntryPage(List<WalletEntry> items, int page, int size, long totalItems) {}
 
     /** Empty for somebody who never had money in it. */
     Optional<BigDecimal> findBalance(String ownerKeycloakSub, WalletKind kind);

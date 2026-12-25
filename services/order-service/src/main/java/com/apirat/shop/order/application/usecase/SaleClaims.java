@@ -33,13 +33,12 @@ public class SaleClaims {
         this.outbox = outbox;
     }
 
-    private record Wanted(UUID orderId, UUID productId, SaleLimit limit, int quantity) {
-    }
+    private record Wanted(UUID orderId, UUID productId, SaleLimit limit, int quantity) {}
 
     void take(Checkout checkout, List<ShopLines> shops) {
         Map<UUID, UUID> orderOfVariant = new HashMap<>();
-        checkout.orders().forEach(order ->
-                order.items().forEach(item -> orderOfVariant.put(item.variantId(), order.id())));
+        checkout.orders()
+                .forEach(order -> order.items().forEach(item -> orderOfVariant.put(item.variantId(), order.id())));
         shops.stream()
                 .flatMap(shop -> wanted(orderOfVariant, shop.lines()))
                 .sorted(Comparator.comparing(wanted -> wanted.productId().toString()))
@@ -51,11 +50,15 @@ public class SaleClaims {
         Map<UUID, List<PricedLine>> byProduct = lines.stream()
                 .filter(line -> line.variant().saleLimit() != null)
                 .collect(Collectors.groupingBy(line -> line.variant().productId()));
-        return byProduct.entrySet().stream().map(product -> new Wanted(
-                orderOfVariant.get(product.getValue().getFirst().variant().variantId()),
-                product.getKey(),
-                product.getValue().getFirst().variant().saleLimit(),
-                product.getValue().stream().mapToInt(PricedLine::quantity).sum()));
+        return byProduct.entrySet().stream()
+                .map(product -> new Wanted(
+                        orderOfVariant.get(
+                                product.getValue().getFirst().variant().variantId()),
+                        product.getKey(),
+                        product.getValue().getFirst().variant().saleLimit(),
+                        product.getValue().stream()
+                                .mapToInt(PricedLine::quantity)
+                                .sum()));
     }
 
     private void take(Checkout checkout, Wanted wanted) {
@@ -64,8 +67,9 @@ public class SaleClaims {
         if (limit.quantity() != null && quota.claimed() > limit.quantity()) {
             throw new BusinessConflictException("sale-sold-out", "Fewer units are left at the sale price");
         }
-        if (limit.perCustomer() != null && limit.perCustomer()
-                < claims.countOf(checkout.customerKeycloakSub(), wanted.productId(), limit.startsAt())) {
+        if (limit.perCustomer() != null
+                && limit.perCustomer()
+                        < claims.countOf(checkout.customerKeycloakSub(), wanted.productId(), limit.startsAt())) {
             throw new BusinessConflictException(
                     "sale-customer-limit", "One customer gets %d units at most".formatted(limit.perCustomer()));
         }
@@ -77,7 +81,11 @@ public class SaleClaims {
     }
 
     private void publish(Quota quota, Instant now) {
-        outbox.append(SaleUnitsClaimedEvent.TOPIC, "product", quota.productId().toString(), now,
+        outbox.append(
+                SaleUnitsClaimedEvent.TOPIC,
+                "product",
+                quota.productId().toString(),
+                now,
                 new SaleUnitsClaimedEvent(quota.productId(), quota.saleStartsAt(), quota.claimed(), quota.revision()));
     }
 }

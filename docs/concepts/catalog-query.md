@@ -12,12 +12,14 @@ flowchart TD
 
 ## How it works
 
-[JdbcProductSearch.java · L50–55](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L50-L55)
+[JdbcProductSearch.java · L50–57](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L50-L57)
 
 ```java
 public Page search(Criteria criteria) {
     Page found = search(criteria, false);
-    return found.totalItems() == 0 && criteria.publicOnly() && !longWords(criteria.text()).isEmpty()
+    return found.totalItems() == 0
+                    && criteria.publicOnly()
+                    && !longWords(criteria.text()).isEmpty()
             ? search(criteria, true)
             : found;
 }
@@ -25,16 +27,17 @@ public Page search(Criteria criteria) {
 
 The fallback depends on the first count. Public sorting puts stock first and uses ID to break ties. Limit and offset come from page size and page number.
 
-[JdbcProductSearch.java · L81–90](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L81-L90)
+[JdbcProductSearch.java · L84–94](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L84-L94)
 
 ```java
-String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "") + switch (criteria.sort()) {
-    case RELEVANCE -> "relevance DESC, listed_at DESC, id";
-    case NEWEST -> "listed_at DESC, id";
-    case PRICE_ASC -> "min_price ASC, id";
-    case PRICE_DESC -> "min_price DESC, id";
-    case SALE_ENDS -> "sale_ends_at, id";
-};
+String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "")
+        + switch (criteria.sort()) {
+            case RELEVANCE -> "relevance DESC, listed_at DESC, id";
+            case NEWEST -> "listed_at DESC, id";
+            case PRICE_ASC -> "min_price ASC, id";
+            case PRICE_DESC -> "min_price DESC, id";
+            case SALE_ENDS -> "sale_ends_at, id";
+        };
 params.put("limit", criteria.size());
 params.put("offset", (long) criteria.page() * criteria.size());
 String listedAt = criteria.wishedBy() == null ? "p.created_at" : "w.added_at";

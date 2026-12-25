@@ -12,23 +12,24 @@ flowchart TD
 
 ## How it works
 
-[JdbcOrderRepository.java · L180–188](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L180-L188)
+[JdbcOrderRepository.java · L201–210](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L201-L210)
 
 ```java
-return jdbcClient.sql("""
+return jdbcClient
+                .sql("""
                 UPDATE orders
                 SET status = 'CANCELLED', cancel_reason = :reason, refund_status = 'PENDING',
                     status_changed_at = :now, updated_at = :now
                 WHERE id = :id AND status = 'PAID'
                 """)
-        .param("reason", reason.name())
-        .param("now", JdbcTimestamps.toUtc(now))
-        .param("id", id)
+                .param("reason", reason.name())
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", id)
 ```
 
 Cancellation requires PAID. Shipping starts parcel tracking and queues news only after a successful change. A paid cancellation compensates the selected order independently.
 
-[OrderLifecycleUseCase.java · L227–235](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L227-L235)
+[OrderLifecycleUseCase.java · L235–243](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L235-L243)
 
 ```java
 private boolean ship(UUID orderId, Shipment shipment) {

@@ -26,8 +26,7 @@ public class ReplyToReviewUseCase {
             ManageSellerCatalogUseCase sellerCatalog,
             ProductNews news,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.reviews = reviews;
         this.sellerCatalog = sellerCatalog;
         this.news = news;

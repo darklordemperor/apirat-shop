@@ -1,8 +1,8 @@
 package com.apirat.shop.order.presentation;
 
-import com.apirat.shop.order.application.port.SellerEarnings.Earnings;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.SalesReport.OrderRow;
+import com.apirat.shop.order.application.port.SellerEarnings.Earnings;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
@@ -51,8 +51,7 @@ public class SellerOrderController {
             OrderLifecycleUseCase orders,
             ReturnOrderUseCase returns,
             SellerSalesUseCase sales,
-            OrderDeadlines deadlines
-    ) {
+            OrderDeadlines deadlines) {
         this.orders = orders;
         this.returns = returns;
         this.sales = sales;
@@ -65,8 +64,7 @@ public class SellerOrderController {
             @RequestParam(defaultValue = "") Set<OrderStatus> status,
             @RequestParam(required = false) String number,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return OrderPageResponse.from(
                 orders.listForSeller(jwt.getSubject(), new OrderFilter(status, number), page, size), this::toResponse);
     }
@@ -145,17 +143,16 @@ public class SellerOrderController {
                 OrderResponse.from(order), inDelivery ? order.shippingAddress() : null, deadlines.of(order));
     }
 
-    public record RestockRequest(@NotEmpty @Size(max = 100) List<@Valid @NotNull UnitsRequest> items) {
-    }
+    public record RestockRequest(@NotEmpty @Size(max = 100) List<@Valid @NotNull UnitsRequest> items) {}
 
-    public record RefuseReturnRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+    public record RefuseReturnRequest(
+            @NotBlank @Size(max = 500) String reason) {}
 
     public record ShipmentRequest(
             @NotNull Carrier carrier,
+
             @Pattern(regexp = TRACKING_NUMBER, message = TRACKING_NUMBER_MESSAGE)
-            String trackingNumber
-    ) {
+            String trackingNumber) {
         static final String TRACKING_NUMBER = "[A-Za-z0-9-]{6,30}";
         static final String TRACKING_NUMBER_MESSAGE = "must be 6 to 30 letters, digits or dashes";
 
@@ -173,6 +170,5 @@ public class SellerOrderController {
      * {@code shipTo} is the customer's personal data, so sellers get it only while they need it to deliver.
      * {@code deadline} is when the platform cancels an unshipped order, completes a shipped one or accepts a return.
      */
-    public record SellerOrderResponse(OrderResponse order, ShippingAddress shipTo, Instant deadline) {
-    }
+    public record SellerOrderResponse(OrderResponse order, ShippingAddress shipTo, Instant deadline) {}
 }

@@ -19,7 +19,9 @@ const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z0-9]
 const USERNAME = /^[\p{L}\p{N}_][\p{L}\p{N}._@+-]{0,254}$/u;
 const SECRETS = [
   'POSTGRES_SUPERUSER_PASSWORD',
-  ...['KEYCLOAK', 'USER', 'CATALOG', 'INVENTORY', 'ORDER', 'PAYMENT'].map((name) => `${name}_DB_PASSWORD`),
+  ...['KEYCLOAK', 'USER', 'CATALOG', 'INVENTORY', 'ORDER', 'PAYMENT'].map(
+    (name) => `${name}_DB_PASSWORD`,
+  ),
   'METRICS_DB_PASSWORD',
   'REDIS_PASSWORD',
   'S3_ACCESS_KEY',
@@ -31,16 +33,23 @@ const SECRETS = [
 
 function init({ shop, login, email }) {
   if (!HOST.test(shop ?? '') || !HOST.test(login ?? '') || shop === login) {
-    throw new Error('--shop and --login must be two different host names, such as shop.example.com');
+    throw new Error(
+      '--shop and --login must be two different host names, such as shop.example.com',
+    );
   }
   if (!/^[^\s@]+@[^\s@]+$/.test(email ?? '')) {
     throw new Error('--email must be an address that hears about problems with the certificates');
   }
   if (existsSync(ENV_FILE)) {
-    throw new Error('.env exists already. The databases only know the passwords in it, so it stays as it is');
+    throw new Error(
+      '.env exists already. The databases only know the passwords in it, so it stays as it is',
+    );
   }
   mkdirSync(join(ROOT, 'production'), { recursive: true });
-  writeFileSync(join(ROOT, 'production', 'realm.json'), `${JSON.stringify(productionRealm(), null, 2)}\n`);
+  writeFileSync(
+    join(ROOT, 'production', 'realm.json'),
+    `${JSON.stringify(productionRealm(), null, 2)}\n`,
+  );
   const lines = [
     '# Made by scripts/production.mjs. Keep a copy in a safe place: without it the data cannot be read again.',
     'COMPOSE_PROJECT_NAME=apirat-shop',

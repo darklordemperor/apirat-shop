@@ -43,8 +43,7 @@ public class CheckoutPricing {
             CatalogClient catalog,
             CouponRepository coupons,
             BundleRepository bundles,
-            MembershipClient memberships
-    ) {
+            MembershipClient memberships) {
         this.carts = carts;
         this.catalog = catalog;
         this.coupons = coupons;
@@ -66,57 +65,73 @@ public class CheckoutPricing {
             throw new BusinessConflictException("items-unavailable", "Some items are no longer available");
         }
         if (variants.values().stream().anyMatch(variant -> variant.shopOpensOn() != null)) {
-            throw new BusinessConflictException("shop-on-holiday", "A shop is closed for some days; please review the cart");
+            throw new BusinessConflictException(
+                    "shop-on-holiday", "A shop is closed for some days; please review the cart");
         }
-        return selected.stream().map(line -> new PricedLine(variants.get(line.variantId()), line.quantity())).toList();
+        return selected.stream()
+                .map(line -> new PricedLine(variants.get(line.variantId()), line.quantity()))
+                .toList();
     }
 
     List<Bundle> findBundles(List<PricedLine> lines, Instant now) {
-        return bundles.findRunning(lines.stream().map(line -> line.variant().shopId()).distinct().toList(), now);
+        return bundles.findRunning(
+                lines.stream().map(line -> line.variant().shopId()).distinct().toList(), now);
     }
 
     /** {@code membership} is null when the customer has none or when no coupon asked for one. */
-    record Choice(CouponSelection selection, Membership membership) {
-    }
+    record Choice(CouponSelection selection, Membership membership) {}
 
     Choice choose(
             String customerKeycloakSub,
             List<String> couponCodes,
             List<Coupon> replacements,
             List<ShopLines> shops,
-            Instant now
-    ) {
+            Instant now) {
         List<String> codes = normalized(couponCodes);
-        Map<String, Coupon> known = coupons.findByCodes(codes).stream()
-                .collect(Collectors.toMap(Coupon::code, Function.identity()));
+        Map<String, Coupon> known =
+                coupons.findByCodes(codes).stream().collect(Collectors.toMap(Coupon::code, Function.identity()));
         Membership membership = needsMembership(known.values(), replacements)
                 ? memberships.findOwnMembership().orElse(null)
                 : null;
         return new Choice(
-                CouponSelection.select(codes, known, replacements, shops, benefits(customerKeycloakSub, membership),
-                        coupons.findUsedUpBy(customerKeycloakSub), now), membership);
+                CouponSelection.select(
+                        codes,
+                        known,
+                        replacements,
+                        shops,
+                        benefits(customerKeycloakSub, membership),
+                        coupons.findUsedUpBy(customerKeycloakSub),
+                        now),
+                membership);
     }
 
     /** The coupons of the platform and of these shops that the customer can use for these goods. */
     List<CouponSelection.Applied> findUsable(String customerKeycloakSub, List<ShopLines> shops, Instant now) {
-        List<Coupon> running = coupons.findUsable(shops.stream().map(ShopLines::shopId).toList(), now);
+        List<Coupon> running =
+                coupons.findUsable(shops.stream().map(ShopLines::shopId).toList(), now);
         Membership membership = running.stream().anyMatch(Coupon::membersOnly)
                 ? memberships.findOwnMembership().orElse(null)
                 : null;
-        return CouponSelection.usable(running, shops, benefits(customerKeycloakSub, membership),
-                coupons.findUsedUpBy(customerKeycloakSub), now);
+        return CouponSelection.usable(
+                running,
+                shops,
+                benefits(customerKeycloakSub, membership),
+                coupons.findUsedUpBy(customerKeycloakSub),
+                now);
     }
 
     private MemberBenefits benefits(String customerKeycloakSub, Membership membership) {
-        return membership == null ? MemberBenefits.NONE : MemberBenefits.of(
-                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
+        return membership == null
+                ? MemberBenefits.NONE
+                : MemberBenefits.of(
+                        membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart()));
     }
 
     /** Asks user-service only when the answer matters, so other checkouts work without it. */
     private static boolean needsMembership(Collection<Coupon> requested, List<Coupon> replacements) {
         return requested.stream().anyMatch(Coupon::membersOnly)
                 || requested.stream().anyMatch(coupon -> coupon.issuer() == CouponIssuer.SHOP)
-                && replacements.stream().anyMatch(Coupon::membersOnly);
+                        && replacements.stream().anyMatch(Coupon::membersOnly);
     }
 
     /** Quota first, then always by coupon id, so two checkouts taking the same coupons cannot deadlock. */
@@ -130,7 +145,8 @@ public class CheckoutPricing {
         choice.selection().applied().stream()
                 .sorted(Comparator.comparing(use -> use.coupon().id().toString()))
                 .forEach(use -> {
-                    Instant quotaPeriod = use.coupon().membersOnly() ? choice.membership().periodStart() : null;
+                    Instant quotaPeriod =
+                            use.coupon().membersOnly() ? choice.membership().periodStart() : null;
                     if (!coupons.redeem(checkout.id(), use, quotaPeriod, checkout.createdAt())) {
                         throw couponUnavailable(use.coupon().code());
                     }
@@ -143,6 +159,9 @@ public class CheckoutPricing {
     }
 
     static List<String> normalized(List<String> couponCodes) {
-        return couponCodes.stream().map(ManageCouponsUseCase::normalizeCode).distinct().toList();
+        return couponCodes.stream()
+                .map(ManageCouponsUseCase::normalizeCode)
+                .distinct()
+                .toList();
     }
 }

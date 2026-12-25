@@ -17,6 +17,7 @@ public class SellerSalesUseCase {
 
     /** Sellers and customers are in Thailand, so a day ends at midnight there. */
     static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
+
     private static final int MAX_DAYS = 90;
     private static final int BEST_SELLERS = 5;
     private static final int MAX_ORDERS = 10_000;
@@ -69,9 +70,7 @@ public class SellerSalesUseCase {
         return orders;
     }
 
-    public record Interest(ProductInterest total, List<ProductInterest> products) {
-    }
+    public record Interest(ProductInterest total, List<ProductInterest> products) {}
 
-    public record Summary(List<Day> days, List<ProductSales> bestSellers) {
-    }
+    public record Summary(List<Day> days, List<ProductSales> bestSellers) {}
 }

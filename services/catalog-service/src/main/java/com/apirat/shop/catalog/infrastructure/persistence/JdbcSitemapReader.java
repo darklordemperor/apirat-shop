@@ -18,7 +18,8 @@ public class JdbcSitemapReader implements SitemapReader {
 
     @Override
     public Sitemap read(int maxProducts, int maxShops) {
-        List<ProductEntry> products = jdbcClient.sql("""
+        List<ProductEntry> products = jdbcClient
+                .sql("""
                         SELECT p.slug, p.updated_at
                         FROM products p
                         JOIN shops s ON s.id = p.shop_id
@@ -29,7 +30,8 @@ public class JdbcSitemapReader implements SitemapReader {
                 .param("limit", maxProducts)
                 .query((rs, rowNum) -> new ProductEntry(rs.getString("slug"), JdbcTimestamps.instant(rs, "updated_at")))
                 .list();
-        List<ShopEntry> shops = jdbcClient.sql("""
+        List<ShopEntry> shops = jdbcClient
+                .sql("""
                         SELECT id, updated_at FROM shops WHERE NOT seller_blocked
                         ORDER BY updated_at DESC, id
                         LIMIT :limit

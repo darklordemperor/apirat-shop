@@ -16,6 +16,8 @@ import {
   selector: 'app-bottom-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <!-- The click is only for beside the panel. With the keyboard, Escape does the same -->
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <dialog
       #dialog
       [attr.aria-label]="heading()"

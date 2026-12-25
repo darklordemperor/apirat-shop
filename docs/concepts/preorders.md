@@ -12,11 +12,12 @@ flowchart TD
 
 ## How it works
 
-[ShopLines.java · L62–76](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/ShopLines.java#L62-L76)
+[ShopLines.java · L70–85](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/ShopLines.java#L70-L85)
 
 ```java
 public boolean canSendApart() {
-    return shipsOn() != null && lines.stream().anyMatch(line -> line.variant().preorderShipsOn() == null);
+    return shipsOn() != null
+            && lines.stream().anyMatch(line -> line.variant().preorderShipsOn() == null);
 }
 
 /** Each becomes an order: it has its own fee, and only its own products count for free shipping. */
@@ -34,7 +35,7 @@ public List<ShopLines> parcels() {
 
 Only eligible mixed groups split. Quote distributes product and shipping discounts by their respective amounts. The later part takes the difference and whole points are capped to avoid overpaying it.
 
-[Quote.java · L40–52](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/Quote.java#L40-L52)
+[Quote.java · L43–58](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/Quote.java#L43-L58)
 
 ```java
 ShopLines now = parts.getFirst();
@@ -48,7 +49,10 @@ BigDecimal laterPoints = pointsDiscount
         .min(laterPaid.setScale(0, RoundingMode.DOWN));
 return List.of(
         new ShopQuote(now, product, shipping, pointsDiscount.subtract(laterPoints)),
-        new ShopQuote(later, productDiscount.subtract(product), shippingDiscount.subtract(shipping),
+        new ShopQuote(
+                later,
+                productDiscount.subtract(product),
+                shippingDiscount.subtract(shipping),
                 laterPoints));
 ```
 

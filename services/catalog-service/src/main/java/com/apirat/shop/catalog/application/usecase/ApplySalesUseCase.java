@@ -30,12 +30,10 @@ public class ApplySalesUseCase {
         return transactions.inTransaction(() -> {
             List<PriceChange> changes = products.applyStartedAndEndedSales();
             Instant now = Instant.now(clock);
-            changes.stream()
-                    .filter(PriceChange::cheaper)
-                    .forEach(change -> {
-                        news.tellWishlists(change.productId(), Kind.PRICE_DROPPED, now);
-                        news.tellOfFlashSale(change.productId(), now);
-                    });
+            changes.stream().filter(PriceChange::cheaper).forEach(change -> {
+                news.tellWishlists(change.productId(), Kind.PRICE_DROPPED, now);
+                news.tellOfFlashSale(change.productId(), now);
+            });
             return changes.size();
         });
     }

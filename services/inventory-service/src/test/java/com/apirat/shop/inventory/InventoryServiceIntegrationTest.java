@@ -1,7 +1,6 @@
 package com.apirat.shop.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.contains;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.apirat.shop.contracts.ContractSamples;
-import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Item;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
@@ -55,42 +53,50 @@ class InventoryServiceIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
+
     @Autowired
     private JsonMapper jsonMapper;
+
     @Autowired
     private ReserveStockUseCase reserveStock;
 
-    private record Variant(UUID id, UUID productId, String sellerSub) {
-    }
+    private record Variant(UUID id, UUID productId, String sellerSub) {}
 
     @Test
     void stockOpensFromCatalogEventAndOnlyItsSellerCanChangeIt() throws Exception {
         Variant variant = newVariant();
-        mockMvc.perform(get("/api/v1/inventory/availability").param("variantIds", variant.id().toString()))
+        mockMvc.perform(get("/api/v1/inventory/availability")
+                        .param("variantIds", variant.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(header().exists(HttpHeaderNames.X_REQUEST_ID))
                 .andExpect(jsonPath("$[0].available").value(0))
                 .andDo(result -> ContractSamples.assertAnswers(
                         "http/inventory-availability", result.getResponse().getContentAsString()));
 
-        setStock(variant, variant.sellerSub(), 5, 0).andExpect(status().isOk())
+        setStock(variant, variant.sellerSub(), 5, 0)
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(5));
         // Someone else's stock looks like it does not exist; a stale expected value is refused
         setStock(variant, "another-seller", 9, 5).andExpect(status().isNotFound());
         setStock(variant, variant.sellerSub(), 9, 0).andExpect(status().isConflict());
         setStock(variant, variant.sellerSub(), -1, 5).andExpect(status().isBadRequest());
 
-        mockMvc.perform(get("/api/v1/seller/inventory").param("productId", variant.productId().toString())
+        mockMvc.perform(get("/api/v1/seller/inventory")
+                        .param("productId", variant.productId().toString())
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/seller/inventory").param("productId", variant.productId().toString())
+        mockMvc.perform(get("/api/v1/seller/inventory")
+                        .param("productId", variant.productId().toString())
                         .with(asSeller(variant.sellerSub())))
                 .andExpect(jsonPath("$[0].onHand").value(5));
-        mockMvc.perform(get("/api/v1/seller/inventory").param("productId", variant.productId().toString())
+        mockMvc.perform(get("/api/v1/seller/inventory")
+                        .param("productId", variant.productId().toString())
                         .with(asSeller("another-seller")))
                 .andExpect(jsonPath("$").isEmpty());
     }
@@ -98,10 +104,24 @@ class InventoryServiceIntegrationTest {
     @Test
     void aNewVariantCanStartWithStock() {
         Variant variant = new Variant(UUID.randomUUID(), UUID.randomUUID(), "seller-" + UUID.randomUUID());
-        send(VariantCreatedEvent.TOPIC, variant.id(), new VariantCreatedEvent(variant.id(), variant.productId(),
-                UUID.randomUUID(), variant.sellerSub(), "SKU", 7, Instant.now()));
-        await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM stock_items WHERE variant_id = :id")
-                .param("id", variant.id()).query(Long.class).single() == 1);
+        send(
+                VariantCreatedEvent.TOPIC,
+                variant.id(),
+                new VariantCreatedEvent(
+                        variant.id(),
+                        variant.productId(),
+                        UUID.randomUUID(),
+                        variant.sellerSub(),
+                        "SKU",
+                        7,
+                        Instant.now()));
+        await().atMost(TIMEOUT)
+                .until(() -> jdbcClient
+                                .sql("SELECT count(*) FROM stock_items WHERE variant_id = :id")
+                                .param("id", variant.id())
+                                .query(Long.class)
+                                .single()
+                        == 1);
         assertStock(variant, 7, 0);
     }
 
@@ -110,11 +130,17 @@ class InventoryServiceIntegrationTest {
         Variant inStock = stockedVariant(1);
         Variant reserved = stockedVariant(1);
         Variant empty = newVariant();
-        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(),
+        reserveStock.onCheckoutStatusChanged(
+                UUID.randomUUID(),
                 event(UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(reserved.id(), 1, null))));
 
-        mockMvc.perform(get("/api/v1/inventory/in-stock").param("productIds", inStock.productId().toString(),
-                        reserved.productId().toString(), empty.productId().toString(), UUID.randomUUID().toString()))
+        mockMvc.perform(get("/api/v1/inventory/in-stock")
+                        .param(
+                                "productIds",
+                                inStock.productId().toString(),
+                                reserved.productId().toString(),
+                                empty.productId().toString(),
+                                UUID.randomUUID().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0]").value(inStock.productId().toString()));
@@ -185,24 +211,28 @@ class InventoryServiceIntegrationTest {
     void concurrentCheckoutsNeverOversellOrDeadlock() throws Exception {
         Variant first = stockedVariant(5);
         Variant second = stockedVariant(5);
-        List<UUID> checkouts = IntStream.range(0, 20).mapToObj(i -> UUID.randomUUID()).toList();
+        List<UUID> checkouts =
+                IntStream.range(0, 20).mapToObj(i -> UUID.randomUUID()).toList();
         try (var executor = Executors.newFixedThreadPool(8)) {
-            List<Callable<Void>> tasks = IntStream.range(0, 20).<Callable<Void>>mapToObj(i -> () -> {
-                // Opposite line order would deadlock without a fixed locking order
-                List<Item> items = i % 2 == 0
-                        ? List.of(new Item(first.id(), 1, null), new Item(second.id(), 1, null))
-                        : List.of(new Item(second.id(), 1, null), new Item(first.id(), 1, null));
-                reserveStock.onCheckoutStatusChanged(
-                        UUID.randomUUID(), event(checkouts.get(i), Status.PENDING_STOCK, items));
-                return null;
-            }).toList();
+            List<Callable<Void>> tasks = IntStream.range(0, 20)
+                    .<Callable<Void>>mapToObj(i -> () -> {
+                        // Opposite line order would deadlock without a fixed locking order
+                        List<Item> items = i % 2 == 0
+                                ? List.of(new Item(first.id(), 1, null), new Item(second.id(), 1, null))
+                                : List.of(new Item(second.id(), 1, null), new Item(first.id(), 1, null));
+                        reserveStock.onCheckoutStatusChanged(
+                                UUID.randomUUID(), event(checkouts.get(i), Status.PENDING_STOCK, items));
+                        return null;
+                    })
+                    .toList();
             for (var result : executor.invokeAll(tasks)) {
                 result.get();
             }
         }
         assertStock(first, 5, 5);
         assertStock(second, 5, 5);
-        assertThat(checkouts.stream().filter(id -> decision(id).orElseThrow()).count()).isEqualTo(5);
+        assertThat(checkouts.stream().filter(id -> decision(id).orElseThrow()).count())
+                .isEqualTo(5);
     }
 
     @Test
@@ -213,8 +243,13 @@ class InventoryServiceIntegrationTest {
         reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(checkout, Status.PENDING_STOCK, items));
 
         UUID eventId = UUID.randomUUID();
-        OrderCancelledEvent cancelled = new OrderCancelledEvent(UUID.randomUUID(), checkout, BigDecimal.TEN,
-                List.of(new OrderCancelledEvent.Item(variant.id(), 2)), RefundOutcome.SUCCESS, false,
+        OrderCancelledEvent cancelled = new OrderCancelledEvent(
+                UUID.randomUUID(),
+                checkout,
+                BigDecimal.TEN,
+                List.of(new OrderCancelledEvent.Item(variant.id(), 2)),
+                RefundOutcome.SUCCESS,
+                false,
                 Instant.now());
         reserveStock.onOrderCancelled(eventId, cancelled);
         reserveStock.onOrderCancelled(eventId, cancelled);
@@ -226,8 +261,11 @@ class InventoryServiceIntegrationTest {
     void returnedUnitsThatCanBeSoldAgainGoBackOnSale() {
         Variant variant = stockedVariant(1);
         UUID order = UUID.randomUUID();
-        send(ReturnRestockedEvent.TOPIC, order, new ReturnRestockedEvent(
-                order, List.of(new ReturnRestockedEvent.Item(variant.id(), 2)), Instant.now()));
+        send(
+                ReturnRestockedEvent.TOPIC,
+                order,
+                new ReturnRestockedEvent(
+                        order, List.of(new ReturnRestockedEvent.Item(variant.id(), 2)), Instant.now()));
         await().atMost(TIMEOUT).untilAsserted(() -> assertStock(variant, 3, 0));
     }
 
@@ -255,11 +293,17 @@ class InventoryServiceIntegrationTest {
                                    created_at, updated_at FROM stock_items WHERE variant_id = :red
                             """).param("blue", blue.id()).param("red", red.id()).update();
             try (var executor = Executors.newFixedThreadPool(2)) {
-                for (var sale : executor.invokeAll(List.of(red, blue).stream().<Callable<Void>>map(variant -> () -> {
-                    reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), event(
-                            UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(variant.id(), 1, null))));
-                    return null;
-                }).toList())) {
+                for (var sale : executor.invokeAll(List.of(red, blue).stream()
+                        .<Callable<Void>>map(variant -> () -> {
+                            reserveStock.onCheckoutStatusChanged(
+                                    UUID.randomUUID(),
+                                    event(
+                                            UUID.randomUUID(),
+                                            Status.PENDING_STOCK,
+                                            List.of(new Item(variant.id(), 1, null))));
+                            return null;
+                        })
+                        .toList())) {
                     sale.get();
                 }
             }
@@ -271,8 +315,12 @@ class InventoryServiceIntegrationTest {
     void sellersSeeTheTotalStockOfTheirOwnProducts() throws Exception {
         Variant own = stockedVariant(3);
         Variant foreign = stockedVariant(4);
-        mockMvc.perform(get("/api/v1/seller/inventory/totals").with(asSeller(own.sellerSub()))
-                        .param("productIds", own.productId().toString(), foreign.productId().toString()))
+        mockMvc.perform(get("/api/v1/seller/inventory/totals")
+                        .with(asSeller(own.sellerSub()))
+                        .param(
+                                "productIds",
+                                own.productId().toString(),
+                                foreign.productId().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].productId").value(own.productId().toString()))
@@ -293,21 +341,32 @@ class InventoryServiceIntegrationTest {
     }
 
     private List<Boolean> announcedStates(Variant variant) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT CAST(payload -> 'payload' ->> 'inStock' AS BOOLEAN) FROM outbox_events
                         WHERE event_type = :topic AND aggregate_id = :id ORDER BY created_at
                         """)
-                .param("topic", ProductStockChangedEvent.TOPIC).param("id", variant.productId().toString())
-                .query(Boolean.class).list();
+                .param("topic", ProductStockChangedEvent.TOPIC)
+                .param("id", variant.productId().toString())
+                .query(Boolean.class)
+                .list();
     }
 
     private Variant newVariant() {
         Variant variant = new Variant(UUID.randomUUID(), UUID.randomUUID(), "seller-" + UUID.randomUUID());
         Instant now = Instant.now();
-        send(VariantCreatedEvent.TOPIC, variant.id(), new VariantCreatedEvent(
-                variant.id(), variant.productId(), UUID.randomUUID(), variant.sellerSub(), "SKU", null, now));
-        await().atMost(TIMEOUT).until(() -> jdbcClient.sql("SELECT count(*) FROM stock_items WHERE variant_id = :id")
-                .param("id", variant.id()).query(Long.class).single() == 1);
+        send(
+                VariantCreatedEvent.TOPIC,
+                variant.id(),
+                new VariantCreatedEvent(
+                        variant.id(), variant.productId(), UUID.randomUUID(), variant.sellerSub(), "SKU", null, now));
+        await().atMost(TIMEOUT)
+                .until(() -> jdbcClient
+                                .sql("SELECT count(*) FROM stock_items WHERE variant_id = :id")
+                                .param("id", variant.id())
+                                .query(Long.class)
+                                .single()
+                        == 1);
         return variant;
     }
 
@@ -322,22 +381,30 @@ class InventoryServiceIntegrationTest {
     }
 
     private ResultActions setStock(Variant variant, String sellerSub, int onHand, int expected) throws Exception {
-        return mockMvc.perform(put("/api/v1/seller/inventory/{id}", variant.id()).with(asSeller(sellerSub))
+        return mockMvc.perform(put("/api/v1/seller/inventory/{id}", variant.id())
+                .with(asSeller(sellerSub))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"onHand\":%d,\"expectedOnHand\":%d}".formatted(onHand, expected)));
     }
 
     private void assertStock(Variant variant, int onHand, int reserved) {
-        assertThat(jdbcClient.sql("SELECT on_hand || '/' || reserved FROM stock_items WHERE variant_id = :id")
-                .param("id", variant.id()).query(String.class).single()).isEqualTo(onHand + "/" + reserved);
+        assertThat(jdbcClient
+                        .sql("SELECT on_hand || '/' || reserved FROM stock_items WHERE variant_id = :id")
+                        .param("id", variant.id())
+                        .query(String.class)
+                        .single())
+                .isEqualTo(onHand + "/" + reserved);
     }
 
     private Optional<Boolean> decision(UUID checkoutId) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT CAST(payload -> 'payload' ->> 'reserved' AS BOOLEAN) FROM outbox_events
                         WHERE aggregate_id = :id
                         """)
-                .param("id", checkoutId.toString()).query(Boolean.class).optional();
+                .param("id", checkoutId.toString())
+                .query(Boolean.class)
+                .optional();
     }
 
     private void publish(UUID checkoutId, Status status, List<Item> items) {
@@ -345,8 +412,13 @@ class InventoryServiceIntegrationTest {
     }
 
     private void send(String topic, UUID key, Object payload) {
-        kafkaTemplate.send(topic, key.toString(), jsonMapper.writeValueAsString(
-                new EventEnvelope<>(UUID.randomUUID(), topic, 1, Instant.now(), null, payload))).join();
+        kafkaTemplate
+                .send(
+                        topic,
+                        key.toString(),
+                        jsonMapper.writeValueAsString(
+                                new EventEnvelope<>(UUID.randomUUID(), topic, 1, Instant.now(), null, payload)))
+                .join();
     }
 
     private static CheckoutStatusChangedEvent event(UUID checkoutId, Status status, List<Item> items) {

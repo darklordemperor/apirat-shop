@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[NotificationUseCase.java · L53–66](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/NotificationUseCase.java#L53-L66)
+[NotificationUseCase.java · L52–65](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/NotificationUseCase.java#L52-L65)
 
 ```java
 public NotificationPage list(String keycloakSub, int page, int size) {
@@ -33,10 +33,11 @@ public int deleteOld() {
 
 The service reads by subject, marks messages read and calculates a cutoff from its clock. Scheduled deletion removes entries older than 90 days.
 
-[NotificationCleanupJob.java · L20–27](../../services/user-service/src/main/java/com/apirat/shop/user/infrastructure/scheduling/NotificationCleanupJob.java#L20-L27)
+[NotificationCleanupJob.java · L20–28](../../services/user-service/src/main/java/com/apirat/shop/user/infrastructure/scheduling/NotificationCleanupJob.java#L20-L28)
 
 ```java
-@Scheduled(initialDelayString = "${app.event-history.initial-delay:1m}",
+@Scheduled(
+        initialDelayString = "${app.event-history.initial-delay:1m}",
         fixedDelayString = "${app.event-history.cleanup-interval:1h}")
 public void deleteOld() {
     int deleted = notifications.deleteOld();

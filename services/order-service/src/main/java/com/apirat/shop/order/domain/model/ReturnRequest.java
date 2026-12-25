@@ -22,11 +22,21 @@ public record ReturnRequest(
         BigDecimal refundAmount,
         int pointsBack,
         Instant restockedAt,
-        Shipment shipment
-) {
+        Shipment shipment) {
 
     ReturnRequest withItems(List<ReturnItem> newItems) {
-        return new ReturnRequest(reason, refundToWallet, simulatedRefundOutcome, refusal, decision, requestedAt,
-                newItems, itemsAmount, refundAmount, pointsBack, restockedAt, shipment);
+        return new ReturnRequest(
+                reason,
+                refundToWallet,
+                simulatedRefundOutcome,
+                refusal,
+                decision,
+                requestedAt,
+                newItems,
+                itemsAmount,
+                refundAmount,
+                pointsBack,
+                restockedAt,
+                shipment);
     }
 }

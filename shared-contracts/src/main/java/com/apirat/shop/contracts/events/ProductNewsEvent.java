@@ -17,8 +17,7 @@ public record ProductNewsEvent(
         String productName,
         String shopName,
         BigDecimal lowestPrice,
-        Instant happenedAt
-) {
+        Instant happenedAt) {
 
     public static final String TOPIC = "catalog.product-news.v1";
 

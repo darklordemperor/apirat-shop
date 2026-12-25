@@ -23,15 +23,16 @@ class CleanArchitectureTest {
     @Test
     void domainMustRemainPureJavaWithoutSpringOrOuterLayerDependencies() {
         noClasses()
-                .that().resideInAPackage("..domain..")
-                .should().dependOnClassesThat()
+                .that()
+                .resideInAPackage("..domain..")
+                .should()
+                .dependOnClassesThat()
                 .resideInAnyPackage(
                         "org.springframework..",
                         "jakarta..",
                         "..application..",
                         "..infrastructure..",
-                        "..presentation.."
-                )
+                        "..presentation..")
                 .allowEmptyShould(true)
                 .check(importedClasses);
     }
@@ -39,13 +40,11 @@ class CleanArchitectureTest {
     @Test
     void applicationMustNotDependOnInfrastructureOrPresentation() {
         noClasses()
-                .that().resideInAPackage("..application..")
-                .should().dependOnClassesThat()
-                .resideInAnyPackage(
-                        "org.springframework..",
-                        "..infrastructure..",
-                        "..presentation.."
-                )
+                .that()
+                .resideInAPackage("..application..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("org.springframework..", "..infrastructure..", "..presentation..")
                 .allowEmptyShould(true)
                 .check(importedClasses);
     }
@@ -53,9 +52,12 @@ class CleanArchitectureTest {
     @Test
     void domainExceptionsShouldExtendRuntimeException() {
         classes()
-                .that().resideInAPackage("..domain.exception..")
-                .and().areNotInterfaces()
-                .should().beAssignableTo(RuntimeException.class)
+                .that()
+                .resideInAPackage("..domain.exception..")
+                .and()
+                .areNotInterfaces()
+                .should()
+                .beAssignableTo(RuntimeException.class)
                 .allowEmptyShould(true)
                 .check(importedClasses);
     }

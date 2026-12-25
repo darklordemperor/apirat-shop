@@ -1,17 +1,20 @@
 package com.apirat.shop.support.web;
 
 import com.apirat.shop.contracts.http.HttpHeaderNames;
+import com.apirat.shop.support.persistence.DatabaseFailure;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -28,15 +31,29 @@ public abstract class ProblemDetailSupport extends ResponseEntityExceptionHandle
         return problem(HttpStatus.FORBIDDEN, "Forbidden", "forbidden", "Insufficient permissions", request);
     }
 
+    /** Whoever asks may try again soon. Any other failure of a statement is a mistake of ours and stays a 500. */
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    public ResponseEntity<ProblemDetail> handleDatabase(RuntimeException ex, HttpServletRequest request) {
+        if (!DatabaseFailure.isTemporary(ex)) {
+            throw ex;
+        }
+        logger.warn("The database did not answer in time", ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "5")
+                .body(problem(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Service Unavailable",
+                        "database-unavailable",
+                        "The database did not answer in time",
+                        request));
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
-            MethodArgumentNotValidException ex,
-            HttpHeaders headers,
-            HttpStatusCode status,
-            WebRequest request
-    ) {
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
-        ex.getBindingResult().getFieldErrors()
+        ex.getBindingResult()
+                .getFieldErrors()
                 .forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
         ProblemDetail body = ex.getBody();
         body.setProperty("errors", errors);
@@ -45,11 +62,7 @@ public abstract class ProblemDetailSupport extends ResponseEntityExceptionHandle
 
     @Override
     protected ResponseEntity<Object> createResponseEntity(
-            Object body,
-            HttpHeaders headers,
-            HttpStatusCode statusCode,
-            WebRequest request
-    ) {
+            Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
         if (body instanceof ProblemDetail problem && request instanceof ServletWebRequest servletRequest) {
             attachTracing(problem, servletRequest.getRequest());
         }
@@ -57,12 +70,7 @@ public abstract class ProblemDetailSupport extends ResponseEntityExceptionHandle
     }
 
     protected ProblemDetail problem(
-            HttpStatus status,
-            String title,
-            String type,
-            String detail,
-            HttpServletRequest request
-    ) {
+            HttpStatus status, String title, String type, String detail, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(title);
         problem.setType(typeOf(type));

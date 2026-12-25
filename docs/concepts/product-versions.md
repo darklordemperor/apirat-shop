@@ -14,36 +14,36 @@ flowchart TD
 
 ## How it works
 
-[ManageSellerCatalogUseCase.java · L199–210](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageSellerCatalogUseCase.java#L199-L210)
+[ManageSellerCatalogUseCase.java · L202–213](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageSellerCatalogUseCase.java#L202-L213)
 
 ```java
-            Shop shop = requireActiveShop(sellerSub);
-            Product current = requireOwnedProduct(shop, productId);
-            requireCategory(draft.categoryId());
-            Preorder.check(draft.preorderShipsOn(), current.preorderShipsOn(),
-                    LocalDate.now(clock.withZone(Holiday.ZONE)));
-            Instant now = Instant.now(clock);
-            Product revised = current.revise(draft, now);
-            if (current.version() != expectedVersion || !products.update(revised)) {
-                throw new BusinessConflictException(
-                        "product-changed", "Product was changed by someone else. Reload and try again.");
-            }
-            publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingStock, now);
+Shop shop = requireActiveShop(sellerSub);
+Product current = requireOwnedProduct(shop, productId);
+requireCategory(draft.categoryId());
+Preorder.check(
+        draft.preorderShipsOn(), current.preorderShipsOn(), LocalDate.now(clock.withZone(Holiday.ZONE)));
+Instant now = Instant.now(clock);
+Product revised = current.revise(draft, now);
+if (current.version() != expectedVersion || !products.update(revised)) {
+    throw new BusinessConflictException(
+            "product-changed", "Product was changed by someone else. Reload and try again.");
+}
+publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingStock, now);
 ```
 
 The service confirms ownership and category before comparing versions. A concurrent save can still land between reading the row and updating it. The database therefore repeats the condition at write time.
 
-[JdbcProductRepository.java · L125–132](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L125-L132)
+[JdbcProductRepository.java · L131–138](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L131-L138)
 
 ```java
-                               sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
-                               sale_claim_revision =
-                                   CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
-                               sale_running = :saleRunning, weight_grams = :weightGrams,
-                               preorder_ships_on = CAST(:preorderShipsOn AS DATE), version = :version,
-                               updated_at = :updatedAt
-                         WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
-                        """)
+       sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
+       sale_claim_revision =
+           CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
+       sale_running = :saleRunning, weight_grams = :weightGrams,
+       preorder_ships_on = CAST(:preorderShipsOn AS DATE), version = :version,
+       updated_at = :updatedAt
+ WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
+""")
 ```
 
 ## Failure and limits

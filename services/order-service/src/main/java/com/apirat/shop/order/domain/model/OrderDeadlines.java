@@ -26,7 +26,8 @@ public record OrderDeadlines(Duration shipWithin, Duration completeAfter, Durati
     /** The time to send an order begins when it is paid, and not before the shop has everything in it. */
     private static Instant canShipFrom(Order order) {
         LocalDate shipsOn = order.delivery() == null ? null : order.delivery().shipsOn();
-        Instant begins = shipsOn == null ? Instant.MIN : shipsOn.atStartOfDay(ZONE).toInstant();
+        Instant begins =
+                shipsOn == null ? Instant.MIN : shipsOn.atStartOfDay(ZONE).toInstant();
         return begins.isAfter(order.statusChangedAt()) ? begins : order.statusChangedAt();
     }
 }

@@ -32,8 +32,7 @@ public interface IdentityProvider {
     void deleteLogin(String keycloakSub);
 
     /** {@code label} is what the user called the device; it can be null. */
-    record Authenticator(String id, String label, Instant addedAt, boolean passkey) {
-    }
+    record Authenticator(String id, String label, Instant addedAt, boolean passkey) {}
 
     class IdentityProviderException extends RuntimeException {
 

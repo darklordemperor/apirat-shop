@@ -19,10 +19,10 @@ import tools.jackson.databind.json.JsonMapper;
 public final class ContractSamples {
 
     private static final JsonMapper MAPPER = JsonMapper.builder()
-            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .build();
 
-    private ContractSamples() {
-    }
+    private ContractSamples() {}
 
     /** @param name such as {@code http/catalog-variants} */
     public static String read(String name) {
@@ -59,12 +59,14 @@ public final class ContractSamples {
         List<String> problems = new ArrayList<>();
         compare("", MAPPER.readTree(expected), MAPPER.readTree(actual), sameValues, problems);
         if (!problems.isEmpty()) {
-            throw new AssertionError("contracts/" + name + ".json is broken: " + String.join("; ", problems)
-                    + ". Another service relies on it: add the new field first, and remove the old one in a later version");
+            throw new AssertionError(
+                    "contracts/" + name + ".json is broken: " + String.join("; ", problems)
+                            + ". Another service relies on it: add the new field first, and remove the old one in a later version");
         }
     }
 
-    private static void compare(String path, JsonNode expected, JsonNode actual, boolean sameValues, List<String> problems) {
+    private static void compare(
+            String path, JsonNode expected, JsonNode actual, boolean sameValues, List<String> problems) {
         if (expected.isObject() && actual.isObject()) {
             expected.properties().forEach(field -> {
                 String inside = path + "/" + field.getKey();

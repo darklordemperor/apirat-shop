@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[Subscription.java · L38–49](../../services/user-service/src/main/java/com/apirat/shop/user/domain/model/Subscription.java#L38-L49)
+[Subscription.java · L36–54](../../services/user-service/src/main/java/com/apirat/shop/user/domain/model/Subscription.java#L36-L54)
 
 ```java
 public Optional<Offer> offer(SubscriptionPlan plan, BillingPeriod period, Instant now, ZoneId zone) {
@@ -20,9 +20,16 @@ public Optional<Offer> offer(SubscriptionPlan plan, BillingPeriod period, Instan
     BigDecimal fullPrice = plan.price(period);
     if (current.isPresent() && plan.tier().compareTo(current.get().tier()) > 0) {
         SubscriptionTerm term = current.get();
-        return term.period() != period ? Optional.empty() : Optional.of(new Offer(
-                PurchaseKind.UPGRADE, plan.tier(), period, term.upgradePrice(fullPrice, now), fullPrice,
-                now, term.endsAt()));
+        return term.period() != period
+                ? Optional.empty()
+                : Optional.of(new Offer(
+                        PurchaseKind.UPGRADE,
+                        plan.tier(),
+                        period,
+                        term.upgradePrice(fullPrice, now),
+                        fullPrice,
+                        now,
+                        term.endsAt()));
     }
     if (next(now).isPresent()) {
         return Optional.empty();
@@ -31,13 +38,15 @@ public Optional<Offer> offer(SubscriptionPlan plan, BillingPeriod period, Instan
 
 An immediate upgrade requires the same billing period. The calculation multiplies the nonnegative price difference by the fraction of time left and rounds half up. Lower tiers start next term.
 
-[SubscriptionTerm.java · L47–53](../../services/user-service/src/main/java/com/apirat/shop/user/domain/model/SubscriptionTerm.java#L47-L53)
+[SubscriptionTerm.java · L50–58](../../services/user-service/src/main/java/com/apirat/shop/user/domain/model/SubscriptionTerm.java#L50-L58)
 
 ```java
 public BigDecimal upgradePrice(BigDecimal newFullPrice, Instant now) {
     BigDecimal left = BigDecimal.valueOf(Duration.between(now, endsAt).toMillis());
     BigDecimal whole = BigDecimal.valueOf(Duration.between(startsAt, endsAt).toMillis());
-    return newFullPrice.subtract(fullPrice).max(BigDecimal.ZERO)
+    return newFullPrice
+            .subtract(fullPrice)
+            .max(BigDecimal.ZERO)
             .multiply(left)
             .divide(whole, MONEY_SCALE, RoundingMode.HALF_UP);
 }

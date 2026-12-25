@@ -39,36 +39,39 @@ import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties({
-        KeycloakAdminProperties.class, SubscriptionProperties.class, DownstreamProperties.class})
+@EnableConfigurationProperties({KeycloakAdminProperties.class, SubscriptionProperties.class, DownstreamProperties.class
+})
 public class UserUseCaseConfiguration {
 
     @Bean
     public IdentityProvider identityProvider(
-            KeycloakAdminProperties properties,
-            ObservationRegistry observations,
-            Clock clock
-    ) {
+            KeycloakAdminProperties properties, ObservationRegistry observations, Clock clock) {
         return new KeycloakIdentityProvider(
-                restClient(observations).requestInterceptor(new CircuitBreakerInterceptor("keycloak")), properties, clock);
+                restClient(observations).requestInterceptor(new CircuitBreakerInterceptor("keycloak")),
+                properties,
+                clock);
     }
 
     @Bean
     public OpenBusiness openBusiness(DownstreamProperties properties, ObservationRegistry observations) {
         RestClient.Builder builder = restClient(observations).requestInterceptor(new RequestContextInterceptor());
         return new RestOpenBusiness(
-                builder.clone().baseUrl(properties.orderBaseUrl())
-                        .requestInterceptor(new CircuitBreakerInterceptor("order-service")).build(),
-                builder.clone().baseUrl(properties.paymentBaseUrl())
-                        .requestInterceptor(new CircuitBreakerInterceptor("mock-payment-service")).build());
+                builder.clone()
+                        .baseUrl(properties.orderBaseUrl())
+                        .requestInterceptor(new CircuitBreakerInterceptor("order-service"))
+                        .build(),
+                builder.clone()
+                        .baseUrl(properties.paymentBaseUrl())
+                        .requestInterceptor(new CircuitBreakerInterceptor("mock-payment-service"))
+                        .build());
     }
 
     private static RestClient.Builder restClient(ObservationRegistry observations) {
@@ -87,8 +90,7 @@ public class UserUseCaseConfiguration {
             PersonalData personalData,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new DeleteAccountUseCase(
                 users, identityProvider, openBusiness, staff, personalData, outbox, transactions, clock);
     }
@@ -103,8 +105,7 @@ public class UserUseCaseConfiguration {
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new SellerApplicationUseCase(
                 applications, users, identityProvider, staff, notifications, actions, outbox, transactions, clock);
     }
@@ -116,18 +117,13 @@ public class UserUseCaseConfiguration {
             Mailer mailer,
             @Value("${app.site-url}") String siteUrl,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new OrderEmailUseCase(queue, users, mailer, new OrderEmailText(siteUrl), transactions, clock);
     }
 
     @Bean
     public PushUseCase pushUseCase(
-            PushSubscriptionRepository subscriptions,
-            PushSender sender,
-            TransactionRunner transactions,
-            Clock clock
-    ) {
+            PushSubscriptionRepository subscriptions, PushSender sender, TransactionRunner transactions, Clock clock) {
         return new PushUseCase(subscriptions, sender, transactions, clock);
     }
 
@@ -139,8 +135,7 @@ public class UserUseCaseConfiguration {
             OrderEmailUseCase emails,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new NotificationUseCase(notifications, users, staff, emails, processedEvents, transactions, clock);
     }
 
@@ -152,8 +147,7 @@ public class UserUseCaseConfiguration {
             NotificationRepository notifications,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ShopStaffUseCase(staff, users, identityProvider, notifications, outbox, transactions, clock);
     }
 
@@ -165,8 +159,7 @@ public class UserUseCaseConfiguration {
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ModerateUserUseCase(users, identityProvider, staff, actions, outbox, transactions, clock);
     }
 
@@ -175,8 +168,7 @@ public class UserUseCaseConfiguration {
             DeliveryAddressRepository addresses,
             UserAccountRepository users,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ManageAddressesUseCase(addresses, users, transactions, clock);
     }
 
@@ -190,10 +182,17 @@ public class UserUseCaseConfiguration {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            SubscriptionProperties properties
-    ) {
-        return new SubscriptionUseCase(subscriptions, renewals, notifications, users, processedEvents, outbox,
-                transactions, clock, properties.toSettings());
+            SubscriptionProperties properties) {
+        return new SubscriptionUseCase(
+                subscriptions,
+                renewals,
+                notifications,
+                users,
+                processedEvents,
+                outbox,
+                transactions,
+                clock,
+                properties.toSettings());
     }
 
     @Bean
@@ -205,9 +204,8 @@ public class UserUseCaseConfiguration {
             SubscriptionUseCase purchases,
             TransactionRunner transactions,
             Clock clock,
-            SubscriptionProperties properties
-    ) {
-        return new RenewSubscriptionUseCase(subscriptions, renewals, users, notifications, purchases, transactions,
-                clock, properties.toSettings());
+            SubscriptionProperties properties) {
+        return new RenewSubscriptionUseCase(
+                subscriptions, renewals, users, notifications, purchases, transactions, clock, properties.toSettings());
     }
 }

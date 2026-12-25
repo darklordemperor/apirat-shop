@@ -18,12 +18,12 @@ public class ShopStaffDirectory {
         this.jdbcClient = jdbcClient;
     }
 
-    public record Membership(String ownerKeycloakSub, Set<ShopPermission> permissions) {
-    }
+    public record Membership(String ownerKeycloakSub, Set<ShopPermission> permissions) {}
 
     /** Empty when the person works for no shop. */
     public Optional<Membership> find(String staffKeycloakSub) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT owner_keycloak_sub, permissions FROM shop_staff
                         WHERE staff_keycloak_sub = :sub AND cardinality(permissions) > 0
                         """)
@@ -42,7 +42,8 @@ public class ShopStaffDirectory {
      */
     public void change(
             String staffKeycloakSub, String ownerKeycloakSub, Set<ShopPermission> permissions, Instant changedAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO shop_staff (staff_keycloak_sub, owner_keycloak_sub, permissions, changed_at)
                         VALUES (:staff, :owner, :permissions, :changedAt)
                         ON CONFLICT (staff_keycloak_sub) DO UPDATE

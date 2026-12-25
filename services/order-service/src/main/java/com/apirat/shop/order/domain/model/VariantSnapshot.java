@@ -32,6 +32,4 @@ public record VariantSnapshot(
         String imageUrl,
         SaleLimit saleLimit,
         LocalDate shopOpensOn,
-        LocalDate preorderShipsOn
-) {
-}
+        LocalDate preorderShipsOn) {}

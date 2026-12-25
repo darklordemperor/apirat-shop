@@ -46,8 +46,12 @@ public class ContentReportController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void report(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId, @Valid @RequestBody ReportRequest request) {
-        reports.report(jwt.getSubject(), new Target(productId, request.reviewId(), request.questionId()),
-                new Complaint(request.category(), request.text() == null ? "" : request.text().strip()));
+        reports.report(
+                jwt.getSubject(),
+                new Target(productId, request.reviewId(), request.questionId()),
+                new Complaint(
+                        request.category(),
+                        request.text() == null ? "" : request.text().strip()));
     }
 
     @GetMapping(FOR_ADMINS)
@@ -61,46 +65,64 @@ public class ContentReportController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decide(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DecisionRequest request) {
-        reports.decide(new Target(request.productId(), request.reviewId(), request.questionId()),
-                request.remove(), request.reason().strip(), adminOf(jwt));
+        reports.decide(
+                new Target(request.productId(), request.reviewId(), request.questionId()),
+                request.remove(),
+                request.reason().strip(),
+                adminOf(jwt));
     }
 
     public record ReportRequest(
-            UUID reviewId, UUID questionId, @NotNull Category category, @Size(max = 500) String text) {
-    }
+            UUID reviewId,
+            UUID questionId,
+            @NotNull Category category,
+            @Size(max = 500) String text) {}
 
     public record DecisionRequest(
             @NotNull UUID productId,
             UUID reviewId,
             UUID questionId,
             @NotNull Boolean remove,
-            @NotBlank @Size(max = 500) String reason
-    ) {
-    }
+            @NotBlank @Size(max = 500) String reason) {}
 
     /**
      * {@code review} and {@code question} are null when the product itself is reported, and {@code complaints} has the
      * first ones.
      */
     public record ReportResponse(
-            UUID productId, String productName, String productSlug, String shopName, ReviewResponse review,
+            UUID productId,
+            String productName,
+            String productSlug,
+            String shopName,
+            ReviewResponse review,
             QuestionResponse question,
-            int reports, List<Complaint> complaints, Instant firstReportedAt) {
+            int reports,
+            List<Complaint> complaints,
+            Instant firstReportedAt) {
 
         static ReportResponse from(ContentReport report) {
-            return new ReportResponse(report.productId(), report.productName(), report.productSlug(), report.shopName(),
+            return new ReportResponse(
+                    report.productId(),
+                    report.productName(),
+                    report.productSlug(),
+                    report.shopName(),
                     report.review() == null ? null : ReviewResponse.from(report.review()),
                     report.question() == null ? null : QuestionResponse.from(report.question()),
-                    report.reports(), report.complaints(), report.firstReportedAt());
+                    report.reports(),
+                    report.complaints(),
+                    report.firstReportedAt());
         }
     }
 
-    public record ReportPageResponse(
-            List<ReportResponse> items, int page, int size, long totalItems, long totalPages) {
+    public record ReportPageResponse(List<ReportResponse> items, int page, int size, long totalItems, long totalPages) {
 
         static ReportPageResponse from(ReportPage page) {
-            return new ReportPageResponse(page.items().stream().map(ReportResponse::from).toList(), page.page(),
-                    page.size(), page.totalItems(), Math.ceilDiv(page.totalItems(), page.size()));
+            return new ReportPageResponse(
+                    page.items().stream().map(ReportResponse::from).toList(),
+                    page.page(),
+                    page.size(),
+                    page.totalItems(),
+                    Math.ceilDiv(page.totalItems(), page.size()));
         }
     }
 }

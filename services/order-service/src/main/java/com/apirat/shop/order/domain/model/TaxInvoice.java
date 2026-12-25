@@ -18,15 +18,13 @@ public record TaxInvoice(
         BigDecimal net,
         BigDecimal vat,
         BigDecimal total,
-        Instant issuedAt
-) {
+        Instant issuedAt) {
 
     private static final BigDecimal VAT_PERCENT = new BigDecimal("7");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final int TAX_ID_LENGTH = 13;
 
-    public record Buyer(String name, String taxId, String address) {
-    }
+    public record Buyer(String name, String taxId, String address) {}
 
     /** Without a number yet. Only what the customer has received and keeps can be invoiced. */
     public static TaxInvoice draft(Order order, Buyer buyer, Instant now) {
@@ -44,8 +42,7 @@ public record TaxInvoice(
     }
 
     public TaxInvoice withNumber(int year, int number) {
-        return new TaxInvoice(
-                orderId, shopId, "%d-%06d".formatted(year, number), buyer, net, vat, total, issuedAt);
+        return new TaxInvoice(orderId, shopId, "%d-%06d".formatted(year, number), buyer, net, vat, total, issuedAt);
     }
 
     /** People and companies in Thailand have the same kind of number, whose last digit checks the others. */

@@ -30,7 +30,8 @@ public class JdbcBundleRepository implements BundleRepository {
 
     @Override
     public boolean insert(Bundle bundle, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO bundles
                             (id, shop_id, seller_keycloak_sub, name, kind, product_ids, min_quantity, percent, starts_at,
                              expires_at, active, created_at, updated_at)
@@ -38,26 +39,30 @@ public class JdbcBundleRepository implements BundleRepository {
                                :expiresAt, :active, :now, :now
                         WHERE (SELECT count(*) FROM bundles WHERE shop_id = :shopId AND expires_at > :now) < :limit
                         """)
-                .param("id", bundle.id())
-                .param("shopId", bundle.shopId())
-                .param("sellerSub", bundle.sellerKeycloakSub())
-                .param("name", bundle.name())
-                .param("kind", bundle.kind().name())
-                .param("productIds", bundle.productIds().toArray(UUID[]::new))
-                .param("minQuantity", bundle.minQuantity(), Types.INTEGER)
-                .param("percent", bundle.percent())
-                .param("startsAt", bundle.startsAt() == null ? null : JdbcTimestamps.toUtc(bundle.startsAt()),
-                        Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("expiresAt", JdbcTimestamps.toUtc(bundle.expiresAt()))
-                .param("active", bundle.active())
-                .param("now", JdbcTimestamps.toUtc(bundle.createdAt()))
-                .param("limit", limit)
-                .update() == 1;
+                        .param("id", bundle.id())
+                        .param("shopId", bundle.shopId())
+                        .param("sellerSub", bundle.sellerKeycloakSub())
+                        .param("name", bundle.name())
+                        .param("kind", bundle.kind().name())
+                        .param("productIds", bundle.productIds().toArray(UUID[]::new))
+                        .param("minQuantity", bundle.minQuantity(), Types.INTEGER)
+                        .param("percent", bundle.percent())
+                        .param(
+                                "startsAt",
+                                bundle.startsAt() == null ? null : JdbcTimestamps.toUtc(bundle.startsAt()),
+                                Types.TIMESTAMP_WITH_TIMEZONE)
+                        .param("expiresAt", JdbcTimestamps.toUtc(bundle.expiresAt()))
+                        .param("active", bundle.active())
+                        .param("now", JdbcTimestamps.toUtc(bundle.createdAt()))
+                        .param("limit", limit)
+                        .update()
+                == 1;
     }
 
     @Override
     public List<Bundle> findRunning(Collection<UUID> shopIds, Instant now) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                         FROM bundles b
                         WHERE b.active AND b.shop_id = ANY (:shopIds) AND b.expires_at > :now
                           AND (b.starts_at IS NULL OR b.starts_at <= :now)
@@ -71,7 +76,8 @@ public class JdbcBundleRepository implements BundleRepository {
 
     @Override
     public List<BundleUse> findBySeller(String sellerKeycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                         , used.orders, used.discount
                         FROM bundles b
                         CROSS JOIN LATERAL (
@@ -84,22 +90,24 @@ public class JdbcBundleRepository implements BundleRepository {
                         ORDER BY b.created_at DESC, b.id
                         """)
                 .param("sub", sellerKeycloakSub)
-                .query((rs, rowNum) -> new BundleUse(
-                        mapBundle(rs, rowNum), rs.getInt("orders"), rs.getBigDecimal("discount")))
+                .query((rs, rowNum) ->
+                        new BundleUse(mapBundle(rs, rowNum), rs.getInt("orders"), rs.getBigDecimal("discount")))
                 .list();
     }
 
     @Override
     public boolean setActive(UUID id, String sellerKeycloakSub, boolean active, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE bundles SET active = :active, updated_at = :now
                         WHERE id = :id AND seller_keycloak_sub = :sub
                         """)
-                .param("active", active)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("id", id)
-                .param("sub", sellerKeycloakSub)
-                .update() == 1;
+                        .param("active", active)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("id", id)
+                        .param("sub", sellerKeycloakSub)
+                        .update()
+                == 1;
     }
 
     private Bundle mapBundle(ResultSet rs, int rowNum) throws SQLException {

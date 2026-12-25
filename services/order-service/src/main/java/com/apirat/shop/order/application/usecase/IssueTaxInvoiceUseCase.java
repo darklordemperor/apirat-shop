@@ -34,7 +34,8 @@ public class IssueTaxInvoiceUseCase {
     }
 
     public Optional<TaxInvoice> find(String customerKeycloakSub, UUID orderId) {
-        return invoices.findByOrder(orders.getForCustomer(customerKeycloakSub, orderId).id());
+        return invoices.findByOrder(
+                orders.getForCustomer(customerKeycloakSub, orderId).id());
     }
 
     /** Those of a shop, for its bookkeeping. */
@@ -51,6 +52,7 @@ public class IssueTaxInvoiceUseCase {
         Order order = orders.getForCustomer(customerKeycloakSub, orderId);
         Instant now = Instant.now(clock);
         TaxInvoice draft = TaxInvoice.draft(order, buyer, now);
-        return transactions.inTransaction(() -> invoices.issue(draft, now.atZone(THAILAND).getYear()));
+        return transactions.inTransaction(
+                () -> invoices.issue(draft, now.atZone(THAILAND).getYear()));
     }
 }

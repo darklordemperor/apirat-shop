@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ChatUseCase.java · L224–231](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ChatUseCase.java#L224-L231)
+[ChatUseCase.java · L236–243](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ChatUseCase.java#L236-L243)
 
 ```java
 if (conversation.closed()) {
@@ -27,7 +27,7 @@ return unread;
 
 Chat rejects closed threads and limits unread messages to 30. A report read caps its cursor at the reported message and checks picture membership against the same boundary.
 
-[ReportChatUseCase.java · L66–77](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReportChatUseCase.java#L66-L77)
+[ReportChatUseCase.java · L69–80](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReportChatUseCase.java#L69-L80)
 
 ```java
 /** The newest messages before the one with the id {@code before}, or the last ones when it is null. */

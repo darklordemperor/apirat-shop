@@ -36,6 +36,8 @@
         <spring-cloud.version>2026.0.1</spring-cloud.version>
         <springdoc.version>3.3.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
+        <spotless.version>3.12.0</spotless.version>
+        <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
         <jacoco.version>0.8.16</jacoco.version>
         <pitest.version>1.31.1</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
@@ -139,6 +141,29 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <!-- Not part of the build, so that an image never fails because of a space. CI runs both, see README.md:
+                 ./mvnw spotless:apply repairs the format, ./mvnw checkstyle:check only reports -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <java>
+                        <palantirJavaFormat/>
+                        <removeUnusedImports/>
+                    </java>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle-plugin.version}</version>
+                <configuration>
+                    <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                    <consoleOutput>true</consoleOutput>
+                </configuration>
+            </plugin>
             <!-- target/site/jacoco/jacoco.xml of every module; CI sends them to SonarQube Cloud -->
             <plugin>
                 <groupId>org.jacoco</groupId>

@@ -18,7 +18,7 @@ flowchart TD
 private static final Logger log = LoggerFactory.getLogger(LiveEventsListener.class);
 private static final String OWN_GROUP = "${spring.kafka.consumer.group-id}-live-${random.uuid}";
 private static final String ONLY_NEW = "auto.offset.reset=latest";
-private static final TypeReference<EventEnvelope<ChatChangedEvent>> CHAT = new TypeReference<>() {
+private static final TypeReference<EventEnvelope<ChatChangedEvent>> CHAT = new TypeReference<>() {};
 ```
 
 Each user-service instance gets its own group for live signals. The browser opens /api/v1/live and signals a refresh on connection. A closed source schedules another attempt.

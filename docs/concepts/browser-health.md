@@ -30,7 +30,7 @@ flowchart TD
 
 The client registers web vital callbacks. The gateway applies a reporting budget before recording measurements and errors. Server-side maps can translate production positions to source locations.
 
-[BrowserReportController.java · L48–59](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/web/BrowserReportController.java#L48-L59)
+[BrowserReportController.java · L47–59](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/web/BrowserReportController.java#L47-L59)
 
 ```java
 return userKey.resolve(exchange)
@@ -39,7 +39,8 @@ return userKey.resolve(exchange)
         .flatMap(key -> limiter.isAllowed("browser-reports", key))
         .map(answer -> {
             if (!answer.isAllowed()) {
-                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .build();
             }
             report.vitals().forEach(vital -> record(report.page(), vital));
             report.failures().forEach(this::record);

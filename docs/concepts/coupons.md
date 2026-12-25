@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[CouponSelection.java · L55–66](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/CouponSelection.java#L55-L66)
+[CouponSelection.java · L52–64](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/CouponSelection.java#L52-L64)
 
 ```java
     }
@@ -21,7 +21,8 @@ flowchart TD
         lostShopCoupons.add(coupon.type());
     }
 }
-List<Coupon> replacements = usable.stream().filter(coupon -> !usedUp.contains(coupon.id())).toList();
+List<Coupon> replacements =
+        usable.stream().filter(coupon -> !usedUp.contains(coupon.id())).toList();
 for (CouponType type : lostShopCoupons) {
     bestPlatformCoupon(type, replacements, applied, shops, benefits, now)
             .ifPresent(best -> applied.add(new Applied(best, best.discountFor(shops), true)));
@@ -31,15 +32,17 @@ return new CouponSelection(List.copyOf(applied), List.copyOf(removed));
 
 Selection records removal reasons and looks for replacements. Placement passes an empty replacement list and refuses a removal. A product and shipping coupon must share an issuer.
 
-[CheckoutUseCase.java · L203–209](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L203-L209)
+[CheckoutUseCase.java · L207–215](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L207-L215)
 
 ```java
 }
 // Nothing is replaced here: the customer agreed to exactly these coupons
-CheckoutPricing.Choice choice = pricing.choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
+CheckoutPricing.Choice choice =
+        pricing.choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
 CouponSelection selection = choice.selection();
 if (!selection.removed().isEmpty()) {
-    throw CheckoutPricing.couponUnavailable(selection.removed().getFirst().code());
+    throw CheckoutPricing.couponUnavailable(
+            selection.removed().getFirst().code());
 }
 ```
 

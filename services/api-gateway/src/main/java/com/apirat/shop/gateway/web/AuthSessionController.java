@@ -31,8 +31,7 @@ public class AuthSessionController {
         return csrfTokenMono.map(token -> Map.of(
                 "headerName", token.getHeaderName(),
                 "parameterName", token.getParameterName(),
-                "token", token.getToken()
-        ));
+                "token", token.getToken()));
     }
 
     @GetMapping("/session")
@@ -53,36 +52,25 @@ public class AuthSessionController {
 
         Object principal = authentication.getPrincipal();
         if (principal instanceof OidcUser oidcUser) {
-            String username = firstNonBlank(oidcUser.getPreferredUsername(), oidcUser.getEmail(), oidcUser.getSubject());
+            String username =
+                    firstNonBlank(oidcUser.getPreferredUsername(), oidcUser.getEmail(), oidcUser.getSubject());
             String displayName = firstNonBlank(oidcUser.getFullName(), username);
-            return new AuthSessionResponse(true, new SessionUserDto(
-                    oidcUser.getSubject(),
-                    username,
-                    oidcUser.getEmail(),
-                    displayName,
-                    roles
-            ));
+            return new AuthSessionResponse(
+                    true, new SessionUserDto(oidcUser.getSubject(), username, oidcUser.getEmail(), displayName, roles));
         }
         if (principal instanceof OAuth2User oauth2User) {
             String sub = oauth2User.getAttribute("sub");
             String username = firstNonBlank(oauth2User.getAttribute("preferred_username"), oauth2User.getName());
             String email = oauth2User.getAttribute("email");
             String displayName = firstNonBlank(oauth2User.getAttribute("name"), username);
-            return new AuthSessionResponse(true, new SessionUserDto(
-                    firstNonBlank(sub, oauth2User.getName()),
-                    username,
-                    email,
-                    displayName,
-                    roles
-            ));
+            return new AuthSessionResponse(
+                    true,
+                    new SessionUserDto(firstNonBlank(sub, oauth2User.getName()), username, email, displayName, roles));
         }
-        return new AuthSessionResponse(true, new SessionUserDto(
-                authentication.getName(),
-                authentication.getName(),
-                null,
-                authentication.getName(),
-                roles
-        ));
+        return new AuthSessionResponse(
+                true,
+                new SessionUserDto(
+                        authentication.getName(), authentication.getName(), null, authentication.getName(), roles));
     }
 
     private boolean isKnownShopRole(String roleName) {

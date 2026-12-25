@@ -15,8 +15,7 @@ public record UserAccount(
         String displayName,
         boolean blocked,
         Instant createdAt,
-        Instant updatedAt
-) {
+        Instant updatedAt) {
     public UserAccount {
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(keycloakSub, "keycloakSub must not be null");
@@ -28,21 +27,7 @@ public record UserAccount(
     }
 
     public static UserAccount createNew(
-            String keycloakSub,
-            String username,
-            String email,
-            String displayName,
-            Instant now
-    ) {
-        return new UserAccount(
-                UUID.randomUUID(),
-                keycloakSub,
-                username,
-                email,
-                displayName,
-                false,
-                now,
-                now
-        );
+            String keycloakSub, String username, String email, String displayName, Instant now) {
+        return new UserAccount(UUID.randomUUID(), keycloakSub, username, email, displayName, false, now, now);
     }
 }

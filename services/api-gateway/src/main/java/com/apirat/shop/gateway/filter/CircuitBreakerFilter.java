@@ -63,7 +63,8 @@ public class CircuitBreakerFilter implements GlobalFilter, Ordered {
                 .transformDeferred(CircuitBreakerOperator.of(breaker))
                 .onErrorMap(
                         ex -> ex instanceof IOException || ex instanceof CallNotPermittedException,
-                        ex -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The service does not answer", ex));
+                        ex -> new ResponseStatusException(
+                                HttpStatus.SERVICE_UNAVAILABLE, "The service does not answer", ex));
     }
 
     /**
@@ -72,14 +73,15 @@ public class CircuitBreakerFilter implements GlobalFilter, Ordered {
      */
     private static boolean canBeSentAgain(Throwable ex, ServerWebExchange exchange) {
         return !exchange.getResponse().isCommitted()
-                && (ex instanceof ConnectException || ex instanceof NoRouteToHostException
-                || ex instanceof IOException && exchange.getRequest().getMethod() == HttpMethod.GET);
+                && (ex instanceof ConnectException
+                        || ex instanceof NoRouteToHostException
+                        || ex instanceof IOException && exchange.getRequest().getMethod() == HttpMethod.GET);
     }
 
     private static CircuitBreaker create(String service) {
         CircuitBreaker breaker = CircuitBreaker.of(service, CONFIG);
-        breaker.getEventPublisher().onStateTransition(event ->
-                log.warn("Requests to {}: {}", service, event.getStateTransition()));
+        breaker.getEventPublisher()
+                .onStateTransition(event -> log.warn("Requests to {}: {}", service, event.getStateTransition()));
         return breaker;
     }
 }

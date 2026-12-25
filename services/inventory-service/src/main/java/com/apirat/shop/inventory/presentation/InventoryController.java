@@ -35,9 +35,7 @@ public class InventoryController {
 
     /** Public: sellable units per variant. Variants without a stock record are left out. */
     @GetMapping("/api/v1/inventory/availability")
-    public List<AvailabilityResponse> getAvailability(
-            @RequestParam @NotEmpty @Size(max = 100) List<UUID> variantIds
-    ) {
+    public List<AvailabilityResponse> getAvailability(@RequestParam @NotEmpty @Size(max = 100) List<UUID> variantIds) {
         return manageStock.getAvailability(variantIds).stream()
                 .map(item -> new AvailabilityResponse(item.variantId(), item.available()))
                 .toList();
@@ -52,23 +50,25 @@ public class InventoryController {
     @GetMapping("/api/v1/seller/inventory")
     @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public List<StockResponse> listStock(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID productId) {
-        return manageStock.listForSeller(jwt.getSubject(), productId).stream().map(StockResponse::from).toList();
+        return manageStock.listForSeller(jwt.getSubject(), productId).stream()
+                .map(StockResponse::from)
+                .toList();
     }
 
     /** What is almost or completely sold out. */
     @GetMapping("/api/v1/seller/inventory/low-stock")
     @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public List<StockResponse> listLowStock(@AuthenticationPrincipal Jwt jwt) {
-        return manageStock.listLowForSeller(jwt.getSubject()).stream().map(StockResponse::from).toList();
+        return manageStock.listLowForSeller(jwt.getSubject()).stream()
+                .map(StockResponse::from)
+                .toList();
     }
 
     /** Sellable units per product, for the product list of the seller. */
     @GetMapping("/api/v1/seller/inventory/totals")
     @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
     public List<ProductTotalResponse> listTotals(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestParam @NotEmpty @Size(max = 100) List<UUID> productIds
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @RequestParam @NotEmpty @Size(max = 100) List<UUID> productIds) {
         return manageStock.getTotalsForSeller(jwt.getSubject(), productIds).entrySet().stream()
                 .map(total -> new ProductTotalResponse(total.getKey(), total.getValue()))
                 .toList();
@@ -79,8 +79,7 @@ public class InventoryController {
     public StockResponse setStock(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID variantId,
-            @Valid @RequestBody SetStockRequest request
-    ) {
+            @Valid @RequestBody SetStockRequest request) {
         return StockResponse.from(manageStock.setOnHand(
                 jwt.getSubject(), actorOf(jwt), variantId, request.onHand(), request.expectedOnHand()));
     }
@@ -92,8 +91,7 @@ public class InventoryController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam UUID productId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return MovementPageResponse.from(manageStock.listHistory(jwt.getSubject(), productId, page, size));
     }
 
@@ -108,7 +106,11 @@ public class InventoryController {
     public record MovementPageResponse(
             List<StockMovement> items, int page, int size, long totalItems, long totalPages) {
         static MovementPageResponse from(MovementPage page) {
-            return new MovementPageResponse(page.items(), page.page(), page.size(), page.totalItems(),
+            return new MovementPageResponse(
+                    page.items(),
+                    page.page(),
+                    page.size(),
+                    page.totalItems(),
                     Math.ceilDiv(page.totalItems(), page.size()));
         }
     }
@@ -116,15 +118,11 @@ public class InventoryController {
     /** {@code expectedOnHand} is the value last read by the client; 409 when it changed since. */
     public record SetStockRequest(
             @NotNull @PositiveOrZero @Max(1_000_000) Integer onHand,
-            @NotNull @PositiveOrZero Integer expectedOnHand
-    ) {
-    }
+            @NotNull @PositiveOrZero Integer expectedOnHand) {}
 
-    public record AvailabilityResponse(UUID variantId, int available) {
-    }
+    public record AvailabilityResponse(UUID variantId, int available) {}
 
-    public record ProductTotalResponse(UUID productId, int available) {
-    }
+    public record ProductTotalResponse(UUID productId, int available) {}
 
     public record StockResponse(UUID variantId, int onHand, int reserved, int available) {
 

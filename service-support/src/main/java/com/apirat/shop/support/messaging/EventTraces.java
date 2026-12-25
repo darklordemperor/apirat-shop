@@ -53,7 +53,10 @@ public class EventTraces {
         if (traceParent == null) {
             return action.get();
         }
-        Span span = propagator.extract(Map.of(TRACE_PARENT, traceParent), Map::get).name(name).start();
+        Span span = propagator
+                .extract(Map.of(TRACE_PARENT, traceParent), Map::get)
+                .name(name)
+                .start();
         try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
             return action.get();
         } finally {

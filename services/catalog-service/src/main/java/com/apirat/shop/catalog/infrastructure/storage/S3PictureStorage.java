@@ -41,8 +41,7 @@ public class S3PictureStorage implements PictureStorage {
             UnusedPictures unused,
             JdbcClient jdbcClient,
             TransactionTemplate transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.s3 = s3;
         this.bucket = properties.bucket();
         this.unused = unused;
@@ -91,7 +90,8 @@ public class S3PictureStorage implements PictureStorage {
     public boolean moveOneFromDatabase() {
         // The lock keeps the picture from being deleted meanwhile, which would leave the file behind
         return Boolean.TRUE.equals(transactions.execute(status -> {
-            Optional<OldPicture> old = jdbcClient.sql("""
+            Optional<OldPicture> old = jdbcClient
+                    .sql("""
                             SELECT id, content_type, content, small_content FROM product_pictures
                             WHERE content IS NOT NULL LIMIT 1 FOR UPDATE SKIP LOCKED
                             """)
@@ -102,7 +102,8 @@ public class S3PictureStorage implements PictureStorage {
                     .optional();
             old.ifPresent(picture -> {
                 write(picture.id(), picture.file(), picture.small());
-                jdbcClient.sql("UPDATE product_pictures SET content = NULL, small_content = NULL WHERE id = :id")
+                jdbcClient
+                        .sql("UPDATE product_pictures SET content = NULL, small_content = NULL WHERE id = :id")
                         .param("id", picture.id())
                         .update();
             });
@@ -111,7 +112,8 @@ public class S3PictureStorage implements PictureStorage {
     }
 
     private Optional<PictureFile> readFromDatabase(UUID pictureId, boolean small) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT CASE WHEN :small THEN :smallType ELSE content_type END AS content_type,
                                CASE WHEN :small THEN small_content ELSE content END AS content
                         FROM product_pictures WHERE id = :id AND content IS NOT NULL
@@ -156,6 +158,5 @@ public class S3PictureStorage implements PictureStorage {
         return "pictures/" + id + (small ? "-small" : "");
     }
 
-    private record OldPicture(UUID id, PictureFile file, byte[] small) {
-    }
+    private record OldPicture(UUID id, PictureFile file, byte[] small) {}
 }

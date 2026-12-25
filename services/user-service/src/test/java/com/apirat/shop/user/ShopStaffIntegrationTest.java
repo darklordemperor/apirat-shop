@@ -53,12 +53,16 @@ class ShopStaffIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private JsonMapper jsonMapper;
+
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
+
     @Autowired
     private FakeIdentityProvider identityProvider;
 
@@ -126,8 +130,12 @@ class ShopStaffIntegrationTest {
         accept(onlyId()).andExpect(status().isNoContent());
         String another = shop();
         invite(another, person, "CHAT").andExpect(status().isNoContent());
-        String second = jdbcClient.sql("SELECT id FROM shop_staff WHERE owner_keycloak_sub = :owner")
-                .param("owner", another).query(UUID.class).single().toString();
+        String second = jdbcClient
+                .sql("SELECT id FROM shop_staff WHERE owner_keycloak_sub = :owner")
+                .param("owner", another)
+                .query(UUID.class)
+                .single()
+                .toString();
         accept(second).andExpect(problem("staff-elsewhere"));
     }
 
@@ -153,34 +161,55 @@ class ShopStaffIntegrationTest {
         signIn(cook);
         invite(owner, cook, "PRODUCTS").andExpect(status().isNoContent());
         invite(owner, person, "CHAT").andExpect(status().isNoContent());
-        for (UUID id : jdbcClient.sql("SELECT id FROM shop_staff WHERE owner_keycloak_sub = :owner")
-                .param("owner", owner).query(UUID.class).list()) {
+        for (UUID id : jdbcClient
+                .sql("SELECT id FROM shop_staff WHERE owner_keycloak_sub = :owner")
+                .param("owner", owner)
+                .query(UUID.class)
+                .list()) {
             for (String sub : List.of(person, cook)) {
                 mockMvc.perform(post(MEMBERSHIPS + "/" + id + "/accept").with(customer(sub)));
             }
         }
-        kafkaTemplate.send(ChatMessageSentEvent.TOPIC, "chat", jsonMapper.writeValueAsString(
-                new EventEnvelope<>(UUID.randomUUID(), ChatMessageSentEvent.TOPIC, 1, Instant.now(), null,
-                        new ChatMessageSentEvent(owner, false, UUID.randomUUID(), "Shop", Instant.now())))).join();
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
-                assertThat(kinds(person)).containsExactlyInAnyOrder("STAFF_INVITED", "CHAT_FROM_CUSTOMER"));
+        kafkaTemplate
+                .send(
+                        ChatMessageSentEvent.TOPIC,
+                        "chat",
+                        jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                UUID.randomUUID(),
+                                ChatMessageSentEvent.TOPIC,
+                                1,
+                                Instant.now(),
+                                null,
+                                new ChatMessageSentEvent(owner, false, UUID.randomUUID(), "Shop", Instant.now()))))
+                .join();
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() ->
+                        assertThat(kinds(person)).containsExactlyInAnyOrder("STAFF_INVITED", "CHAT_FROM_CUSTOMER"));
         assertThat(kinds(owner)).contains("CHAT_FROM_CUSTOMER");
         assertThat(kinds(cook)).containsExactly("STAFF_INVITED");
     }
 
     private List<String> kinds(String sub) {
-        return jdbcClient.sql("SELECT kind FROM notifications WHERE recipient_keycloak_sub = :sub")
-                .param("sub", sub).query(String.class).list();
+        return jdbcClient
+                .sql("SELECT kind FROM notifications WHERE recipient_keycloak_sub = :sub")
+                .param("sub", sub)
+                .query(String.class)
+                .list();
     }
 
     /** The permissions in the events about the person, in the order of the events. */
     private List<String> published() {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT payload #>> '{payload,permissions}' FROM outbox_events
                         WHERE event_type = :topic AND payload #>> '{payload,staffKeycloakSub}' = :sub
                         ORDER BY payload #>> '{payload,changedAt}'
                         """)
-                .param("topic", ShopStaffChangedEvent.TOPIC).param("sub", person).query(String.class).list().stream()
+                .param("topic", ShopStaffChangedEvent.TOPIC)
+                .param("sub", person)
+                .query(String.class)
+                .list()
+                .stream()
                 .map(permissions -> permissions.replace("\"", ""))
                 .toList();
     }
@@ -196,20 +225,28 @@ class ShopStaffIntegrationTest {
         change(post("/api/v1/seller-applications"), customer(sub), """
                 {"shopName":"Nicha Tech","description":"Keyboards","phone":"0812345678","pickupAddress":"Bangkok"}
                 """).andExpect(status().isCreated());
-        UUID application = jdbcClient.sql("""
+        UUID application =
+                jdbcClient.sql("""
                         SELECT a.id FROM seller_applications a JOIN users u ON u.id = a.user_id
                         WHERE u.keycloak_sub = :sub
                         """).param("sub", sub).query(UUID.class).single();
         mockMvc.perform(post("/api/v1/admin/seller-applications/{id}/approve", application)
-                .with(as("admin", "ROLE_ADMIN"))).andExpect(status().isOk());
+                        .with(as("admin", "ROLE_ADMIN")))
+                .andExpect(status().isOk());
         assertThat(identityProvider.sellers).contains(sub);
     }
 
     private void setBlocked(String sub, boolean blocked) throws Exception {
-        UUID id = jdbcClient.sql("SELECT id FROM users WHERE keycloak_sub = :sub")
-                .param("sub", sub).query(UUID.class).single();
-        change(patch("/api/v1/admin/users/{id}/block", id), as("admin", "ROLE_ADMIN"),
-                "{\"blocked\":%s,\"reason\":\"Spam\"}".formatted(blocked)).andExpect(status().isOk());
+        UUID id = jdbcClient
+                .sql("SELECT id FROM users WHERE keycloak_sub = :sub")
+                .param("sub", sub)
+                .query(UUID.class)
+                .single();
+        change(
+                        patch("/api/v1/admin/users/{id}/block", id),
+                        as("admin", "ROLE_ADMIN"),
+                        "{\"blocked\":%s,\"reason\":\"Spam\"}".formatted(blocked))
+                .andExpect(status().isOk());
     }
 
     private void signIn(String sub) throws Exception {
@@ -217,8 +254,12 @@ class ShopStaffIntegrationTest {
     }
 
     private String onlyId() {
-        return jdbcClient.sql("SELECT id FROM shop_staff WHERE staff_keycloak_sub = :sub")
-                .param("sub", person).query(UUID.class).single().toString();
+        return jdbcClient
+                .sql("SELECT id FROM shop_staff WHERE staff_keycloak_sub = :sub")
+                .param("sub", person)
+                .query(UUID.class)
+                .single()
+                .toString();
     }
 
     private ResultActions memberships() throws Exception {
@@ -230,13 +271,16 @@ class ShopStaffIntegrationTest {
     }
 
     private ResultActions invite(String shopOwner, String username, String... permissions) throws Exception {
-        return change(post(STAFF), seller(shopOwner), jsonMapper.writeValueAsString(
-                Map.of("username", username, "permissions", permissions)));
+        return change(
+                post(STAFF),
+                seller(shopOwner),
+                jsonMapper.writeValueAsString(Map.of("username", username, "permissions", permissions)));
     }
 
     private ResultActions change(MockHttpServletRequestBuilder request, RequestPostProcessor who, String body)
             throws Exception {
-        return mockMvc.perform(request.with(who).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mockMvc.perform(
+                request.with(who).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private static ResultMatcher problem(String code) {

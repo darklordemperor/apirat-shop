@@ -29,11 +29,7 @@ public class PushUseCase {
     private final Clock clock;
 
     public PushUseCase(
-            PushSubscriptionRepository subscriptions,
-            PushSender sender,
-            TransactionRunner transactions,
-            Clock clock
-    ) {
+            PushSubscriptionRepository subscriptions, PushSender sender, TransactionRunner transactions, Clock clock) {
         this.subscriptions = subscriptions;
         this.sender = sender;
         this.transactions = transactions;
@@ -49,15 +45,15 @@ public class PushUseCase {
     }
 
     public void subscribe(
-            String keycloakSub, String endpoint, String browserKey, String authSecret, Language language
-    ) {
+            String keycloakSub, String endpoint, String browserKey, String authSecret, Language language) {
         if (!PushSubscription.isPushService(endpoint) || !sender.canEncryptFor(browserKey, authSecret)) {
             throw new BusinessConflictException(
                     "push-not-supported", "This is not a subscription of a browser that is supported");
         }
         transactions.inTransaction(() -> {
-            subscriptions.save(new PushSubscription(
-                    UUID.randomUUID(), keycloakSub, endpoint, browserKey, authSecret, language), MAX_BROWSERS,
+            subscriptions.save(
+                    new PushSubscription(UUID.randomUUID(), keycloakSub, endpoint, browserKey, authSecret, language),
+                    MAX_BROWSERS,
                     Instant.now(clock));
             return null;
         });
@@ -84,12 +80,16 @@ public class PushUseCase {
             case SENT -> subscriptions.remove(push);
             case SUBSCRIPTION_ENDED -> subscriptions.delete(browser.id());
             case REFUSED -> {
-                log.warn("The push service refused notification {}", push.notification().id());
+                log.warn(
+                        "The push service refused notification {}",
+                        push.notification().id());
                 subscriptions.remove(push);
             }
             case TRY_LATER -> {
                 if (push.attempts() + 1 >= MAX_ATTEMPTS) {
-                    log.warn("Gave up on sending notification {} to a browser", push.notification().id());
+                    log.warn(
+                            "Gave up on sending notification {} to a browser",
+                            push.notification().id());
                     subscriptions.remove(push);
                 } else {
                     // 1, 4, 16, 64 and 256 minutes

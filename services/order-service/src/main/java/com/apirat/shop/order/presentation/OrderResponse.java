@@ -32,14 +32,27 @@ public record OrderResponse(
         BigDecimal pointsDiscount,
         BigDecimal total,
         Instant createdAt,
-        List<OrderItem> items
-) {
+        List<OrderItem> items) {
     static OrderResponse from(Order order) {
-        return new OrderResponse(order.id(), order.checkoutId(), order.shopId(), order.shopName(), order.status(),
-                order.cancelReason(), order.refundStatus(), order.delivery(), order.shipment(),
-                ReturnResponse.from(order.returnRequest()), order.subtotal(), order.shippingFee(),
-                order.productDiscount(), order.shippingDiscount(), order.pointsDiscount(), order.total(),
-                order.createdAt(), order.items());
+        return new OrderResponse(
+                order.id(),
+                order.checkoutId(),
+                order.shopId(),
+                order.shopName(),
+                order.status(),
+                order.cancelReason(),
+                order.refundStatus(),
+                order.delivery(),
+                order.shipment(),
+                ReturnResponse.from(order.returnRequest()),
+                order.subtotal(),
+                order.shippingFee(),
+                order.productDiscount(),
+                order.shippingDiscount(),
+                order.pointsDiscount(),
+                order.total(),
+                order.createdAt(),
+                order.items());
     }
 
     /**
@@ -57,13 +70,21 @@ public record OrderResponse(
             BigDecimal refundAmount,
             int pointsBack,
             Instant restockedAt,
-            Shipment shipment
-    ) {
+            Shipment shipment) {
 
         static ReturnResponse from(ReturnRequest request) {
-            return request == null ? null : new ReturnResponse(
-                    request.reason(), request.refusal(), request.decision(), request.requestedAt(), request.items(),
-                    request.refundAmount(), request.pointsBack(), request.restockedAt(), request.shipment());
+            return request == null
+                    ? null
+                    : new ReturnResponse(
+                            request.reason(),
+                            request.refusal(),
+                            request.decision(),
+                            request.requestedAt(),
+                            request.items(),
+                            request.refundAmount(),
+                            request.pointsBack(),
+                            request.restockedAt(),
+                            request.shipment());
         }
     }
 }

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ReserveStockUseCase.java · L101–110](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L101-L110)
+[ReserveStockUseCase.java · L105–118](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L105-L118)
 
 ```java
 ReservationStatus status = enough ? ReservationStatus.RESERVED : ReservationStatus.REJECTED;
@@ -23,21 +23,33 @@ if (enough) {
     stock.adjust(wanted, 0, 1, now);
     announcer.announceChanges(locked.values());
 }
-outbox.append(StockReservationDecidedEvent.TOPIC, "checkout", event.checkoutId().toString(), now,
+outbox.append(
+        StockReservationDecidedEvent.TOPIC,
+        "checkout",
+        event.checkoutId().toString(),
+        now,
         new StockReservationDecidedEvent(event.checkoutId(), enough, now));
 ```
 
 Reservation adjusts the reserved count without taking physical units. A stock movement locks rows, adjusts counters and records the reason, delta and resulting on-hand amount.
 
-[StockMover.java · L54–62](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/StockMover.java#L54-L62)
+[StockMover.java · L61–77](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/StockMover.java#L61-L77)
 
 ```java
     List<StockItem> locked = stock.lockAll(units.keySet());
     stock.adjust(units, onHandSign, reservedSign, now);
     for (StockItem item : locked) {
         int change = onHandSign * units.get(item.variantId());
-        history.add(new StockMovement(item.variantId(), reason, change, item.onHand() + change,
-                orders.get(item.variantId()), null, now), null);
+        history.add(
+                new StockMovement(
+                        item.variantId(),
+                        reason,
+                        change,
+                        item.onHand() + change,
+                        orders.get(item.variantId()),
+                        null,
+                        now),
+                null);
     }
     announcer.announceChanges(locked);
 }

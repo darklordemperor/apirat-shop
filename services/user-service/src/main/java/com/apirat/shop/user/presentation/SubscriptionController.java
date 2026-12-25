@@ -41,8 +41,7 @@ public class SubscriptionController {
     public SubscriptionController(
             SubscriptionUseCase subscriptions,
             RenewSubscriptionUseCase renewals,
-            CurrentUserResolver currentUserResolver
-    ) {
+            CurrentUserResolver currentUserResolver) {
         this.subscriptions = subscriptions;
         this.renewals = renewals;
         this.currentUserResolver = currentUserResolver;
@@ -52,7 +51,9 @@ public class SubscriptionController {
     @PreAuthorize("hasRole('CUSTOMER')")
     public OverviewResponse getMine(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = currentUserResolver.requireActive(jwt).id();
-        return OverviewResponse.from(subscriptions.getOverview(userId), renewals.getNextCharge(userId).orElse(null));
+        return OverviewResponse.from(
+                subscriptions.getOverview(userId),
+                renewals.getNextCharge(userId).orElse(null));
     }
 
     /** While it is active, the plan of the last term is bought again from the wallet, a few days before the end. */
@@ -72,25 +73,26 @@ public class SubscriptionController {
     @PostMapping("/api/v1/subscriptions/purchases")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
-    public PurchaseResponse startPurchase(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PurchaseRequest request) {
-        return PurchaseResponse.from(subscriptions.startPurchase(
-                currentUserResolver.requireActive(jwt), request.tier(), request.period()));
+    public PurchaseResponse startPurchase(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PurchaseRequest request) {
+        return PurchaseResponse.from(
+                subscriptions.startPurchase(currentUserResolver.requireActive(jwt), request.tier(), request.period()));
     }
 
     /** For order-service, which relays the customer's token; the gateway denies /internal/**. 204 without one. */
     @GetMapping("/internal/v1/memberships/me")
     public ResponseEntity<MembershipResponse> getMembership(@AuthenticationPrincipal Jwt jwt) {
-        return subscriptions.findMembership(jwt.getSubject())
+        return subscriptions
+                .findMembership(jwt.getSubject())
                 .map(MembershipResponse::from)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    public record RenewalRequest(@NotNull Boolean active) {
-    }
+    public record RenewalRequest(@NotNull Boolean active) {}
 
-    public record PurchaseRequest(@NotNull MembershipTier tier, @NotNull BillingPeriod period) {
-    }
+    public record PurchaseRequest(
+            @NotNull MembershipTier tier, @NotNull BillingPeriod period) {}
 
     /**
      * {@code offers} are the plans that can be bought now; all other fields but {@code plans} may be null.
@@ -102,8 +104,7 @@ public class SubscriptionController {
             PurchaseResponse pendingPurchase,
             NextCharge renewal,
             List<SubscriptionPlan> plans,
-            List<Subscription.Offer> offers
-    ) {
+            List<Subscription.Offer> offers) {
         static OverviewResponse from(Overview overview, NextCharge renewal) {
             return new OverviewResponse(
                     overview.current().map(TermResponse::from).orElse(null),
@@ -127,18 +128,25 @@ public class SubscriptionController {
             MembershipTier tier,
             BillingPeriod period,
             BigDecimal amount,
-            Instant expiresAt
-    ) {
+            Instant expiresAt) {
         static PurchaseResponse from(SubscriptionPurchase purchase) {
-            return new PurchaseResponse(purchase.id(), purchase.kind(), purchase.tier(), purchase.period(),
-                    purchase.amount(), purchase.expiresAt());
+            return new PurchaseResponse(
+                    purchase.id(),
+                    purchase.kind(),
+                    purchase.tier(),
+                    purchase.period(),
+                    purchase.amount(),
+                    purchase.expiresAt());
         }
     }
 
     public record MembershipResponse(MembershipTier tier, int monthlyQuota, Instant periodStart, Instant periodEnd) {
         static MembershipResponse from(Membership membership) {
-            return new MembershipResponse(membership.tier(), membership.monthlyCouponQuota(),
-                    membership.month().startsAt(), membership.month().endsAt());
+            return new MembershipResponse(
+                    membership.tier(),
+                    membership.monthlyCouponQuota(),
+                    membership.month().startsAt(),
+                    membership.month().endsAt());
         }
     }
 }

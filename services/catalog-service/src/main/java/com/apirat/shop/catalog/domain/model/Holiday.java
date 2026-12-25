@@ -8,6 +8,7 @@ public record Holiday(LocalDate closedFrom, LocalDate opensOn) {
 
     /** A day begins for everybody when it begins in Thailand. */
     public static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
+
     public static final int MAX_DAYS = 90;
 
     public boolean isOn(LocalDate day) {

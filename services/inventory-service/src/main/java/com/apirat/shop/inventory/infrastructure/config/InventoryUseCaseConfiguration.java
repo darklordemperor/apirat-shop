@@ -37,8 +37,7 @@ public class InventoryUseCaseConfiguration {
             StockMover mover,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ManageStockUseCase(stock, history, mover, processedEvents, transactions, clock);
     }
 
@@ -51,8 +50,7 @@ public class InventoryUseCaseConfiguration {
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ReserveStockUseCase(
                 stock, mover, announcer, reservations, processedEvents, outbox, transactions, clock);
     }
@@ -63,8 +61,7 @@ public class InventoryUseCaseConfiguration {
             BookDifferences differences,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new CompareBooksUseCase(books, differences, processedEvents, transactions, clock);
     }
 }

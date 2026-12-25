@@ -57,7 +57,9 @@ public class CouponController {
     @GetMapping("/api/v1/admin/coupons")
     @PreAuthorize("hasRole('ADMIN')")
     public List<ManagedCouponResponse> listPlatformCoupons() {
-        return coupons.listPlatformCoupons().stream().map(ManagedCouponResponse::from).toList();
+        return coupons.listPlatformCoupons().stream()
+                .map(ManagedCouponResponse::from)
+                .toList();
     }
 
     @PostMapping("/api/v1/admin/coupons")
@@ -71,53 +73,55 @@ public class CouponController {
     @PutMapping("/api/v1/admin/coupons/{id}/active")
     @PreAuthorize("hasRole('ADMIN')")
     public ManagedCouponResponse setPlatformCouponActive(
-            @PathVariable UUID id,
-            @Valid @RequestBody ActiveRequest request
-    ) {
+            @PathVariable UUID id, @Valid @RequestBody ActiveRequest request) {
         return ManagedCouponResponse.from(coupons.setPlatformCouponActive(id, request.active()));
     }
 
     @GetMapping("/api/v1/seller/coupons")
     @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public List<ManagedCouponResponse> listShopCoupons(@AuthenticationPrincipal Jwt jwt) {
-        return coupons.listForSeller(jwt.getSubject()).stream().map(ManagedCouponResponse::from).toList();
+        return coupons.listForSeller(jwt.getSubject()).stream()
+                .map(ManagedCouponResponse::from)
+                .toList();
     }
 
     @PostMapping("/api/v1/seller/coupons")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public ManagedCouponResponse createShopCoupon(
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody TermsRequest request
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TermsRequest request) {
         return ManagedCouponResponse.from(coupons.createShopCoupon(jwt.getSubject(), request.toTerms()));
     }
 
     @PutMapping("/api/v1/seller/coupons/{id}/active")
     @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public ManagedCouponResponse setShopCouponActive(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID id,
-            @Valid @RequestBody ActiveRequest request
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ActiveRequest request) {
         return ManagedCouponResponse.from(coupons.setShopCouponActive(jwt.getSubject(), id, request.active()));
     }
 
     public record TermsRequest(
-            @NotNull @Pattern(regexp = "[A-Za-z0-9]{4,20}", message = "must be 4 to 20 letters or digits") String code,
+            @NotNull @Pattern(regexp = "[A-Za-z0-9]{4,20}", message = "must be 4 to 20 letters or digits")
+            String code,
+
             @NotNull CouponType type,
             @NotNull DiscountKind discountKind,
-            @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal discountValue,
-            @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal minSpend,
+
+            @NotNull @Positive @Digits(integer = 10, fraction = 2)
+            BigDecimal discountValue,
+
+            @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2)
+            BigDecimal minSpend,
+
             @Positive @Digits(integer = 10, fraction = 2) BigDecimal maxDiscount,
             Instant startsAt,
             @NotNull @Future Instant expiresAt,
             @NotNull @Positive @Max(1_000_000) Integer usageLimit,
-            @Positive @Max(1_000_000) Integer perCustomerLimit
-    ) {
+            @Positive @Max(1_000_000) Integer perCustomerLimit) {
         @AssertTrue(message = "percent must not be over 100")
         boolean isDiscountInRange() {
-            return discountKind != DiscountKind.PERCENT || discountValue == null
+            return discountKind != DiscountKind.PERCENT
+                    || discountValue == null
                     || discountValue.compareTo(BigDecimal.valueOf(100)) <= 0;
         }
 
@@ -127,8 +131,17 @@ public class CouponController {
         }
 
         Terms toTerms() {
-            return new Terms(code, type, discountKind, discountValue, minSpend, maxDiscount, startsAt, expiresAt,
-                    usageLimit, perCustomerLimit);
+            return new Terms(
+                    code,
+                    type,
+                    discountKind,
+                    discountValue,
+                    minSpend,
+                    maxDiscount,
+                    startsAt,
+                    expiresAt,
+                    usageLimit,
+                    perCustomerLimit);
         }
     }
 
@@ -136,21 +149,22 @@ public class CouponController {
     public record PlatformCouponRequest(
             @NotNull CouponScope scope,
             MemberTier minTier,
-            @NotNull @Valid TermsRequest terms
-    ) {
+            @NotNull @Valid TermsRequest terms) {
         @AssertTrue(message = "scope must be ALL or MALL")
         boolean isPlatformScope() {
             return scope != CouponScope.SHOP;
         }
     }
 
-    public record ActiveRequest(@NotNull Boolean active) {
-    }
+    public record ActiveRequest(@NotNull Boolean active) {}
 
     public record MemberQuotaResponse(MemberTier tier, int monthlyQuota, int used, Instant periodEnd) {
         static MemberQuotaResponse from(MemberQuota quota) {
-            return new MemberQuotaResponse(quota.membership().tier(), quota.membership().monthlyQuota(),
-                    quota.used(), quota.membership().periodEnd());
+            return new MemberQuotaResponse(
+                    quota.membership().tier(),
+                    quota.membership().monthlyQuota(),
+                    quota.used(),
+                    quota.membership().periodEnd());
         }
     }
 
@@ -168,12 +182,22 @@ public class CouponController {
             MemberTier minTier,
             Instant startsAt,
             Instant expiresAt,
-            Integer perCustomerLimit
-    ) {
+            Integer perCustomerLimit) {
         static CouponResponse from(Coupon coupon) {
-            return new CouponResponse(coupon.id(), coupon.code(), coupon.issuer(), coupon.scope(), coupon.shopId(),
-                    coupon.type(), coupon.discountKind(), coupon.discountValue(), coupon.minSpend(),
-                    coupon.maxDiscount(), coupon.minTier(), coupon.startsAt(), coupon.expiresAt(),
+            return new CouponResponse(
+                    coupon.id(),
+                    coupon.code(),
+                    coupon.issuer(),
+                    coupon.scope(),
+                    coupon.shopId(),
+                    coupon.type(),
+                    coupon.discountKind(),
+                    coupon.discountValue(),
+                    coupon.minSpend(),
+                    coupon.maxDiscount(),
+                    coupon.minTier(),
+                    coupon.startsAt(),
+                    coupon.expiresAt(),
                     coupon.perCustomerLimit());
         }
     }

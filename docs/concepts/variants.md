@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ProductDraft.java · L26–29](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L26-L29)
+[ProductDraft.java · L25–28](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L25-L28)
 
 ```java
 public static final int MAX_WEIGHT_GRAMS = 100_000;
@@ -23,19 +23,25 @@ public static final int MAX_VARIANTS = 100;
 
 The draft caps products at three option groups, twenty values per group and one hundred variants. Group names must be distinct and values cannot be blank.
 
-[ProductDraft.java · L55–64](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L55-L64)
+[ProductDraft.java · L54–69](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L54-L69)
 
 ```java
-require(groups.size() <= MAX_OPTION_GROUPS,
-        "product-invalid", "A product can have at most " + MAX_OPTION_GROUPS + " option groups");
-require(allDistinct(groups.stream().map(OptionGroup::name).toList()),
-        "options-duplicate", "Option group names must be unique");
+require(
+        groups.size() <= MAX_OPTION_GROUPS,
+        "product-invalid",
+        "A product can have at most " + MAX_OPTION_GROUPS + " option groups");
+require(
+        allDistinct(groups.stream().map(OptionGroup::name).toList()),
+        "options-duplicate",
+        "Option group names must be unique");
 for (OptionGroup group : groups) {
     require(!group.name().isEmpty(), "product-invalid", "Option group name must not be blank");
-    require(!group.values().isEmpty() && group.values().size() <= MAX_VALUES_PER_GROUP,
+    require(
+            !group.values().isEmpty() && group.values().size() <= MAX_VALUES_PER_GROUP,
             "product-invalid",
             "Option group '" + group.name() + "' must have 1 to " + MAX_VALUES_PER_GROUP + " values");
-    require(group.values().stream().noneMatch(String::isEmpty),
+    require(
+            group.values().stream().noneMatch(String::isEmpty),
 ```
 
 ## Failure and limits

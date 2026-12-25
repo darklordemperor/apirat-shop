@@ -1,14 +1,6 @@
 package com.apirat.shop.catalog.infrastructure.storage;
 
 import com.apirat.shop.catalog.domain.model.PictureFile;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
-import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -18,6 +10,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.Optional;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Makes the copy of a picture that lists show, where it is only a few centimeters wide. */
 final class SmallPicture {
@@ -30,8 +29,7 @@ final class SmallPicture {
 
     private static final Logger log = LoggerFactory.getLogger(SmallPicture.class);
 
-    private SmallPicture() {
-    }
+    private SmallPicture() {}
 
     /** Empty when it is small already, too large, broken, or of a type that Java cannot read (WebP). */
     static Optional<byte[]> of(PictureFile file) {

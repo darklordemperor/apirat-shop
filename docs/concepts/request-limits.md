@@ -26,7 +26,7 @@ rate-limit:
 
 A signed-in user gets 50 per second with a burst of 150. A visitor address gets 100 and 300. The test changes addresses for the same user.
 
-[RateLimitTest.java · L63–69](../../services/api-gateway/src/test/java/com/apirat/shop/gateway/RateLimitTest.java#L63-L69)
+[RateLimitTest.java · L69–75](../../services/api-gateway/src/test/java/com/apirat/shop/gateway/RateLimitTest.java#L69-L75)
 
 ```java
 void aBusyUserIsStoppedWithoutStoppingOthers() {

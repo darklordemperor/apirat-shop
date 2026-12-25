@@ -105,6 +105,14 @@ A simulated carrier moves every parcel one step further each minute (`PARCEL_STE
 .\mvnw.cmd -B verify
 ```
 
+The format of the Java code is Palantir's, and Checkstyle looks for a few more things. The first command repairs the format, the second one only reports. CI fails when one of them finds something:
+```powershell
+.\mvnw.cmd spotless:apply
+```
+```powershell
+.\mvnw.cmd checkstyle:check
+```
+
 After a service response changes, regenerate its description and then the website types. The order-service example below updates files. For a read-only comparison use the ordinary verification and build commands above and below.
 ```powershell
 .\mvnw.cmd -B test -pl services/order-service -am "-Dtest=ApiDescriptionTest" "-Dopenapi.update=true" "-Dsurefire.failIfNoSpecifiedTests=false"
@@ -136,6 +144,7 @@ npm.cmd test -- --watch=false
 npm.cmd run build
 npm.cmd start
 ```
+`npm.cmd run lint` looks for mistakes and for things a keyboard or a screen reader cannot use (ESLint), and `npm.cmd run format` arranges the code (Prettier). CI fails when one of them would find something.
 
 End-to-end tests need the whole system with the demo data. `E2E_BASE_URL` points them to a running one, such as the Compose stack below; without it they start the dev server:
 ```powershell
@@ -175,7 +184,8 @@ $env:OBSERVABILITY_ENABLED = "true"; docker compose --profile app --profile moni
 - http://localhost:3300/d/health: whether everything works, how fast it is, which queries take the most time, how far each service is behind with its events, the age of the last backup, and what the browsers of customers report: how fast pages feel (LCP, INP, CLS) and errors in the page. The browser sends no name and no address of a customer.
 - http://localhost:3300/d/goals: what the shop promises, and how much of the allowed errors is left (see *Goals* below).
 - http://localhost:3300/d/order: type an order number to see its steps, then choose a trace to see its way through all services with their log lines.
-- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). On a public server they are really sent ([DEPLOY.md](DEPLOY.md#hear-about-problems)). The profile `alerts` starts only this part, without the dashboards, traces and logs. The rules in `docker/prometheus/alerts.yml` and `slo.yml` have tests, which CI runs as well:
+- http://localhost:3300/explore: search in all logs (Loki) and traces (Jaeger). A log line has a button to its trace, and each step of a trace one to its log lines. Alloy brings the output of what is not written in Java, such as PostgreSQL, Keycloak and the website, and leaves out lines that look like they contain a secret. Logs stay for a week, traces until the container is removed.
+- http://localhost:9090: Prometheus with alerts. They arrive as emails in the local mailbox http://localhost:8025 (`docker/prometheus/alertmanager.yml`). On a public server they are really sent ([DEPLOY.md](DEPLOY.md#hear-about-problems)). The profile `alerts` starts only this part, without the dashboards, traces and logs. The [runbook](docs/runbook.md) says what to do about each one. The rules in `docker/prometheus/alerts.yml` and `slo.yml` have tests, which CI runs as well:
   ```powershell
   docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml /rules/slo.test.yml
   ```
@@ -215,6 +225,8 @@ node scripts/database.mjs restore backups/<time> --replace
 ```
 A backup is a folder with one file per database, logins of Keycloak included, and one with the uploaded pictures. It only counts when every file could be read into an empty database. A restore reads all files into new databases first, so a broken file changes nothing, and sends the events of the last ten minutes again: the databases are saved within the same second, but not at the same moment. Backups hold personal data and stay out of Git. They are on the same disk as the shop, so copy them to another place.
 
+A public server can also go back to any moment of the last week: see [DEPLOY.md](DEPLOY.md#go-back-to-a-moment).
+
 #### Update while customers go on shopping
 With everything twice (below), or on the server:
 ```powershell
@@ -242,14 +254,23 @@ docker compose -f compose.yaml -f compose.ha.yaml exec postgres patronictl switc
 docker compose --profile app up -d --wait --remove-orphans
 ```
 
-#### Look for known vulnerabilities
+#### Look for known vulnerabilities and secrets
+```powershell
+node scripts/scan.mjs secrets
+```
 ```powershell
 node scripts/scan.mjs packages
 ```
 ```powershell
 docker compose --profile app build; node scripts/scan.mjs images
 ```
-Both fail when there is a serious one that a newer version fixes. GitHub runs them for every pull request and once a week (`security.yml`), and Dependabot proposes new versions every week. Exceptions go into `.trivyignore`.
+The first one fails when a file that Git would hold contains a key or a token, the others when there is a serious vulnerability that a newer version fixes. GitHub runs them for every pull request and once a week (`security.yml`), and Dependabot proposes new versions every week. Exceptions go into `.trivyignore`.
+
+After the browser tests CI also lets ZAP visit the website and look at headers and cookies. To do the same with a running shop:
+```powershell
+docker run --rm --network container:apirat-shop-frontend -v "${PWD}/docker/zap:/zap/wrk:ro" zaproxy/zap-stable:2.17.1 zap-baseline.py -t http://localhost:4200 -c rules.tsv -m 2
+```
+What it may find is in `docker/zap/rules.tsv`.
 
 #### Load test
 Use only an isolated full stack seeded with disposable demo data. The measurements below are historical.

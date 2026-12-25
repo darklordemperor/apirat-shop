@@ -37,14 +37,22 @@ public class ProblemDetailExceptionHandler extends ProblemDetailSupport {
     @ExceptionHandler(OpenBusinessUnknownException.class)
     public ProblemDetail handleOpenBusiness(OpenBusinessUnknownException ex, HttpServletRequest request) {
         log.warn("Another service did not answer", ex);
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "downstream-unavailable",
-                ex.getMessage(), request);
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                "downstream-unavailable",
+                ex.getMessage(),
+                request);
     }
 
     @ExceptionHandler(IdentityProviderException.class)
     public ProblemDetail handleIdentityProvider(IdentityProviderException ex, HttpServletRequest request) {
         log.error("Identity provider call failed", ex);
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Identity Provider Unavailable",
-                "identity-provider-unavailable", "No change was saved. Please try again.", request);
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Identity Provider Unavailable",
+                "identity-provider-unavailable",
+                "No change was saved. Please try again.",
+                request);
     }
 }

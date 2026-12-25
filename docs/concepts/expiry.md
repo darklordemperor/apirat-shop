@@ -24,15 +24,15 @@ checkout:
 
 The service checks every 15 seconds by default. Stock gets five minutes. Successful reservation starts a separate 15-minute payment window. Each expired item has its own transaction.
 
-[CheckoutUseCase.java · L296–306](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L296-L306)
+[CheckoutUseCase.java · L309–319](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L309-L319)
 
 ```java
 public int cancelExpired() {
     Instant now = Instant.now(clock);
     List<UUID> unanswered = checkouts.findStockUndecided(now.minus(stockWindow), EXPIRY_BATCH_SIZE);
     // The goods leave the cart only once they are reserved, so there is nothing to restore
-    unanswered.forEach(id -> transactions.inTransaction(() ->
-            cancel(id, OrderStatus.PENDING_STOCK, CancelReason.STOCK_TIMEOUT, now)));
+    unanswered.forEach(id -> transactions.inTransaction(
+            () -> cancel(id, OrderStatus.PENDING_STOCK, CancelReason.STOCK_TIMEOUT, now)));
     List<UUID> expired = checkouts.findPaymentExpired(now, EXPIRY_BATCH_SIZE);
     expired.forEach(id -> transactions.inTransaction(() -> {
         cancelAndRestoreCart(id, OrderStatus.PENDING_PAYMENT, CancelReason.PAYMENT_EXPIRED, now);

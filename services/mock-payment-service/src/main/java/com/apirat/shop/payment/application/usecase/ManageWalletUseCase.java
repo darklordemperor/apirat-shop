@@ -41,8 +41,7 @@ public class ManageWalletUseCase {
             WalletLedger ledger,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.wallets = wallets;
         this.ledger = ledger;
         this.processedEvents = processedEvents;
@@ -60,15 +59,20 @@ public class ManageWalletUseCase {
 
     /** Everything from the first to the last of these days, for a file. */
     public List<WalletEntry> listEntries(String ownerSub, WalletKind kind, LocalDate from, LocalDate to) {
-        List<WalletEntry> entries = wallets.findEntries(ownerSub, kind, from.atStartOfDay(ZONE).toInstant(),
-                to.plusDays(1).atStartOfDay(ZONE).toInstant(), MAX_IN_REPORT + 1);
+        List<WalletEntry> entries = wallets.findEntries(
+                ownerSub,
+                kind,
+                from.atStartOfDay(ZONE).toInstant(),
+                to.plusDays(1).atStartOfDay(ZONE).toInstant(),
+                MAX_IN_REPORT + 1);
         if (entries.size() > MAX_IN_REPORT) {
             throw new BusinessConflictException("report-too-large", "Choose a shorter period");
         }
         return entries;
     }
 
-    public WalletTransfer topUp(String customerSub, String idempotencyKey, BigDecimal amount, SimulatedOutcome outcome) {
+    public WalletTransfer topUp(
+            String customerSub, String idempotencyKey, BigDecimal amount, SimulatedOutcome outcome) {
         return transfer(customerSub, WalletKind.CUSTOMER, idempotencyKey, WalletEntryKind.TOP_UP, amount, outcome);
     }
 
@@ -84,8 +88,8 @@ public class ManageWalletUseCase {
             if (processedEvents.markProcessed(eventId, OrderCompletedEvent.TOPIC, now)
                     && event.sellerAmount().signum() > 0) {
                 WalletAccount seller = wallets.lock(event.sellerKeycloakSub(), WalletKind.SELLER, now);
-                ledger.add(seller, WalletEntryKind.SALE, event.orderId(), event.sellerAmount(),
-                        event.commission(), now);
+                ledger.add(
+                        seller, WalletEntryKind.SALE, event.orderId(), event.sellerAmount(), event.commission(), now);
             }
             return null;
         });
@@ -98,7 +102,13 @@ public class ManageWalletUseCase {
             if (processedEvents.markProcessed(eventId, AccountDeletedEvent.TOPIC, now)) {
                 WalletAccount wallet = wallets.lock(event.keycloakSub(), WalletKind.CUSTOMER, now);
                 if (wallet.balance().signum() > 0) {
-                    ledger.add(wallet, WalletEntryKind.FORFEITED, event.userId(), wallet.balance().negate(), null, now);
+                    ledger.add(
+                            wallet,
+                            WalletEntryKind.FORFEITED,
+                            event.userId(),
+                            wallet.balance().negate(),
+                            null,
+                            now);
                 }
             }
             return null;
@@ -111,14 +121,14 @@ public class ManageWalletUseCase {
             String idempotencyKey,
             WalletEntryKind kind,
             BigDecimal amount,
-            SimulatedOutcome outcome
-    ) {
+            SimulatedOutcome outcome) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             WalletAccount account = wallets.lock(ownerSub, wallet, now);
             Optional<WalletTransfer> previous = wallets.findTransfer(account.id(), idempotencyKey);
             if (previous.isPresent()) {
-                if (previous.get().amount().compareTo(amount) != 0 || previous.get().outcome() != outcome) {
+                if (previous.get().amount().compareTo(amount) != 0
+                        || previous.get().outcome() != outcome) {
                     throw new BusinessConflictException(
                             "key-reused", "Idempotency-Key was already used for a different request");
                 }

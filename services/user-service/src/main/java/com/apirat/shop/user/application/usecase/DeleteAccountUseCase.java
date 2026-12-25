@@ -36,8 +36,7 @@ public class DeleteAccountUseCase {
             PersonalData personalData,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.users = users;
         this.identityProvider = identityProvider;
         this.openBusiness = openBusiness;
@@ -51,7 +50,8 @@ public class DeleteAccountUseCase {
     /** {@code typedUsername} shows that it is meant; {@code giveUpBalance} that the money in the wallet may be lost. */
     public void delete(UserAccount account, String typedUsername, boolean giveUpBalance) {
         if (!account.username().equalsIgnoreCase(typedUsername.strip())) {
-            throw new BusinessConflictException("username-does-not-match", "The username is not the one of the account");
+            throw new BusinessConflictException(
+                    "username-does-not-match", "The username is not the one of the account");
         }
         if (openBusiness.countOpenOrders() > 0) {
             throw new BusinessConflictException("orders-still-open", "Some orders are not finished yet");
@@ -63,12 +63,17 @@ public class DeleteAccountUseCase {
             // Locked, so nobody approves a shop for this account meanwhile
             users.findByIdForUpdate(account.id()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             if (identityProvider.isSeller(account.keycloakSub()) || identityProvider.isAdmin(account.keycloakSub())) {
-                throw new BusinessConflictException("account-has-duties", "Sellers and admins cannot delete an account");
+                throw new BusinessConflictException(
+                        "account-has-duties", "Sellers and admins cannot delete an account");
             }
             Instant now = Instant.now(clock);
             staff.leaveAll(account.keycloakSub(), now);
             personalData.erase(account.keycloakSub());
-            outbox.append(AccountDeletedEvent.TOPIC, "user", account.id().toString(), now,
+            outbox.append(
+                    AccountDeletedEvent.TOPIC,
+                    "user",
+                    account.id().toString(),
+                    now,
                     new AccountDeletedEvent(account.id(), account.keycloakSub(), now));
             // Last: it cannot be undone when something before it fails
             identityProvider.deleteLogin(account.keycloakSub());

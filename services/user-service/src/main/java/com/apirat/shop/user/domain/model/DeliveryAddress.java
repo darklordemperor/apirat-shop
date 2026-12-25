@@ -12,7 +12,6 @@ public record DeliveryAddress(
         String address,
         String postalCode,
         boolean isDefault,
-        Instant createdAt
-) {
+        Instant createdAt) {
     public static final int MAX_PER_USER = 10;
 }

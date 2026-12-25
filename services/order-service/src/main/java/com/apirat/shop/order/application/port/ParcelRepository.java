@@ -19,6 +19,5 @@ public interface ParcelRepository {
     boolean reach(DueParcel parcel, Instant now, Instant nextStepAt);
 
     /** {@code step} is the one it reaches next. */
-    record DueParcel(UUID orderId, boolean returning, ParcelStep step) {
-    }
+    record DueParcel(UUID orderId, boolean returning, ParcelStep step) {}
 }

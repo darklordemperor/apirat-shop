@@ -25,7 +25,7 @@ books:
 
 A Bangkok day claim coordinates the 03:30 job. It considers 35 days, normally excludes the newest hour and sends groups of up to 100 checkouts. Even an empty run can send a signal.
 
-[SendBooksUseCase.java · L50–66](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/SendBooksUseCase.java#L50-L66)
+[SendBooksUseCase.java · L49–69](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/SendBooksUseCase.java#L49-L69)
 
 ```java
     Instant now = Instant.now(clock);
@@ -43,7 +43,11 @@ public int send() {
         List<UUID> some = finished.subList(from, Math.min(from + PER_EVENT, finished.size()));
         transactions.inTransaction(() -> {
             List<OrderBooksEvent.Checkout> checkouts = some.isEmpty() ? List.of() : books.read(some);
-            outbox.append(OrderBooksEvent.TOPIC, "books", UUID.randomUUID().toString(), now,
+            outbox.append(
+                    OrderBooksEvent.TOPIC,
+                    "books",
+                    UUID.randomUUID().toString(),
+                    now,
                     new OrderBooksEvent(until, checkouts));
 ```
 

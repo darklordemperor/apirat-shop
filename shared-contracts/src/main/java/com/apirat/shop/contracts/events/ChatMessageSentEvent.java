@@ -8,12 +8,7 @@ import java.util.UUID;
  * does not say what was written.
  */
 public record ChatMessageSentEvent(
-        String recipientKeycloakSub,
-        boolean fromShop,
-        UUID shopId,
-        String shopName,
-        Instant sentAt
-) {
+        String recipientKeycloakSub, boolean fromShop, UUID shopId, String shopName, Instant sentAt) {
 
     public static final String TOPIC = "catalog.chat-message-sent.v1";
 }

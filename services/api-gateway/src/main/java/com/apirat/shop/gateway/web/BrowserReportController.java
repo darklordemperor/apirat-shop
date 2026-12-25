@@ -35,8 +35,7 @@ public class BrowserReportController {
             MeterRegistry meters,
             @Qualifier("browserReportRateLimiter") RedisRateLimiter limiter,
             @Qualifier("userKeyResolver") KeyResolver userKey,
-            @Qualifier("visitorKeyResolver") KeyResolver visitorKey
-    ) {
+            @Qualifier("visitorKeyResolver") KeyResolver visitorKey) {
         this.meters = meters;
         this.limiter = limiter;
         this.userKey = userKey;
@@ -51,7 +50,8 @@ public class BrowserReportController {
                 .flatMap(key -> limiter.isAllowed("browser-reports", key))
                 .map(answer -> {
                     if (!answer.isAllowed()) {
-                        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+                        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                                .build();
                     }
                     report.vitals().forEach(vital -> record(report.page(), vital));
                     report.failures().forEach(this::record);
@@ -70,11 +70,18 @@ public class BrowserReportController {
             return;
         }
         Timer.builder("apirat.browser.vital")
-                .description("How long customers wait: LCP and FCP for a page, TTFB for its first byte, INP for a click")
+                .description(
+                        "How long customers wait: LCP and FCP for a page, TTFB for its first byte, INP for a click")
                 .tag("page", page)
                 .tag("name", vital.name())
-                .serviceLevelObjectives(Duration.ofMillis(100), Duration.ofMillis(200), Duration.ofMillis(500),
-                        Duration.ofMillis(800), Duration.ofMillis(1800), Duration.ofMillis(2500), Duration.ofSeconds(4),
+                .serviceLevelObjectives(
+                        Duration.ofMillis(100),
+                        Duration.ofMillis(200),
+                        Duration.ofMillis(500),
+                        Duration.ofMillis(800),
+                        Duration.ofMillis(1800),
+                        Duration.ofMillis(2500),
+                        Duration.ofSeconds(4),
                         Duration.ofSeconds(10))
                 .register(meters)
                 .record(Duration.ofNanos(Math.round(vital.value() * 1_000_000)));

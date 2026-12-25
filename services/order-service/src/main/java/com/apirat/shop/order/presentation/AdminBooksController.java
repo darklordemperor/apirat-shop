@@ -26,6 +26,5 @@ public class AdminBooksController {
         return new SentResponse(books.send());
     }
 
-    public record SentResponse(int checkouts) {
-    }
+    public record SentResponse(int checkouts) {}
 }

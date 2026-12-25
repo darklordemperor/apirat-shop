@@ -12,6 +12,4 @@ public record ChatReport(
         boolean byShop,
         String reason,
         long untilMessageId,
-        Instant createdAt
-) {
-}
+        Instant createdAt) {}

@@ -12,32 +12,38 @@ flowchart TD
 
 ## How it works
 
-[ModerateUserUseCase.java · L56–63](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/ModerateUserUseCase.java#L56-L63)
+[ModerateUserUseCase.java · L55–62](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/ModerateUserUseCase.java#L55-L62)
 
 ```java
-        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        users.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
 if (identityProvider.isAdmin(user.keycloakSub())) {
     throw new BusinessConflictException(
             "admin-login-protected", "The authenticator of an admin cannot be removed here");
 }
-actions.append(admin, "AUTHENTICATOR_REMOVED", new Target(userId, user.username()), null,
-        Instant.now(clock));
+actions.append(
+        admin, "AUTHENTICATOR_REMOVED", new Target(userId, user.username()), null, Instant.now(clock));
 identityProvider.removeAuthenticators(user.keycloakSub());
 ```
 
 The moderation path protects admins and records the action. The adapter enumerates matching authenticators and requests deletion for each one, including passkeys.
 
-[KeycloakIdentityProvider.java · L140–148](../../services/user-service/src/main/java/com/apirat/shop/user/infrastructure/identity/KeycloakIdentityProvider.java#L140-L148)
+[KeycloakIdentityProvider.java · L149–163](../../services/user-service/src/main/java/com/apirat/shop/user/infrastructure/identity/KeycloakIdentityProvider.java#L149-L163)
 
 ```java
 public void removeAuthenticators(String keycloakSub) {
-    findAuthenticators(keycloakSub).forEach(authenticator -> call("remove an authenticator", () -> restClient
-            .delete()
-            .uri("/admin/realms/{realm}/users/{id}/credentials/{credential}",
-                    properties.realm(), keycloakSub, authenticator.id())
-            .header(HttpHeaders.AUTHORIZATION, bearer())
-            .retrieve()
-            .toBodilessEntity()));
+    findAuthenticators(keycloakSub)
+            .forEach(authenticator -> call(
+                    "remove an authenticator",
+                    () -> restClient
+                            .delete()
+                            .uri(
+                                    "/admin/realms/{realm}/users/{id}/credentials/{credential}",
+                                    properties.realm(),
+                                    keycloakSub,
+                                    authenticator.id())
+                            .header(HttpHeaders.AUTHORIZATION, bearer())
+                            .retrieve()
+                            .toBodilessEntity()));
 }
 ```
 

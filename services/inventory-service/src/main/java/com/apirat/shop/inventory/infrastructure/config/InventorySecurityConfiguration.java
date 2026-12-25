@@ -35,29 +35,26 @@ public class InventorySecurityConfiguration {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ShopStaffDirectory staff) throws Exception {
-        return http
-                .csrf(AbstractHttpConfigurer::disable)
+        return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 // Read by Prometheus inside the network; the gateway does not route it
                                 "/actuator/prometheus",
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html",
-                                "/swagger-ui/**"
-                        ).permitAll()
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/inventory/availability",
-                                "/api/v1/inventory/in-stock"
-                        ).permitAll()
+                                "/swagger-ui/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inventory/availability", "/api/v1/inventory/in-stock")
+                        .permitAll()
                         .requestMatchers("/api/v1/seller/**")
-                                .hasAnyAuthority(ShopRole.SELLER.asAuthority(), ShopStaffFilter.STAFF)
-                        .anyRequest().authenticated())
+                        .hasAnyAuthority(ShopRole.SELLER.asAuthority(), ShopStaffFilter.STAFF)
+                        .anyRequest()
+                        .authenticated())
                 .addFilterBefore(new ShopStaffFilter(staff), AuthorizationFilter.class)
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();
     }
 

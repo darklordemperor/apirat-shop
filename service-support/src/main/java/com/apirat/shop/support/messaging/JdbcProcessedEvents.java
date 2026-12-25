@@ -16,14 +16,16 @@ public class JdbcProcessedEvents implements ProcessedEvents {
 
     @Override
     public boolean markProcessed(UUID eventId, String eventType, Instant processedAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO processed_events (event_id, event_type, processed_at)
                         VALUES (:eventId, :eventType, :processedAt)
                         ON CONFLICT (event_id) DO NOTHING
                         """)
-                .param("eventId", eventId)
-                .param("eventType", eventType)
-                .param("processedAt", JdbcTimestamps.toUtc(processedAt))
-                .update() == 1;
+                        .param("eventId", eventId)
+                        .param("eventType", eventType)
+                        .param("processedAt", JdbcTimestamps.toUtc(processedAt))
+                        .update()
+                == 1;
     }
 }

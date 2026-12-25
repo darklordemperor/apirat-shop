@@ -53,28 +53,42 @@ final class ProductCsv {
     private static final int MAX_OPENING_STOCK = 1_000_000;
 
     private static final List<String> COLUMNS = List.of(
-            ID, NAME, DESCRIPTION, CATEGORY,
-            optionName(1), optionValue(1), optionName(2), optionValue(2), optionName(3), optionValue(3),
-            SKU, PRICE, SALE_PRICE, SALE_STARTS, SALE_ENDS, OPENING_STOCK, WEIGHT,
-            SALE_QUANTITY, SALE_PER_CUSTOMER, PREORDER);
+            ID,
+            NAME,
+            DESCRIPTION,
+            CATEGORY,
+            optionName(1),
+            optionValue(1),
+            optionName(2),
+            optionValue(2),
+            optionName(3),
+            optionValue(3),
+            SKU,
+            PRICE,
+            SALE_PRICE,
+            SALE_STARTS,
+            SALE_ENDS,
+            OPENING_STOCK,
+            WEIGHT,
+            SALE_QUANTITY,
+            SALE_PER_CUSTOMER,
+            PREORDER);
     private static final List<String> REQUIRED_COLUMNS = List.of(NAME, DESCRIPTION, CATEGORY, SKU, PRICE);
 
     /** Times in the file are those on the clock of the seller. */
     private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
     /** What Excel makes of a time when it saves the file. */
     private static final DateTimeFormatter EXCEL_TIME = DateTimeFormatter.ofPattern("d/M/uuuu H:mm[:ss]");
+
     private static final DateTimeFormatter EXCEL_DAY = DateTimeFormatter.ofPattern("d/M/uuuu");
 
-    private ProductCsv() {
-    }
+    private ProductCsv() {}
 
     /** The rows of one product. */
-    record Group(int line, String name, List<Map<String, String>> rows) {
-    }
+    record Group(int line, String name, List<Map<String, String>> rows) {}
 
     /** {@code openingStock} is by SKU. */
-    record Parsed(UUID id, ProductRequest product, Map<String, Integer> openingStock) {
-    }
+    record Parsed(UUID id, ProductRequest product, Map<String, Integer> openingStock) {}
 
     static String format(Collection<Product> products, Function<UUID, String> categoryName) {
         StringBuilder csv = new StringBuilder(CsvText.BYTE_ORDER_MARK).append(CsvText.format(COLUMNS));
@@ -87,8 +101,8 @@ final class ProductCsv {
     }
 
     private static List<String> toRow(Product product, ProductVariant variant, String category) {
-        List<String> row = new ArrayList<>(
-                List.of(product.id().toString(), product.name(), product.description(), category));
+        List<String> row =
+                new ArrayList<>(List.of(product.id().toString(), product.name(), product.description(), category));
         for (int i = 0; i < OPTIONS; i++) {
             boolean used = i < product.optionGroups().size();
             row.add(used ? product.optionGroups().get(i).name() : "");
@@ -103,9 +117,15 @@ final class ProductCsv {
                 onSale ? time(product.sale().endsAt()) : "",
                 "",
                 String.valueOf(product.weightGrams()),
-                onSale && product.sale().quantity() != null ? product.sale().quantity().toString() : "",
-                onSale && product.sale().perCustomer() != null ? product.sale().perCustomer().toString() : "",
-                product.preorderShipsOn() == null ? "" : product.preorderShipsOn().toString()));
+                onSale && product.sale().quantity() != null
+                        ? product.sale().quantity().toString()
+                        : "",
+                onSale && product.sale().perCustomer() != null
+                        ? product.sale().perCustomer().toString()
+                        : "",
+                product.preorderShipsOn() == null
+                        ? ""
+                        : product.preorderShipsOn().toString()));
         return row;
     }
 
@@ -118,7 +138,9 @@ final class ProductCsv {
         if (rows.size() > MAX_ROWS + 1) {
             throw new InvalidProductException("csv-too-large", "The file has more than %d rows".formatted(MAX_ROWS));
         }
-        List<String> header = rows.getFirst().values().stream().map(name -> name.strip().toLowerCase(Locale.ROOT)).toList();
+        List<String> header = rows.getFirst().values().stream()
+                .map(name -> name.strip().toLowerCase(Locale.ROOT))
+                .toList();
         if (!header.containsAll(REQUIRED_COLUMNS)) {
             throw new InvalidProductException("csv-columns", "Required columns: " + REQUIRED_COLUMNS);
         }
@@ -130,8 +152,11 @@ final class ProductCsv {
             }
             String id = get(values, ID);
             String name = get(values, NAME);
-            groups.computeIfAbsent(id.isEmpty() ? "name:" + name : "id:" + id,
-                    key -> new Group(row.line(), name, new ArrayList<>())).rows().add(values);
+            groups.computeIfAbsent(
+                            id.isEmpty() ? "name:" + name : "id:" + id,
+                            key -> new Group(row.line(), name, new ArrayList<>()))
+                    .rows()
+                    .add(values);
         }
         return List.copyOf(groups.values());
     }
@@ -144,15 +169,21 @@ final class ProductCsv {
                 .boxed()
                 .toList();
         List<OptionGroupRequest> optionGroups = options.stream()
-                .map(option -> new OptionGroupRequest(get(first, optionName(option)),
-                        group.rows().stream().map(row -> get(row, optionValue(option))).distinct().toList()))
+                .map(option -> new OptionGroupRequest(
+                        get(first, optionName(option)),
+                        group.rows().stream()
+                                .map(row -> get(row, optionValue(option)))
+                                .distinct()
+                                .toList()))
                 .toList();
         List<VariantRequest> variants = group.rows().stream()
                 .map(row -> new VariantRequest(
                         get(row, SKU),
                         price(row, PRICE),
                         price(row, SALE_PRICE),
-                        options.stream().map(option -> get(row, optionValue(option))).toList()))
+                        options.stream()
+                                .map(option -> get(row, optionValue(option)))
+                                .toList()))
                 .toList();
         String category = get(first, CATEGORY).toLowerCase(Locale.ROOT);
         if (!categories.containsKey(category)) {
@@ -160,8 +191,15 @@ final class ProductCsv {
         }
         return new Parsed(
                 id(get(first, ID)),
-                new ProductRequest(get(first, NAME), get(first, DESCRIPTION), categories.get(category), optionGroups,
-                        variants, sale(group.rows()), weight(first), preorder(first)),
+                new ProductRequest(
+                        get(first, NAME),
+                        get(first, DESCRIPTION),
+                        categories.get(category),
+                        optionGroups,
+                        variants,
+                        sale(group.rows()),
+                        weight(first),
+                        preorder(first)),
                 group.rows().stream()
                         .filter(row -> !get(row, OPENING_STOCK).isEmpty())
                         .collect(Collectors.toMap(row -> get(row, SKU), ProductCsv::openingStock, (a, b) -> a)));
@@ -224,7 +262,8 @@ final class ProductCsv {
     private static LocalDate preorder(Map<String, String> row) {
         String text = get(row, PREORDER);
         try {
-            return text.isEmpty() ? null
+            return text.isEmpty()
+                    ? null
                     : text.contains("/") ? LocalDate.parse(text, EXCEL_DAY) : LocalDate.parse(text);
         } catch (DateTimeException ex) {
             throw new InvalidProductException("preorder-date-invalid", "Not a day: " + text);

@@ -12,20 +12,31 @@ flowchart TD
 
 ## How it works
 
-[OrderUseCaseConfiguration.java · L106–116](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/config/OrderUseCaseConfiguration.java#L106-L116)
+[OrderUseCaseConfiguration.java · L101–122](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/config/OrderUseCaseConfiguration.java#L101-L122)
 
 ```java
-        ProcessedEvents processedEvents,
-        EventOutbox outbox,
-        CheckoutMetrics metrics,
-        TransactionRunner transactions,
-        Clock clock,
-        @Value("${app.checkout.payment-window}") Duration paymentWindow,
-        @Value("${app.checkout.stock-window}") Duration stockWindow
-) {
-    return new CheckoutUseCase(
-            checkouts, blockedSellers, carts, pricing, coupons, saleClaims, points, processedEvents, outbox, metrics,
-            transactions, clock, paymentWindow, stockWindow);
+    ProcessedEvents processedEvents,
+    EventOutbox outbox,
+    CheckoutMetrics metrics,
+    TransactionRunner transactions,
+    Clock clock,
+    @Value("${app.checkout.payment-window}") Duration paymentWindow,
+    @Value("${app.checkout.stock-window}") Duration stockWindow) {
+return new CheckoutUseCase(
+        checkouts,
+        blockedSellers,
+        carts,
+        pricing,
+        coupons,
+        saleClaims,
+        points,
+        processedEvents,
+        outbox,
+        metrics,
+        transactions,
+        clock,
+        paymentWindow,
+        stockWindow);
 ```
 
 The configuration connects repository interfaces, the transaction runner and two separate durations to one use case. A UTC clock gives it an instant independent of the browser.

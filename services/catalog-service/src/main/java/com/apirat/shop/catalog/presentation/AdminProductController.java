@@ -41,33 +41,27 @@ public class AdminProductController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Boolean blocked,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return PageResponse.from(moderateProduct.list(q, blocked, page, size), ManagedProductResponse::from);
     }
 
     @PatchMapping("/{id}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setBlocked(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody BlockRequest request
-    ) {
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BlockRequest request) {
         moderateProduct.setBlocked(id, request.blocked(), adminOf(jwt), request.reason());
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody DeleteRequest request
-    ) {
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteRequest request) {
         moderateProduct.delete(id, adminOf(jwt), request.reason());
     }
 
     /** Unblocking needs no reason. */
-    public record BlockRequest(@NotNull Boolean blocked, @Size(max = 500) String reason) {
+    public record BlockRequest(
+            @NotNull Boolean blocked, @Size(max = 500) String reason) {
 
         @AssertTrue(message = "is required to block a product")
         boolean isReasonGiven() {
@@ -75,6 +69,5 @@ public class AdminProductController {
         }
     }
 
-    public record DeleteRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+    public record DeleteRequest(@NotBlank @Size(max = 500) String reason) {}
 }

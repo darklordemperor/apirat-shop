@@ -27,7 +27,8 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
 
     @Override
     public Optional<TaxInvoice> findByOrder(UUID orderId) {
-        return jdbcClient.sql("SELECT * FROM tax_invoices WHERE order_id = :id")
+        return jdbcClient
+                .sql("SELECT * FROM tax_invoices WHERE order_id = :id")
                 .param("id", orderId)
                 .query(JdbcTaxInvoiceRepository::mapRow)
                 .optional();
@@ -36,7 +37,8 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
     @Override
     public List<TaxInvoice> findBySeller(
             String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT * FROM tax_invoices
                         WHERE shop_id IN (SELECT shop_id FROM orders WHERE seller_keycloak_sub = :sub)
                           AND issued_at >= CAST(:from AS TIMESTAMP) AT TIME ZONE :zone
@@ -57,7 +59,8 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
     @Transactional(propagation = Propagation.MANDATORY)
     public TaxInvoice issue(TaxInvoice draft, int year) {
         // Also makes the next invoice of the shop wait, so a number is only taken by an invoice that is stored
-        int next = jdbcClient.sql("""
+        int next = jdbcClient
+                .sql("""
                         INSERT INTO tax_invoice_numbers AS n (shop_id, year, last_number) VALUES (:shopId, :year, 0)
                         ON CONFLICT (shop_id, year) DO UPDATE SET last_number = n.last_number
                         RETURNING last_number + 1
@@ -71,7 +74,8 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
             return existing.get();
         }
         TaxInvoice invoice = draft.withNumber(year, next);
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO tax_invoices
                             (order_id, shop_id, number, buyer_name, buyer_tax_id, buyer_address, net, vat, total,
                              issued_at)
@@ -88,7 +92,8 @@ public class JdbcTaxInvoiceRepository implements TaxInvoiceRepository {
                 .param("total", invoice.total())
                 .param("issuedAt", JdbcTimestamps.toUtc(invoice.issuedAt()))
                 .update();
-        jdbcClient.sql("UPDATE tax_invoice_numbers SET last_number = :next WHERE shop_id = :shopId AND year = :year")
+        jdbcClient
+                .sql("UPDATE tax_invoice_numbers SET last_number = :next WHERE shop_id = :shopId AND year = :year")
                 .param("next", next)
                 .param("shopId", invoice.shopId())
                 .param("year", year)

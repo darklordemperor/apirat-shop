@@ -46,7 +46,8 @@ public class AdminCategoryController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRequest request) {
-        return CategoryResponse.from(categories.create(request.slug(), request.name().strip(), adminOf(jwt)));
+        return CategoryResponse.from(
+                categories.create(request.slug(), request.name().strip(), adminOf(jwt)));
     }
 
     @PatchMapping("/{id}")
@@ -71,23 +72,28 @@ public class AdminCategoryController {
     }
 
     public record CreateRequest(
-            @NotNull @Size(max = 80)
-            @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*", message = "must be small letters and digits with dashes between")
+            @NotNull
+            @Size(max = 80)
+            @Pattern(
+                    regexp = "[a-z0-9]+(-[a-z0-9]+)*",
+                    message = "must be small letters and digits with dashes between")
             String slug,
-            @NotBlank @Size(max = 60) String name
-    ) {
-    }
 
-    public record RenameRequest(@NotBlank @Size(max = 60) String name) {
-    }
+            @NotBlank @Size(max = 60) String name) {}
 
-    public record DeleteRequest(@NotNull UUID moveProductsTo, @NotBlank @Size(max = 500) String reason) {
-    }
+    public record RenameRequest(@NotBlank @Size(max = 60) String name) {}
+
+    public record DeleteRequest(
+            @NotNull UUID moveProductsTo,
+            @NotBlank @Size(max = 500) String reason) {}
 
     record ManagedCategoryResponse(UUID id, String slug, String name, long products) {
 
         static ManagedCategoryResponse from(Usage usage) {
-            return new ManagedCategoryResponse(usage.category().id(), usage.category().slug(), usage.category().name(),
+            return new ManagedCategoryResponse(
+                    usage.category().id(),
+                    usage.category().slug(),
+                    usage.category().name(),
                     usage.products());
         }
     }

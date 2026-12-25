@@ -4,11 +4,11 @@ import com.apirat.shop.catalog.application.port.ContentReportRepository;
 import com.apirat.shop.catalog.application.port.ContentReportRepository.ReportPage;
 import com.apirat.shop.catalog.application.port.QuestionRepository;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
+import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.ProductDetail;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.ContentReport.Complaint;
 import com.apirat.shop.catalog.domain.model.ContentReport.Target;
-import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase.ProductDetail;
 import com.apirat.shop.support.port.AdminActionLog;
 import com.apirat.shop.support.port.AdminActionLog.Admin;
 import com.apirat.shop.support.port.TransactionRunner;
@@ -42,8 +42,7 @@ public class ReportContentUseCase {
             ProductQuestionsUseCase productQuestions,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.reports = reports;
         this.reviews = reviews;
         this.questions = questions;
@@ -64,7 +63,8 @@ public class ReportContentUseCase {
                     .filter(review -> review.productId().equals(target.productId()))
                     .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
         } else if (target.questionId() != null) {
-            questions.findById(target.questionId())
+            questions
+                    .findById(target.questionId())
                     .filter(question -> question.productId().equals(target.productId()))
                     .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
         } else if (product.shop().ownerKeycloakSub().equals(reporterKeycloakSub)) {
@@ -91,9 +91,11 @@ public class ReportContentUseCase {
                 throw new BusinessConflictException("already-reviewed", "The report was decided already");
             }
             if (!remove) {
-                String name = catalog.getProduct(target.productId().toString()).product().name();
-                actions.append(admin, "CONTENT_REPORT_DISMISSED",
-                        new AdminActionLog.Target(target.id(), name), reason, now);
+                String name = catalog.getProduct(target.productId().toString())
+                        .product()
+                        .name();
+                actions.append(
+                        admin, "CONTENT_REPORT_DISMISSED", new AdminActionLog.Target(target.id(), name), reason, now);
             } else if (target.reviewId() != null) {
                 reviewProduct.deleteAsAdmin(target.reviewId(), admin, reason);
             } else if (target.questionId() != null) {

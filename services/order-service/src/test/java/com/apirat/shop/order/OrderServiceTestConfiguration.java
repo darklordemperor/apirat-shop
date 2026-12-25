@@ -62,7 +62,10 @@ class OrderServiceTestConfiguration {
             if (catalogDown) {
                 throw new DownstreamUnavailableException("Catalog is temporarily unavailable", null);
             }
-            return variantIds.stream().map(variants::get).filter(Objects::nonNull).toList();
+            return variantIds.stream()
+                    .map(variants::get)
+                    .filter(Objects::nonNull)
+                    .toList();
         }
 
         @Override

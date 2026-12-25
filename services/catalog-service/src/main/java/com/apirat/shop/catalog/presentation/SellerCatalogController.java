@@ -70,13 +70,14 @@ public class SellerCatalogController {
     @PatchMapping("/shop")
     @PreAuthorize("hasRole('SELLER')")
     public ShopResponse updateShop(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateShopRequest request) {
-        return ShopResponse.from(sellerCatalog.updateShipping(
-                jwt.getSubject(), request.toOptions(), request.freeShippingFrom()));
+        return ShopResponse.from(
+                sellerCatalog.updateShipping(jwt.getSubject(), request.toOptions(), request.freeShippingFrom()));
     }
 
     @PutMapping("/shop/profile")
     @PreAuthorize("hasRole('SELLER')")
-    public ShopResponse updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ShopProfileRequest request) {
+    public ShopResponse updateProfile(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ShopProfileRequest request) {
         return ShopResponse.from(sellerCatalog.updateProfile(
                 jwt.getSubject(), request.name().strip(), request.description().strip()));
     }
@@ -84,8 +85,8 @@ public class SellerCatalogController {
     @PutMapping("/shop/holiday")
     @PreAuthorize("hasRole('SELLER')")
     public ShopResponse planHoliday(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody HolidayRequest request) {
-        return ShopResponse.from(sellerCatalog.planHoliday(
-                jwt.getSubject(), new Holiday(request.closedFrom(), request.opensOn())));
+        return ShopResponse.from(
+                sellerCatalog.planHoliday(jwt.getSubject(), new Holiday(request.closedFrom(), request.opensOn())));
     }
 
     @DeleteMapping("/shop/holiday")
@@ -99,8 +100,7 @@ public class SellerCatalogController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return PageResponse.from(
                 sellerCatalog.listProducts(jwt.getSubject(), q, page, size), ManagedProductResponse::from);
     }
@@ -108,11 +108,10 @@ public class SellerCatalogController {
     /** Names variants for the stock warnings. Leaves out what is not for sale and what belongs to others. */
     @GetMapping("/products/variants")
     public List<VariantNameResponse> listVariantNames(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestParam @NotEmpty @Size(max = 100) List<UUID> ids
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @RequestParam @NotEmpty @Size(max = 100) List<UUID> ids) {
         return variants.findByIds(ids).stream()
-                .filter(variant -> variant.sellable() && variant.sellerKeycloakSub().equals(jwt.getSubject()))
+                .filter(variant ->
+                        variant.sellable() && variant.sellerKeycloakSub().equals(jwt.getSubject()))
                 .map(variant -> new VariantNameResponse(
                         variant.variantId(), variant.productId(), variant.productName(), variant.optionLabel()))
                 .toList();
@@ -126,18 +125,13 @@ public class SellerCatalogController {
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
     public SellerProductResponse createProduct(
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ProductRequest request
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProductRequest request) {
         return SellerProductResponse.from(sellerCatalog.createProduct(jwt.getSubject(), request.toDraft()));
     }
 
     @PutMapping("/products/{id}")
     public SellerProductResponse updateProduct(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateProductRequest request
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) {
         return SellerProductResponse.from(sellerCatalog.updateProduct(
                 jwt.getSubject(), id, request.version(), request.product().toDraft()));
     }
@@ -150,13 +144,11 @@ public class SellerCatalogController {
     }
 
     /** The body is the file itself. Reads one byte more than allowed at most, so a huge body never fills the memory. */
-    @PutMapping(path = "/products/{id}/picture",
+    @PutMapping(
+            path = "/products/{id}/picture",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
-    public PictureResponse replacePicture(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID id,
-            InputStream body
-    ) throws IOException {
+    public PictureResponse replacePicture(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, InputStream body)
+            throws IOException {
         byte[] content = body.readNBytes(PictureFile.MAX_BYTES + 1);
         return new PictureResponse(sellerCatalog.replacePicture(jwt.getSubject(), id, content));
     }
@@ -168,14 +160,12 @@ public class SellerCatalogController {
     }
 
     /** {@code value} is a value of the first option group. It is a parameter because it can contain a slash. */
-    @PutMapping(path = "/products/{id}/option-picture",
+    @PutMapping(
+            path = "/products/{id}/option-picture",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
     public PictureResponse replaceOptionPicture(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID id,
-            @RequestParam String value,
-            InputStream body
-    ) throws IOException {
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestParam String value, InputStream body)
+            throws IOException {
         byte[] content = body.readNBytes(PictureFile.MAX_BYTES + 1);
         return new PictureResponse(sellerCatalog.replaceOptionPicture(jwt.getSubject(), id, value, content));
     }
@@ -188,14 +178,12 @@ public class SellerCatalogController {
     }
 
     /** One more picture, shown after the others. */
-    @PostMapping(path = "/products/{id}/pictures",
+    @PostMapping(
+            path = "/products/{id}/pictures",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
     @ResponseStatus(HttpStatus.CREATED)
-    public PictureResponse addPicture(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID id,
-            InputStream body
-    ) throws IOException {
+    public PictureResponse addPicture(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, InputStream body)
+            throws IOException {
         byte[] content = body.readNBytes(PictureFile.MAX_BYTES + 1);
         return new PictureResponse(sellerCatalog.addPicture(jwt.getSubject(), id, content));
     }
@@ -214,11 +202,9 @@ public class SellerCatalogController {
         sellerCatalog.deleteProduct(jwt.getSubject(), id);
     }
 
-    public record PictureResponse(String imageUrl) {
-    }
+    public record PictureResponse(String imageUrl) {}
 
-    public record HiddenRequest(@NotNull Boolean hidden) {
-    }
+    public record HiddenRequest(@NotNull Boolean hidden) {}
 
     /**
      * Both together: without {@code freeShippingFrom} the shop never sends for free. The first option is the usual one,
@@ -226,58 +212,72 @@ public class SellerCatalogController {
      */
     public record UpdateShopRequest(
             @NotEmpty @Size(max = 7) List<@NotNull @Valid ShippingOptionRequest> shippingOptions,
-            @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal freeShippingFrom
-    ) {
+
+            @DecimalMin("0.01") @Digits(integer = 9, fraction = 2)
+            BigDecimal freeShippingFrom) {
         List<ShippingOption> toOptions() {
-            return shippingOptions.stream().map(option -> new ShippingOption(option.carrier(), option.baseFee(),
-                    option.upcountryExtra(), option.remoteExtra(), option.extraKgFee())).toList();
+            return shippingOptions.stream()
+                    .map(option -> new ShippingOption(
+                            option.carrier(),
+                            option.baseFee(),
+                            option.upcountryExtra(),
+                            option.remoteExtra(),
+                            option.extraKgFee()))
+                    .toList();
         }
     }
 
     public record ShippingOptionRequest(
             @NotNull Carrier carrier,
-            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal baseFee,
-            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal upcountryExtra,
-            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal remoteExtra,
-            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal extraKgFee
-    ) {
-    }
 
-    public record HolidayRequest(@NotNull LocalDate closedFrom, @NotNull LocalDate opensOn) {
-    }
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2)
+            BigDecimal baseFee,
+
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2)
+            BigDecimal upcountryExtra,
+
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2)
+            BigDecimal remoteExtra,
+
+            @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2)
+            BigDecimal extraKgFee) {}
+
+    public record HolidayRequest(
+            @NotNull LocalDate closedFrom, @NotNull LocalDate opensOn) {}
 
     public record ShopProfileRequest(
             @NotBlank @Size(max = 100) String name,
-            @NotBlank @Size(max = 1000) String description
-    ) {
-    }
+            @NotBlank @Size(max = 1000) String description) {}
 
     /** {@code version} is the value last read by the client; a stale version is rejected with 409. */
-    public record UpdateProductRequest(@NotNull Long version, @NotNull @Valid ProductRequest product) {
-    }
+    public record UpdateProductRequest(
+            @NotNull Long version, @NotNull @Valid ProductRequest product) {}
 
     public record ProductRequest(
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 5000) String description,
             @NotNull UUID categoryId,
-            @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS) List<@NotNull @Valid OptionGroupRequest> optionGroups,
+
+            @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS)
+            List<@NotNull @Valid OptionGroupRequest> optionGroups,
+
             @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants,
             @Valid SaleRequest sale,
             @Min(1) @Max(ProductDraft.MAX_WEIGHT_GRAMS) Integer weightGrams,
-            LocalDate preorderShipsOn
-    ) {
+            LocalDate preorderShipsOn) {
         public ProductDraft toDraft() {
             return new ProductDraft(
                     name,
                     description,
                     categoryId,
-                    optionGroups.stream().map(group -> new OptionGroup(group.name(), group.values())).toList(),
+                    optionGroups.stream()
+                            .map(group -> new OptionGroup(group.name(), group.values()))
+                            .toList(),
                     variants.stream()
                             .map(variant -> new VariantDraft(
                                     variant.sku(), variant.price(), variant.salePrice(), variant.optionValues()))
                             .toList(),
-                    sale == null ? null : new Sale(
-                            sale.startsAt(), sale.endsAt(), sale.quantity(), sale.perCustomer()),
+                    sale == null ? null : new Sale(sale.startsAt(), sale.endsAt(), sale.quantity(), sale.perCustomer()),
                     weightGrams,
                     preorderShipsOn);
         }
@@ -291,25 +291,25 @@ public class SellerCatalogController {
             @NotNull Instant startsAt,
             @NotNull Instant endsAt,
             @Min(1) @Max(1_000_000) Integer quantity,
-            @Min(1) @Max(99) Integer perCustomer
-    ) {
-    }
+            @Min(1) @Max(99) Integer perCustomer) {}
 
     public record OptionGroupRequest(
             @NotBlank @Size(max = 50) String name,
-            @NotEmpty @Size(max = ProductDraft.MAX_VALUES_PER_GROUP) List<@NotBlank @Size(max = 50) String> values
-    ) {
-    }
+
+            @NotEmpty @Size(max = ProductDraft.MAX_VALUES_PER_GROUP)
+            List<@NotBlank @Size(max = 50) String> values) {}
 
     /** {@code optionValues}: one value per option group in the same order; empty without option groups. */
     public record VariantRequest(
             @NotBlank @Size(max = 64) String sku,
-            @NotNull @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal price,
-            @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal salePrice,
-            @NotNull List<@NotBlank String> optionValues
-    ) {
-    }
 
-    public record VariantNameResponse(UUID variantId, UUID productId, String productName, String optionLabel) {
-    }
+            @NotNull @DecimalMin("0.01") @Digits(integer = 9, fraction = 2)
+            BigDecimal price,
+
+            @DecimalMin("0.01") @Digits(integer = 9, fraction = 2)
+            BigDecimal salePrice,
+
+            @NotNull List<@NotBlank String> optionValues) {}
+
+    public record VariantNameResponse(UUID variantId, UUID productId, String productName, String optionLabel) {}
 }

@@ -35,18 +35,18 @@ public class AccountController {
     /** They are added and removed on the pages of Keycloak, which asks for the password first. */
     @GetMapping("/authenticators")
     public List<Authenticator> listAuthenticators(@AuthenticationPrincipal Jwt jwt) {
-        return identityProvider.findAuthenticators(currentUser.requireActive(jwt).keycloakSub());
+        return identityProvider.findAuthenticators(
+                currentUser.requireActive(jwt).keycloakSub());
     }
 
     /** Not a DELETE, because it needs a body. */
     @PostMapping("/deletion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeletionRequest request) {
-        deleteAccount.delete(currentUser.requireActive(jwt), request.username(),
-                Boolean.TRUE.equals(request.giveUpBalance()));
+        deleteAccount.delete(
+                currentUser.requireActive(jwt), request.username(), Boolean.TRUE.equals(request.giveUpBalance()));
     }
 
     /** {@code giveUpBalance} is only needed with money in the wallet. */
-    public record DeletionRequest(@NotBlank String username, Boolean giveUpBalance) {
-    }
+    public record DeletionRequest(@NotBlank String username, Boolean giveUpBalance) {}
 }

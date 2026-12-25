@@ -35,8 +35,10 @@ class CircuitBreakerInterceptorTest {
             exchange.close();
         });
         service.start();
-        client = RestClient.builder().baseUrl("http://localhost:" + service.getAddress().getPort())
-                .requestInterceptor(new CircuitBreakerInterceptor("service", Duration.ofMillis(200))).build();
+        client = RestClient.builder()
+                .baseUrl("http://localhost:" + service.getAddress().getPort())
+                .requestInterceptor(new CircuitBreakerInterceptor("service", Duration.ofMillis(200)))
+                .build();
     }
 
     @AfterEach
@@ -73,7 +75,8 @@ class CircuitBreakerInterceptorTest {
     @Test
     void aRequestThatDidNotConnectGoesToTheNextAddress() {
         List<String> hosts = new ArrayList<>();
-        client = RestClient.builder().baseUrl("http://localhost:" + service.getAddress().getPort())
+        client = RestClient.builder()
+                .baseUrl("http://localhost:" + service.getAddress().getPort())
                 .requestInterceptor(new CircuitBreakerInterceptor("service", Duration.ofMillis(200)))
                 .requestInterceptor((request, body, execution) -> {
                     hosts.add(request.getURI().getHost());
@@ -81,7 +84,8 @@ class CircuitBreakerInterceptorTest {
                         throw new ConnectException("Connection refused");
                     }
                     return execution.execute(request, body);
-                }).build();
+                })
+                .build();
 
         ask();
 

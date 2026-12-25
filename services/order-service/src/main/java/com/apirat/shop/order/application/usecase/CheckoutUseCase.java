@@ -90,8 +90,7 @@ public class CheckoutUseCase {
             TransactionRunner transactions,
             Clock clock,
             Duration paymentWindow,
-            Duration stockWindow
-    ) {
+            Duration stockWindow) {
         this.checkouts = checkouts;
         this.blockedSellers = blockedSellers;
         this.carts = carts;
@@ -112,8 +111,7 @@ public class CheckoutUseCase {
      * How to send the orders; {@code carriers} is by shop, and a shop without a choice uses its usual one. The shops in
      * {@code apart} send what they have now, and pre-orders later.
      */
-    public record DeliveryWish(ShippingZone zone, Map<UUID, Carrier> carriers, Set<UUID> apart) {
-    }
+    public record DeliveryWish(ShippingZone zone, Map<UUID, Carrier> carriers, Set<UUID> apart) {}
 
     /** {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. */
     public record PlaceCommand(
@@ -122,9 +120,7 @@ public class CheckoutUseCase {
             BigDecimal expectedTotal,
             boolean usePoints,
             ShippingAddress shippingAddress,
-            DeliveryWish delivery
-    ) {
-    }
+            DeliveryWish delivery) {}
 
     /**
      * {@code removed} are the requested coupons that do not apply, each with its reason. Of the {@code pointsBalance}
@@ -135,13 +131,10 @@ public class CheckoutUseCase {
             List<CouponSelection.Removed> removed,
             List<BundleHint> bundleHints,
             int pointsBalance,
-            int usablePoints
-    ) {
-    }
+            int usablePoints) {}
 
     /** {@code missing}: see {@link Bundle#missing}. */
-    public record BundleHint(Bundle bundle, int missing) {
-    }
+    public record BundleHint(Bundle bundle, int missing) {}
 
     /**
      * Prices the selected lines. A shop coupon that does not apply is replaced by the best platform coupon
@@ -152,35 +145,42 @@ public class CheckoutUseCase {
             Set<UUID> variantIds,
             List<String> couponCodes,
             boolean usePoints,
-            DeliveryWish delivery
-    ) {
+            DeliveryWish delivery) {
         Instant now = Instant.now(clock);
         List<PricedLine> unbundled = pricing.priceSelectedLines(customerKeycloakSub, variantIds);
         List<Bundle> running = pricing.findBundles(unbundled, now);
         List<PricedLine> lines = Bundle.apply(running, unbundled);
         List<ShopLines> shops = ShopLines.group(lines, delivery.zone(), delivery.carriers(), delivery.apart());
         CouponSelection selection = pricing.choose(
-                customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now).selection();
+                        customerKeycloakSub, couponCodes, coupons.findUsable(List.of(), now), shops, now)
+                .selection();
         Quote quote = Quote.of(shops, selection.applied());
         int balance = points.balance(customerKeycloakSub, now);
         Quote cheaper = quote.withPoints(balance);
-        return new Preview(usePoints ? cheaper : quote, selection.removed(), running.stream()
-                .map(bundle -> new BundleHint(bundle, bundle.missing(lines)))
-                .filter(hint -> hint.missing() > 0)
-                .toList(), balance, cheaper.pointsDiscount().intValueExact());
+        return new Preview(
+                usePoints ? cheaper : quote,
+                selection.removed(),
+                running.stream()
+                        .map(bundle -> new BundleHint(bundle, bundle.missing(lines)))
+                        .filter(hint -> hint.missing() > 0)
+                        .toList(),
+                balance,
+                cheaper.pointsDiscount().intValueExact());
     }
 
     /** What the customer can pick from for the selected lines: see {@link CouponSelection#usable}. */
     public List<CouponSelection.Applied> findUsableCoupons(
-            String customerKeycloakSub,
-            Set<UUID> variantIds,
-            DeliveryWish delivery
-    ) {
+            String customerKeycloakSub, Set<UUID> variantIds, DeliveryWish delivery) {
         Instant now = Instant.now(clock);
         List<PricedLine> lines = pricing.priceSelectedLines(customerKeycloakSub, variantIds);
-        return pricing.findUsable(customerKeycloakSub, ShopLines.group(
-                Bundle.apply(pricing.findBundles(lines, now), lines), delivery.zone(), delivery.carriers(),
-                delivery.apart()), now);
+        return pricing.findUsable(
+                customerKeycloakSub,
+                ShopLines.group(
+                        Bundle.apply(pricing.findBundles(lines, now), lines),
+                        delivery.zone(),
+                        delivery.carriers(),
+                        delivery.apart()),
+                now);
     }
 
     public Checkout place(String customerKeycloakSub, String idempotencyKey, PlaceCommand command) {
@@ -194,18 +194,24 @@ public class CheckoutUseCase {
         Map<UUID, Carrier> carriers = command.delivery().carriers();
         List<PricedLine> lines = pricing.priceSelectedLines(customerKeycloakSub, command.variantIds());
         List<ShopLines> shops = ShopLines.group(
-                Bundle.apply(pricing.findBundles(lines, now), lines), command.delivery().zone(), carriers,
+                Bundle.apply(pricing.findBundles(lines, now), lines),
+                command.delivery().zone(),
+                carriers,
                 command.delivery().apart());
-        if (shops.stream().anyMatch(shop -> carriers.getOrDefault(shop.shopId(), shop.shipping().carrier())
-                != shop.shipping().carrier())) {
+        if (shops.stream()
+                .anyMatch(shop ->
+                        carriers.getOrDefault(shop.shopId(), shop.shipping().carrier())
+                                != shop.shipping().carrier())) {
             throw new BusinessConflictException(
                     "carrier-unavailable", "A shop no longer offers the chosen carrier; please review the cart");
         }
         // Nothing is replaced here: the customer agreed to exactly these coupons
-        CheckoutPricing.Choice choice = pricing.choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
+        CheckoutPricing.Choice choice =
+                pricing.choose(customerKeycloakSub, command.couponCodes(), List.of(), shops, now);
         CouponSelection selection = choice.selection();
         if (!selection.removed().isEmpty()) {
-            throw CheckoutPricing.couponUnavailable(selection.removed().getFirst().code());
+            throw CheckoutPricing.couponUnavailable(
+                    selection.removed().getFirst().code());
         }
         Quote quote = Quote.of(shops, selection.applied())
                 .withPoints(command.usePoints() ? points.balance(customerKeycloakSub, now) : 0);
@@ -228,13 +234,17 @@ public class CheckoutUseCase {
         if (!inserted) {
             // The same request arrived twice at the same moment and the other one won
             return replay(
-                    checkouts.findByIdempotencyKey(customerKeycloakSub, idempotencyKey).orElseThrow(), fingerprint);
+                    checkouts
+                            .findByIdempotencyKey(customerKeycloakSub, idempotencyKey)
+                            .orElseThrow(),
+                    fingerprint);
         }
         return checkout;
     }
 
     public Checkout getCheckout(String customerKeycloakSub, UUID checkoutId) {
-        return checkouts.findById(checkoutId)
+        return checkouts
+                .findById(checkoutId)
                 .filter(checkout -> checkout.customerKeycloakSub().equals(customerKeycloakSub))
                 .orElseThrow(() -> new ResourceNotFoundException("Checkout not found"));
     }
@@ -265,8 +275,11 @@ public class CheckoutUseCase {
                 cancel(event.checkoutId(), OrderStatus.PENDING_STOCK, CancelReason.OUT_OF_STOCK, now);
                 return;
             }
-            transition(event.checkoutId(), OrderStatus.PENDING_STOCK,
-                    Transition.awaitPayment(now.plus(paymentWindow)), now)
+            transition(
+                            event.checkoutId(),
+                            OrderStatus.PENDING_STOCK,
+                            Transition.awaitPayment(now.plus(paymentWindow)),
+                            now)
                     .ifPresent(checkout -> carts.remove(
                             checkout.customerKeycloakSub(),
                             checkout.lines().stream().map(CartLine::variantId).toList()));
@@ -297,8 +310,8 @@ public class CheckoutUseCase {
         Instant now = Instant.now(clock);
         List<UUID> unanswered = checkouts.findStockUndecided(now.minus(stockWindow), EXPIRY_BATCH_SIZE);
         // The goods leave the cart only once they are reserved, so there is nothing to restore
-        unanswered.forEach(id -> transactions.inTransaction(() ->
-                cancel(id, OrderStatus.PENDING_STOCK, CancelReason.STOCK_TIMEOUT, now)));
+        unanswered.forEach(id -> transactions.inTransaction(
+                () -> cancel(id, OrderStatus.PENDING_STOCK, CancelReason.STOCK_TIMEOUT, now)));
         List<UUID> expired = checkouts.findPaymentExpired(now, EXPIRY_BATCH_SIZE);
         expired.forEach(id -> transactions.inTransaction(() -> {
             cancelAndRestoreCart(id, OrderStatus.PENDING_PAYMENT, CancelReason.PAYMENT_EXPIRED, now);
@@ -347,17 +360,26 @@ public class CheckoutUseCase {
     private void publish(Checkout checkout, Instant now) {
         metrics.changed(checkout, now);
         // Later steps know only the order numbers, so this is where both can be found together
-        log.info("Checkout {} is {} with orders {}", checkout.id(), checkout.status(),
+        log.info(
+                "Checkout {} is {} with orders {}",
+                checkout.id(),
+                checkout.status(),
                 checkout.orders().stream().map(Order::id).toList());
-        outbox.append(CheckoutStatusChangedEvent.TOPIC, "checkout", checkout.id().toString(), now,
+        outbox.append(
+                CheckoutStatusChangedEvent.TOPIC,
+                "checkout",
+                checkout.id().toString(),
+                now,
                 new CheckoutStatusChangedEvent(
                         checkout.id(),
                         checkout.customerKeycloakSub(),
-                        CheckoutStatusChangedEvent.Status.valueOf(checkout.status().name()),
+                        CheckoutStatusChangedEvent.Status.valueOf(
+                                checkout.status().name()),
                         checkout.grandTotal(),
                         checkout.orders().stream()
-                                .flatMap(order -> order.items().stream().map(item -> new CheckoutStatusChangedEvent.Item(
-                                        item.variantId(), item.quantity(), order.id())))
+                                .flatMap(order -> order.items().stream()
+                                        .map(item -> new CheckoutStatusChangedEvent.Item(
+                                                item.variantId(), item.quantity(), order.id())))
                                 .toList(),
                         checkout.paymentExpiresAt(),
                         now));
@@ -383,12 +405,16 @@ public class CheckoutUseCase {
 
     private static String fingerprint(PlaceCommand command) {
         ShippingAddress address = command.shippingAddress();
-        String canonical = String.join("\u0000",
+        String canonical = String.join(
+                "\u0000",
                 command.variantIds().stream().map(UUID::toString).sorted().collect(Collectors.joining(",")),
                 String.join(",", CheckoutPricing.normalized(command.couponCodes())),
                 command.expectedTotal().stripTrailingZeros().toPlainString(),
-                address.recipientName(), address.phone(), address.address(),
-                new TreeMap<>(command.delivery().carriers()) + new TreeSet<>(command.delivery().apart()).toString(),
+                address.recipientName(),
+                address.phone(),
+                address.address(),
+                new TreeMap<>(command.delivery().carriers())
+                        + new TreeSet<>(command.delivery().apart()).toString(),
                 String.valueOf(command.usePoints()));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));

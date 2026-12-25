@@ -37,8 +37,16 @@ public class StockMover {
     void count(StockItem current, int onHand, String actorSub, String actorName, Instant now) {
         stock.setOnHand(current.variantId(), onHand, now);
         if (onHand != current.onHand()) {
-            history.add(new StockMovement(current.variantId(), MovementReason.COUNTED, onHand - current.onHand(), onHand,
-                    null, actorName, now), actorSub);
+            history.add(
+                    new StockMovement(
+                            current.variantId(),
+                            MovementReason.COUNTED,
+                            onHand - current.onHand(),
+                            onHand,
+                            null,
+                            actorName,
+                            now),
+                    actorSub);
         }
         announcer.announceChanges(List.of(current));
     }
@@ -49,14 +57,21 @@ public class StockMover {
             int reservedSign,
             MovementReason reason,
             Map<UUID, UUID> orders,
-            Instant now
-    ) {
+            Instant now) {
         List<StockItem> locked = stock.lockAll(units.keySet());
         stock.adjust(units, onHandSign, reservedSign, now);
         for (StockItem item : locked) {
             int change = onHandSign * units.get(item.variantId());
-            history.add(new StockMovement(item.variantId(), reason, change, item.onHand() + change,
-                    orders.get(item.variantId()), null, now), null);
+            history.add(
+                    new StockMovement(
+                            item.variantId(),
+                            reason,
+                            change,
+                            item.onHand() + change,
+                            orders.get(item.variantId()),
+                            null,
+                            now),
+                    null);
         }
         announcer.announceChanges(locked);
     }

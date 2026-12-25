@@ -1,8 +1,10 @@
 // Saves all databases and the uploaded pictures of the shop to a folder, and brings them back.
 //
 //   node scripts/database.mjs backup                      to backups/<time>
+//   node scripts/database.mjs at "2026-12-24 10:29:59+07"  the databases of that moment, to backups/at-<time>
 //   node scripts/database.mjs restore backups/<time> --replace
 //
+// "at" works where PostgreSQL archives every change (compose.production.yaml).
 // The shop can go on during a backup (docker/backup/backup.sh, which also makes one every night with the profile
 // "backup"). Stop the services and Keycloak before a restore: it refuses to start while one of them is connected.
 // Backups contain personal data and password hashes: keep them out of Git and share them with nobody.
@@ -100,6 +102,23 @@ const fileOf = (folder, name) => join(folder, `${name}.dump`);
 async function backup() {
   await compose(['build', '--quiet', 'backup'], 'backup');
   console.log((await compose(['run', '--rm', '-T', 'backup', 'once'], 'backup')).trim());
+}
+
+/** As a backup without pictures, which can be looked into, or restored like any other. */
+async function saveAsAt(text) {
+  if (!/(Z|[+-]\d{2}(:?\d{2})?)$/i.test(text)) {
+    throw new Error('Say the time zone too, for example "2026-12-24 10:29:59+07"');
+  }
+  // JavaScript wants the minutes of the zone
+  const moment = new Date(text.replace(/([+-]\d{2})$/, '$1:00'));
+  if (Number.isNaN(moment.getTime()) || moment > new Date()) {
+    throw new Error(`${text} is not a time in the past`);
+  }
+  const utc = moment.toISOString().slice(0, 19).replace('T', ' ');
+  await compose(['build', '--quiet', 'backup'], 'backup');
+  console.log(
+    (await compose(['--progress', 'quiet', 'run', '--rm', '-T', 'backup', 'at', utc], 'at')).trim(),
+  );
 }
 
 /** Only folders directly in backups/ or in backups/auto/, so a wrong path never reads anything else. */
@@ -220,10 +239,14 @@ const [action, folder] = positionals;
 try {
   if (action === 'backup' && !folder) {
     await backup();
+  } else if (action === 'at' && folder) {
+    await saveAsAt(folder);
   } else if (action === 'restore' && folder) {
     await restore(backupFolder(folder), values.replace);
   } else {
-    throw new Error('Usage: node scripts/database.mjs backup | restore <folder> --replace');
+    throw new Error(
+      'Usage: node scripts/database.mjs backup | at <time> | restore <folder> --replace',
+    );
   }
 } catch (error) {
   console.error(error.message);

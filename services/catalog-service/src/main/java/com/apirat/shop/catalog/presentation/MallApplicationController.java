@@ -56,9 +56,10 @@ public class MallApplicationController {
     public List<AdminMallApplicationResponse> list(
             @RequestParam(defaultValue = "PENDING") MallApplicationStatus status,
             @RequestParam(defaultValue = "20") int limit,
-            @RequestParam(defaultValue = "0") int offset
-    ) {
-        return mall.list(status, limit, offset).stream().map(AdminMallApplicationResponse::from).toList();
+            @RequestParam(defaultValue = "0") int offset) {
+        return mall.list(status, limit, offset).stream()
+                .map(AdminMallApplicationResponse::from)
+                .toList();
     }
 
     @PostMapping("/api/v1/admin/mall-applications/{id}/approve")
@@ -70,29 +71,23 @@ public class MallApplicationController {
     @PostMapping("/api/v1/admin/mall-applications/{id}/reject")
     @PreAuthorize("hasRole('ADMIN')")
     public MallApplicationResponse reject(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ReasonRequest request
-    ) {
-        return MallApplicationResponse.from(mall.reject(id, adminOf(jwt), request.reason().strip()));
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReasonRequest request) {
+        return MallApplicationResponse.from(
+                mall.reject(id, adminOf(jwt), request.reason().strip()));
     }
 
     /** Takes an approved shop out of Apirat Mall. */
     @PostMapping("/api/v1/admin/mall-applications/{id}/revoke")
     @PreAuthorize("hasRole('ADMIN')")
     public MallApplicationResponse revoke(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ReasonRequest request
-    ) {
-        return MallApplicationResponse.from(mall.revoke(id, adminOf(jwt), request.reason().strip()));
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReasonRequest request) {
+        return MallApplicationResponse.from(
+                mall.revoke(id, adminOf(jwt), request.reason().strip()));
     }
 
-    public record ApplyRequest(@NotBlank @Size(max = 1000) String statement) {
-    }
+    public record ApplyRequest(@NotBlank @Size(max = 1000) String statement) {}
 
-    public record ReasonRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+    public record ReasonRequest(@NotBlank @Size(max = 500) String reason) {}
 
     /** {@code decisionReason} is set when the application was rejected or revoked. */
     public record MallApplicationResponse(
@@ -101,22 +96,25 @@ public class MallApplicationController {
             MallApplicationStatus status,
             String decisionReason,
             Instant decidedAt,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
         static MallApplicationResponse from(MallApplication application) {
-            return new MallApplicationResponse(application.id(), application.statement(), application.status(),
-                    application.decisionReason(), application.decidedAt(), application.createdAt());
+            return new MallApplicationResponse(
+                    application.id(),
+                    application.statement(),
+                    application.status(),
+                    application.decisionReason(),
+                    application.decidedAt(),
+                    application.createdAt());
         }
     }
 
     public record AdminMallApplicationResponse(
-            UUID shopId,
-            String shopName,
-            String shopDescription,
-            MallApplicationResponse application
-    ) {
+            UUID shopId, String shopName, String shopDescription, MallApplicationResponse application) {
         static AdminMallApplicationResponse from(ApplicationWithShop row) {
-            return new AdminMallApplicationResponse(row.application().shopId(), row.shopName(), row.shopDescription(),
+            return new AdminMallApplicationResponse(
+                    row.application().shopId(),
+                    row.shopName(),
+                    row.shopDescription(),
                     MallApplicationResponse.from(row.application()));
         }
     }

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[RefundOrderUseCase.java · L99–111](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/RefundOrderUseCase.java#L99-L111)
+[RefundOrderUseCase.java · L108–120](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/RefundOrderUseCase.java#L108-L120)
 
 ```java
 return transactions.inTransaction(() -> {
@@ -32,7 +32,7 @@ return transactions.inTransaction(() -> {
 
 Manual retries check ownership and prior attempt keys. Scheduled retries select due orders in batches of up to 50 and recheck eligibility in separate transactions.
 
-[RefundOrderUseCase.java · L118–136](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/RefundOrderUseCase.java#L118-L136)
+[RefundOrderUseCase.java · L127–145](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/RefundOrderUseCase.java#L127-L145)
 
 ```java
 public int retryDue(SimulatedOutcome outcome) {

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[CircuitBreakerFilter.java · L56–66](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/filter/CircuitBreakerFilter.java#L56-L66)
+[CircuitBreakerFilter.java · L56–67](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/filter/CircuitBreakerFilter.java#L56-L67)
 
 ```java
 // Two routes can lead to the same service
@@ -25,18 +25,20 @@ return chain.filter(exchange)
         .transformDeferred(CircuitBreakerOperator.of(breaker))
         .onErrorMap(
                 ex -> ex instanceof IOException || ex instanceof CallNotPermittedException,
-                ex -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The service does not answer", ex));
+                ex -> new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE, "The service does not answer", ex));
 ```
 
 Gateway breakers are keyed by destination. At most two retries are allowed before response commitment for connection or route failures. A more general I/O failure requires GET.
 
-[CircuitBreakerFilter.java · L73–77](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/filter/CircuitBreakerFilter.java#L73-L77)
+[CircuitBreakerFilter.java · L74–79](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/filter/CircuitBreakerFilter.java#L74-L79)
 
 ```java
 private static boolean canBeSentAgain(Throwable ex, ServerWebExchange exchange) {
     return !exchange.getResponse().isCommitted()
-            && (ex instanceof ConnectException || ex instanceof NoRouteToHostException
-            || ex instanceof IOException && exchange.getRequest().getMethod() == HttpMethod.GET);
+            && (ex instanceof ConnectException
+                    || ex instanceof NoRouteToHostException
+                    || ex instanceof IOException && exchange.getRequest().getMethod() == HttpMethod.GET);
 }
 ```
 

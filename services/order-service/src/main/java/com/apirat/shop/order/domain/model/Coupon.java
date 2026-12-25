@@ -32,8 +32,7 @@ public record Coupon(
         Integer perCustomerLimit,
         int usedCount,
         boolean active,
-        Instant createdAt
-) {
+        Instant createdAt) {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final int MONEY_SCALE = 2;
@@ -61,7 +60,8 @@ public record Coupon(
         if (usedCount >= usageLimit) {
             return CouponRejection.USED_UP;
         }
-        if (scope == CouponScope.SHOP && (shops.size() != 1 || !shops.getFirst().shopId().equals(shopId))) {
+        if (scope == CouponScope.SHOP
+                && (shops.size() != 1 || !shops.getFirst().shopId().equals(shopId))) {
             return CouponRejection.OTHER_SHOP;
         }
         if (shops.stream().noneMatch(this::covers)) {

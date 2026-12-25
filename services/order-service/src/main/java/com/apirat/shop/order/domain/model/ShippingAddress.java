@@ -4,7 +4,9 @@ package com.apirat.shop.order.domain.model;
 public record ShippingAddress(String recipientName, String phone, String address) {
 
     public static ShippingAddress of(String recipientName, String phone, String address, String postalCode) {
-        return new ShippingAddress(recipientName, phone,
+        return new ShippingAddress(
+                recipientName,
+                phone,
                 address.strip().endsWith(postalCode) ? address : address.strip() + " " + postalCode);
     }
 

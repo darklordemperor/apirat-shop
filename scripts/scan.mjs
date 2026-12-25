@@ -1,12 +1,14 @@
-// Looks for known serious vulnerabilities that a newer version fixes, and fails when there is one.
+// Looks for known serious vulnerabilities that a newer version fixes and for secrets that were written into a file,
+// and fails when there is one.
 //
+//   node scripts/scan.mjs secrets      passwords, keys and tokens in the files that Git holds or would take in
 //   node scripts/scan.mjs packages     npm packages, also those that only build or test
 //   node scripts/scan.mjs images       the images of the shop with their Java libraries. Build them first:
 //                                      docker compose --profile app --profile backup build
 //
 // Exceptions go into .trivyignore.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +31,17 @@ function docker(args, stdio = 'inherit') {
   return { ok: status === 0, stdout };
 }
 
-function trivy(kind, folder, ...target) {
+const VULNERABILITIES = ['--scanners', 'vuln', '--severity', 'HIGH,CRITICAL', '--ignore-unfixed'];
+/** Asks no Maven repository about the projects, which has nothing to do with secrets. */
+const SECRETS = [
+  '--scanners',
+  'secret',
+  '--offline-scan',
+  '--secret-config',
+  '/scan/docker/trivy-secret.yaml',
+];
+
+function trivy(kind, looksFor, folder, ...target) {
   return docker([
     'run',
     '--rm',
@@ -41,11 +53,7 @@ function trivy(kind, folder, ...target) {
     `${folder}:/scan:ro`,
     TRIVY,
     kind,
-    '--scanners',
-    'vuln',
-    '--severity',
-    'HIGH,CRITICAL',
-    '--ignore-unfixed',
+    ...looksFor,
     '--ignorefile',
     '/.trivyignore',
     '--exit-code',
@@ -54,6 +62,28 @@ function trivy(kind, folder, ...target) {
     '--quiet',
     ...target,
   ]).ok;
+}
+
+/** Not the folder itself: .env and backups are secret and may be there, as Git leaves them out. */
+function scanSecrets() {
+  const { status, stdout } = spawnSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    { cwd: ROOT, encoding: 'utf8' },
+  );
+  if (status !== 0) {
+    throw new Error('git ls-files failed');
+  }
+  const folder = mkdtempSync(join(tmpdir(), 'scan-'));
+  try {
+    stdout
+      .split('\0')
+      .filter((file) => file && existsSync(join(ROOT, file)))
+      .forEach((file) => cpSync(join(ROOT, file), join(folder, file)));
+    return trivy('fs', SECRETS, folder, '/scan') ? [] : ['files with secrets'];
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 function scanImages() {
@@ -74,7 +104,7 @@ function scanImages() {
     return [...images].filter((image) => {
       console.log(`\n== ${image}`);
       const saved = docker(['save', image, '-o', join(folder, 'image.tar')]).ok;
-      return !saved || !trivy('image', folder, '--input', '/scan/image.tar');
+      return !saved || !trivy('image', VULNERABILITIES, folder, '--input', '/scan/image.tar');
     });
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -86,6 +116,7 @@ let failed;
 if (what === 'packages') {
   failed = trivy(
     'fs',
+    VULNERABILITIES,
     join(ROOT, 'frontend'),
     '--include-dev-deps',
     '--skip-dirs',
@@ -96,11 +127,13 @@ if (what === 'packages') {
     : ['frontend packages'];
 } else if (what === 'images') {
   failed = scanImages();
+} else if (what === 'secrets') {
+  failed = scanSecrets();
 } else {
-  console.error('Usage: node scripts/scan.mjs packages | images');
+  console.error('Usage: node scripts/scan.mjs packages | images | secrets');
   process.exit(2);
 }
 if (failed.length > 0) {
-  console.error(`\nVulnerable, or not scanned: ${failed.join(', ')}`);
+  console.error(`\nFound something, or not scanned: ${failed.join(', ')}`);
   process.exitCode = 1;
 }

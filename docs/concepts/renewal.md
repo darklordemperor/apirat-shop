@@ -24,7 +24,7 @@ private static final Duration GIVE_UP_AFTER_END = Duration.ofDays(2);
 
 The notice window starts seven days before expiry. The normal charge is three days before expiry with at least one day of notice. A changed term or tier needs another notice.
 
-[SubscriptionRenewal.java · L35–46](../../services/user-service/src/main/java/com/apirat/shop/user/domain/model/SubscriptionRenewal.java#L35-L46)
+[SubscriptionRenewal.java · L34–45](../../services/user-service/src/main/java/com/apirat/shop/user/domain/model/SubscriptionRenewal.java#L34-L45)
 
 ```java
     if (now.isAfter(last.endsAt().plus(GIVE_UP_AFTER_END))) {

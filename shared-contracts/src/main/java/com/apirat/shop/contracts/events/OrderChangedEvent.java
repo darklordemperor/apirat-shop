@@ -21,13 +21,11 @@ public record OrderChangedEvent(
         Reason reason,
         List<Item> items,
         BigDecimal amount,
-        Instant changedAt
-) {
+        Instant changedAt) {
 
     public static final String TOPIC = "order.order-changed.v1";
 
-    public record Item(UUID productId, String productName) {
-    }
+    public record Item(UUID productId, String productName) {}
 
     public enum Change {
         PAID,

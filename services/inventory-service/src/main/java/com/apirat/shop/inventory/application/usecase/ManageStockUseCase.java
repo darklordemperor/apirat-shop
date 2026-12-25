@@ -40,8 +40,7 @@ public class ManageStockUseCase {
             StockMover mover,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.stock = stock;
         this.history = history;
         this.mover = mover;
@@ -51,14 +50,17 @@ public class ManageStockUseCase {
     }
 
     /** The person who changes something: the seller or somebody of the staff. */
-    public record Actor(String keycloakSub, String name) {
-    }
+    public record Actor(String keycloakSub, String name) {}
 
     public void onVariantCreated(UUID eventId, VariantCreatedEvent event) {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, VariantCreatedEvent.TOPIC, now)) {
-                stock.open(event.variantId(), event.productId(), event.shopId(), event.sellerKeycloakSub(),
+                stock.open(
+                        event.variantId(),
+                        event.productId(),
+                        event.shopId(),
+                        event.sellerKeycloakSub(),
                         event.createdAt());
                 if (event.openingStock() != null && event.openingStock() > 0) {
                     mover.add(Map.of(event.variantId(), event.openingStock()), MovementReason.OPENED, Map.of(), now);
@@ -73,8 +75,9 @@ public class ManageStockUseCase {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, ReturnRestockedEvent.TOPIC, now)) {
-                Map<UUID, Integer> returned = event.items().stream().collect(Collectors.toMap(
-                        ReturnRestockedEvent.Item::variantId, ReturnRestockedEvent.Item::quantity));
+                Map<UUID, Integer> returned = event.items().stream()
+                        .collect(Collectors.toMap(
+                                ReturnRestockedEvent.Item::variantId, ReturnRestockedEvent.Item::quantity));
                 mover.add(returned, MovementReason.RETURNED, ordersOf(returned.keySet(), event.orderId()), now);
             }
             return null;
@@ -115,8 +118,7 @@ public class ManageStockUseCase {
      * Sets the counted stock. {@code expectedOnHand} is what the seller saw, so a sale that happened
      * in between is not silently overwritten.
      */
-    public StockItem setOnHand(
-            String sellerKeycloakSub, Actor actor, UUID variantId, int onHand, int expectedOnHand) {
+    public StockItem setOnHand(String sellerKeycloakSub, Actor actor, UUID variantId, int onHand, int expectedOnHand) {
         return transactions.inTransaction(() -> {
             StockItem current = stock.lockOwned(sellerKeycloakSub, variantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Stock item not found"));

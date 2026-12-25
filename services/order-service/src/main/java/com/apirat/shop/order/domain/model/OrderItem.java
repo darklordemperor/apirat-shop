@@ -19,19 +19,29 @@ public record OrderItem(
         int quantity,
         String imageUrl,
         BigDecimal discount,
-        UUID bundleId
-) {
+        UUID bundleId) {
 
     static OrderItem snapshot(PricedLine line) {
         VariantSnapshot variant = line.variant();
-        return new OrderItem(variant.variantId(), variant.productId(), variant.productSlug(), variant.productName(),
-                variant.optionLabel(), variant.sku(), variant.price(), line.quantity(), variant.imageUrl(), line.discount(),
+        return new OrderItem(
+                variant.variantId(),
+                variant.productId(),
+                variant.productSlug(),
+                variant.productName(),
+                variant.optionLabel(),
+                variant.sku(),
+                variant.price(),
+                line.quantity(),
+                variant.imageUrl(),
+                line.discount(),
                 line.share() == null ? null : line.share().bundleId());
     }
 
     /** What some of the units cost, before coupons: each has the same part of the discount. */
     BigDecimal priceOf(int units) {
-        return unitPrice.multiply(BigDecimal.valueOf(quantity)).subtract(discount)
+        return unitPrice
+                .multiply(BigDecimal.valueOf(quantity))
+                .subtract(discount)
                 .multiply(BigDecimal.valueOf(units))
                 .divide(BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP);
     }

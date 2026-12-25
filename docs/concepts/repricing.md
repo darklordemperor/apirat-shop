@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[CheckoutPricing.java · L62–71](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutPricing.java#L62-L71)
+[CheckoutPricing.java · L61–73](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutPricing.java#L61-L73)
 
 ```java
 Map<UUID, VariantSnapshot> variants = catalog.findVariants(variantIds).stream()
@@ -22,14 +22,17 @@ if (variants.size() != selected.size()) {
     throw new BusinessConflictException("items-unavailable", "Some items are no longer available");
 }
 if (variants.values().stream().anyMatch(variant -> variant.shopOpensOn() != null)) {
-    throw new BusinessConflictException("shop-on-holiday", "A shop is closed for some days; please review the cart");
+    throw new BusinessConflictException(
+            "shop-on-holiday", "A shop is closed for some days; please review the cart");
 }
-return selected.stream().map(line -> new PricedLine(variants.get(line.variantId()), line.quantity())).toList();
+return selected.stream()
+        .map(line -> new PricedLine(variants.get(line.variantId()), line.quantity()))
+        .toList();
 ```
 
 Unavailable variants and shop holidays stop the purchase. After discounts and points the server uses a decimal comparison before starting the insert transaction.
 
-[CheckoutUseCase.java · L210–219](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L210-L219)
+[CheckoutUseCase.java · L216–225](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L216-L225)
 
 ```java
 Quote quote = Quote.of(shops, selection.applied())

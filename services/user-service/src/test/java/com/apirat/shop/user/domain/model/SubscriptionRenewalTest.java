@@ -16,8 +16,14 @@ class SubscriptionRenewalTest {
     private static final SubscriptionPlan SILVER =
             new SubscriptionPlan(MembershipTier.SILVER, new BigDecimal("129"), new BigDecimal("1290"), 4);
 
-    private final SubscriptionTerm term = new SubscriptionTerm(UUID.randomUUID(), UUID.randomUUID(),
-            MembershipTier.SILVER, BillingPeriod.MONTHLY, new BigDecimal("99"), END.minus(Duration.ofDays(31)), END);
+    private final SubscriptionTerm term = new SubscriptionTerm(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            MembershipTier.SILVER,
+            BillingPeriod.MONTHLY,
+            new BigDecimal("99"),
+            END.minus(Duration.ofDays(31)),
+            END);
     private final SubscriptionRenewal untold = new SubscriptionRenewal(term.userId(), null, true);
 
     @Test
@@ -27,8 +33,13 @@ class SubscriptionRenewalTest {
         assertThat(untold.stepAt(term, week)).isEqualTo(Step.TELL);
 
         Notice notice = SubscriptionRenewal.noticeAt(term, SILVER, week);
-        assertThat(notice).isEqualTo(new Notice(term.id(), MembershipTier.SILVER, BillingPeriod.MONTHLY,
-                new BigDecimal("129"), END.minus(Duration.ofDays(3))));
+        assertThat(notice)
+                .isEqualTo(new Notice(
+                        term.id(),
+                        MembershipTier.SILVER,
+                        BillingPeriod.MONTHLY,
+                        new BigDecimal("129"),
+                        END.minus(Duration.ofDays(3))));
         SubscriptionRenewal told = untold.told(notice);
         assertThat(told.userId()).isEqualTo(term.userId());
         assertThat(told.failed()).as("since it was told").isFalse();
@@ -51,8 +62,15 @@ class SubscriptionRenewalTest {
         SubscriptionTerm upgraded = term.upgradedTo(MembershipTier.GOLD, new BigDecimal("249"));
         assertThat(told.hasToldAbout(upgraded)).isFalse();
         assertThat(told.stepAt(upgraded, END)).isEqualTo(Step.TELL);
-        assertThat(told.hasToldAbout(new SubscriptionTerm(UUID.randomUUID(), term.userId(), term.tier(),
-                term.period(), term.fullPrice(), term.startsAt(), term.endsAt()))).isFalse();
+        assertThat(told.hasToldAbout(new SubscriptionTerm(
+                        UUID.randomUUID(),
+                        term.userId(),
+                        term.tier(),
+                        term.period(),
+                        term.fullPrice(),
+                        term.startsAt(),
+                        term.endsAt())))
+                .isFalse();
     }
 
     @Test
@@ -62,8 +80,13 @@ class SubscriptionRenewalTest {
         SubscriptionRenewal charged = failed.chargedAt(END);
         assertThat(charged.failed()).isTrue();
         assertThat(charged.userId()).isEqualTo(term.userId());
-        assertThat(charged.notice()).isEqualTo(new Notice(term.id(), MembershipTier.SILVER, BillingPeriod.MONTHLY,
-                new BigDecimal("129"), END.plus(Duration.ofDays(1))));
+        assertThat(charged.notice())
+                .isEqualTo(new Notice(
+                        term.id(),
+                        MembershipTier.SILVER,
+                        BillingPeriod.MONTHLY,
+                        new BigDecimal("129"),
+                        END.plus(Duration.ofDays(1))));
         Instant last = END.plus(Duration.ofDays(2));
         assertThat(charged.stepAt(term, last)).isEqualTo(Step.CHARGE);
         assertThat(charged.stepAt(term, last.plusMillis(1))).isEqualTo(Step.GIVE_UP);

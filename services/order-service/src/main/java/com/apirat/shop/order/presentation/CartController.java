@@ -54,8 +54,7 @@ public class CartController {
     public void setQuantity(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID variantId,
-            @Valid @RequestBody SetQuantityRequest request
-    ) {
+            @Valid @RequestBody SetQuantityRequest request) {
         cart.setQuantity(jwt.getSubject(), new CartLine(variantId, request.quantity()));
     }
 
@@ -91,12 +90,10 @@ public class CartController {
 
     public record AddItemRequest(
             @NotNull UUID variantId,
-            @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity
-    ) {
-    }
+            @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity) {}
 
-    public record SetQuantityRequest(@NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity) {
-    }
+    public record SetQuantityRequest(
+            @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity) {}
 
     public record CartResponse(List<CartShopResponse> shops) {
 
@@ -117,11 +114,13 @@ public class CartController {
             boolean mall,
             BigDecimal freeShippingFrom,
             LocalDate opensOn,
-            List<CartItemResponse> items
-    ) {
+            List<CartItemResponse> items) {
         static CartShopResponse from(ShopLines shop, CartView view) {
             return new CartShopResponse(
-                    shop.shopId(), shop.shopName(), shop.mall(), shop.freeShippingFrom(),
+                    shop.shopId(),
+                    shop.shopName(),
+                    shop.mall(),
+                    shop.freeShippingFrom(),
                     shop.lines().getFirst().variant().shopOpensOn(),
                     shop.lines().stream()
                             .map(line -> CartItemResponse.from(
@@ -143,8 +142,7 @@ public class CartController {
             boolean sellable,
             Integer available,
             String imageUrl,
-            LocalDate preorderShipsOn
-    ) {
+            LocalDate preorderShipsOn) {
         static CartItemResponse from(PricedLine line, Integer available) {
             return new CartItemResponse(
                     line.variant().variantId(),

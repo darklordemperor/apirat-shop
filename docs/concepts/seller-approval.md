@@ -12,13 +12,12 @@ flowchart TD
 
 ## How it works
 
-[SellerApplicationUseCase.java · L86–96](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/SellerApplicationUseCase.java#L86-L96)
+[SellerApplicationUseCase.java · L80–89](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/SellerApplicationUseCase.java#L80-L89)
 
 ```java
 return transactions.inTransaction(() -> {
     Instant now = Instant.now(clock);
-    SellerApplication approved =
-            review(applicationId, SellerApplicationStatus.APPROVED, null, reviewer, now);
+    SellerApplication approved = review(applicationId, SellerApplicationStatus.APPROVED, null, reviewer, now);
     UserAccount applicant = requireApplicant(approved);
     if (applicant.blocked()) {
         throw new BusinessConflictException("applicant-blocked", "Applicant account is blocked");
@@ -30,13 +29,13 @@ return transactions.inTransaction(() -> {
 
 User service reviews the application and records a seller event. Catalog consumes approval to create the shop. Mall approval updates the existing shop and enables Mall-specific eligibility.
 
-[ManageMallUseCase.java · L67–75](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageMallUseCase.java#L67-L75)
+[ManageMallUseCase.java · L66–74](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageMallUseCase.java#L66-L74)
 
 ```java
 return transactions.inTransaction(() -> {
     Instant now = Instant.now(clock);
-    MallApplication approved = decide(applicationId, MallApplicationStatus.PENDING,
-            MallApplicationStatus.APPROVED, null, admin, now);
+    MallApplication approved = decide(
+            applicationId, MallApplicationStatus.PENDING, MallApplicationStatus.APPROVED, null, admin, now);
     if (shops.setMall(approved.shopId(), true, now).sellerBlocked()) {
         throw new BusinessConflictException("seller-is-blocked", "The seller of this shop is blocked");
     }

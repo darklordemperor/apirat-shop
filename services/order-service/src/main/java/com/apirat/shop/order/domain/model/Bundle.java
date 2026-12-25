@@ -30,8 +30,7 @@ public record Bundle(
         Instant startsAt,
         Instant expiresAt,
         boolean active,
-        Instant createdAt
-) {
+        Instant createdAt) {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final int MONEY_SCALE = 2;
@@ -62,8 +61,8 @@ public record Bundle(
             for (PricedLine line : left) {
                 BigDecimal discount = bestDiscounts.get(line.variant().variantId());
                 if (discount != null) {
-                    shares.put(line.variant().variantId(),
-                            new PricedLine.BundleShare(best.id(), best.name(), discount));
+                    shares.put(
+                            line.variant().variantId(), new PricedLine.BundleShare(best.id(), best.name(), discount));
                 }
                 if (best.covers(line)) {
                     taken.add(line.variant().productId());
@@ -72,7 +71,9 @@ public record Bundle(
         }
         return lines.stream()
                 .map(line -> new PricedLine(
-                        line.variant(), line.quantity(), shares.get(line.variant().variantId())))
+                        line.variant(),
+                        line.quantity(),
+                        shares.get(line.variant().variantId())))
                 .toList();
     }
 
@@ -116,7 +117,8 @@ public record Bundle(
         Map<UUID, Integer> left = new HashMap<>();
         // Of a product in several variants, the dearest units belong to the sets
         covered.stream()
-                .sorted(Comparator.comparing((PricedLine line) -> line.variant().price()).reversed())
+                .sorted(Comparator.comparing((PricedLine line) -> line.variant().price())
+                        .reversed())
                 .forEach(line -> {
                     int open = left.getOrDefault(line.variant().productId(), sets);
                     int used = Math.min(open, line.quantity());
@@ -127,7 +129,9 @@ public record Bundle(
     }
 
     private void put(Map<UUID, BigDecimal> discounts, PricedLine line, int units) {
-        BigDecimal discount = line.variant().price().multiply(BigDecimal.valueOf((long) units * percent))
+        BigDecimal discount = line.variant()
+                .price()
+                .multiply(BigDecimal.valueOf((long) units * percent))
                 .divide(HUNDRED, MONEY_SCALE, RoundingMode.HALF_UP);
         if (discount.signum() > 0) {
             discounts.put(line.variant().variantId(), discount);
@@ -140,8 +144,9 @@ public record Bundle(
 
     /** By product. */
     private static Map<UUID, Integer> units(List<PricedLine> lines) {
-        return lines.stream().collect(Collectors.groupingBy(
-                line -> line.variant().productId(), Collectors.summingInt(PricedLine::quantity)));
+        return lines.stream()
+                .collect(Collectors.groupingBy(
+                        line -> line.variant().productId(), Collectors.summingInt(PricedLine::quantity)));
     }
 
     private static BigDecimal sum(Map<UUID, BigDecimal> discounts) {

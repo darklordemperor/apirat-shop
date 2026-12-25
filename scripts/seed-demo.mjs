@@ -119,13 +119,49 @@ const SHOPS = [
     category: 'electronics',
     mall: { status: 'APPROVED', statement: 'ตัวแทนจำหน่ายทางการ มีใบรับรองจากแบรนด์' },
     products: [
-      ['wireless-earbuds', 'หูฟังไร้สายตัดเสียงรบกวน', 1290, colors('ดำ', 'ขาว'), 'ฟังเพลงต่อเนื่อง 8 ชั่วโมง กันน้ำระดับ IPX4'],
-      ['mechanical-keyboard', 'คีย์บอร์ด Mechanical 75%', 1890, { สวิตช์: ['Red', 'Brown', 'Blue'] }, 'ถอดเปลี่ยนสวิตช์ได้ เชื่อมต่อได้ทั้งสายและ Bluetooth'],
-      ['gaming-mouse', 'เมาส์เกมมิ่งไร้สาย', 990, colors('ดำ', 'ชมพู'), 'น้ำหนัก 63 กรัม แบตเตอรี่ใช้ได้ 70 ชั่วโมง'],
-      ['power-bank', 'พาวเวอร์แบงก์ชาร์จเร็ว', 690, { ความจุ: ['10000 mAh', '20000 mAh'] }, 'ชาร์จเร็ว 22.5W พกขึ้นเครื่องได้'],
+      [
+        'wireless-earbuds',
+        'หูฟังไร้สายตัดเสียงรบกวน',
+        1290,
+        colors('ดำ', 'ขาว'),
+        'ฟังเพลงต่อเนื่อง 8 ชั่วโมง กันน้ำระดับ IPX4',
+      ],
+      [
+        'mechanical-keyboard',
+        'คีย์บอร์ด Mechanical 75%',
+        1890,
+        { สวิตช์: ['Red', 'Brown', 'Blue'] },
+        'ถอดเปลี่ยนสวิตช์ได้ เชื่อมต่อได้ทั้งสายและ Bluetooth',
+      ],
+      [
+        'gaming-mouse',
+        'เมาส์เกมมิ่งไร้สาย',
+        990,
+        colors('ดำ', 'ชมพู'),
+        'น้ำหนัก 63 กรัม แบตเตอรี่ใช้ได้ 70 ชั่วโมง',
+      ],
+      [
+        'power-bank',
+        'พาวเวอร์แบงก์ชาร์จเร็ว',
+        690,
+        { ความจุ: ['10000 mAh', '20000 mAh'] },
+        'ชาร์จเร็ว 22.5W พกขึ้นเครื่องได้',
+      ],
       ['usb-c-hub', 'USB-C Hub 7 in 1', 890, {}, 'ต่อจอ 4K การ์ดความจำ และชาร์จไฟได้พร้อมกัน'],
-      ['smart-watch', 'นาฬิกาสุขภาพ Smart Watch', 2490, colors('ดำ', 'เงิน'), 'วัดชีพจรและการนอน แบตเตอรี่ใช้ได้ 10 วัน'],
-      ['bluetooth-speaker', 'ลำโพง Bluetooth พกพา', 1190, colors('น้ำเงิน', 'แดง'), 'กันน้ำกันฝุ่น IP67 เปิดต่อเนื่อง 12 ชั่วโมง'],
+      [
+        'smart-watch',
+        'นาฬิกาสุขภาพ Smart Watch',
+        2490,
+        colors('ดำ', 'เงิน'),
+        'วัดชีพจรและการนอน แบตเตอรี่ใช้ได้ 10 วัน',
+      ],
+      [
+        'bluetooth-speaker',
+        'ลำโพง Bluetooth พกพา',
+        1190,
+        colors('น้ำเงิน', 'แดง'),
+        'กันน้ำกันฝุ่น IP67 เปิดต่อเนื่อง 12 ชั่วโมง',
+      ],
       ['webcam-1080p', 'เว็บแคม Full HD 1080p', 790, {}, 'มีไมโครโฟนคู่และฝาปิดเลนส์'],
     ],
   },
@@ -137,7 +173,13 @@ const SHOPS = [
     category: 'fashion',
     mall: { status: 'APPROVED', statement: 'แบรนด์ของเราเอง จดทะเบียนเครื่องหมายการค้าแล้ว' },
     products: [
-      ['cotton-tshirt', 'เสื้อยืดผ้าฝ้าย Basic', 250, { ...colors('ดำ', 'ขาว'), ...SIZES }, 'ผ้าฝ้าย 100% เนื้อนุ่ม ไม่หดหลังซัก'],
+      [
+        'cotton-tshirt',
+        'เสื้อยืดผ้าฝ้าย Basic',
+        250,
+        { ...colors('ดำ', 'ขาว'), ...SIZES },
+        'ผ้าฝ้าย 100% เนื้อนุ่ม ไม่หดหลังซัก',
+      ],
       ['linen-shirt', 'เสื้อเชิ้ตลินิน', 690, SIZES, 'ลินินผสมฝ้าย ระบายอากาศดี'],
       ['wide-leg-pants', 'กางเกงขากว้างเอวสูง', 590, SIZES, 'ทรงขากว้าง เอวยางยืดด้านหลัง'],
       ['denim-jacket', 'แจ็กเก็ตยีนส์', 1290, SIZES, 'ยีนส์ฟอกนุ่ม ทรงหลวม'],
@@ -156,11 +198,29 @@ const SHOPS = [
     mall: { status: 'PENDING', statement: 'ขายของแต่งบ้านมา 5 ปี ผลิตในโรงงานของตัวเอง' },
     products: [
       ['desk-lamp', 'โคมไฟตั้งโต๊ะ LED', 590, colors('ขาว', 'ดำ'), 'ปรับแสงได้ 5 ระดับ มีช่องชาร์จ USB'],
-      ['storage-box', 'กล่องเก็บของพับได้', 199, { ขนาด: ['30 ลิตร', '60 ลิตร'] }, 'พับเก็บได้ รับน้ำหนัก 30 กก.'],
-      ['cotton-bedsheet', 'ชุดผ้าปูที่นอนผ้าฝ้าย', 1290, { ขนาด: ['3.5 ฟุต', '5 ฟุต', '6 ฟุต'] }, 'ทอ 300 เส้นด้าย รวมปลอกหมอน'],
+      [
+        'storage-box',
+        'กล่องเก็บของพับได้',
+        199,
+        { ขนาด: ['30 ลิตร', '60 ลิตร'] },
+        'พับเก็บได้ รับน้ำหนัก 30 กก.',
+      ],
+      [
+        'cotton-bedsheet',
+        'ชุดผ้าปูที่นอนผ้าฝ้าย',
+        1290,
+        { ขนาด: ['3.5 ฟุต', '5 ฟุต', '6 ฟุต'] },
+        'ทอ 300 เส้นด้าย รวมปลอกหมอน',
+      ],
       ['ceramic-mug', 'แก้วเซรามิกทำมือ', 180, colors('ฟ้า', 'เขียว'), 'ความจุ 350 มล. เข้าไมโครเวฟได้'],
       ['wall-clock', 'นาฬิกาแขวนผนังไม้', 450, {}, 'เดินเงียบ เส้นผ่านศูนย์กลาง 30 ซม.'],
-      ['frying-pan', 'กระทะเคลือบกันติด', 690, { ขนาด: ['24 ซม.', '28 ซม.'] }, 'ใช้ได้กับเตาทุกชนิด รวมถึงเตาแม่เหล็กไฟฟ้า'],
+      [
+        'frying-pan',
+        'กระทะเคลือบกันติด',
+        690,
+        { ขนาด: ['24 ซม.', '28 ซม.'] },
+        'ใช้ได้กับเตาทุกชนิด รวมถึงเตาแม่เหล็กไฟฟ้า',
+      ],
       ['floor-rug', 'พรมปูพื้นขนสั้น', 890, colors('เทา', 'ครีม'), 'ขนาด 120 x 160 ซม. มีกันลื่นด้านล่าง'],
       ['plant-pot', 'กระถางต้นไม้พร้อมจานรอง', 149, {}, 'ดินเผาเคลือบ ขนาด 6 นิ้ว'],
     ],
@@ -172,11 +232,29 @@ const SHOPS = [
     fee: 30,
     category: 'food-beverage',
     products: [
-      ['arabica-coffee', 'กาแฟอาราบิก้าดอยช้าง 250 กรัม', 280, { การบด: ['เมล็ด', 'บดละเอียด'] }, 'คั่วกลาง หอมถั่วและช็อกโกแลต'],
+      [
+        'arabica-coffee',
+        'กาแฟอาราบิก้าดอยช้าง 250 กรัม',
+        280,
+        { การบด: ['เมล็ด', 'บดละเอียด'] },
+        'คั่วกลาง หอมถั่วและช็อกโกแลต',
+      ],
       ['dried-mango', 'มะม่วงอบแห้ง', 120, {}, 'ไม่เติมน้ำตาล น้ำหนัก 200 กรัม'],
-      ['chili-paste', 'น้ำพริกเผาสูตรโบราณ', 95, { รส: ['เผ็ดน้อย', 'เผ็ดมาก'] }, 'ขวด 220 กรัม ไม่ใส่วัตถุกันเสีย'],
+      [
+        'chili-paste',
+        'น้ำพริกเผาสูตรโบราณ',
+        95,
+        { รส: ['เผ็ดน้อย', 'เผ็ดมาก'] },
+        'ขวด 220 กรัม ไม่ใส่วัตถุกันเสีย',
+      ],
       ['thai-tea', 'ชาไทยใบแท้', 150, {}, 'ห่อ 400 กรัม ชงได้ประมาณ 40 แก้ว'],
-      ['cashew-nuts', 'เม็ดมะม่วงหิมพานต์อบเกลือ', 220, { น้ำหนัก: ['250 กรัม', '500 กรัม'] }, 'เม็ดเต็ม อบสดใหม่ทุกสัปดาห์'],
+      [
+        'cashew-nuts',
+        'เม็ดมะม่วงหิมพานต์อบเกลือ',
+        220,
+        { น้ำหนัก: ['250 กรัม', '500 กรัม'] },
+        'เม็ดเต็ม อบสดใหม่ทุกสัปดาห์',
+      ],
       ['wild-honey', 'น้ำผึ้งป่าแท้', 350, {}, 'ขวด 700 มล. จากจังหวัดเชียงใหม่'],
       ['butter-cookies', 'คุกกี้เนยสด', 180, { รส: ['เนย', 'ช็อกโกแลต'] }, 'กล่อง 24 ชิ้น อบใหม่ตามคำสั่งซื้อ'],
       ['jasmine-rice', 'ข้าวหอมมะลิใหม่ 5 กก.', 265, {}, 'ข้าวใหม่ต้นฤดูจากทุ่งกุลาร้องไห้'],
@@ -195,9 +273,21 @@ const SHOPS = [
     },
     products: [
       ['daily-sunscreen', 'กันแดด SPF50+ PA++++', 390, {}, 'เนื้อบางเบา ไม่ทิ้งคราบขาว 50 มล.'],
-      ['vitamin-c-serum', 'เซรั่มวิตามินซี', 590, { ขนาด: ['15 มล.', '30 มล.'] }, 'วิตามินซี 10% สำหรับผิวหมองคล้ำ'],
+      [
+        'vitamin-c-serum',
+        'เซรั่มวิตามินซี',
+        590,
+        { ขนาด: ['15 มล.', '30 มล.'] },
+        'วิตามินซี 10% สำหรับผิวหมองคล้ำ',
+      ],
       ['gentle-cleanser', 'เจลล้างหน้าสูตรอ่อนโยน', 250, {}, 'ไม่มีน้ำหอม ค่า pH 5.5'],
-      ['velvet-lipstick', 'ลิปสติกเนื้อกำมะหยี่', 290, colors('แดง', 'ชมพู', 'ส้ม'), 'ติดทน 8 ชั่วโมง ไม่ตกร่อง'],
+      [
+        'velvet-lipstick',
+        'ลิปสติกเนื้อกำมะหยี่',
+        290,
+        colors('แดง', 'ชมพู', 'ส้ม'),
+        'ติดทน 8 ชั่วโมง ไม่ตกร่อง',
+      ],
       ['sheet-mask', 'แผ่นมาสก์หน้า 10 แผ่น', 199, {}, 'ไฮยาลูรอนิก เติมน้ำให้ผิว'],
       ['hair-oil', 'น้ำมันบำรุงผม', 320, {}, 'น้ำมันอาร์แกน ลดผมชี้ฟู 100 มล.'],
       ['body-lotion', 'โลชั่นบำรุงผิวกาย', 220, { กลิ่น: ['ลาเวนเดอร์', 'ซากุระ'] }, 'ซึมไว ขวด 400 มล.'],
@@ -217,11 +307,29 @@ const SHOPS = [
     },
     products: [
       ['yoga-mat', 'เสื่อโยคะหนา 6 มม.', 450, colors('ม่วง', 'เขียว'), 'วัสดุ TPE กันลื่นสองด้าน'],
-      ['adjustable-dumbbell', 'ดัมเบลปรับน้ำหนัก', 2590, { น้ำหนัก: ['10 กก.', '20 กก.'] }, 'ปรับน้ำหนักได้ในข้างเดียว ประหยัดพื้นที่'],
-      ['running-shoes', 'รองเท้าวิ่งพื้นนุ่ม', 1890, { ไซซ์: ['40', '41', '42', '43'] }, 'หนัก 240 กรัม เหมาะกับการวิ่งถนน'],
+      [
+        'adjustable-dumbbell',
+        'ดัมเบลปรับน้ำหนัก',
+        2590,
+        { น้ำหนัก: ['10 กก.', '20 กก.'] },
+        'ปรับน้ำหนักได้ในข้างเดียว ประหยัดพื้นที่',
+      ],
+      [
+        'running-shoes',
+        'รองเท้าวิ่งพื้นนุ่ม',
+        1890,
+        { ไซซ์: ['40', '41', '42', '43'] },
+        'หนัก 240 กรัม เหมาะกับการวิ่งถนน',
+      ],
       ['badminton-racket', 'ไม้แบดมินตันคาร์บอน', 1290, {}, 'หนัก 83 กรัม ขึ้นเอ็นพร้อมใช้'],
       ['resistance-bands', 'ยางยืดออกกำลังกาย 5 เส้น', 290, {}, 'แรงต้าน 5 ระดับ พร้อมถุงเก็บ'],
-      ['water-bottle', 'ขวดน้ำสเตนเลสเก็บความเย็น', 390, { ความจุ: ['500 มล.', '1 ลิตร'] }, 'เก็บเย็น 24 ชั่วโมง ไม่รั่วซึม'],
+      [
+        'water-bottle',
+        'ขวดน้ำสเตนเลสเก็บความเย็น',
+        390,
+        { ความจุ: ['500 มล.', '1 ลิตร'] },
+        'เก็บเย็น 24 ชั่วโมง ไม่รั่วซึม',
+      ],
       ['camping-chair', 'เก้าอี้แคมป์ปิ้งพับได้', 690, colors('เขียว', 'ดำ'), 'หนัก 1.1 กก. รับน้ำหนัก 120 กก.'],
       ['jump-rope', 'เชือกกระโดดนับรอบ', 190, {}, 'มีตัวนับดิจิทัล ปรับความยาวได้'],
     ],
@@ -231,24 +339,120 @@ const SHOPS = [
 // Money in baht. `shop` makes it a shop coupon.
 const COUPONS = [
   { code: 'WELCOME50', type: 'PRODUCT', kind: 'FIXED', value: 50, min: 300, limit: 1000 },
-  { code: 'FREESHIP', type: 'SHIPPING', kind: 'PERCENT', value: 100, min: 200, max: 40, limit: 1000 },
-  { code: 'MALL15', type: 'PRODUCT', scope: 'MALL', kind: 'PERCENT', value: 15, min: 500, max: 300, limit: 500 },
-  { code: 'BRONZE10', type: 'PRODUCT', kind: 'PERCENT', value: 10, min: 0, max: 100, limit: 500, tier: 'BRONZE' },
-  { code: 'SILVERSHIP', type: 'SHIPPING', kind: 'PERCENT', value: 100, min: 0, limit: 500, tier: 'SILVER' },
-  { code: 'GOLD20', type: 'PRODUCT', kind: 'PERCENT', value: 20, min: 0, max: 500, limit: 500, tier: 'GOLD' },
+  {
+    code: 'FREESHIP',
+    type: 'SHIPPING',
+    kind: 'PERCENT',
+    value: 100,
+    min: 200,
+    max: 40,
+    limit: 1000,
+  },
+  {
+    code: 'MALL15',
+    type: 'PRODUCT',
+    scope: 'MALL',
+    kind: 'PERCENT',
+    value: 15,
+    min: 500,
+    max: 300,
+    limit: 500,
+  },
+  {
+    code: 'BRONZE10',
+    type: 'PRODUCT',
+    kind: 'PERCENT',
+    value: 10,
+    min: 0,
+    max: 100,
+    limit: 500,
+    tier: 'BRONZE',
+  },
+  {
+    code: 'SILVERSHIP',
+    type: 'SHIPPING',
+    kind: 'PERCENT',
+    value: 100,
+    min: 0,
+    limit: 500,
+    tier: 'SILVER',
+  },
+  {
+    code: 'GOLD20',
+    type: 'PRODUCT',
+    kind: 'PERCENT',
+    value: 20,
+    min: 0,
+    max: 500,
+    limit: 500,
+    tier: 'GOLD',
+  },
   { code: 'FLASH2', type: 'PRODUCT', kind: 'FIXED', value: 100, min: 500, limit: 2 },
-  { code: 'OLDSALE', type: 'PRODUCT', kind: 'FIXED', value: 80, min: 200, limit: 100, expiresInDays: -10 },
-  { code: 'PAUSED20', type: 'PRODUCT', kind: 'PERCENT', value: 20, min: 0, max: 200, limit: 100, active: false },
-  { code: 'TECH100', type: 'PRODUCT', kind: 'FIXED', value: 100, min: 1000, limit: 200, shop: 'seller1' },
-  { code: 'PIM10', type: 'PRODUCT', kind: 'PERCENT', value: 10, min: 400, max: 150, limit: 200, shop: 'seller2' },
-  { code: 'HOMESHIP', type: 'SHIPPING', kind: 'PERCENT', value: 100, min: 500, limit: 200, shop: 'seller3' },
+  {
+    code: 'OLDSALE',
+    type: 'PRODUCT',
+    kind: 'FIXED',
+    value: 80,
+    min: 200,
+    limit: 100,
+    expiresInDays: -10,
+  },
+  {
+    code: 'PAUSED20',
+    type: 'PRODUCT',
+    kind: 'PERCENT',
+    value: 20,
+    min: 0,
+    max: 200,
+    limit: 100,
+    active: false,
+  },
+  {
+    code: 'TECH100',
+    type: 'PRODUCT',
+    kind: 'FIXED',
+    value: 100,
+    min: 1000,
+    limit: 200,
+    shop: 'seller1',
+  },
+  {
+    code: 'PIM10',
+    type: 'PRODUCT',
+    kind: 'PERCENT',
+    value: 10,
+    min: 400,
+    max: 150,
+    limit: 200,
+    shop: 'seller2',
+  },
+  {
+    code: 'HOMESHIP',
+    type: 'SHIPPING',
+    kind: 'PERCENT',
+    value: 100,
+    min: 500,
+    limit: 200,
+    shop: 'seller3',
+  },
 ];
 
 // Promotions of a shop: `units` of the products together, or without it one of each. `percent` off.
 const BUNDLES = [
-  { name: 'ของว่างยกโต๊ะ', shop: 'seller4', products: ['dried-mango', 'cashew-nuts', 'butter-cookies'], units: 3, percent: 10 },
+  {
+    name: 'ของว่างยกโต๊ะ',
+    shop: 'seller4',
+    products: ['dried-mango', 'cashew-nuts', 'butter-cookies'],
+    units: 3,
+    percent: 10,
+  },
   { name: 'ชากับน้ำผึ้ง', shop: 'seller4', products: ['thai-tea', 'wild-honey'], percent: 15 },
-  { name: 'เริ่มออกกำลังที่บ้าน', shop: 'seller6', products: ['yoga-mat', 'resistance-bands'], percent: 20 },
+  {
+    name: 'เริ่มออกกำลังที่บ้าน',
+    shop: 'seller6',
+    products: ['yoga-mat', 'resistance-bands'],
+    percent: 20,
+  },
 ];
 
 // Checkout: customer, days ago, outcome of each order as `seller:outcome`, coupon codes (single-shop orders only).
@@ -311,16 +515,28 @@ const CHATS = [
   ['customer2', 'seller1', 1, 'สั่งวันนี้ส่งวันไหนคะ', 'ถ้าชำระเงินก่อนบ่ายสอง ส่งวันนี้เลยค่ะ'],
   ['customer1', 'seller2', 0, 'มีส่วนลดถ้าซื้อหลายชิ้นไหมครับ'],
 ];
-const CART = { customer: 'customer1', products: ['wireless-earbuds', 'ceramic-mug', 'arabica-coffee'] };
+const CART = {
+  customer: 'customer1',
+  products: ['wireless-earbuds', 'ceramic-mug', 'arabica-coffee'],
+};
 
 // -------------------------------------------------------------------------------------------- Keycloak
 
 function importUsers() {
-  const realm = JSON.parse(readFileSync(new URL('../docker/keycloak/realm-export.json', import.meta.url), 'utf8'));
+  const realm = JSON.parse(
+    readFileSync(new URL('../docker/keycloak/realm-export.json', import.meta.url), 'utf8'),
+  );
   // New accounts get the credentials of the first account of their kind, so there is nothing new to remember.
   const users = USERS.map(({ username, firstName, lastName }) => {
     const model = realm.users.find((user) => user.username === username.replace(/\d+$/, '1'));
-    return { ...model, username, email: `${username}@apirat.local`, firstName, lastName, enabled: username !== BLOCKED };
+    return {
+      ...model,
+      username,
+      email: `${username}@apirat.local`,
+      firstName,
+      lastName,
+      enabled: username !== BLOCKED,
+    };
   });
   const script = `
     config=$(mktemp)
@@ -347,7 +563,9 @@ function requireTables() {
     ['payment_db', 'refunds'],
   ]) {
     if (!query(database, `SELECT to_regclass('public.${table}') IS NOT NULL AS found`)[0].found) {
-      throw new Error(`${database} has no table ${table} yet. Start every service once, then run this again.`);
+      throw new Error(
+        `${database} has no table ${table} yet. Start every service once, then run this again.`,
+      );
     }
   }
 }
@@ -420,9 +638,14 @@ function addModels(shops, target) {
 function seedPictures(shops) {
   const slugs = SHOPS.flatMap((shop) => shop.products.map(([slug]) => slug));
   const pictures = slugs.map((slug) => {
-    const file = ['webp', 'jpg', 'png'].map((type) => `${slug}.${type}`).find((name) => existsSync(new URL(name, PICTURES)));
+    const file = ['webp', 'jpg', 'png']
+      .map((type) => `${slug}.${type}`)
+      .find((name) => existsSync(new URL(name, PICTURES)));
     if (!file) return { slug, url: null };
-    const hash = createHash('md5').update(readFileSync(new URL(file, PICTURES))).digest('hex').slice(0, 8);
+    const hash = createHash('md5')
+      .update(readFileSync(new URL(file, PICTURES)))
+      .digest('hex')
+      .slice(0, 8);
     return { slug, url: `/product-images/${file}?v=${hash}` };
   });
   const values = pictures.map(({ slug, url }) => `(${literal(slug)}, ${literal(url)})`).join(',');
@@ -442,7 +665,9 @@ function seedPictures(shops) {
         AND i.order_id IN (SELECT id FROM orders WHERE shop_id IN (${shops.map((shop) => literal(shop.id)).join(',')}));`,
   );
   const missing = pictures.filter((picture) => !picture.url).map((picture) => picture.slug);
-  console.log(`Product pictures: ${slugs.length - missing.length} of ${slugs.length}${missing.length ? `, missing: ${missing.join(', ')}` : ''}`);
+  console.log(
+    `Product pictures: ${slugs.length - missing.length} of ${slugs.length}${missing.length ? `, missing: ${missing.join(', ')}` : ''}`,
+  );
 }
 
 function buildCoupons(shops) {
@@ -455,9 +680,11 @@ function buildCoupons(shops) {
 }
 
 function discount(coupon, subtotal, fee) {
-  if (subtotal < coupon.min * 100) throw new Error(`${coupon.code}: minimum spend not reached (${subtotal})`);
+  if (subtotal < coupon.min * 100)
+    throw new Error(`${coupon.code}: minimum spend not reached (${subtotal})`);
   const base = coupon.type === 'PRODUCT' ? subtotal : fee;
-  const amount = coupon.kind === 'FIXED' ? coupon.value * 100 : Math.round((base * coupon.value) / 100);
+  const amount =
+    coupon.kind === 'FIXED' ? coupon.value * 100 : Math.round((base * coupon.value) / 100);
   return Math.min(amount, base, coupon.max ? coupon.max * 100 : Infinity);
 }
 
@@ -473,7 +700,11 @@ function buildOrder(checkout, shop, outcome, codes, coupons) {
   const subtotal = sum(items.map(({ variant, quantity }) => variant.price * quantity));
   const used = codes.map((code) => coupons.find((coupon) => coupon.code === code));
   const saved = (type) =>
-    sum(used.filter((coupon) => coupon.type === type).map((coupon) => discount(coupon, subtotal, shop.fee)));
+    sum(
+      used
+        .filter((coupon) => coupon.type === type)
+        .map((coupon) => discount(coupon, subtotal, shop.fee)),
+    );
   const [productDiscount, shippingDiscount] = [saved('PRODUCT'), saved('SHIPPING')];
 
   const paidAt = new Date(checkout.at.getTime() + 3 * MINUTE);
@@ -489,7 +720,11 @@ function buildOrder(checkout, shop, outcome, codes, coupons) {
     NOT_SHIPPED: ['CANCELLED', later(7 * 24), 'NOT_SHIPPED', 'SUCCEEDED'],
     OUT_OF_STOCK: ['CANCELLED', checkout.at, 'OUT_OF_STOCK'],
     PAYMENT_FAILED: ['CANCELLED', paidAt, 'PAYMENT_FAILED'],
-    PAYMENT_EXPIRED: ['CANCELLED', new Date(checkout.at.getTime() + 15 * MINUTE), 'PAYMENT_EXPIRED'],
+    PAYMENT_EXPIRED: [
+      'CANCELLED',
+      new Date(checkout.at.getTime() + 15 * MINUTE),
+      'PAYMENT_EXPIRED',
+    ],
   }[outcome];
   return {
     id: id(`order:${checkout.key}:${shop.seller}`),
@@ -513,14 +748,23 @@ function buildCheckouts(shops, coupons, terms) {
     const checkout = { key: index + 1, customer, at: ago(days, -random(30, 300)) };
     const plans = plan.split(' ').map((entry) => entry.split(':'));
     checkout.orders = plans.map(([seller, outcome]) =>
-      buildOrder(checkout, shops.find((shop) => shop.seller === seller), outcome, codes.split(' ').filter(Boolean), coupons),
+      buildOrder(
+        checkout,
+        shops.find((shop) => shop.seller === seller),
+        outcome,
+        codes.split(' ').filter(Boolean),
+        coupons,
+      ),
     );
-    checkout.failure = plans.map(([, outcome]) => outcome).find((outcome) => ENDS_CHECKOUT.includes(outcome));
+    checkout.failure = plans
+      .map(([, outcome]) => outcome)
+      .find((outcome) => ENDS_CHECKOUT.includes(outcome));
     checkout.coupons = checkout.orders.flatMap((order) => order.used);
     for (const coupon of checkout.coupons) {
       coupon.used++;
       const term = terms.get(customer);
-      if (coupon.tier && !(checkout.at >= term)) throw new Error(`${coupon.code}: ${customer} was no member yet`);
+      if (coupon.tier && !(checkout.at >= term))
+        throw new Error(`${coupon.code}: ${customer} was no member yet`);
     }
     return checkout;
   });
@@ -553,13 +797,34 @@ function seedUsers(subs) {
 function seedMemberships(userIds, subs) {
   const phone = (username) => USERS.find((user) => user.username === username).phone;
   const applications = [
-    ...SHOPS.map((shop) => ({ username: shop.seller, name: shop.name, description: shop.description, status: 'APPROVED', days: 85 })),
-    { username: 'customer5', name: 'อนันต์การเกษตร', description: 'ขายเมล็ดพันธุ์และอุปกรณ์ทำสวน', status: 'PENDING', days: 1 },
-    { username: 'customer6', name: 'Wipa Shop', description: 'ขายของทั่วไป', status: 'REJECTED', days: 10, reason: 'กรุณาอธิบายว่าจะขายสินค้าอะไร' },
+    ...SHOPS.map((shop) => ({
+      username: shop.seller,
+      name: shop.name,
+      description: shop.description,
+      status: 'APPROVED',
+      days: 85,
+    })),
+    {
+      username: 'customer5',
+      name: 'อนันต์การเกษตร',
+      description: 'ขายเมล็ดพันธุ์และอุปกรณ์ทำสวน',
+      status: 'PENDING',
+      days: 1,
+    },
+    {
+      username: 'customer6',
+      name: 'Wipa Shop',
+      description: 'ขายของทั่วไป',
+      status: 'REJECTED',
+      days: 10,
+      reason: 'กรุณาอธิบายว่าจะขายสินค้าอะไร',
+    },
   ];
   // Bangkok has no daylight saving time, so whole months can be counted in the database
   const terms = MEMBERS.map(
-    (member) => `(${literal(id(`term:${member.username}`))}, ${literal(userIds.get(member.username))}, ${literal(member.tier)},
+    (
+      member,
+    ) => `(${literal(id(`term:${member.username}`))}, ${literal(userIds.get(member.username))}, ${literal(member.tier)},
       ${literal(member.period)}, ${baht(member.price)}, ${literal(ago(member.startedDaysAgo))},
       ((timestamptz ${literal(ago(member.startedDaysAgo))} AT TIME ZONE 'Asia/Bangkok')
         + interval '${member.period === 'ANNUAL' ? 12 : 1} months') AT TIME ZONE 'Asia/Bangkok',
@@ -571,7 +836,11 @@ function seedMemberships(userIds, subs) {
       'seller_applications',
       applications.map((application) => ({
         // The shop keeps the id of its application
-        id: id(application.status === 'APPROVED' ? `shop:${application.username}` : `application:${application.username}`),
+        id: id(
+          application.status === 'APPROVED'
+            ? `shop:${application.username}`
+            : `application:${application.username}`,
+        ),
         user_id: userIds.get(application.username),
         shop_name: application.name,
         description: application.description,
@@ -606,8 +875,10 @@ function seedMemberships(userIds, subs) {
   // Read back: on a second run the terms are older than this run would make them
   const ids = MEMBERS.map((member) => literal(id(`term:${member.username}`))).join(',');
   return new Map(
-    query('user_db', `SELECT u.username, t.starts_at FROM subscription_terms t JOIN users u ON u.id = t.user_id WHERE t.id IN (${ids})`)
-      .map((row) => [row.username, row.starts_at]),
+    query(
+      'user_db',
+      `SELECT u.username, t.starts_at FROM subscription_terms t JOIN users u ON u.id = t.user_id WHERE t.id IN (${ids})`,
+    ).map((row) => [row.username, row.starts_at]),
   );
 }
 
@@ -628,7 +899,9 @@ function reviewSql(checkouts, subs) {
   const reviews = purchases.flatMap(({ customer, product, completedAt }, index) => {
     const review = REVIEWS[index % REVIEWS.length];
     const at = new Date(Math.min(completedAt.getTime() + DAY, NOW));
-    return review ? [{ customer, product, stars: review[0], text: review[1], reply: review[2] ?? null, at }] : [];
+    return review
+      ? [{ customer, product, stars: review[0], text: review[1], reply: review[2] ?? null, at }]
+      : [];
   });
   // Whoever bought from a shop follows it
   const followers = new Map(
@@ -675,12 +948,18 @@ function reviewSql(checkouts, subs) {
 }
 
 function chatSql(shops, subs) {
-  const existing = new Set(query('catalog_db', 'SELECT id FROM conversations').map((row) => row.id));
+  const existing = new Set(
+    query('catalog_db', 'SELECT id FROM conversations').map((row) => row.id),
+  );
   const chats = CHATS.map(([customer, seller, days, ...texts]) => ({
     id: id(`conversation:${customer}:${seller}`),
     customer,
     shop: shops.find((shop) => shop.seller === seller),
-    messages: texts.map((text, index) => ({ text, fromShop: index % 2 === 1, at: ago(days, index * 9 - 60) })),
+    messages: texts.map((text, index) => ({
+      text,
+      fromShop: index % 2 === 1,
+      at: ago(days, index * 9 - 60),
+    })),
   })).filter((chat) => !existing.has(chat.id));
   return (
     insert(
@@ -758,11 +1037,17 @@ function catalogSql(shops, userIds, subs, categories, existing) {
     .filter(({ product }) => !existing.has(product.id));
   const groups = products.flatMap(({ product }) =>
     Object.entries(product.options).map(([name, values], position) => ({
-      id: id(`group:${product.slug}:${position}`), product, name, values, position,
+      id: id(`group:${product.slug}:${position}`),
+      product,
+      name,
+      values,
+      position,
     })),
   );
   return (
-    insert('user_block_states', [{ user_id: userIds.get(BLOCKED), blocked: true, updated_at: ago(40) }]) +
+    insert('user_block_states', [
+      { user_id: userIds.get(BLOCKED), blocked: true, updated_at: ago(40) },
+    ]) +
     insert(
       'shops',
       shops.map((shop) => ({
@@ -780,22 +1065,26 @@ function catalogSql(shops, userIds, subs, categories, existing) {
     // Shops from before customers could choose, unless the seller changed something since
     shops
       .map(
-        (shop) => `UPDATE shops SET shipping_options = '${shippingOptions(shop)}' WHERE id = '${shop.id}'
+        (
+          shop,
+        ) => `UPDATE shops SET shipping_options = '${shippingOptions(shop)}' WHERE id = '${shop.id}'
           AND jsonb_array_length(shipping_options) = 1 AND shipping_options -> 0 ->> 'carrier' = 'OTHER';\n`,
       )
       .join('') +
     insert(
       'mall_applications',
-      shops.filter((shop) => shop.mall).map((shop) => ({
-        id: id(`mall:${shop.seller}`),
-        shop_id: shop.id,
-        statement: shop.mall.statement,
-        status: shop.mall.status,
-        decision_reason: shop.mall.reason,
-        decided_by: shop.mall.status === 'PENDING' ? null : subs.get('admin1'),
-        decided_at: shop.mall.status === 'PENDING' ? null : ago(75),
-        created_at: shop.mall.status === 'PENDING' ? ago(2) : ago(78),
-      })),
+      shops
+        .filter((shop) => shop.mall)
+        .map((shop) => ({
+          id: id(`mall:${shop.seller}`),
+          shop_id: shop.id,
+          statement: shop.mall.statement,
+          status: shop.mall.status,
+          decision_reason: shop.mall.reason,
+          decided_by: shop.mall.status === 'PENDING' ? null : subs.get('admin1'),
+          decided_at: shop.mall.status === 'PENDING' ? null : ago(75),
+          created_at: shop.mall.status === 'PENDING' ? ago(2) : ago(78),
+        })),
     ) +
     insert(
       'products',
@@ -814,12 +1103,22 @@ function catalogSql(shops, userIds, subs, categories, existing) {
     ) +
     insert(
       'product_option_groups',
-      groups.map((group) => ({ id: group.id, product_id: group.product.id, name: group.name, position: group.position })),
+      groups.map((group) => ({
+        id: group.id,
+        product_id: group.product.id,
+        name: group.name,
+        position: group.position,
+      })),
     ) +
     insert(
       'product_option_values',
       groups.flatMap((group) =>
-        group.values.map((value, position) => ({ id: id(`value:${group.id}:${position}`), group_id: group.id, value, position })),
+        group.values.map((value, position) => ({
+          id: id(`value:${group.id}:${position}`),
+          group_id: group.id,
+          value,
+          position,
+        })),
       ),
     ) +
     insert(
@@ -840,7 +1139,11 @@ function catalogSql(shops, userIds, subs, categories, existing) {
     flashSales(shops) +
     insert(
       'product_views',
-      attentionRows(shops, (product, day) => ({ product_id: product.id, day, views: attention(product, day).views })),
+      attentionRows(shops, (product, day) => ({
+        product_id: product.id,
+        day,
+        views: attention(product, day).views,
+      })),
     ) +
     popularSearches()
   );
@@ -877,7 +1180,11 @@ function inventorySql(shops, checkouts) {
       'reservations',
       checkouts.map((checkout) => ({
         checkout_id: id(`checkout:${checkout.key}`),
-        status: !checkout.failure ? 'COMMITTED' : checkout.failure === 'OUT_OF_STOCK' ? 'REJECTED' : 'RELEASED',
+        status: !checkout.failure
+          ? 'COMMITTED'
+          : checkout.failure === 'OUT_OF_STOCK'
+            ? 'REJECTED'
+            : 'RELEASED',
         created_at: checkout.at,
         updated_at: checkout.at,
       })),
@@ -901,7 +1208,10 @@ function inventorySql(shops, checkouts) {
 
 /** How often a product is looked at on a day, and put into a cart: few of those who look. Not random(), see below. */
 function attention(product, day) {
-  const number = Number.parseInt(createHash('sha256').update(`${product.slug}:${day}`).digest('hex').slice(0, 6), 16);
+  const number = Number.parseInt(
+    createHash('sha256').update(`${product.slug}:${day}`).digest('hex').slice(0, 6),
+    16,
+  );
   const views = 3 + (number % 25);
   return { views, carted: Math.floor(views / (4 + (number % 5))) };
 }
@@ -914,7 +1224,9 @@ function attentionRows(shops, row) {
       .filter((product) => originals.has(product.slug))
       .flatMap((product) =>
         Array.from({ length: 30 }, (_, back) => {
-          const day = new Date(NOW - back * 24 * 60 * MINUTE + 7 * 60 * MINUTE).toISOString().slice(0, 10);
+          const day = new Date(NOW - back * 24 * 60 * MINUTE + 7 * 60 * MINUTE)
+            .toISOString()
+            .slice(0, 10);
           return row(product, day, shop);
         }),
       ),
@@ -927,7 +1239,9 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
     const uses = checkout.coupons.filter((coupon) => coupon.tier).length;
     if (uses) quotas.set(checkout.customer, (quotas.get(checkout.customer) ?? 0) + uses);
   }
-  const orders = checkouts.flatMap((checkout) => checkout.orders.map((order) => ({ checkout, order })));
+  const orders = checkouts.flatMap((checkout) =>
+    checkout.orders.map((order) => ({ checkout, order })),
+  );
   const total = (checkout, field) => baht(sum(checkout.orders.map((order) => order[field])));
   return (
     insert(
@@ -996,7 +1310,10 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
         shipping_discount: total(checkout, 'shippingDiscount'),
         grand_total: total(checkout, 'total'),
         ...recipient(checkout.customer),
-        payment_expires_at: checkout.failure === 'OUT_OF_STOCK' ? null : new Date(checkout.at.getTime() + 15 * MINUTE),
+        payment_expires_at:
+          checkout.failure === 'OUT_OF_STOCK'
+            ? null
+            : new Date(checkout.at.getTime() + 15 * MINUTE),
         created_at: checkout.at,
         updated_at: new Date(checkout.at.getTime() + 3 * MINUTE),
       })),
@@ -1050,7 +1367,9 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
         .map(({ checkout, order }) => {
           // Those on their way stay so for a day, so there is something to follow
           const delivered = order.status !== 'SHIPPED';
-          const reached = [1, 2, 3, 4].slice(0, delivered ? 4 : 2).map((step) => checkout.at.getTime() + step * 5 * 60 * MINUTE);
+          const reached = [1, 2, 3, 4]
+            .slice(0, delivered ? 4 : 2)
+            .map((step) => checkout.at.getTime() + step * 5 * 60 * MINUTE);
           return {
             order_id: order.id,
             is_return: false,
@@ -1080,7 +1399,11 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
       orders
         .filter(({ order }) => firstRun && order.status.startsWith('RETURN_'))
         .flatMap(({ order }) =>
-          order.items.map(({ variant, quantity }) => ({ order_id: order.id, variant_id: variant.id, quantity })),
+          order.items.map(({ variant, quantity }) => ({
+            order_id: order.id,
+            variant_id: variant.id,
+            quantity,
+          })),
         ),
     ) +
     insert(
@@ -1090,7 +1413,10 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
           checkout_id: id(`checkout:${checkout.key}`),
           coupon_id: coupon.id,
           type: coupon.type,
-          discount: total(checkout, coupon.type === 'PRODUCT' ? 'productDiscount' : 'shippingDiscount'),
+          discount: total(
+            checkout,
+            coupon.type === 'PRODUCT' ? 'productDiscount' : 'shippingDiscount',
+          ),
           quota_period_start: coupon.tier ? terms.get(checkout.customer) : null,
         })),
       ),
@@ -1107,7 +1433,8 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
       'cart_items',
       (firstRun ? CART.products : []).map((slug, index) => ({
         customer_keycloak_sub: subs.get(CART.customer),
-        variant_id: shops.flatMap((shop) => shop.products).find((product) => product.slug === slug).variants[0].id,
+        variant_id: shops.flatMap((shop) => shop.products).find((product) => product.slug === slug)
+          .variants[0].id,
         quantity: index + 1,
         added_at: ago(0, -30 + index),
       })),
@@ -1129,14 +1456,18 @@ function paymentSql(checkouts, subs) {
     .filter((checkout) => checkout.failure !== 'OUT_OF_STOCK')
     .map((checkout) => {
       const amount = sum(checkout.orders.map((order) => order.total));
-      const refunded = sum(checkout.orders.filter((order) => order.refund === 'SUCCEEDED').map((order) => order.total));
-      const paid = refunded === 0 ? 'SUCCEEDED' : refunded === amount ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+      const refunded = sum(
+        checkout.orders.filter((order) => order.refund === 'SUCCEEDED').map((order) => order.total),
+      );
+      const paid =
+        refunded === 0 ? 'SUCCEEDED' : refunded === amount ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
       return {
         id: id(`payment:${checkout.key}`),
         checkout_id: id(`checkout:${checkout.key}`),
         customer_keycloak_sub: subs.get(checkout.customer),
         amount: baht(amount),
-        status: { PAYMENT_FAILED: 'FAILED', PAYMENT_EXPIRED: 'CANCELLED' }[checkout.failure] ?? paid,
+        status:
+          { PAYMENT_FAILED: 'FAILED', PAYMENT_EXPIRED: 'CANCELLED' }[checkout.failure] ?? paid,
         refunded_amount: baht(refunded),
         expires_at: new Date(checkout.at.getTime() + 15 * MINUTE),
         created_at: checkout.at,
@@ -1172,12 +1503,14 @@ function paymentSql(checkouts, subs) {
     insert('payments', all) +
     insert(
       'payment_attempts',
-      all.filter((payment) => payment.status !== 'CANCELLED').map((payment) => ({
-        payment_id: payment.id,
-        idempotency_key: 'demo',
-        outcome: payment.status === 'FAILED' ? 'FAILURE' : 'SUCCESS',
-        created_at: payment.updated_at,
-      })),
+      all
+        .filter((payment) => payment.status !== 'CANCELLED')
+        .map((payment) => ({
+          payment_id: payment.id,
+          idempotency_key: 'demo',
+          outcome: payment.status === 'FAILED' ? 'FAILURE' : 'SUCCESS',
+          created_at: payment.updated_at,
+        })),
     ) +
     insert('refunds', refunds) +
     insert(
@@ -1208,17 +1541,29 @@ function main() {
        AND id NOT IN (${shops.map((shop) => literal(shop.id)).join(',')})`,
   );
   if (others.length) {
-    throw new Error(`A demo seller already has another shop (${others.map((shop) => shop.name).join(', ')}).`);
+    throw new Error(
+      `A demo seller already has another shop (${others.map((shop) => shop.name).join(', ')}).`,
+    );
   }
-  const categories = new Map(query('catalog_db', 'SELECT id, slug FROM categories').map((row) => [row.slug, row.id]));
+  const categories = new Map(
+    query('catalog_db', 'SELECT id, slug FROM categories').map((row) => [row.slug, row.id]),
+  );
 
   const userIds = seedUsers(subs);
   const terms = seedMemberships(userIds, subs);
   const coupons = buildCoupons(shops);
-  const checkouts = buildCheckouts(shops, coupons, new Map([...terms].map(([name, start]) => [name, new Date(start)])));
+  const checkouts = buildCheckouts(
+    shops,
+    coupons,
+    new Map([...terms].map(([name, start]) => [name, new Date(start)])),
+  );
   addModels(shops, target);
-  const existing = new Set(query('catalog_db', 'SELECT id FROM products').map((product) => product.id));
-  const firstRun = query('order_db', `SELECT 1 FROM checkouts WHERE id = ${literal(id('checkout:1'))}`).length === 0;
+  const existing = new Set(
+    query('catalog_db', 'SELECT id FROM products').map((product) => product.id),
+  );
+  const firstRun =
+    query('order_db', `SELECT 1 FROM checkouts WHERE id = ${literal(id('checkout:1'))}`).length ===
+    0;
   sql('catalog_db', catalogSql(shops, userIds, subs, categories, existing));
   sql('catalog_db', reviewSql(checkouts, subs));
   sql('catalog_db', chatSql(shops, subs));
@@ -1227,18 +1572,32 @@ function main() {
   sql('payment_db', paymentSql(checkouts, subs));
   seedPictures(shops);
   // Without fresh statistics PostgreSQL picks slow plans until autovacuum gets to the new rows
-  for (const database of ['user_db', 'catalog_db', 'inventory_db', 'order_db', 'payment_db']) sql(database, 'ANALYZE;');
+  for (const database of ['user_db', 'catalog_db', 'inventory_db', 'order_db', 'payment_db'])
+    sql(database, 'ANALYZE;');
 
   console.log('Rows in the databases now:');
   for (const [database, tables] of [
     ['user_db', ['users', 'seller_applications', 'subscription_terms']],
-    ['catalog_db', ['shops', 'mall_applications', 'products', 'product_variants', 'reviews', 'chat_messages', 'product_views']],
+    [
+      'catalog_db',
+      [
+        'shops',
+        'mall_applications',
+        'products',
+        'product_variants',
+        'reviews',
+        'chat_messages',
+        'product_views',
+      ],
+    ],
     ['inventory_db', ['stock_items']],
     ['order_db', ['bundles', 'coupons', 'checkouts', 'orders', 'order_items', 'cart_items']],
     ['payment_db', ['payments', 'refunds']],
   ]) {
     for (const table of tables) {
-      console.log(`  ${table.padEnd(22)}${query(database, `SELECT count(*) AS n FROM ${table}`)[0].n}`);
+      console.log(
+        `  ${table.padEnd(22)}${query(database, `SELECT count(*) AS n FROM ${table}`)[0].n}`,
+      );
     }
   }
 }

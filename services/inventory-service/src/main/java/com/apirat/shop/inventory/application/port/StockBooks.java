@@ -21,6 +21,5 @@ public interface StockBooks {
     /** Variants whose reserved units are not those of the open checkouts, or whose stock is not that of the history. */
     int countMismatches();
 
-    record Reserved(ReservationStatus status, Map<UUID, Integer> units, Instant changedAt) {
-    }
+    record Reserved(ReservationStatus status, Map<UUID, Integer> units, Instant changedAt) {}
 }

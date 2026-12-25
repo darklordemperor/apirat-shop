@@ -35,7 +35,8 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
 
     @Override
     public Optional<UserAccount> findByKeycloakSub(String keycloakSub) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
                         FROM users
                         WHERE keycloak_sub = :keycloakSub
@@ -47,7 +48,8 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
 
     @Override
     public Optional<UserAccount> findActiveByUsername(String username) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
                         FROM users
                         WHERE lower(username) = lower(:username) AND NOT blocked AND deleted_at IS NULL
@@ -66,15 +68,13 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
                         FROM users
                         WHERE id = :id
                         FOR UPDATE
-                        """)
-                .param("id", id)
-                .query(this::mapRow)
-                .optional();
+                        """).param("id", id).query(this::mapRow).optional();
     }
 
     @Override
     public UserAccount updateBlocked(UUID id, boolean blocked, Instant updatedAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         UPDATE users
                            SET blocked = :blocked, updated_at = :updatedAt
                          WHERE id = :id
@@ -89,7 +89,8 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
 
     @Override
     public Optional<UserAccount> upsertFromIdentity(UserAccount candidate, boolean admin) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         INSERT INTO users
                             (id, keycloak_sub, username, email, display_name, blocked, is_admin, created_at, updated_at)
                         VALUES (:id, :keycloakSub, :username, :email, :displayName, :blocked, :admin, :createdAt,
@@ -118,21 +119,27 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
 
     @Override
     public List<String> findAdmins() {
-        return jdbcClient.sql("SELECT keycloak_sub FROM users WHERE is_admin").query(String.class).list();
+        return jdbcClient
+                .sql("SELECT keycloak_sub FROM users WHERE is_admin")
+                .query(String.class)
+                .list();
     }
 
     @Override
     public MessageSettings findMessageSettings(UUID id) {
-        return jdbcClient.sql("SELECT order_emails, language FROM users WHERE id = :id")
+        return jdbcClient
+                .sql("SELECT order_emails, language FROM users WHERE id = :id")
                 .param("id", id)
-                .query((rs, rowNum) -> new MessageSettings(rs.getBoolean("order_emails"),
+                .query((rs, rowNum) -> new MessageSettings(
+                        rs.getBoolean("order_emails"),
                         Language.valueOf(rs.getString("language").toUpperCase(Locale.ROOT))))
                 .single();
     }
 
     @Override
     public void updateMessageSettings(UUID id, MessageSettings settings) {
-        jdbcClient.sql("UPDATE users SET order_emails = :orderEmails, language = :language WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE users SET order_emails = :orderEmails, language = :language WHERE id = :id")
                 .param("orderEmails", settings.orderEmails())
                 .param("language", settings.language().name().toLowerCase(Locale.ROOT))
                 .param("id", id)
@@ -144,8 +151,13 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
         Map<String, Object> params = new HashMap<>();
         params.put("text", filter.text() == null ? null : "%" + escapeLike(filter.text()) + "%");
         params.put("blocked", filter.blocked());
-        long total = jdbcClient.sql("SELECT count(*) FROM users " + MATCHES).params(params).query(Long.class).single();
-        List<UserAccount> users = jdbcClient.sql("""
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM users " + MATCHES)
+                .params(params)
+                .query(Long.class)
+                .single();
+        List<UserAccount> users = jdbcClient
+                .sql("""
                         SELECT id, keycloak_sub, username, email, display_name, blocked, created_at, updated_at
                         FROM users
                         """ + MATCHES + "ORDER BY created_at DESC, id LIMIT :limit OFFSET :offset")
@@ -170,7 +182,6 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
                 rs.getString("display_name"),
                 rs.getBoolean("blocked"),
                 rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("updated_at", OffsetDateTime.class).toInstant()
-        );
+                rs.getObject("updated_at", OffsetDateTime.class).toInstant());
     }
 }

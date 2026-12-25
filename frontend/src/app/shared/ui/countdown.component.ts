@@ -24,7 +24,7 @@ const DAY = 24 * 60 * 60;
 export class CountdownComponent {
   readonly until = input.required<string>();
   /** Once for each moment. */
-  readonly ended = output();
+  readonly finished = output();
 
   private readonly now = signal(Date.now());
   private readonly left = computed(() =>
@@ -50,7 +50,7 @@ export class CountdownComponent {
       const over = computed(() => (this.left() === 0 ? this.until() : null));
       effect(() => {
         if (over() !== null) {
-          this.ended.emit();
+          this.finished.emit();
         }
       });
     }

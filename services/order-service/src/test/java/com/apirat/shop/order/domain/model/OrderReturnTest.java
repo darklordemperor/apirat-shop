@@ -38,7 +38,8 @@ class OrderReturnTest {
     void everythingIsRefundedInFullHoweverItIsNamed() {
         Order order = order("50.00");
         assertThat(request(order, Map.of()).refundAmount()).isEqualTo(order.total());
-        assertThat(request(order, Map.of(shirts.variantId(), 3, mug.variantId(), 1)).refundAmount())
+        assertThat(request(order, Map.of(shirts.variantId(), 3, mug.variantId(), 1))
+                        .refundAmount())
                 .isEqualTo(order.total());
     }
 
@@ -49,7 +50,8 @@ class OrderReturnTest {
         BigDecimal withoutPoints = request(order("40.00"), oneMug).refundAmount();
         ReturnRequest some = request(order, oneMug);
         assertThat(some.pointsBack()).isPositive().isLessThan(50);
-        assertThat(some.refundAmount().add(BigDecimal.valueOf(some.pointsBack()))).isEqualByComparingTo(withoutPoints);
+        assertThat(some.refundAmount().add(BigDecimal.valueOf(some.pointsBack())))
+                .isEqualByComparingTo(withoutPoints);
         ReturnRequest all = request(order, Map.of());
         assertThat(all.pointsBack()).isEqualTo(50);
         assertThat(all.refundAmount()).isEqualByComparingTo(order.total());
@@ -79,10 +81,28 @@ class OrderReturnTest {
         BigDecimal subtotal = new BigDecimal("400.00");
         BigDecimal shippingFee = new BigDecimal("40.00");
         BigDecimal productDiscount = new BigDecimal(discount);
-        return new Order(UUID.randomUUID(), UUID.randomUUID(), "customer", UUID.randomUUID(), "Shop", "seller",
-                OrderStatus.SHIPPED, null, null, subtotal, shippingFee, productDiscount, BigDecimal.ZERO, points,
-                subtotal.add(shippingFee).subtract(productDiscount).subtract(points), null, null, null, null,
-                Instant.EPOCH, Instant.EPOCH,
+        return new Order(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "customer",
+                UUID.randomUUID(),
+                "Shop",
+                "seller",
+                OrderStatus.SHIPPED,
+                null,
+                null,
+                subtotal,
+                shippingFee,
+                productDiscount,
+                BigDecimal.ZERO,
+                points,
+                subtotal.add(shippingFee).subtract(productDiscount).subtract(points),
+                null,
+                null,
+                null,
+                null,
+                Instant.EPOCH,
+                Instant.EPOCH,
                 List.of(shirts, mug));
     }
 
@@ -91,7 +111,17 @@ class OrderReturnTest {
     }
 
     private static OrderItem item(String price, int quantity, String discount) {
-        return new OrderItem(UUID.randomUUID(), UUID.randomUUID(), "slug", "Product", "", "SKU",
-                new BigDecimal(price), quantity, null, new BigDecimal(discount), null);
+        return new OrderItem(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "slug",
+                "Product",
+                "",
+                "SKU",
+                new BigDecimal(price),
+                quantity,
+                null,
+                new BigDecimal(discount),
+                null);
     }
 }

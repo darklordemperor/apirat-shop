@@ -42,11 +42,11 @@ public record Product(
         List<OptionGroup> optionGroups,
         List<ProductVariant> variants,
         Instant createdAt,
-        Instant updatedAt
-) {
+        Instant updatedAt) {
     public static final int MAX_MORE_PICTURES = 8;
     /** Of a product whose seller did not say. */
     private static final int USUAL_WEIGHT_GRAMS = 500;
+
     private static final int MAX_SLUG_BASE_LENGTH = 80;
 
     public Product {
@@ -75,10 +75,11 @@ public record Product(
                 draft.weightGrams() == null ? USUAL_WEIGHT_GRAMS : draft.weightGrams(),
                 draft.preorderShipsOn(),
                 draft.optionGroups(),
-                draft.variants().stream().map(variant -> toVariant(UUID.randomUUID(), variant)).toList(),
+                draft.variants().stream()
+                        .map(variant -> toVariant(UUID.randomUUID(), variant))
+                        .toList(),
                 now,
-                now
-        );
+                now);
     }
 
     /** Whether customers see this product at all, as far as the product itself decides it. */
@@ -107,8 +108,8 @@ public record Product(
      * and carts stay attached; the slug never changes, so shared links keep working.
      */
     public Product revise(ProductDraft draft, Instant now) {
-        Map<List<String>, UUID> existingIds = variants.stream()
-                .collect(Collectors.toMap(ProductVariant::optionValues, ProductVariant::id));
+        Map<List<String>, UUID> existingIds =
+                variants.stream().collect(Collectors.toMap(ProductVariant::optionValues, ProductVariant::id));
         return new Product(
                 id,
                 shopId,
@@ -135,8 +136,7 @@ public record Product(
                         })
                         .toList(),
                 createdAt,
-                now
-        );
+                now);
     }
 
     /** Whether the seller sees no difference between this and an earlier state of the product. */
@@ -162,10 +162,11 @@ public record Product(
 
     /** Variants present here but not in {@code previous}. */
     public List<ProductVariant> variantsAddedSince(Product previous) {
-        Set<UUID> previousIds = previous.variants().stream()
-                .map(ProductVariant::id)
-                .collect(Collectors.toSet());
-        return variants.stream().filter(variant -> !previousIds.contains(variant.id())).toList();
+        Set<UUID> previousIds =
+                previous.variants().stream().map(ProductVariant::id).collect(Collectors.toSet());
+        return variants.stream()
+                .filter(variant -> !previousIds.contains(variant.id()))
+                .toList();
     }
 
     private static ProductVariant toVariant(UUID id, VariantDraft draft) {

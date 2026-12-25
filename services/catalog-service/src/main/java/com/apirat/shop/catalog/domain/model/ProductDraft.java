@@ -21,23 +21,22 @@ public record ProductDraft(
         List<VariantDraft> variants,
         Sale sale,
         Integer weightGrams,
-        LocalDate preorderShipsOn
-) {
+        LocalDate preorderShipsOn) {
     public static final int MAX_WEIGHT_GRAMS = 100_000;
     public static final int MAX_OPTION_GROUPS = 3;
     public static final int MAX_VALUES_PER_GROUP = 20;
     public static final int MAX_VARIANTS = 100;
 
     /** {@code salePrice} is null for a variant that takes no part in the sale. */
-    public record VariantDraft(String sku, BigDecimal price, BigDecimal salePrice, List<String> optionValues) {
-    }
+    public record VariantDraft(String sku, BigDecimal price, BigDecimal salePrice, List<String> optionValues) {}
 
     public ProductDraft {
         name = name.strip();
         description = description.strip();
         optionGroups = optionGroups.stream()
                 .map(group -> new OptionGroup(
-                        group.name().strip(), group.values().stream().map(String::strip).toList()))
+                        group.name().strip(),
+                        group.values().stream().map(String::strip).toList()))
                 .toList();
         variants = variants.stream()
                 .map(variant -> new VariantDraft(
@@ -52,64 +51,96 @@ public record ProductDraft(
     }
 
     private static void validateOptionGroups(List<OptionGroup> groups) {
-        require(groups.size() <= MAX_OPTION_GROUPS,
-                "product-invalid", "A product can have at most " + MAX_OPTION_GROUPS + " option groups");
-        require(allDistinct(groups.stream().map(OptionGroup::name).toList()),
-                "options-duplicate", "Option group names must be unique");
+        require(
+                groups.size() <= MAX_OPTION_GROUPS,
+                "product-invalid",
+                "A product can have at most " + MAX_OPTION_GROUPS + " option groups");
+        require(
+                allDistinct(groups.stream().map(OptionGroup::name).toList()),
+                "options-duplicate",
+                "Option group names must be unique");
         for (OptionGroup group : groups) {
             require(!group.name().isEmpty(), "product-invalid", "Option group name must not be blank");
-            require(!group.values().isEmpty() && group.values().size() <= MAX_VALUES_PER_GROUP,
+            require(
+                    !group.values().isEmpty() && group.values().size() <= MAX_VALUES_PER_GROUP,
                     "product-invalid",
                     "Option group '" + group.name() + "' must have 1 to " + MAX_VALUES_PER_GROUP + " values");
-            require(group.values().stream().noneMatch(String::isEmpty),
-                    "product-invalid", "Option group '" + group.name() + "' has a blank value");
-            require(allDistinct(group.values()),
-                    "options-duplicate", "Option group '" + group.name() + "' has duplicate values");
+            require(
+                    group.values().stream().noneMatch(String::isEmpty),
+                    "product-invalid",
+                    "Option group '" + group.name() + "' has a blank value");
+            require(
+                    allDistinct(group.values()),
+                    "options-duplicate",
+                    "Option group '" + group.name() + "' has duplicate values");
         }
     }
 
     private static void validateVariants(List<OptionGroup> groups, List<VariantDraft> variants) {
-        require(!variants.isEmpty() && variants.size() <= MAX_VARIANTS,
-                "product-invalid", "A product must have 1 to " + MAX_VARIANTS + " variants");
-        require(!groups.isEmpty() || variants.size() == 1,
-                "product-invalid", "A product without options must have exactly one default variant");
-        require(allDistinct(variants.stream().map(VariantDraft::sku).toList()),
-                "sku-duplicate", "Variant SKUs must be unique");
+        require(
+                !variants.isEmpty() && variants.size() <= MAX_VARIANTS,
+                "product-invalid",
+                "A product must have 1 to " + MAX_VARIANTS + " variants");
+        require(
+                !groups.isEmpty() || variants.size() == 1,
+                "product-invalid",
+                "A product without options must have exactly one default variant");
+        require(
+                allDistinct(variants.stream().map(VariantDraft::sku).toList()),
+                "sku-duplicate",
+                "Variant SKUs must be unique");
 
         Set<List<String>> combinations = new HashSet<>();
         for (VariantDraft variant : variants) {
             require(!variant.sku().isEmpty(), "product-invalid", "Variant SKU must not be blank");
             validatePrice(variant.price());
-            require(variant.optionValues().size() == groups.size(),
-                    "product-invalid", "Variant '" + variant.sku() + "' must choose one value for every option group");
+            require(
+                    variant.optionValues().size() == groups.size(),
+                    "product-invalid",
+                    "Variant '" + variant.sku() + "' must choose one value for every option group");
             for (int i = 0; i < groups.size(); i++) {
-                require(groups.get(i).values().contains(variant.optionValues().get(i)),
+                require(
+                        groups.get(i).values().contains(variant.optionValues().get(i)),
                         "product-invalid",
-                        "Variant '" + variant.sku() + "' uses an unknown value for '" + groups.get(i).name() + "'");
+                        "Variant '" + variant.sku() + "' uses an unknown value for '"
+                                + groups.get(i).name() + "'");
             }
-            require(combinations.add(variant.optionValues()),
-                    "options-duplicate", "Two variants use the same option combination");
+            require(
+                    combinations.add(variant.optionValues()),
+                    "options-duplicate",
+                    "Two variants use the same option combination");
         }
     }
 
     private static void validatePrice(BigDecimal price) {
         require(price.signum() > 0, "price-invalid", "Variant price must be greater than zero");
-        require(price.stripTrailingZeros().scale() <= 2,
-                "price-invalid", "Variant price can have at most two decimal places");
+        require(
+                price.stripTrailingZeros().scale() <= 2,
+                "price-invalid",
+                "Variant price can have at most two decimal places");
     }
 
     private static void validateSale(Sale sale, List<VariantDraft> variants) {
-        List<VariantDraft> reduced = variants.stream().filter(variant -> variant.salePrice() != null).toList();
-        require((sale == null) == reduced.isEmpty(),
-                "sale-invalid", "A sale needs a period and at least one variant with a sale price");
-        require(sale == null || sale.startsAt().isBefore(sale.endsAt()),
-                "sale-invalid", "A sale must end after it starts");
-        require(sale == null || isLimit(sale.quantity()) && isLimit(sale.perCustomer()),
-                "sale-invalid", "The limits of a sale must be greater than zero");
+        List<VariantDraft> reduced =
+                variants.stream().filter(variant -> variant.salePrice() != null).toList();
+        require(
+                (sale == null) == reduced.isEmpty(),
+                "sale-invalid",
+                "A sale needs a period and at least one variant with a sale price");
+        require(
+                sale == null || sale.startsAt().isBefore(sale.endsAt()),
+                "sale-invalid",
+                "A sale must end after it starts");
+        require(
+                sale == null || isLimit(sale.quantity()) && isLimit(sale.perCustomer()),
+                "sale-invalid",
+                "The limits of a sale must be greater than zero");
         for (VariantDraft variant : reduced) {
             validatePrice(variant.salePrice());
-            require(variant.salePrice().compareTo(variant.price()) < 0,
-                    "sale-invalid", "The sale price of '" + variant.sku() + "' must be lower than its price");
+            require(
+                    variant.salePrice().compareTo(variant.price()) < 0,
+                    "sale-invalid",
+                    "The sale price of '" + variant.sku() + "' must be lower than its price");
         }
     }
 
@@ -118,7 +149,11 @@ public record ProductDraft(
     }
 
     private static boolean allDistinct(List<String> values) {
-        return values.stream().map(value -> value.toLowerCase(Locale.ROOT)).distinct().count() == values.size();
+        return values.stream()
+                        .map(value -> value.toLowerCase(Locale.ROOT))
+                        .distinct()
+                        .count()
+                == values.size();
     }
 
     private static void require(boolean condition, String code, String message) {

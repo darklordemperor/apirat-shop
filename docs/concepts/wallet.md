@@ -27,11 +27,10 @@ boolean takeFromCustomer(String customerSub, UUID referenceId, BigDecimal amount
 
 The balance check runs on a locked account. The save pairs the updated amount with an entry containing the resulting balance and a reference. Seller balances have their own kind.
 
-[WalletLedger.java · L46–51](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/WalletLedger.java#L46-L51)
+[WalletLedger.java · L46–50](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/WalletLedger.java#L46-L50)
 
 ```java
-        Instant now
-) {
+        Instant now) {
     WalletAccount changed = locked.add(amount);
     wallets.save(changed, new WalletEntry(kind, amount, changed.balance(), commission, referenceId, now));
     return changed;

@@ -8,6 +8,5 @@ public final class ThaiPhoneNumber {
     public static final String PATTERN = "^0(?:[689][0-9]{8}|[2-57][0-9]{7})$";
     public static final String MESSAGE = "must be a Thai phone number such as 0812345678";
 
-    private ThaiPhoneNumber() {
-    }
+    private ThaiPhoneNumber() {}
 }

@@ -26,7 +26,8 @@ public class StockCheckJob {
     public void compareStock() {
         mismatches.set(books.countMismatches());
         if (mismatches.get() > 0) {
-            log.error("{} variants have a stock that does not fit their reservations or their history", mismatches.get());
+            log.error(
+                    "{} variants have a stock that does not fit their reservations or their history", mismatches.get());
         }
     }
 }

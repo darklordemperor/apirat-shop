@@ -25,16 +25,14 @@ public class GatewayRateLimitConfiguration {
     @Primary
     public RedisRateLimiter userRateLimiter(
             @Value("${app.rate-limit.user.per-second}") int perSecond,
-            @Value("${app.rate-limit.user.burst}") int burst
-    ) {
+            @Value("${app.rate-limit.user.burst}") int burst) {
         return new RedisRateLimiter(perSecond, burst);
     }
 
     @Bean
     public RedisRateLimiter visitorRateLimiter(
             @Value("${app.rate-limit.visitor.per-second}") int perSecond,
-            @Value("${app.rate-limit.visitor.burst}") int burst
-    ) {
+            @Value("${app.rate-limit.visitor.burst}") int burst) {
         return new RedisRateLimiter(perSecond, burst);
     }
 
@@ -59,7 +57,8 @@ public class GatewayRateLimitConfiguration {
     /** Nothing for signed-in users, and nothing for this computer: that is the web server rendering a page. */
     @Bean
     public KeyResolver visitorKeyResolver() {
-        return exchange -> exchange.getPrincipal().hasElement()
+        return exchange -> exchange.getPrincipal()
+                .hasElement()
                 .flatMap(signedIn -> signedIn ? Mono.empty() : Mono.justOrEmpty(clientAddress(exchange)))
                 .map(address -> "address:" + address);
     }

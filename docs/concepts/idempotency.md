@@ -27,7 +27,7 @@ try {
 
 The form associates a random key with serialized input. Order service looks up the customer and key, then compares the request fingerprint. Concurrent losing inserts read the winner.
 
-[CheckoutUseCase.java · L376–382](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L376-L382)
+[CheckoutUseCase.java · L398–404](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L398-L404)
 
 ```java
 private Checkout replay(PlacedRequest placed, String fingerprint) {

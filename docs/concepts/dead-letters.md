@@ -12,23 +12,29 @@ flowchart TD
 
 ## How it works
 
-[DeadLetters.java · L23–33](../../service-support/src/main/java/com/apirat/shop/support/messaging/DeadLetters.java#L23-L33)
+[DeadLetters.java · L25–41](../../service-support/src/main/java/com/apirat/shop/support/messaging/DeadLetters.java#L25-L41)
 
 ```java
 static DefaultErrorHandler errorHandler(KafkaTemplate<String, String> kafkaTemplate) {
     DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
-            kafkaTemplate,
-            (record, exception) -> new TopicPartition(record.topic() + SUFFIX, -1));
-    ExponentialBackOff backOff = new ExponentialBackOff(500, 2);
-    backOff.setMaxInterval(10_000);
-    backOff.setMaxElapsedTime(60_000);
-    DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
+            kafkaTemplate, (record, exception) -> new TopicPartition(record.topic() + SUFFIX, -1));
+    DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, pausesAfter(null));
+    errorHandler.setBackOffFunction((record, exception) -> pausesAfter(exception));
     errorHandler.addNotRetryableExceptions(
             JacksonException.class, IllegalArgumentException.class, DataIntegrityViolationException.class);
     return errorHandler;
+}
+
+static BackOff pausesAfter(Exception exception) {
+    ExponentialBackOff backOff = new ExponentialBackOff(500, 2);
+    backOff.setMaxInterval(10_000);
+    if (!DatabaseFailure.isUnreachable(exception)) {
+        backOff.setMaxElapsedTime(60_000);
+    }
+    return backOff;
 ```
 
-Retry delay starts at 500 milliseconds, doubles to a ten-second ceiling and uses a one-minute elapsed setting. Mapping, invalid argument and integrity failures are classified separately. The admin inbox exposes decisions.
+Retry delay starts at 500 milliseconds, doubles to a ten-second ceiling and uses a one-minute elapsed setting. While the database cannot be reached no event could succeed, so there the minute does not count: the consumer waits, and an outage of an hour leaves no pile of dead letters behind. Mapping, invalid argument and integrity failures are classified separately. The admin inbox exposes decisions.
 
 [DeadLetterController.java · L32–46](../../service-support/src/main/java/com/apirat/shop/support/web/DeadLetterController.java#L32-L46)
 

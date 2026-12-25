@@ -43,12 +43,16 @@ class CircuitBreakerFilterTest {
         });
         inventory.start();
         registry.add("CATALOG_SERVICE_URI", () -> "http://localhost:" + catalogPort);
-        registry.add("INVENTORY_SERVICE_URI", () -> "http://localhost:" + inventory.getAddress().getPort());
+        registry.add(
+                "INVENTORY_SERVICE_URI",
+                () -> "http://localhost:" + inventory.getAddress().getPort());
     }
 
     @BeforeEach
     void setUp() {
-        client = WebTestClient.bindToApplicationContext(applicationContext).configureClient().build();
+        client = WebTestClient.bindToApplicationContext(applicationContext)
+                .configureClient()
+                .build();
     }
 
     @Test
@@ -77,7 +81,12 @@ class CircuitBreakerFilterTest {
 
     private List<Integer> statusesOf(String path, int times) {
         return IntStream.range(0, times)
-                .mapToObj(i -> client.get().uri(path).exchange().returnResult(Void.class).getStatus().value())
+                .mapToObj(i -> client.get()
+                        .uri(path)
+                        .exchange()
+                        .returnResult(Void.class)
+                        .getStatus()
+                        .value())
                 .toList();
     }
 }

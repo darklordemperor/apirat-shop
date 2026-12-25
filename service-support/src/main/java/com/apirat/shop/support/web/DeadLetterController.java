@@ -48,12 +48,14 @@ public class DeadLetterController {
 
     private static void check(DeadLetterInbox.Result result) {
         switch (result) {
-            case DONE -> {
-            }
-            case NOT_FOUND -> throw failure(
-                    HttpStatus.NOT_FOUND, "dead-letter-decided", "Dead letter not found or already decided");
-            case EXPIRED -> throw failure(HttpStatus.CONFLICT, "dead-letter-expired",
-                    "The event is too old to be replayed safely; it can only be discarded");
+            case DONE -> {}
+            case NOT_FOUND ->
+                throw failure(HttpStatus.NOT_FOUND, "dead-letter-decided", "Dead letter not found or already decided");
+            case EXPIRED ->
+                throw failure(
+                        HttpStatus.CONFLICT,
+                        "dead-letter-expired",
+                        "The event is too old to be replayed safely; it can only be discarded");
         }
     }
 

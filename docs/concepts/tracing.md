@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcEventOutbox.java · L49–56](../../service-support/src/main/java/com/apirat/shop/support/messaging/JdbcEventOutbox.java#L49-L56)
+[JdbcEventOutbox.java · L51–58](../../service-support/src/main/java/com/apirat/shop/support/messaging/JdbcEventOutbox.java#L51-L58)
 
 ```java
 .param("aggregateType", aggregateType)
@@ -25,9 +25,9 @@ flowchart TD
 .update();
 ```
 
-The outbox captures the current trace parent. The consumer extracts context, scopes the span around the handler and closes it even after failure. Monitoring connects Grafana, Jaeger and Loki.
+The outbox captures the current trace parent. The consumer extracts context, scopes the span around the handler and closes it even after failure. Monitoring connects Grafana, Jaeger and Loki: a log line has a button to its trace, and each step of a trace one to its log lines. Programs that are not written in Java have log lines but no trace.
 
-[EventTraces.java · L51–62](../../service-support/src/main/java/com/apirat/shop/support/messaging/EventTraces.java#L51-L62)
+[EventTraces.java · L51–65](../../service-support/src/main/java/com/apirat/shop/support/messaging/EventTraces.java#L51-L65)
 
 ```java
 /** Runs the action as a part of the given trace, or outside of any when it is null. */
@@ -35,7 +35,10 @@ The outbox captures the current trace parent. The consumer extracts context, sco
     if (traceParent == null) {
         return action.get();
     }
-    Span span = propagator.extract(Map.of(TRACE_PARENT, traceParent), Map::get).name(name).start();
+    Span span = propagator
+            .extract(Map.of(TRACE_PARENT, traceParent), Map::get)
+            .name(name)
+            .start();
     try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
         return action.get();
     } finally {

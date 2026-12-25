@@ -1,0 +1,7 @@
+# What ZAP may find on the website without a failing build: <rule>, tab, IGNORE, tab, (reason). Everything else fails
+10010	IGNORE	(Only the cookie with the language, which scripts may read. The one of the login is HttpOnly)
+10029	IGNORE	(The language in the address goes into a cookie. The server accepts only th and en)
+10049	IGNORE	(Personal pages are not to be stored)
+10096	IGNORE	(Numbers in the scripts that look like a time)
+10109	IGNORE	(Only says that the website uses scripts)
+90004	IGNORE	(Embedder-Policy is for pages that share memory between processes, which the shop does not)

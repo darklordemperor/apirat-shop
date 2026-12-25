@@ -29,8 +29,10 @@ class OrderMoneyTest {
         Order order = order(OrderStatus.COMPLETED, null, null);
         assertThat(order.pointsEarned()).isEqualTo(4);
         ReturnRequest twoShirts = returned(order, Map.of(shirts.variantId(), 2));
-        assertThat(order(OrderStatus.RETURN_REQUESTED, null, twoShirts).pointsEarned()).isEqualTo(4);
-        assertThat(order(OrderStatus.COMPLETED, RefundStatus.PENDING, twoShirts).pointsEarned()).isEqualTo(2);
+        assertThat(order(OrderStatus.RETURN_REQUESTED, null, twoShirts).pointsEarned())
+                .isEqualTo(4);
+        assertThat(order(OrderStatus.COMPLETED, RefundStatus.PENDING, twoShirts).pointsEarned())
+                .isEqualTo(2);
     }
 
     @Test
@@ -45,9 +47,12 @@ class OrderMoneyTest {
         assertThat(some.returnedQuantity(mug)).isZero();
         assertThat(some.returnsEverything()).isFalse();
         assertThat(some.returnAccepted()).isFalse();
-        assertThat(order(OrderStatus.RETURN_REQUESTED, null, returned(order, Map.of())).returnsEverything()).isTrue();
+        assertThat(order(OrderStatus.RETURN_REQUESTED, null, returned(order, Map.of()))
+                        .returnsEverything())
+                .isTrue();
         // A cancelled order has a refund, too
-        assertThat(order(OrderStatus.CANCELLED, RefundStatus.PENDING, null).returnAccepted()).isFalse();
+        assertThat(order(OrderStatus.CANCELLED, RefundStatus.PENDING, null).returnAccepted())
+                .isFalse();
     }
 
     @Test
@@ -61,7 +66,8 @@ class OrderMoneyTest {
         assertThat(whole.number()).isEqualTo("2026-000007");
 
         ReturnRequest oneMug = returned(order, Map.of(mug.variantId(), 1));
-        TaxInvoice rest = TaxInvoice.draft(order(OrderStatus.COMPLETED, RefundStatus.SUCCEEDED, oneMug), BUYER, PAID_AT);
+        TaxInvoice rest =
+                TaxInvoice.draft(order(OrderStatus.COMPLETED, RefundStatus.SUCCEEDED, oneMug), BUYER, PAID_AT);
         assertThat(rest.total()).isEqualByComparingTo(order.total().subtract(oneMug.refundAmount()));
     }
 
@@ -93,7 +99,8 @@ class OrderMoneyTest {
     @Test
     void theShopUsesTheCarrierThatTheCustomerPaidFor() {
         assertThat(new Delivery(Carrier.KEX, 100, null).allows(Carrier.KEX)).isTrue();
-        assertThat(new Delivery(Carrier.KEX, 100, null).allows(Carrier.FLASH_EXPRESS)).isFalse();
+        assertThat(new Delivery(Carrier.KEX, 100, null).allows(Carrier.FLASH_EXPRESS))
+                .isFalse();
         assertThat(delivery(null).allows(Carrier.FLASH_EXPRESS)).isTrue();
     }
 
@@ -114,14 +121,43 @@ class OrderMoneyTest {
     }
 
     private Order order(OrderStatus status, RefundStatus refund, ReturnRequest request, Delivery delivery) {
-        return new Order(UUID.randomUUID(), UUID.randomUUID(), "customer", UUID.randomUUID(), "Shop", "seller",
-                status, null, refund, new BigDecimal("450.00"), new BigDecimal("40.00"), new BigDecimal("20.00"),
-                BigDecimal.ZERO, new BigDecimal("30"), new BigDecimal("440.00"), null, delivery, null, request,
-                PAID_AT, PAID_AT, List.of(shirts, mug));
+        return new Order(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "customer",
+                UUID.randomUUID(),
+                "Shop",
+                "seller",
+                status,
+                null,
+                refund,
+                new BigDecimal("450.00"),
+                new BigDecimal("40.00"),
+                new BigDecimal("20.00"),
+                BigDecimal.ZERO,
+                new BigDecimal("30"),
+                new BigDecimal("440.00"),
+                null,
+                delivery,
+                null,
+                request,
+                PAID_AT,
+                PAID_AT,
+                List.of(shirts, mug));
     }
 
     private static OrderItem item(String price, int quantity) {
-        return new OrderItem(UUID.randomUUID(), UUID.randomUUID(), "slug", "Product", "", "SKU",
-                new BigDecimal(price), quantity, null, BigDecimal.ZERO, null);
+        return new OrderItem(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "slug",
+                "Product",
+                "",
+                "SKU",
+                new BigDecimal(price),
+                quantity,
+                null,
+                BigDecimal.ZERO,
+                null);
     }
 }

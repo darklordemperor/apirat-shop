@@ -25,11 +25,12 @@ private static final int SHOWN = 6;
 
 The service uses Bangkok dates, a seven-day window and a threshold of three customers. The query ranks shared terms and limits the list to six.
 
-[JdbcSearchTerms.java · L36–43](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcSearchTerms.java#L36-L43)
+[JdbcSearchTerms.java · L40–48](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcSearchTerms.java#L40-L48)
 
 ```java
 public List<String> findPopular(int customers, int limit) {
-    return jdbcClient.sql("""
+    return jdbcClient
+            .sql("""
                     SELECT term FROM search_terms
                     GROUP BY term
                     HAVING count(DISTINCT customer_keycloak_sub) >= :customers

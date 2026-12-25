@@ -14,7 +14,6 @@ public record SellerApprovedEvent(
         String description,
         String phone,
         String pickupAddress,
-        Instant approvedAt
-) {
+        Instant approvedAt) {
     public static final String TOPIC = "user.seller-approved.v1";
 }

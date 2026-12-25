@@ -25,7 +25,9 @@ public class UserMessagingConfiguration {
 
     @Bean
     public NewTopic sellerApprovedTopic() {
-        return TopicBuilder.name(SellerApprovedEvent.TOPIC).partitions(PARTITIONS).build();
+        return TopicBuilder.name(SellerApprovedEvent.TOPIC)
+                .partitions(PARTITIONS)
+                .build();
     }
 
     @Bean
@@ -35,32 +37,54 @@ public class UserMessagingConfiguration {
 
     @Bean
     public NewTopic shopStaffChangedTopic() {
-        return TopicBuilder.name(ShopStaffChangedEvent.TOPIC).partitions(PARTITIONS).build();
+        return TopicBuilder.name(ShopStaffChangedEvent.TOPIC)
+                .partitions(PARTITIONS)
+                .build();
     }
 
     @Bean
     public NewTopic accountDeletedTopic() {
-        return TopicBuilder.name(AccountDeletedEvent.TOPIC).partitions(PARTITIONS).build();
+        return TopicBuilder.name(AccountDeletedEvent.TOPIC)
+                .partitions(PARTITIONS)
+                .build();
     }
 
     @Bean
     public NewTopic notificationCreatedTopic() {
-        return TopicBuilder.name(NotificationCreatedEvent.TOPIC).partitions(PARTITIONS).build();
+        return TopicBuilder.name(NotificationCreatedEvent.TOPIC)
+                .partitions(PARTITIONS)
+                .build();
     }
 
     /** Consumed topics are declared too, so services can start in any order. */
     @Bean
     public KafkaAdmin.NewTopics consumedTopics() {
         return new KafkaAdmin.NewTopics(
-                TopicBuilder.name(OrderChangedEvent.TOPIC).partitions(PARTITIONS).build(),
-                TopicBuilder.name(OrderChangedEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
+                TopicBuilder.name(OrderChangedEvent.TOPIC)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(OrderChangedEvent.TOPIC + DeadLetters.SUFFIX)
+                        .partitions(PARTITIONS)
+                        .build(),
                 TopicBuilder.name(ChatChangedEvent.TOPIC).partitions(PARTITIONS).build(),
-                TopicBuilder.name(ChatMessageSentEvent.TOPIC).partitions(PARTITIONS).build(),
-                TopicBuilder.name(ChatMessageSentEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
+                TopicBuilder.name(ChatMessageSentEvent.TOPIC)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(ChatMessageSentEvent.TOPIC + DeadLetters.SUFFIX)
+                        .partitions(PARTITIONS)
+                        .build(),
                 TopicBuilder.name(ProductNewsEvent.TOPIC).partitions(PARTITIONS).build(),
-                TopicBuilder.name(ProductNewsEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build(),
-                TopicBuilder.name(SubscriptionPurchaseChangedEvent.TOPIC).partitions(PARTITIONS).build(),
-                TopicBuilder.name(PaymentDecidedEvent.TOPIC).partitions(PARTITIONS).build(),
-                TopicBuilder.name(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX).partitions(PARTITIONS).build());
+                TopicBuilder.name(ProductNewsEvent.TOPIC + DeadLetters.SUFFIX)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(SubscriptionPurchaseChangedEvent.TOPIC)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(PaymentDecidedEvent.TOPIC)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(PaymentDecidedEvent.TOPIC + DeadLetters.SUFFIX)
+                        .partitions(PARTITIONS)
+                        .build());
     }
 }

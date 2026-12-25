@@ -12,6 +12,4 @@ public record Question(
         String text,
         Instant askedAt,
         String answer,
-        Instant answeredAt
-) {
-}
+        Instant answeredAt) {}

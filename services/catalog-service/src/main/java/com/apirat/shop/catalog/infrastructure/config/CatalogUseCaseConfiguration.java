@@ -60,8 +60,7 @@ public class CatalogUseCaseConfiguration {
             CategoryRepository categories,
             ReviewRepository reviews,
             SitemapReader sitemap,
-            Clock clock
-    ) {
+            Clock clock) {
         return new BrowseCatalogUseCase(
                 productSearch, products, pictures, storage, shops, categories, reviews, sitemap, clock);
     }
@@ -72,18 +71,13 @@ public class CatalogUseCaseConfiguration {
             ShopRepository shops,
             WishlistRepository wishlist,
             ShopFollowerRepository followers,
-            EventOutbox outbox
-    ) {
+            EventOutbox outbox) {
         return new ProductNews(products, shops, wishlist, followers, outbox);
     }
 
     @Bean
     public FollowShopsUseCase followShopsUseCase(
-            ShopFollowerRepository followers,
-            ProductSearch productSearch,
-            BrowseCatalogUseCase catalog,
-            Clock clock
-    ) {
+            ShopFollowerRepository followers, ProductSearch productSearch, BrowseCatalogUseCase catalog, Clock clock) {
         return new FollowShopsUseCase(followers, productSearch, catalog, clock);
     }
 
@@ -109,8 +103,7 @@ public class CatalogUseCaseConfiguration {
             PictureStorage storage,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ChatUseCase(
                 conversations, reports, shops, products, sellerCatalog, storage, outbox, transactions, clock);
     }
@@ -123,8 +116,7 @@ public class CatalogUseCaseConfiguration {
             PictureStorage storage,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ReportChatUseCase(reports, conversations, chat, storage, actions, transactions, clock);
     }
 
@@ -134,8 +126,7 @@ public class CatalogUseCaseConfiguration {
             ManageSellerCatalogUseCase sellerCatalog,
             ProductNews news,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ReplyToReviewUseCase(reviews, sellerCatalog, news, transactions, clock);
     }
 
@@ -148,8 +139,7 @@ public class CatalogUseCaseConfiguration {
             ProcessedEvents processedEvents,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ReviewProductUseCase(reviews, catalog, storage, news, processedEvents, actions, transactions, clock);
     }
 
@@ -164,8 +154,7 @@ public class CatalogUseCaseConfiguration {
             ProductNews news,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ManageSellerCatalogUseCase(
                 shops, products, pictures, storage, productSearch, categories, news, outbox, transactions, clock);
     }
@@ -176,8 +165,7 @@ public class CatalogUseCaseConfiguration {
             ProductSearch productSearch,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ModerateProductUseCase(products, productSearch, actions, transactions, clock);
     }
 
@@ -189,8 +177,7 @@ public class CatalogUseCaseConfiguration {
             ProductNews news,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ProductQuestionsUseCase(questions, catalog, sellerCatalog, news, actions, transactions, clock);
     }
 
@@ -205,29 +192,29 @@ public class CatalogUseCaseConfiguration {
             ProductQuestionsUseCase productQuestions,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
-        return new ReportContentUseCase(reports, reviews, questions, catalog, moderateProduct, reviewProduct,
-                productQuestions, actions, transactions, clock);
+            Clock clock) {
+        return new ReportContentUseCase(
+                reports,
+                reviews,
+                questions,
+                catalog,
+                moderateProduct,
+                reviewProduct,
+                productQuestions,
+                actions,
+                transactions,
+                clock);
     }
 
     @Bean
     public ManageCategoriesUseCase manageCategoriesUseCase(
-            CategoryRepository categories,
-            AdminActionLog actions,
-            TransactionRunner transactions,
-            Clock clock
-    ) {
+            CategoryRepository categories, AdminActionLog actions, TransactionRunner transactions, Clock clock) {
         return new ManageCategoriesUseCase(categories, actions, transactions, clock);
     }
 
     @Bean
     public ManageWishlistUseCase manageWishlistUseCase(
-            WishlistRepository wishlist,
-            ProductSearch productSearch,
-            BrowseCatalogUseCase catalog,
-            Clock clock
-    ) {
+            WishlistRepository wishlist, ProductSearch productSearch, BrowseCatalogUseCase catalog, Clock clock) {
         return new ManageWishlistUseCase(wishlist, productSearch, catalog, clock);
     }
 
@@ -247,18 +234,13 @@ public class CatalogUseCaseConfiguration {
             ShopRepository shops,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ManageMallUseCase(applications, shops, actions, transactions, clock);
     }
 
     @Bean
     public ReplicateSellerUseCase replicateSellerUseCase(
-            ShopRepository shops,
-            ProcessedEvents processedEvents,
-            TransactionRunner transactions,
-            Clock clock
-    ) {
+            ShopRepository shops, ProcessedEvents processedEvents, TransactionRunner transactions, Clock clock) {
         return new ReplicateSellerUseCase(shops, processedEvents, transactions, clock);
     }
 
@@ -274,8 +256,7 @@ public class CatalogUseCaseConfiguration {
             ProductNews news,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         return new ReplicateStockUseCase(products, news, processedEvents, transactions, clock);
     }
 }

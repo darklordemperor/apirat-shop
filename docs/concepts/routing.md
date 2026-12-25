@@ -30,13 +30,14 @@ flowchart TD
 
 The cart and confirmation routes ask for CUSTOMER. The gateway returns 401 for missing authentication on protected requests and denies internal paths. Domain services make their own role and ownership decisions.
 
-[GatewaySecurityConfiguration.java · L95–100](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/config/GatewaySecurityConfiguration.java#L95-L100)
+[GatewaySecurityConfiguration.java · L91–97](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/config/GatewaySecurityConfiguration.java#L91-L97)
 
 ```java
-.exceptionHandling(exceptions -> exceptions
-        .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
+.exceptionHandling(exceptions ->
+        exceptions.authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
 .authorizeExchange(exchanges -> exchanges
-        .pathMatchers("/internal/**").denyAll()
+        .pathMatchers("/internal/**")
+        .denyAll()
         .pathMatchers(
                 // These exist only on the management port, which stays inside
 ```

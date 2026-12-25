@@ -8,6 +8,9 @@
     "api-types": "node api-types.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write . \"../scripts/*.mjs\" --config .prettierrc",
+    "format:check": "prettier --check . \"../scripts/*.mjs\" --config .prettierrc",
     "i18n": "node i18n.mjs",
     "e2e": "playwright test",
     "serve:ssr:frontend": "node dist/frontend/server/server.mjs"
@@ -34,16 +37,20 @@
     "@angular/compiler-cli": "^22.3.0",
     "@angular/localize": "^22.3.4",
     "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/express": "^5.0.1",
     "@types/node": "^22.12.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.17.0",
     "jsdom": "^31.0.0",
     "postcss": "^8.5.35",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.2",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.0.0"
   }
 }

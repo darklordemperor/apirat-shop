@@ -19,7 +19,8 @@ public class JdbcBlockedSellers implements BlockedSellers {
 
     @Override
     public void save(String keycloakSub, boolean blocked, Instant changedAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO user_block_states AS state (keycloak_sub, blocked, updated_at)
                         VALUES (:sub, :blocked, :changedAt)
                         ON CONFLICT (keycloak_sub) DO UPDATE
@@ -39,10 +40,7 @@ public class JdbcBlockedSellers implements BlockedSellers {
                         FROM user_block_states seller JOIN orders o ON o.seller_keycloak_sub = seller.keycloak_sub
                         WHERE seller.blocked AND o.status = 'PENDING_PAYMENT'
                         LIMIT :limit
-                        """)
-                .param("limit", limit)
-                .query(UUID.class)
-                .list();
+                        """).param("limit", limit).query(UUID.class).list();
     }
 
     @Override
@@ -52,9 +50,6 @@ public class JdbcBlockedSellers implements BlockedSellers {
                         FROM user_block_states seller JOIN orders o ON o.seller_keycloak_sub = seller.keycloak_sub
                         WHERE seller.blocked AND o.status = 'PAID'
                         LIMIT :limit
-                        """)
-                .param("limit", limit)
-                .query(UUID.class)
-                .list();
+                        """).param("limit", limit).query(UUID.class).list();
     }
 }

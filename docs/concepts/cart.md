@@ -31,7 +31,7 @@ async removeSaved(item: CartItem): Promise<void> {
 
 The UI sends the variant ID and refreshes the lists. Order service enforces a separate saved limit of 50 and checks that the line still exists.
 
-[ManageCartUseCase.java · L106–115](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ManageCartUseCase.java#L106-L115)
+[ManageCartUseCase.java · L108–117](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ManageCartUseCase.java#L108-L117)
 
 ```java
 public void saveForLater(String customerKeycloakSub, UUID variantId) {

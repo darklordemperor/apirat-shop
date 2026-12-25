@@ -24,8 +24,11 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
             ShopLines lines, BigDecimal productDiscount, BigDecimal shippingDiscount, BigDecimal pointsDiscount) {
 
         public BigDecimal total() {
-            return lines.subtotal().add(lines.shippingFee())
-                    .subtract(productDiscount).subtract(shippingDiscount).subtract(pointsDiscount);
+            return lines.subtotal()
+                    .add(lines.shippingFee())
+                    .subtract(productDiscount)
+                    .subtract(shippingDiscount)
+                    .subtract(pointsDiscount);
         }
 
         /**
@@ -48,7 +51,10 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
                     .min(laterPaid.setScale(0, RoundingMode.DOWN));
             return List.of(
                     new ShopQuote(now, product, shipping, pointsDiscount.subtract(laterPoints)),
-                    new ShopQuote(later, productDiscount.subtract(product), shippingDiscount.subtract(shipping),
+                    new ShopQuote(
+                            later,
+                            productDiscount.subtract(product),
+                            shippingDiscount.subtract(shipping),
                             laterPoints));
         }
 
@@ -61,7 +67,8 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
 
         private static BigDecimal share(BigDecimal discount, BigDecimal part, BigDecimal whole, int scale) {
             return whole.signum() == 0
-                    ? BigDecimal.ZERO : discount.multiply(part).divide(whole, scale, RoundingMode.DOWN);
+                    ? BigDecimal.ZERO
+                    : discount.multiply(part).divide(whole, scale, RoundingMode.DOWN);
         }
 
         private BigDecimal productsWithCoupon() {
@@ -72,19 +79,23 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
     public static Quote of(List<ShopLines> shops, List<CouponSelection.Applied> coupons) {
         Map<UUID, BigDecimal> product = shares(CouponType.PRODUCT, shops, coupons);
         Map<UUID, BigDecimal> shipping = shares(CouponType.SHIPPING, shops, coupons);
-        return new Quote(shops.stream()
-                .map(shop -> new ShopQuote(
-                        shop,
-                        product.getOrDefault(shop.shopId(), BigDecimal.ZERO),
-                        shipping.getOrDefault(shop.shopId(), BigDecimal.ZERO),
-                        BigDecimal.ZERO))
-                .toList(), coupons);
+        return new Quote(
+                shops.stream()
+                        .map(shop -> new ShopQuote(
+                                shop,
+                                product.getOrDefault(shop.shopId(), BigDecimal.ZERO),
+                                shipping.getOrDefault(shop.shopId(), BigDecimal.ZERO),
+                                BigDecimal.ZERO))
+                        .toList(),
+                coupons);
     }
 
     /** Uses as many of these points as possible. Each shop gets a share by the price of its products. */
     public Quote withPoints(int available) {
         BigDecimal base = sum(ShopQuote::productsWithCoupon);
-        int used = base.divide(POINTS_SHARE, 0, RoundingMode.DOWN).min(BigDecimal.valueOf(available)).intValueExact();
+        int used = base.divide(POINTS_SHARE, 0, RoundingMode.DOWN)
+                .min(BigDecimal.valueOf(available))
+                .intValueExact();
         if (used <= 0) {
             return this;
         }
@@ -94,7 +105,9 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
         for (ShopQuote shop : shops) {
             runningBase = runningBase.add(shop.productsWithCoupon());
             // Rounding may give a shop more than its share, but never more than its products cost
-            BigDecimal share = BigDecimal.valueOf(used).multiply(runningBase).divide(base, 0, RoundingMode.DOWN)
+            BigDecimal share = BigDecimal.valueOf(used)
+                    .multiply(runningBase)
+                    .divide(base, 0, RoundingMode.DOWN)
                     .subtract(allocated)
                     .min(shop.wholeBaht());
             changed.add(new ShopQuote(shop.lines(), shop.productDiscount(), shop.shippingDiscount(), share));
@@ -113,7 +126,9 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
 
     /** {@code paid} is only for products: points and the delivery earn none. */
     static int pointsFor(BigDecimal paid) {
-        return paid.max(BigDecimal.ZERO).divide(BAHT_PER_POINT_EARNED, 0, RoundingMode.DOWN).intValueExact();
+        return paid.max(BigDecimal.ZERO)
+                .divide(BAHT_PER_POINT_EARNED, 0, RoundingMode.DOWN)
+                .intValueExact();
     }
 
     /** What each bundle took off, in the order of the lines. It is no longer part of the totals. */
@@ -123,8 +138,11 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
                 .flatMap(shop -> shop.lines().lines().stream())
                 .map(PricedLine::share)
                 .filter(Objects::nonNull)
-                .forEach(share -> byId.merge(share.bundleId(), share, (a, b) -> new PricedLine.BundleShare(
-                        a.bundleId(), a.name(), a.discount().add(b.discount()))));
+                .forEach(share -> byId.merge(
+                        share.bundleId(),
+                        share,
+                        (a, b) -> new PricedLine.BundleShare(
+                                a.bundleId(), a.name(), a.discount().add(b.discount()))));
         return List.copyOf(byId.values());
     }
 
@@ -157,10 +175,7 @@ public record Quote(List<ShopQuote> shops, List<CouponSelection.Applied> coupons
     }
 
     private static Map<UUID, BigDecimal> shares(
-            CouponType type,
-            List<ShopLines> shops,
-            List<CouponSelection.Applied> coupons
-    ) {
+            CouponType type, List<ShopLines> shops, List<CouponSelection.Applied> coupons) {
         return coupons.stream()
                 .filter(applied -> applied.coupon().type() == type)
                 .findFirst()

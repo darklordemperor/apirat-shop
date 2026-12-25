@@ -419,6 +419,8 @@ services:
       TZ: Asia/Bangkok
       BACKUP_AT: ${BACKUP_AT:-03:00}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      # Only where PostgreSQL archives its changes (compose.production.yaml): how many days one can go back
+      PITR_KEEP: ${PITR_KEEP:-7}
     volumes:
       - ./backups:/backups
 
@@ -512,7 +514,7 @@ services:
       # For services that run outside of Docker
       - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
 
-  # Traces and logs are for development: they are gone when the containers are removed. The ports of Jaeger and Loki
+  # Traces and logs are for development. Traces are gone when the container is removed. The ports of Jaeger and Loki
   # let services that run outside of Docker send theirs too.
   jaeger:
     profiles: ["monitoring"]
@@ -526,9 +528,25 @@ services:
     profiles: ["monitoring"]
     image: grafana/loki:3.5.8
     container_name: apirat-shop-loki
-    command: ["-config.file=/etc/loki/local-config.yaml", "-reporting.enabled=false"]
+    command: ["-config.file=/etc/loki/loki.yml"]
     ports:
       - "127.0.0.1:${LOKI_HOST_PORT:-3100}:3100"
+    volumes:
+      - ./docker/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+
+  # Brings the lines of everything that is not written in Java. Whoever can use the socket of Docker can do everything
+  # on this computer, so this is only for development, and nobody can reach its port
+  alloy:
+    profiles: ["monitoring"]
+    image: grafana/alloy:v1.23.0
+    depends_on: [loki]
+    command: ["run", "--disable-reporting", "--storage.path=/tmp/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME:-apirat-shop}
+    volumes:
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
 
   # The health of the system: http://localhost:3300/d/health, and one order across all services: http://localhost:3300/d/order
   grafana:
@@ -539,9 +557,11 @@ services:
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3300}:3000"
     environment:
-      # Only this machine can reach it, and nobody can change anything
+      # Only this machine can reach it, and nobody can save a change
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Opens "Explore", where the links between logs and traces lead
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
@@ -552,6 +572,7 @@ services:
       - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
+  loki_data:
   apirat_postgres_data:
   apirat_storage_data:
   prometheus_data:

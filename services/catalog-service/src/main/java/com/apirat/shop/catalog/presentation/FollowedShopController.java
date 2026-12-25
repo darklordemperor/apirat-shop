@@ -43,8 +43,7 @@ public class FollowedShopController {
     public PageResponse<ProductCardResponse> listProducts(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return PageResponse.from(following.listProducts(jwt.getSubject(), page, size), ProductCardResponse::from);
     }
 
@@ -62,6 +61,8 @@ public class FollowedShopController {
 
     @GetMapping("/api/v1/recommendations")
     public List<ProductCardResponse> recommend(@AuthenticationPrincipal Jwt jwt) {
-        return recommendations.forCustomer(jwt.getSubject()).stream().map(ProductCardResponse::from).toList();
+        return recommendations.forCustomer(jwt.getSubject()).stream()
+                .map(ProductCardResponse::from)
+                .toList();
     }
 }

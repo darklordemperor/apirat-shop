@@ -51,15 +51,18 @@ public class LiveConnections {
     }
 
     public void tell(String keycloakSub, String event, Object data) {
-        of(keycloakSub).forEach(connection -> send(
-                connection, SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON)));
+        of(keycloakSub)
+                .forEach(connection ->
+                        send(connection, SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON)));
     }
 
     /** Proxies close connections on which nothing happens, and a page that is gone is noticed only by writing to it. */
     @Scheduled(fixedDelayString = "${app.live.heartbeat-interval-ms:20000}")
     public void keepAlive() {
-        connections.keySet().forEach(sub -> of(sub).forEach(
-                connection -> send(connection, SseEmitter.event().comment("still here"))));
+        connections
+                .keySet()
+                .forEach(sub -> of(sub).forEach(connection ->
+                        send(connection, SseEmitter.event().comment("still here"))));
     }
 
     // Before the web server waits for all open requests to end

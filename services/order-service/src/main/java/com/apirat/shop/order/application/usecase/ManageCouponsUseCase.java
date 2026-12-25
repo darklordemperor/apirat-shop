@@ -33,11 +33,7 @@ public class ManageCouponsUseCase {
     private final Clock clock;
 
     public ManageCouponsUseCase(
-            CouponRepository coupons,
-            CatalogClient catalog,
-            MembershipClient memberships,
-            Clock clock
-    ) {
+            CouponRepository coupons, CatalogClient catalog, MembershipClient memberships, Clock clock) {
         this.coupons = coupons;
         this.catalog = catalog;
         this.memberships = memberships;
@@ -55,13 +51,10 @@ public class ManageCouponsUseCase {
             Instant startsAt,
             Instant expiresAt,
             int usageLimit,
-            Integer perCustomerLimit
-    ) {
-    }
+            Integer perCustomerLimit) {}
 
     /** Member coupons used this month. */
-    public record MemberQuota(Membership membership, int used) {
-    }
+    public record MemberQuota(Membership membership, int used) {}
 
     /** Codes are not case sensitive. */
     static String normalizeCode(String code) {
@@ -70,8 +63,10 @@ public class ManageCouponsUseCase {
 
     /** Empty without a membership. */
     public Optional<MemberQuota> findMemberQuota(String customerKeycloakSub) {
-        return memberships.findOwnMembership().map(membership -> new MemberQuota(
-                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart())));
+        return memberships
+                .findOwnMembership()
+                .map(membership -> new MemberQuota(
+                        membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart())));
     }
 
     public List<Coupon> listPlatformCoupons() {
@@ -87,8 +82,8 @@ public class ManageCouponsUseCase {
     }
 
     public Coupon createShopCoupon(String sellerKeycloakSub, Terms terms) {
-        UUID shopId = catalog.findOwnShopId()
-                .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
+        UUID shopId =
+                catalog.findOwnShopId().orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
         return create(terms, CouponIssuer.SHOP, CouponScope.SHOP, shopId, sellerKeycloakSub, null);
     }
 
@@ -106,12 +101,27 @@ public class ManageCouponsUseCase {
             CouponScope scope,
             UUID shopId,
             String sellerKeycloakSub,
-            MemberTier minTier
-    ) {
-        Coupon coupon = new Coupon(UUID.randomUUID(), normalizeCode(terms.code()), issuer, scope, shopId,
-                sellerKeycloakSub, terms.type(), terms.discountKind(), terms.discountValue(), terms.minSpend(),
-                terms.maxDiscount(), minTier, terms.startsAt(), terms.expiresAt(), terms.usageLimit(),
-                terms.perCustomerLimit(), 0, true, Instant.now(clock));
+            MemberTier minTier) {
+        Coupon coupon = new Coupon(
+                UUID.randomUUID(),
+                normalizeCode(terms.code()),
+                issuer,
+                scope,
+                shopId,
+                sellerKeycloakSub,
+                terms.type(),
+                terms.discountKind(),
+                terms.discountValue(),
+                terms.minSpend(),
+                terms.maxDiscount(),
+                minTier,
+                terms.startsAt(),
+                terms.expiresAt(),
+                terms.usageLimit(),
+                terms.perCustomerLimit(),
+                0,
+                true,
+                Instant.now(clock));
         if (!coupons.insert(coupon)) {
             throw new BusinessConflictException("coupon-code-taken", "Coupon code is already taken");
         }

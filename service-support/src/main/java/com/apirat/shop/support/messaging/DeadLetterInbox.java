@@ -46,8 +46,7 @@ public class DeadLetterInbox {
             TransactionTemplate transactions,
             Clock clock,
             String consumerGroup,
-            Duration replayWithin
-    ) {
+            Duration replayWithin) {
         this.jdbcClient = jdbcClient;
         this.kafkaTemplate = kafkaTemplate;
         this.transactions = transactions;
@@ -56,16 +55,18 @@ public class DeadLetterInbox {
         this.replayWithin = replayWithin;
     }
 
-    public record DeadLetter(UUID id, String topic, String messageKey, String error, Instant failedAt) {
-    }
+    public record DeadLetter(UUID id, String topic, String messageKey, String error, Instant failedAt) {}
 
     public enum Resolution {
-        REPLAYED, DISCARDED
+        REPLAYED,
+        DISCARDED
     }
 
     /** The outcome of a decision; {@code EXPIRED} and {@code NOT_FOUND} changed nothing. */
     public enum Result {
-        DONE, NOT_FOUND, EXPIRED
+        DONE,
+        NOT_FOUND,
+        EXPIRED
     }
 
     /**
@@ -82,21 +83,23 @@ public class DeadLetterInbox {
         }
         String topic = message.topic().substring(0, message.topic().length() - DeadLetters.SUFFIX.length());
         String error = storable(rootCause(message));
-        boolean stored = jdbcClient.sql("""
+        boolean stored = jdbcClient
+                        .sql("""
                         INSERT INTO dead_letters
                             (id, topic, message_key, payload, error, source_partition, source_offset, failed_at)
                         VALUES (:id, :topic, :key, :payload, :error, :partition, :offset, :failedAt)
                         ON CONFLICT (topic, source_partition, source_offset, failed_at) DO NOTHING
                         """)
-                .param("id", UUID.randomUUID())
-                .param("topic", topic)
-                .param("key", storable(message.key()))
-                .param("payload", storable(message.value()))
-                .param("error", error.substring(0, Math.min(MAX_ERROR_LENGTH, error.length())))
-                .param("partition", message.partition())
-                .param("offset", message.offset())
-                .param("failedAt", JdbcTimestamps.toUtc(Instant.ofEpochMilli(message.timestamp())))
-                .update() == 1;
+                        .param("id", UUID.randomUUID())
+                        .param("topic", topic)
+                        .param("key", storable(message.key()))
+                        .param("payload", storable(message.value()))
+                        .param("error", error.substring(0, Math.min(MAX_ERROR_LENGTH, error.length())))
+                        .param("partition", message.partition())
+                        .param("offset", message.offset())
+                        .param("failedAt", JdbcTimestamps.toUtc(Instant.ofEpochMilli(message.timestamp())))
+                        .update()
+                == 1;
         if (stored) {
             log.error("Event from {} could not be processed and waits for a decision: {}", topic, error);
         }
@@ -104,7 +107,8 @@ public class DeadLetterInbox {
 
     /** Oldest first, because that is also the best order to replay them in. */
     public List<DeadLetter> findPending() {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, topic, message_key, error, failed_at FROM dead_letters
                         WHERE status = 'PENDING' ORDER BY failed_at, id LIMIT :limit
                         """)
@@ -149,7 +153,8 @@ public class DeadLetterInbox {
     }
 
     private Optional<Stored> lockPending(UUID id) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT topic, message_key, payload, failed_at FROM dead_letters
                         WHERE id = :id AND status = 'PENDING' FOR UPDATE
                         """)
@@ -163,7 +168,8 @@ public class DeadLetterInbox {
     }
 
     private void resolve(UUID id, Resolution resolution, String decidedBy) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE dead_letters SET status = :status, resolved_at = :now, resolved_by = :by WHERE id = :id
                         """)
                 .param("status", resolution.name())
@@ -176,7 +182,8 @@ public class DeadLetterInbox {
 
     private void send(Stored letter) {
         try {
-            kafkaTemplate.send(letter.topic(), letter.key(), letter.payload())
+            kafkaTemplate
+                    .send(letter.topic(), letter.key(), letter.payload())
                     .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -193,7 +200,8 @@ public class DeadLetterInbox {
 
     /** The exception message only names the listener method; the reason is the last cause of the stack trace. */
     private static String rootCause(ConsumerRecord<?, ?> message) {
-        return text(message, KafkaHeaders.DLT_EXCEPTION_STACKTRACE).lines()
+        return text(message, KafkaHeaders.DLT_EXCEPTION_STACKTRACE)
+                .lines()
                 .filter(line -> line.startsWith(CAUSED_BY))
                 .reduce((first, last) -> last)
                 .map(line -> line.substring(CAUSED_BY.length()))
@@ -205,6 +213,5 @@ public class DeadLetterInbox {
         return text == null ? null : text.replace('\0', '\uFFFD');
     }
 
-    private record Stored(String topic, String key, String payload, Instant failedAt) {
-    }
+    private record Stored(String topic, String key, String payload, Instant failedAt) {}
 }

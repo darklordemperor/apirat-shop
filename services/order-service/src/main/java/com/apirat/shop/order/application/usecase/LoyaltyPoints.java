@@ -20,6 +20,7 @@ public class LoyaltyPoints {
     private static final Duration VALID_FOR = Duration.ofDays(365);
     /** Points that come back can be used for at least this long. */
     private static final Duration MIN_VALID_AFTER_RETURN = Duration.ofDays(30);
+
     private static final int HISTORY_SIZE = 50;
 
     private final PointsRepository points;
@@ -31,12 +32,13 @@ public class LoyaltyPoints {
     }
 
     /** {@code expiring} are the points that expire first; null without any. */
-    public record Account(int balance, Expiring expiring, List<Entry> entries) {
-    }
+    public record Account(int balance, Expiring expiring, List<Entry> entries) {}
 
     public Account getAccount(String customerKeycloakSub) {
         Instant now = Instant.now(clock);
-        return new Account(points.balance(customerKeycloakSub, now), points.nextToExpire(customerKeycloakSub, now),
+        return new Account(
+                points.balance(customerKeycloakSub, now),
+                points.nextToExpire(customerKeycloakSub, now),
                 points.findHistory(customerKeycloakSub, now, HISTORY_SIZE));
     }
 

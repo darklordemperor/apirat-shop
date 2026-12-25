@@ -36,7 +36,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public Optional<Shop> findById(UUID id) {
-        return jdbcClient.sql("SELECT " + COLUMNS + " FROM shops WHERE id = :id")
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + " FROM shops WHERE id = :id")
                 .param("id", id)
                 .query(this::mapRow)
                 .optional();
@@ -44,7 +45,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public Optional<Shop> findByOwner(String ownerKeycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + " FROM shops WHERE owner_keycloak_sub = :sub")
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + " FROM shops WHERE owner_keycloak_sub = :sub")
                 .param("sub", ownerKeycloakSub)
                 .query(this::mapRow)
                 .optional();
@@ -52,7 +54,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public Shop updateShipping(UUID id, List<ShippingOption> options, BigDecimal freeFrom, Instant updatedAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         UPDATE shops
                            SET shipping_options = CAST(:options AS JSONB), free_shipping_from = :freeFrom,
                                updated_at = :updatedAt
@@ -69,7 +72,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public Shop updateProfile(UUID id, String name, String description, Instant updatedAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         UPDATE shops
                            SET name = :name, description = :description, updated_at = :updatedAt
                          WHERE id = :id
@@ -85,7 +89,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public Shop updateHoliday(UUID id, Holiday holiday, Instant updatedAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         UPDATE shops
                            SET closed_from = CAST(:closedFrom AS DATE), opens_on = CAST(:opensOn AS DATE),
                                updated_at = :updatedAt
@@ -102,7 +107,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public Shop setMall(UUID id, boolean mall, Instant updatedAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         UPDATE shops
                            SET is_mall = :mall, updated_at = :updatedAt
                          WHERE id = :id
@@ -118,7 +124,8 @@ public class JdbcShopRepository implements ShopRepository {
     @Override
     public void lockOwner(UUID ownerUserId) {
         // The row may not exist yet, so lock on the user id itself instead of a table row
-        jdbcClient.sql("SELECT CAST(pg_advisory_xact_lock(hashtextextended(:userId, 0)) AS TEXT)")
+        jdbcClient
+                .sql("SELECT CAST(pg_advisory_xact_lock(hashtextextended(:userId, 0)) AS TEXT)")
                 .param("userId", ownerUserId.toString())
                 .query(String.class)
                 .list();
@@ -126,14 +133,9 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public void insertApproved(
-            UUID id,
-            UUID ownerUserId,
-            String ownerKeycloakSub,
-            String name,
-            String description,
-            Instant approvedAt
-    ) {
-        jdbcClient.sql("""
+            UUID id, UUID ownerUserId, String ownerKeycloakSub, String name, String description, Instant approvedAt) {
+        jdbcClient
+                .sql("""
                         INSERT INTO shops
                             (id, owner_user_id, owner_keycloak_sub, name, description, seller_blocked, created_at, updated_at)
                         VALUES
@@ -153,7 +155,8 @@ public class JdbcShopRepository implements ShopRepository {
 
     @Override
     public void applyOwnerBlockState(UUID ownerUserId, boolean blocked, Instant changedAt) {
-        int applied = jdbcClient.sql("""
+        int applied = jdbcClient
+                .sql("""
                         INSERT INTO user_block_states AS state (user_id, blocked, updated_at)
                         VALUES (:userId, :blocked, :changedAt)
                         ON CONFLICT (user_id) DO UPDATE
@@ -165,7 +168,8 @@ public class JdbcShopRepository implements ShopRepository {
                 .param("changedAt", JdbcTimestamps.toUtc(changedAt))
                 .update();
         if (applied == 1) {
-            jdbcClient.sql("""
+            jdbcClient
+                    .sql("""
                             UPDATE shops
                                SET seller_blocked = :blocked, updated_at = :changedAt
                              WHERE owner_user_id = :userId
@@ -195,7 +199,6 @@ public class JdbcShopRepository implements ShopRepository {
                 rs.getBoolean("seller_blocked"),
                 rs.getInt("followers"),
                 holiday(rs),
-                JdbcTimestamps.instant(rs, "created_at")
-        );
+                JdbcTimestamps.instant(rs, "created_at"));
     }
 }

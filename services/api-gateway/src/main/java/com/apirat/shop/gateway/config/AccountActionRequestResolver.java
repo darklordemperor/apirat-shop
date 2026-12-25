@@ -50,7 +50,8 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
         ServerAuthenticationSuccessHandler home = new RedirectServerAuthenticationSuccessHandler(frontendOrigin);
         ServerAuthenticationSuccessHandler security =
                 new RedirectServerAuthenticationSuccessHandler(frontendOrigin + SECURITY_PAGE);
-        return (WebFilterExchange exchange, Authentication authentication) -> exchange.getExchange().getSession()
+        return (WebFilterExchange exchange, Authentication authentication) -> exchange.getExchange()
+                .getSession()
                 .flatMap(session -> (session.getAttributes().remove(RETURN_PATH) == null ? home : security)
                         .onAuthenticationSuccess(exchange, authentication));
     }
@@ -67,8 +68,7 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
                 return builder.build();
             }
             session.getAttributes().put(RETURN_PATH, SECURITY_PAGE);
-            return builder
-                    .additionalParameters(parameters -> {
+            return builder.additionalParameters(parameters -> {
                         parameters.put("kc_action", action);
                         parameters.put("max_age", MAX_LOGIN_AGE);
                     })

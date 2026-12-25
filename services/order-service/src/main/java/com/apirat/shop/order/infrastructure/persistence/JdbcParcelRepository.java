@@ -20,7 +20,8 @@ public class JdbcParcelRepository implements ParcelRepository {
 
     @Override
     public void start(UUID orderId, boolean returning, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO parcels (order_id, is_return, next_step_at) VALUES (:orderId, :returning, :now)
                         ON CONFLICT DO NOTHING
                         """)
@@ -32,7 +33,8 @@ public class JdbcParcelRepository implements ParcelRepository {
 
     @Override
     public void stop(UUID orderId, boolean returning) {
-        jdbcClient.sql("DELETE FROM parcels WHERE order_id = :orderId AND is_return = :returning")
+        jdbcClient
+                .sql("DELETE FROM parcels WHERE order_id = :orderId AND is_return = :returning")
                 .param("orderId", orderId)
                 .param("returning", returning)
                 .update();
@@ -40,7 +42,8 @@ public class JdbcParcelRepository implements ParcelRepository {
 
     @Override
     public List<DueParcel> findDue(Instant now, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT order_id, is_return, cardinality(reached_at) AS steps FROM parcels
                         WHERE next_step_at <= :now
                         ORDER BY next_step_at
@@ -57,17 +60,19 @@ public class JdbcParcelRepository implements ParcelRepository {
 
     @Override
     public boolean reach(DueParcel parcel, Instant now, Instant nextStepAt) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE parcels
                         SET reached_at = reached_at || CAST(:now AS TIMESTAMPTZ),
                             next_step_at = CAST(:next AS TIMESTAMPTZ)
                         WHERE order_id = :orderId AND is_return = :returning AND cardinality(reached_at) = :steps
                         """)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("next", nextStepAt == null ? null : JdbcTimestamps.toUtc(nextStepAt))
-                .param("orderId", parcel.orderId())
-                .param("returning", parcel.returning())
-                .param("steps", parcel.step().ordinal())
-                .update() == 1;
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("next", nextStepAt == null ? null : JdbcTimestamps.toUtc(nextStepAt))
+                        .param("orderId", parcel.orderId())
+                        .param("returning", parcel.returning())
+                        .param("steps", parcel.step().ordinal())
+                        .update()
+                == 1;
     }
 }

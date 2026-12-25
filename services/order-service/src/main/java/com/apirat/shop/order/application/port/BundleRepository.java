@@ -10,8 +10,7 @@ import java.util.UUID;
 public interface BundleRepository {
 
     /** {@code orders} and {@code discount}: how many sold orders it was used in, and what it took off them. */
-    record BundleUse(Bundle bundle, int orders, BigDecimal discount) {
-    }
+    record BundleUse(Bundle bundle, int orders, BigDecimal discount) {}
 
     /** False when the shop already has {@code limit} bundles that did not end. */
     boolean insert(Bundle bundle, int limit);

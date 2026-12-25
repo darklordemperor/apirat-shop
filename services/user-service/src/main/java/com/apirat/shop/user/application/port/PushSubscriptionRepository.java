@@ -24,6 +24,5 @@ public interface PushSubscriptionRepository {
 
     void retryAt(WaitingPush push, Instant nextAttempt);
 
-    record WaitingPush(Notification notification, PushSubscription subscription, int attempts) {
-    }
+    record WaitingPush(Notification notification, PushSubscription subscription, int attempts) {}
 }

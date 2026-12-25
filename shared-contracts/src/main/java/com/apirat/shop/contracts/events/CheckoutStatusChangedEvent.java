@@ -17,8 +17,7 @@ public record CheckoutStatusChangedEvent(
         BigDecimal totalAmount,
         List<Item> items,
         Instant paymentExpiresAt,
-        Instant changedAt
-) {
+        Instant changedAt) {
     public static final String TOPIC = "order.checkout-status-changed.v1";
 
     public enum Status {
@@ -29,6 +28,5 @@ public record CheckoutStatusChangedEvent(
     }
 
     /** {@code orderId} is the order of the shop that sells it, and null in events from before it was added. */
-    public record Item(UUID variantId, int quantity, UUID orderId) {
-    }
+    public record Item(UUID variantId, int quantity, UUID orderId) {}
 }

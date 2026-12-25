@@ -45,8 +45,7 @@ public class RefundOrderUseCase {
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.payments = payments;
         this.refunds = refunds;
         this.ledger = ledger;
@@ -57,13 +56,25 @@ public class RefundOrderUseCase {
     }
 
     public void onOrderCancelled(UUID eventId, OrderCancelledEvent event) {
-        refund(eventId, OrderCancelledEvent.TOPIC, event.checkoutId(), event.orderId(), event.refundAmount(),
-                event.refundToWallet(), event.simulatedRefundOutcome());
+        refund(
+                eventId,
+                OrderCancelledEvent.TOPIC,
+                event.checkoutId(),
+                event.orderId(),
+                event.refundAmount(),
+                event.refundToWallet(),
+                event.simulatedRefundOutcome());
     }
 
     public void onOrderReturned(UUID eventId, OrderReturnedEvent event) {
-        refund(eventId, OrderReturnedEvent.TOPIC, event.checkoutId(), event.orderId(), event.refundAmount(),
-                event.refundToWallet(), event.simulatedRefundOutcome());
+        refund(
+                eventId,
+                OrderReturnedEvent.TOPIC,
+                event.checkoutId(),
+                event.orderId(),
+                event.refundAmount(),
+                event.refundToWallet(),
+                event.simulatedRefundOutcome());
     }
 
     private void refund(
@@ -73,22 +84,20 @@ public class RefundOrderUseCase {
             UUID orderId,
             BigDecimal amount,
             Boolean refundToWallet,
-            RefundOutcome simulatedOutcome
-    ) {
+            RefundOutcome simulatedOutcome) {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             if (!processedEvents.markProcessed(eventId, topic, now)) {
                 return null;
             }
-            Payment payment = payments.lockByCheckout(checkoutId).orElseThrow(
-                    () -> new IllegalStateException("No payment for the order to refund " + orderId));
+            Payment payment = payments.lockByCheckout(checkoutId)
+                    .orElseThrow(() -> new IllegalStateException("No payment for the order to refund " + orderId));
             boolean toWallet = payment.fromWallet() || Boolean.TRUE.equals(refundToWallet);
             Refund refund = Refund.owed(payment.id(), orderId, amount, toWallet);
             if (refunds.insert(refund, now)) {
                 // Only the bank can fail or stay silent
-                SimulatedOutcome outcome = toWallet
-                        ? SimulatedOutcome.SUCCESS
-                        : SimulatedOutcome.valueOf(simulatedOutcome.name());
+                SimulatedOutcome outcome =
+                        toWallet ? SimulatedOutcome.SUCCESS : SimulatedOutcome.valueOf(simulatedOutcome.name());
                 record(payment, refund.attempt(outcome, now), eventId.toString(), outcome, now);
             }
             return null;
@@ -139,24 +148,31 @@ public class RefundOrderUseCase {
     }
 
     private Refund record(
-            Payment payment,
-            Refund attempted,
-            String idempotencyKey,
-            SimulatedOutcome outcome,
-            Instant now
-    ) {
+            Payment payment, Refund attempted, String idempotencyKey, SimulatedOutcome outcome, Instant now) {
         refunds.insertAttempt(attempted.id(), idempotencyKey, outcome, now);
         refunds.updateStatus(attempted, now);
         if (attempted.status() == RefundStatus.SUCCEEDED) {
             payments.updateStatus(payment.refund(attempted.amount()), now);
             if (attempted.toWallet()) {
-                ledger.addToCustomer(payment.customerKeycloakSub(), WalletEntryKind.REFUND, attempted.orderId(),
-                        attempted.amount(), now);
+                ledger.addToCustomer(
+                        payment.customerKeycloakSub(),
+                        WalletEntryKind.REFUND,
+                        attempted.orderId(),
+                        attempted.amount(),
+                        now);
             }
         }
-        outbox.append(RefundStatusChangedEvent.TOPIC, "order", attempted.orderId().toString(), now,
-                new RefundStatusChangedEvent(attempted.orderId(), attempted.id(),
-                        RefundStatusChangedEvent.Status.valueOf(attempted.status().name()), now));
+        outbox.append(
+                RefundStatusChangedEvent.TOPIC,
+                "order",
+                attempted.orderId().toString(),
+                now,
+                new RefundStatusChangedEvent(
+                        attempted.orderId(),
+                        attempted.id(),
+                        RefundStatusChangedEvent.Status.valueOf(
+                                attempted.status().name()),
+                        now));
         return attempted;
     }
 }

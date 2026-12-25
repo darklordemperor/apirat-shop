@@ -61,47 +61,35 @@ public class JdbcPersonalData implements PersonalData {
             )::text
             """;
 
-    private static final List<String> ERASE = List.of(
-            """
+    private static final List<String> ERASE = List.of("""
             DELETE FROM wishlist_items WHERE customer_keycloak_sub = :sub
-            """,
-            """
+            """, """
             DELETE FROM shop_followers WHERE customer_keycloak_sub = :sub
-            """,
-            """
+            """, """
             DELETE FROM purchases WHERE customer_keycloak_sub = :sub
-            """,
-            """
+            """, """
             DELETE FROM search_terms WHERE customer_keycloak_sub = :sub
-            """,
-            """
+            """, """
             WITH removed AS (DELETE FROM review_votes WHERE customer_keycloak_sub = :sub RETURNING review_id)
             UPDATE reviews SET helpful_count = helpful_count - 1 WHERE id IN (SELECT review_id FROM removed)
-            """,
-            """
+            """, """
             DELETE FROM content_reports WHERE reporter_keycloak_sub = :sub
-            """,
-            """
+            """, """
             INSERT INTO unused_pictures (picture_id, delete_after)
             SELECT m.picture_id, now() FROM chat_messages m JOIN conversations c ON c.id = m.conversation_id
             WHERE c.customer_keycloak_sub = :sub AND m.picture_id IS NOT NULL
-            """,
-            """
+            """, """
             DELETE FROM conversations WHERE customer_keycloak_sub = :sub
-            """,
-            """
+            """, """
             WITH removed AS (
                 DELETE FROM review_pictures i USING reviews r
                 WHERE r.id = i.review_id AND r.customer_keycloak_sub = :sub RETURNING i.id)
             INSERT INTO unused_pictures (picture_id, delete_after) SELECT id, now() FROM removed
-            """,
-            """
+            """, """
             DELETE FROM product_questions WHERE customer_keycloak_sub = :sub AND answer IS NULL
-            """,
-            """
+            """, """
             UPDATE product_questions SET customer_name = '' WHERE customer_keycloak_sub = :sub
-            """,
-            """
+            """, """
             UPDATE reviews SET reviewer_name = '' WHERE customer_keycloak_sub = :sub
             """);
 
@@ -113,12 +101,17 @@ public class JdbcPersonalData implements PersonalData {
 
     @Override
     public String export(String keycloakSub) {
-        return jdbcClient.sql(EXPORT).param("sub", keycloakSub).query(String.class).single();
+        return jdbcClient
+                .sql(EXPORT)
+                .param("sub", keycloakSub)
+                .query(String.class)
+                .single();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void erase(String keycloakSub) {
-        ERASE.forEach(statement -> jdbcClient.sql(statement).param("sub", keycloakSub).update());
+        ERASE.forEach(
+                statement -> jdbcClient.sql(statement).param("sub", keycloakSub).update());
     }
 }

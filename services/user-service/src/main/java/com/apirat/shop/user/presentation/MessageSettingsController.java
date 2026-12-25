@@ -40,13 +40,15 @@ public class MessageSettingsController {
     @PutMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void change(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody MessageSettingsDto request) {
-        emails.changeSettings(currentUser.requireActive(jwt), new MessageSettings(
-                request.orderEmails(), Language.valueOf(request.language().toUpperCase(Locale.ROOT))));
+        emails.changeSettings(
+                currentUser.requireActive(jwt),
+                new MessageSettings(
+                        request.orderEmails(),
+                        Language.valueOf(request.language().toUpperCase(Locale.ROOT))));
     }
 
     /** {@code language} is one of the website. */
     public record MessageSettingsDto(
             @NotNull Boolean orderEmails,
-            @NotNull @Pattern(regexp = "th|en") String language) {
-    }
+            @NotNull @Pattern(regexp = "th|en") String language) {}
 }

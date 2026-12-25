@@ -11,6 +11,4 @@ public record StockMovement(
         int onHandAfter,
         UUID orderId,
         String actorName,
-        Instant changedAt
-) {
-}
+        Instant changedAt) {}

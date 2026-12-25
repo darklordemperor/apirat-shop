@@ -24,15 +24,22 @@ public record BrowserReport(String page, List<Vital> vitals, List<Failure> failu
 
     public BrowserReport {
         page = pageOf(page);
-        vitals = vitals == null ? List.of() : vitals.stream().filter(Vital::isUsable).limit(MAX_ENTRIES).toList();
-        failures = failures == null ? List.of() : failures.stream().limit(MAX_ENTRIES).toList();
+        vitals = vitals == null
+                ? List.of()
+                : vitals.stream().filter(Vital::isUsable).limit(MAX_ENTRIES).toList();
+        failures = failures == null
+                ? List.of()
+                : failures.stream().limit(MAX_ENTRIES).toList();
     }
 
     /** Milliseconds, or for the layout shift a number without a unit. */
     public record Vital(String name, double value) {
 
         private boolean isUsable() {
-            return value >= 0 && (LAYOUT_SHIFT.equals(name) ? value <= 100 : name != null && TIMES.contains(name) && value <= MAX_MILLIS);
+            return value >= 0
+                    && (LAYOUT_SHIFT.equals(name)
+                            ? value <= 100
+                            : name != null && TIMES.contains(name) && value <= MAX_MILLIS);
         }
     }
 

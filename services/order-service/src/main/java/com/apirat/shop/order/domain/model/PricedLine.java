@@ -7,8 +7,7 @@ import java.util.UUID;
 public record PricedLine(VariantSnapshot variant, int quantity, BundleShare share) {
 
     /** What one bundle takes off the whole line. */
-    public record BundleShare(UUID bundleId, String name, BigDecimal discount) {
-    }
+    public record BundleShare(UUID bundleId, String name, BigDecimal discount) {}
 
     public PricedLine(VariantSnapshot variant, int quantity) {
         this(variant, quantity, null);

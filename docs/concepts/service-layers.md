@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[CheckoutController.java · L65–73](../../services/order-service/src/main/java/com/apirat/shop/order/presentation/CheckoutController.java#L65-L73)
+[CheckoutController.java · L66–73](../../services/order-service/src/main/java/com/apirat/shop/order/presentation/CheckoutController.java#L66-L73)
 
 ```java
 @PostMapping("/api/v1/checkout")
@@ -20,22 +20,28 @@ flowchart TD
 public CheckoutResponse placeCheckout(
         @AuthenticationPrincipal Jwt jwt,
         @RequestHeader(HttpHeaderNames.IDEMPOTENCY_KEY) @Size(min = 8, max = 128) String idempotencyKey,
-        @Valid @RequestBody CheckoutRequest request
-) {
+        @Valid @RequestBody CheckoutRequest request) {
     return CheckoutResponse.from(checkouts.place(jwt.getSubject(), idempotencyKey, request.toCommand()));
 }
 ```
 
 The JWT supplies the customer identity. The controller delegates through a command. ArchUnit checks compiled dependencies so a pricing rule cannot quietly acquire a Spring dependency.
 
-[CleanArchitectureTest.java · L23–29](../../services/order-service/src/test/java/com/apirat/shop/order/CleanArchitectureTest.java#L23-L29)
+[CleanArchitectureTest.java · L23–36](../../services/order-service/src/test/java/com/apirat/shop/order/CleanArchitectureTest.java#L23-L36)
 
 ```java
 void domainMustRemainPureJava() {
     noClasses()
-            .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat()
-            .resideInAnyPackage("org.springframework..", "jakarta..", "..application..", "..infrastructure..", "..presentation..")
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "org.springframework..",
+                    "jakarta..",
+                    "..application..",
+                    "..infrastructure..",
+                    "..presentation..")
             .allowEmptyShould(true)
             .check(importedClasses);
 ```

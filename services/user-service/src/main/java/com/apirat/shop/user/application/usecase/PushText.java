@@ -9,8 +9,7 @@ import java.util.Locale;
 /** What a phone shows, with the same titles as the page with all notifications. That page says more. */
 final class PushText {
 
-    private PushText() {
-    }
+    private PushText() {}
 
     static PushMessage of(Notification news, Language language) {
         Text text = textOf(news);
@@ -19,7 +18,9 @@ final class PushText {
                 english ? text.english() : text.thai(),
                 body(news, english),
                 (english ? "/en" : "") + text.url(),
-                isChat(news.kind()) ? news.kind() + ":" + news.shopName() : news.id().toString(),
+                isChat(news.kind())
+                        ? news.kind() + ":" + news.shopName()
+                        : news.id().toString(),
                 language.name().toLowerCase(Locale.ROOT));
     }
 
@@ -27,7 +28,8 @@ final class PushText {
         if (news.productName() == null) {
             return news.shopName();
         }
-        String others = news.otherProducts() == 0 ? ""
+        String others = news.otherProducts() == 0
+                ? ""
                 : (english ? " and %d more" : " และอีก %d รายการ").formatted(news.otherProducts());
         String price = news.price() == null ? "" : String.format(Locale.ROOT, " ฿%,.2f", news.price());
         return news.productName() + others + price + " · " + news.shopName();
@@ -43,8 +45,11 @@ final class PushText {
         return switch (news.kind()) {
             case ORDER_SHIPPED -> new Text("ร้านส่งสินค้าแล้ว", "The shop sent your order", "/orders");
             case ORDER_DELIVERED -> new Text("พัสดุถึงแล้ว", "Your parcel has arrived", "/orders");
-            case ORDER_NOT_SHIPPED, ORDER_SELLER_BLOCKED -> new Text(
-                    "คำสั่งซื้อถูกยกเลิก ระบบกำลังคืนเงินให้คุณ", "Order cancelled, your money is on its way back", "/orders");
+            case ORDER_NOT_SHIPPED, ORDER_SELLER_BLOCKED ->
+                new Text(
+                        "คำสั่งซื้อถูกยกเลิก ระบบกำลังคืนเงินให้คุณ",
+                        "Order cancelled, your money is on its way back",
+                        "/orders");
             case ORDER_AUTO_COMPLETED -> new Text("คำสั่งซื้อสำเร็จแล้ว", "Order completed", "/orders");
             case ORDER_REFUNDED -> new Text("คืนเงินแล้ว", "Your money was refunded", "/orders");
             case ORDER_RETURN_REFUSED -> new Text("ร้านไม่รับคืนสินค้า", "The shop refused your return", "/orders");
@@ -52,43 +57,46 @@ final class PushText {
             case ORDER_RETURN_REJECTED -> new Text("คำขอคืนสินค้าไม่ผ่าน", "Your return was rejected", "/orders");
             case SALE_NEW -> new Text("มีคำสั่งซื้อใหม่", "New order", "/seller/orders");
             case SALE_CANCELLED -> new Text("คำสั่งซื้อถูกยกเลิก", "Order cancelled", "/seller/orders");
-            case SALE_NOT_SHIPPED -> new Text(
-                    "คำสั่งซื้อถูกยกเลิกเพราะเลยกำหนดส่ง", "Order cancelled because it was not sent in time", "/seller/orders");
+            case SALE_NOT_SHIPPED ->
+                new Text(
+                        "คำสั่งซื้อถูกยกเลิกเพราะเลยกำหนดส่ง",
+                        "Order cancelled because it was not sent in time",
+                        "/seller/orders");
             case SALE_COMPLETED -> new Text("คำสั่งซื้อสำเร็จ", "Order completed", "/seller/earnings");
-            case SALE_RETURN_REQUESTED -> new Text(
-                    "ลูกค้าขอคืนสินค้า", "A customer wants to return something", "/seller/orders");
-            case SALE_RETURNED -> new Text(
-                    "คำสั่งซื้อถูกคืนเงินให้ลูกค้า", "An order was refunded to the customer", "/seller/orders");
+            case SALE_RETURN_REQUESTED ->
+                new Text("ลูกค้าขอคืนสินค้า", "A customer wants to return something", "/seller/orders");
+            case SALE_RETURNED ->
+                new Text("คำสั่งซื้อถูกคืนเงินให้ลูกค้า", "An order was refunded to the customer", "/seller/orders");
             case SALE_RETURN_DELIVERED -> new Text("สินค้าที่คืนถึงร้านแล้ว", "A return has arrived", "/seller/orders");
             case SHOP_APPROVED -> new Text("ร้านของคุณได้รับอนุมัติแล้ว", "Your shop was approved", "/sell");
             case SHOP_REJECTED -> new Text("ใบสมัครเปิดร้านไม่ผ่าน", "Your shop application was rejected", "/sell");
-            case STAFF_INVITED -> new Text(
-                    "มีร้านชวนคุณเป็นพนักงาน", "A shop invites you to its staff", "/staff-invitations");
+            case STAFF_INVITED ->
+                new Text("มีร้านชวนคุณเป็นพนักงาน", "A shop invites you to its staff", "/staff-invitations");
             case PRODUCT_REVIEWED -> new Text("มีรีวิวใหม่", "New review", "/seller/reviews");
             case REVIEW_REPLIED -> new Text("ร้านตอบรีวิวของคุณแล้ว", "The shop replied to your review", product);
-            case PRODUCT_QUESTION -> new Text("มีคนถามเรื่องสินค้า", "New question about a product", "/seller/questions");
+            case PRODUCT_QUESTION ->
+                new Text("มีคนถามเรื่องสินค้า", "New question about a product", "/seller/questions");
             case QUESTION_ANSWERED -> new Text("ร้านตอบคำถามของคุณแล้ว", "The shop answered your question", product);
-            case WISH_BACK_IN_STOCK -> new Text(
-                    "ของในรายการโปรดกลับมาแล้ว", "Back in stock from your wishlist", product);
+            case WISH_BACK_IN_STOCK ->
+                new Text("ของในรายการโปรดกลับมาแล้ว", "Back in stock from your wishlist", product);
             case WISH_PRICE_DROPPED -> new Text("ของในรายการโปรดลดราคา", "Price drop on your wishlist", product);
-            case FOLLOWED_NEW_PRODUCT -> new Text(
-                    "ร้านที่ติดตามมีสินค้าใหม่", "New product from a shop you follow", product);
-            case FOLLOWED_SALE_STARTED -> new Text(
-                    "Flash Sale จากร้านที่ติดตาม", "Flash sale from a shop you follow", product);
-            case ADMIN_RETURN_DISPUTED -> new Text(
-                    "คำขอคืนสินค้ารอคุณตัดสิน", "A return needs your decision", "/admin/returns");
+            case FOLLOWED_NEW_PRODUCT ->
+                new Text("ร้านที่ติดตามมีสินค้าใหม่", "New product from a shop you follow", product);
+            case FOLLOWED_SALE_STARTED ->
+                new Text("Flash Sale จากร้านที่ติดตาม", "Flash sale from a shop you follow", product);
+            case ADMIN_RETURN_DISPUTED ->
+                new Text("คำขอคืนสินค้ารอคุณตัดสิน", "A return needs your decision", "/admin/returns");
             case CHAT_FROM_SHOP -> new Text("ร้านส่งข้อความถึงคุณ", "A shop sent you a message", "/messages");
-            case CHAT_FROM_CUSTOMER -> new Text(
-                    "ลูกค้าส่งข้อความถึงร้าน", "A customer sent your shop a message", "/seller/messages");
-            case MEMBERSHIP_RENEWS_SOON -> new Text(
-                    "ใกล้ถึงวันต่ออายุสมาชิก", "Your membership renews soon", "/membership");
+            case CHAT_FROM_CUSTOMER ->
+                new Text("ลูกค้าส่งข้อความถึงร้าน", "A customer sent your shop a message", "/seller/messages");
+            case MEMBERSHIP_RENEWS_SOON ->
+                new Text("ใกล้ถึงวันต่ออายุสมาชิก", "Your membership renews soon", "/membership");
             case MEMBERSHIP_RENEWED -> new Text("ต่ออายุสมาชิกแล้ว", "Your membership was renewed", "/membership");
-            case MEMBERSHIP_NOT_PAID -> new Text(
-                    "เงินในกระเป๋าไม่พอต่ออายุสมาชิก", "Not enough money to renew your membership", "/membership");
+            case MEMBERSHIP_NOT_PAID ->
+                new Text("เงินในกระเป๋าไม่พอต่ออายุสมาชิก", "Not enough money to renew your membership", "/membership");
             case MEMBERSHIP_ENDED -> new Text("สมาชิกหมดอายุแล้ว", "Your membership has ended", "/membership");
         };
     }
 
-    private record Text(String thai, String english, String url) {
-    }
+    private record Text(String thai, String english, String url) {}
 }

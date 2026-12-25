@@ -138,7 +138,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                   <app-countdown
                     class="font-semibold text-brand-primary"
                     [until]="sale.endsAt"
-                    (ended)="product.reload()"
+                    (finished)="product.reload()"
                   />
                 </p>
                 <app-sale-left [sale]="sale" />

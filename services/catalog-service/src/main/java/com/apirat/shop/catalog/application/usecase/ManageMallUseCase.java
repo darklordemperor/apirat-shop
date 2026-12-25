@@ -36,8 +36,7 @@ public class ManageMallUseCase {
             ShopRepository shops,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.applications = applications;
         this.shops = shops;
         this.actions = actions;
@@ -66,8 +65,8 @@ public class ManageMallUseCase {
     public MallApplication approve(UUID applicationId, Admin admin) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            MallApplication approved = decide(applicationId, MallApplicationStatus.PENDING,
-                    MallApplicationStatus.APPROVED, null, admin, now);
+            MallApplication approved = decide(
+                    applicationId, MallApplicationStatus.PENDING, MallApplicationStatus.APPROVED, null, admin, now);
             if (shops.setMall(approved.shopId(), true, now).sellerBlocked()) {
                 throw new BusinessConflictException("seller-is-blocked", "The seller of this shop is blocked");
             }
@@ -76,16 +75,21 @@ public class ManageMallUseCase {
     }
 
     public MallApplication reject(UUID applicationId, Admin admin, String reason) {
-        return transactions.inTransaction(() -> decide(applicationId, MallApplicationStatus.PENDING,
-                MallApplicationStatus.REJECTED, reason, admin, Instant.now(clock)));
+        return transactions.inTransaction(() -> decide(
+                applicationId,
+                MallApplicationStatus.PENDING,
+                MallApplicationStatus.REJECTED,
+                reason,
+                admin,
+                Instant.now(clock)));
     }
 
     /** Takes an approved shop out of Apirat Mall. */
     public MallApplication revoke(UUID applicationId, Admin admin, String reason) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            MallApplication revoked = decide(applicationId, MallApplicationStatus.APPROVED,
-                    MallApplicationStatus.REVOKED, reason, admin, now);
+            MallApplication revoked = decide(
+                    applicationId, MallApplicationStatus.APPROVED, MallApplicationStatus.REVOKED, reason, admin, now);
             shops.setMall(revoked.shopId(), false, now);
             return revoked;
         });
@@ -97,10 +101,11 @@ public class ManageMallUseCase {
             MallApplicationStatus to,
             String reason,
             Admin admin,
-            Instant now
-    ) {
-        MallApplication decided = applications.decide(applicationId, from, to, reason, admin.keycloakSub(), now)
-                .orElseThrow(() -> applications.findById(applicationId)
+            Instant now) {
+        MallApplication decided = applications
+                .decide(applicationId, from, to, reason, admin.keycloakSub(), now)
+                .orElseThrow(() -> applications
+                        .findById(applicationId)
                         .<RuntimeException>map(existing -> new BusinessConflictException(
                                 "already-reviewed", "Application is " + existing.status() + ", not " + from))
                         .orElseGet(() -> new ResourceNotFoundException("Mall application not found")));

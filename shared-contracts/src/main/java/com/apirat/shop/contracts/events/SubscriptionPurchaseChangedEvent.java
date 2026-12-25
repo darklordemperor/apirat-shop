@@ -18,8 +18,7 @@ public record SubscriptionPurchaseChangedEvent(
         BigDecimal amount,
         Instant paymentExpiresAt,
         Boolean chargeWallet,
-        Instant changedAt
-) {
+        Instant changedAt) {
     public static final String TOPIC = "user.subscription-purchase-changed.v1";
 
     public enum Status {

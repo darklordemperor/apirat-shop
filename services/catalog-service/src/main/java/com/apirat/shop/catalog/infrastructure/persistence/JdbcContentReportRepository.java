@@ -36,26 +36,29 @@ public class JdbcContentReportRepository implements ContentReportRepository {
 
     @Override
     public boolean add(Target target, String reporterKeycloakSub, Complaint complaint, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO content_reports
                             (id, product_id, review_id, question_id, reporter_keycloak_sub, category, reason, created_at)
                         VALUES (:id, :productId, :reviewId, :questionId, :reporter, :category, :reason, :now)
                         ON CONFLICT DO NOTHING
                         """)
-                .param("id", UUID.randomUUID())
-                .param("productId", target.productId())
-                .param("reviewId", target.reviewId(), Types.OTHER)
-                .param("questionId", target.questionId(), Types.OTHER)
-                .param("reporter", reporterKeycloakSub)
-                .param("category", complaint.category().name())
-                .param("reason", complaint.text())
-                .param("now", JdbcTimestamps.toUtc(now))
-                .update() == 1;
+                        .param("id", UUID.randomUUID())
+                        .param("productId", target.productId())
+                        .param("reviewId", target.reviewId(), Types.OTHER)
+                        .param("questionId", target.questionId(), Types.OTHER)
+                        .param("reporter", reporterKeycloakSub)
+                        .param("category", complaint.category().name())
+                        .param("reason", complaint.text())
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .update()
+                == 1;
     }
 
     @Override
     public int countBy(String reporterKeycloakSub) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT count(*) FROM content_reports
                         WHERE reporter_keycloak_sub = :reporter AND status = 'OPEN'
                         """)
@@ -66,11 +69,13 @@ public class JdbcContentReportRepository implements ContentReportRepository {
 
     @Override
     public ReportPage findAll(int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*) FROM (SELECT 1 " + OPEN + ") open")
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM (SELECT 1 " + OPEN + ") open")
                 .query(Long.class)
                 .single();
         // An admin has seen enough after ten complaints about the same thing
-        List<ContentReport> items = jdbcClient.sql("""
+        List<ContentReport> items = jdbcClient
+                .sql("""
                         SELECT open.*, p.name AS product_name, p.slug AS product_slug, s.name AS shop_name,
                                q.customer_name, q.text AS question, q.asked_at, q.answer, q.answered_at,
                         """ + JdbcReviewRepository.COLUMNS + """
@@ -98,18 +103,20 @@ public class JdbcContentReportRepository implements ContentReportRepository {
 
     @Override
     public boolean decide(Target target, boolean removed, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE content_reports SET status = :status, decided_at = :now
                         WHERE product_id = :productId AND review_id IS NOT DISTINCT FROM CAST(:reviewId AS UUID)
                           AND question_id IS NOT DISTINCT FROM CAST(:questionId AS UUID)
                           AND status = 'OPEN'
                         """)
-                .param("status", removed ? "REMOVED" : "DISMISSED")
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("productId", target.productId())
-                .param("reviewId", target.reviewId(), Types.OTHER)
-                .param("questionId", target.questionId(), Types.OTHER)
-                .update() > 0;
+                        .param("status", removed ? "REMOVED" : "DISMISSED")
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("productId", target.productId())
+                        .param("reviewId", target.reviewId(), Types.OTHER)
+                        .param("questionId", target.questionId(), Types.OTHER)
+                        .update()
+                > 0;
     }
 
     private static Question mapQuestion(ResultSet rs) throws SQLException {

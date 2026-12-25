@@ -17,11 +17,9 @@ import java.util.UUID;
 public record CouponSelection(List<Applied> applied, List<Removed> removed) {
 
     /** {@code replacement} marks a platform coupon chosen in place of a shop coupon that was removed. */
-    public record Applied(Coupon coupon, BigDecimal discount, boolean replacement) {
-    }
+    public record Applied(Coupon coupon, BigDecimal discount, boolean replacement) {}
 
-    public record Removed(String code, CouponRejection reason) {
-    }
+    public record Removed(String code, CouponRejection reason) {}
 
     /**
      * @param known  the requested coupons that exist, by code
@@ -35,8 +33,7 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             List<ShopLines> shops,
             MemberBenefits benefits,
             Set<UUID> usedUp,
-            Instant now
-    ) {
+            Instant now) {
         List<Applied> applied = new ArrayList<>();
         List<Removed> removed = new ArrayList<>();
         List<CouponType> lostShopCoupons = new ArrayList<>();
@@ -58,7 +55,8 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
                 lostShopCoupons.add(coupon.type());
             }
         }
-        List<Coupon> replacements = usable.stream().filter(coupon -> !usedUp.contains(coupon.id())).toList();
+        List<Coupon> replacements =
+                usable.stream().filter(coupon -> !usedUp.contains(coupon.id())).toList();
         for (CouponType type : lostShopCoupons) {
             bestPlatformCoupon(type, replacements, applied, shops, benefits, now)
                     .ifPresent(best -> applied.add(new Applied(best, best.discountFor(shops), true)));
@@ -71,16 +69,14 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
      * first. By the same rules as {@link #select}, so what a customer can pick is what a checkout accepts.
      */
     public static List<Applied> usable(
-            List<Coupon> candidates,
-            List<ShopLines> shops,
-            MemberBenefits benefits,
-            Set<UUID> usedUp,
-            Instant now
-    ) {
+            List<Coupon> candidates, List<ShopLines> shops, MemberBenefits benefits, Set<UUID> usedUp, Instant now) {
         return candidates.stream()
-                .flatMap(coupon -> select(List.of(coupon.code()), Map.of(coupon.code(), coupon), List.of(), shops,
-                        benefits, usedUp, now).applied().stream())
-                .sorted(Comparator.comparing(Applied::discount).reversed()
+                .flatMap(coupon -> select(
+                        List.of(coupon.code()), Map.of(coupon.code(), coupon), List.of(), shops, benefits, usedUp, now)
+                        .applied()
+                        .stream())
+                .sorted(Comparator.comparing(Applied::discount)
+                        .reversed()
                         .thenComparing(use -> use.coupon().expiresAt())
                         .thenComparing(use -> use.coupon().code()))
                 .toList();
@@ -93,11 +89,11 @@ public record CouponSelection(List<Applied> applied, List<Removed> removed) {
             List<Applied> applied,
             List<ShopLines> shops,
             MemberBenefits benefits,
-            Instant now
-    ) {
+            Instant now) {
         return usable.stream()
                 .filter(coupon -> coupon.issuer() == CouponIssuer.PLATFORM && coupon.type() == type)
-                .filter(coupon -> coupon.rejectionFor(shops, benefits.tier(), now).isEmpty())
+                .filter(coupon ->
+                        coupon.rejectionFor(shops, benefits.tier(), now).isEmpty())
                 .filter(coupon -> conflict(coupon, applied, benefits).isEmpty())
                 .max(Comparator.comparing((Coupon coupon) -> coupon.discountFor(shops))
                         .thenComparing(Coupon::expiresAt, Comparator.reverseOrder())

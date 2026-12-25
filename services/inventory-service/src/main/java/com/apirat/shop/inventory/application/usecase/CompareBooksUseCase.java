@@ -34,8 +34,7 @@ public class CompareBooksUseCase {
             BookDifferences differences,
             ProcessedEvents processedEvents,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.books = books;
         this.differences = differences;
         this.processedEvents = processedEvents;
@@ -50,17 +49,25 @@ public class CompareBooksUseCase {
                 List<Difference> found = compare(event);
                 found.forEach(difference -> log.error("The records differ from those of the order: {}", difference));
                 differences.replace(
-                        event.checkouts().stream().map(OrderBooksEvent.Checkout::checkoutId).toList(), found, now);
+                        event.checkouts().stream()
+                                .map(OrderBooksEvent.Checkout::checkoutId)
+                                .toList(),
+                        found,
+                        now);
             }
             return null;
         });
     }
 
     private List<Difference> compare(OrderBooksEvent event) {
-        Map<UUID, Reserved> reservations = books.findReservations(
-                event.checkouts().stream().map(OrderBooksEvent.Checkout::checkoutId).toList());
-        Map<UUID, Map<UUID, Integer>> unitsBack = books.findUnitsBack(event.checkouts().stream()
-                .flatMap(checkout -> checkout.orders().stream()).map(OrderBooksEvent.Order::orderId).toList(),
+        Map<UUID, Reserved> reservations = books.findReservations(event.checkouts().stream()
+                .map(OrderBooksEvent.Checkout::checkoutId)
+                .toList());
+        Map<UUID, Map<UUID, Integer>> unitsBack = books.findUnitsBack(
+                event.checkouts().stream()
+                        .flatMap(checkout -> checkout.orders().stream())
+                        .map(OrderBooksEvent.Order::orderId)
+                        .toList(),
                 event.until());
 
         List<Difference> found = new ArrayList<>();
@@ -91,7 +98,11 @@ public class CompareBooksUseCase {
     }
 
     private static void compareUnits(
-            UUID checkoutId, String kind, Map<UUID, Integer> expected, Map<UUID, Integer> actual, List<Difference> found) {
+            UUID checkoutId,
+            String kind,
+            Map<UUID, Integer> expected,
+            Map<UUID, Integer> actual,
+            List<Difference> found) {
         expected.forEach((variantId, units) -> {
             if (!units.equals(actual.get(variantId))) {
                 found.add(new Difference(checkoutId, kind, variantId, units.toString(), text(actual.get(variantId))));
@@ -109,7 +120,9 @@ public class CompareBooksUseCase {
     }
 
     private static Map<UUID, Integer> units(List<OrderBooksEvent.Order> orders) {
-        return orders.stream().flatMap(order -> order.items().stream()).collect(Collectors.toMap(
-                OrderBooksEvent.Item::variantId, OrderBooksEvent.Item::quantity, Integer::sum));
+        return orders.stream()
+                .flatMap(order -> order.items().stream())
+                .collect(Collectors.toMap(
+                        OrderBooksEvent.Item::variantId, OrderBooksEvent.Item::quantity, Integer::sum));
     }
 }

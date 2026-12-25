@@ -17,12 +17,18 @@ public record Payment(
         BigDecimal refundedAmount,
         PaymentStatus status,
         Instant expiresAt,
-        boolean fromWallet
-) {
+        boolean fromWallet) {
 
     public static Payment open(UUID checkoutId, String customerKeycloakSub, BigDecimal amount, Instant expiresAt) {
-        return new Payment(UUID.randomUUID(), checkoutId, customerKeycloakSub, amount, BigDecimal.ZERO,
-                PaymentStatus.PENDING, expiresAt, false);
+        return new Payment(
+                UUID.randomUUID(),
+                checkoutId,
+                customerKeycloakSub,
+                amount,
+                BigDecimal.ZERO,
+                PaymentStatus.PENDING,
+                expiresAt,
+                false);
     }
 
     public Payment charge(SimulatedOutcome outcome, Instant now) {
@@ -37,8 +43,15 @@ public record Payment(
 
     public Payment chargeFromWallet(Instant now) {
         Payment charged = charge(SimulatedOutcome.SUCCESS, now);
-        return new Payment(charged.id, charged.checkoutId, charged.customerKeycloakSub, charged.amount,
-                charged.refundedAmount, charged.status, charged.expiresAt, true);
+        return new Payment(
+                charged.id,
+                charged.checkoutId,
+                charged.customerKeycloakSub,
+                charged.amount,
+                charged.refundedAmount,
+                charged.status,
+                charged.expiresAt,
+                true);
     }
 
     /** Compensation for a cancelled checkout: money already taken is refunded. */
@@ -58,11 +71,16 @@ public record Payment(
         BigDecimal total = refundedAmount.add(refundAmount);
         if (status != PaymentStatus.SUCCEEDED && status != PaymentStatus.PARTIALLY_REFUNDED
                 || total.compareTo(amount) > 0) {
-            throw new IllegalStateException(
-                    "Cannot refund %s of payment %s (%s)".formatted(refundAmount, id, status));
+            throw new IllegalStateException("Cannot refund %s of payment %s (%s)".formatted(refundAmount, id, status));
         }
-        return new Payment(id, checkoutId, customerKeycloakSub, amount, total,
-                total.compareTo(amount) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED, expiresAt,
+        return new Payment(
+                id,
+                checkoutId,
+                customerKeycloakSub,
+                amount,
+                total,
+                total.compareTo(amount) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED,
+                expiresAt,
                 fromWallet);
     }
 

@@ -20,6 +20,7 @@ public class ProductNews {
 
     /** Stock and prices can go up and down all day; nobody wants to read that every time. */
     private static final Duration PAUSE = Duration.ofDays(1);
+
     private static final int MAX_RECIPIENTS_PER_EVENT = 500;
 
     private final ProductRepository products;
@@ -33,8 +34,7 @@ public class ProductNews {
             ShopRepository shops,
             WishlistRepository wishlist,
             ShopFollowerRepository followers,
-            EventOutbox outbox
-    ) {
+            EventOutbox outbox) {
         this.products = products;
         this.shops = shops;
         this.wishlist = wishlist;
@@ -54,7 +54,8 @@ public class ProductNews {
         }
         Shop shop = shops.findById(product.shopId()).orElseThrow();
         List<String> customers = wishlist.findCustomers(productId);
-        if (shop.sellerBlocked() || customers.isEmpty()
+        if (shop.sellerBlocked()
+                || customers.isEmpty()
                 || !wishlist.claimNews(productId, kind.name(), now, now.minus(PAUSE))) {
             return;
         }
@@ -68,7 +69,8 @@ public class ProductNews {
             return;
         }
         Shop shop = shops.findById(product.shopId()).orElseThrow();
-        if (shop.sellerBlocked() || shop.followers() == 0
+        if (shop.sellerBlocked()
+                || shop.followers() == 0
                 || !followers.claimNews(shop.id(), kind.name(), now, now.minus(PAUSE))) {
             return;
         }
@@ -90,9 +92,13 @@ public class ProductNews {
         }
     }
 
-    private void send(
-            List<String> recipients, Kind kind, Product product, Shop shop, BigDecimal price, Instant now) {
-        outbox.append(ProductNewsEvent.TOPIC, "product", product.id().toString(), now, new ProductNewsEvent(
-                recipients, kind, product.id(), product.slug(), product.name(), shop.name(), price, now));
+    private void send(List<String> recipients, Kind kind, Product product, Shop shop, BigDecimal price, Instant now) {
+        outbox.append(
+                ProductNewsEvent.TOPIC,
+                "product",
+                product.id().toString(),
+                now,
+                new ProductNewsEvent(
+                        recipients, kind, product.id(), product.slug(), product.name(), shop.name(), price, now));
     }
 }

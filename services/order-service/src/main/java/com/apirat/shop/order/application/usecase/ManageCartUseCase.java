@@ -92,7 +92,9 @@ public class ManageCartUseCase {
         carts.add(customerKeycloakSub, line, Instant.now(clock));
         if (newLine) {
             carts.countAddition(
-                    variant.productId(), variant.sellerKeycloakSub(), LocalDate.now(clock.withZone(SellerSalesUseCase.ZONE)));
+                    variant.productId(),
+                    variant.sellerKeycloakSub(),
+                    LocalDate.now(clock.withZone(SellerSalesUseCase.ZONE)));
         }
     }
 

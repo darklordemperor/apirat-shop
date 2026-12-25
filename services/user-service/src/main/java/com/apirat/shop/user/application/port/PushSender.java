@@ -13,8 +13,7 @@ public interface PushSender {
     Result send(PushSubscription subscription, PushMessage message);
 
     /** {@code tag}: a message replaces an older one with the same. {@code url} is a path of the website. */
-    record PushMessage(String title, String body, String url, String tag, String lang) {
-    }
+    record PushMessage(String title, String body, String url, String tag, String lang) {}
 
     enum Result {
         SENT,

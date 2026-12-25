@@ -17,14 +17,19 @@ public record ContentReport(
         Question question,
         int reports,
         List<Complaint> complaints,
-        Instant firstReportedAt
-) {
+        Instant firstReportedAt) {
 
-    public enum Category { FAKE, PROHIBITED, MISLEADING, OFFENSIVE, SPAM, OTHER }
+    public enum Category {
+        FAKE,
+        PROHIBITED,
+        MISLEADING,
+        OFFENSIVE,
+        SPAM,
+        OTHER
+    }
 
     /** {@code text} can be empty. */
-    public record Complaint(Category category, String text) {
-    }
+    public record Complaint(Category category, String text) {}
 
     /** Both other ids are null for the product itself, and never given together. */
     public record Target(UUID productId, UUID reviewId, UUID questionId) {

@@ -9,7 +9,10 @@
     "
   >
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 md:gap-4">
-      <a routerLink="/" class="flex items-center gap-2 font-bold tracking-tight whitespace-nowrap sm:text-lg">
+      <a
+        routerLink="/"
+        class="flex items-center gap-2 font-bold tracking-tight whitespace-nowrap sm:text-lg"
+      >
         <span>Apirat Shop</span>
       </a>
 
@@ -36,14 +39,25 @@
           [attr.lang]="otherLanguage"
           [title]="otherLanguage === 'en' ? 'English' : 'ภาษาไทย'"
           class="text-sm font-medium text-white/90 hover:text-white"
-        >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a>
+          >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a
+        >
         @if (auth.isAuthenticated()) {
           <app-notification-bell />
         }
         @if (auth.isCustomer()) {
-          <a i18n routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">บัญชี</a>
+          <a
+            i18n
+            routerLink="/membership"
+            class="text-sm font-medium text-white/90 hover:text-white"
+            >บัญชี</a
+          >
           <!-- Phones have it in the bottom navigation -->
-          <a i18n routerLink="/cart" class="hidden text-sm font-medium text-white/90 hover:text-white md:inline">ตะกร้า</a>
+          <a
+            i18n
+            routerLink="/cart"
+            class="hidden text-sm font-medium text-white/90 hover:text-white md:inline"
+            >ตะกร้า</a
+          >
         }
         @if (auth.isAuthenticated()) {
           <span class="hidden text-xs text-white/90 sm:inline">
@@ -88,7 +102,8 @@
               }
             }
             @if (auth.isAdmin()) {
-              <a i18n
+              <a
+                i18n
                 routerLink="/admin"
                 routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
                 class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
@@ -96,7 +111,8 @@
                 จัดการแพลตฟอร์ม
               </a>
             }
-            <a i18n
+            <a
+              i18n
               routerLink="/"
               class="rounded-xl px-3 py-2 text-ink-muted hover:bg-surface-canvas hover:text-ink-primary"
             >
@@ -107,7 +123,9 @@
 
         <div class="border-t border-border-subtle pt-4 text-xs text-ink-muted">
           <div class="flex items-center justify-between gap-2">
-            <p class="min-w-0 flex-1 truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+            <p class="min-w-0 flex-1 truncate font-semibold text-ink-primary">
+              {{ auth.currentUser()?.displayName }}
+            </p>
             <app-theme-button class="text-brand-primary" />
             <app-notification-bell class="text-brand-primary" />
           </div>
@@ -117,8 +135,10 @@
             [attr.lang]="otherLanguage"
             [title]="otherLanguage === 'en' ? 'English' : 'ภาษาไทย'"
             class="mt-2 mr-4 inline-block font-medium text-brand-primary hover:underline"
-          >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a>
-          <button i18n
+            >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a
+          >
+          <button
+            i18n
             type="button"
             (click)="auth.logout()"
             class="mt-2 font-medium text-brand-primary hover:underline"
@@ -135,7 +155,8 @@
       @if (isSellerWorkspace()) {
         <nav
           data-testid="seller-tabs"
-          aria-label="เมนูร้านค้า" i18n-aria-label
+          aria-label="เมนูร้านค้า"
+          i18n-aria-label
           class="mb-5 flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap md:hidden print:hidden"
         >
           @for (link of sellerLinks(); track link.path) {

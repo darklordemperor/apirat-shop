@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ShopLines.java · L87–96](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/ShopLines.java#L87-L96)
+[ShopLines.java · L96–106](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/ShopLines.java#L96-L106)
 
 ```java
 public BigDecimal shippingFee(ShippingOption option) {
@@ -21,7 +21,8 @@ public BigDecimal shippingFee(ShippingOption option) {
         return parcels.stream().map(parcel -> parcel.shippingFee(option)).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
     BigDecimal freeFrom = freeShippingFrom();
-    boolean free = freeFrom != null && subtotal().compareTo(freeFrom) >= 0
+    boolean free = freeFrom != null
+            && subtotal().compareTo(freeFrom) >= 0
             && option.equals(shippingOptions().getFirst());
     return free ? BigDecimal.ZERO.setScale(2) : option.feeFor(zone, weightGrams());
 }
@@ -29,14 +30,16 @@ public BigDecimal shippingFee(ShippingOption option) {
 
 The first offered option qualifies when the parcel subtotal reaches the threshold. Otherwise the carrier receives the zone and the sum of grams times quantity. Bundles reduce this subtotal before coupons.
 
-[ShopLines.java · L99–104](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/ShopLines.java#L99-L104)
+[ShopLines.java · L109–116](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/ShopLines.java#L109-L116)
 
 ```java
     return lines.getFirst().variant().shippingOptions();
 }
 
 public int weightGrams() {
-    return lines.stream().mapToInt(line -> line.variant().weightGrams() * line.quantity()).sum();
+    return lines.stream()
+            .mapToInt(line -> line.variant().weightGrams() * line.quantity())
+            .sum();
 }
 ```
 

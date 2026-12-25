@@ -45,7 +45,8 @@ public class JdbcSalesReport implements SalesReport {
 
     @Override
     public List<Day> findDays(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone) {
-        return query("""
+        return query(
+                        """
                 SELECT days.day AS date, count(sold.id) AS orders, coalesce(sum(sold.sales), 0) AS sales
                 FROM (
                     SELECT CAST(day AS DATE) AS day
@@ -56,11 +57,16 @@ public class JdbcSalesReport implements SalesReport {
                     """ + JdbcSellerEarnings.PRODUCTS_SOLD + """
                            AS sales
                     FROM orders o
-                    """ + JdbcSellerEarnings.DISCOUNTS_AND_RETURNS + "WHERE " + SOLD + """
+                    """ + JdbcSellerEarnings.DISCOUNTS_AND_RETURNS
+                                + "WHERE " + SOLD + """
                 ) sold ON sold.day = days.day
                 GROUP BY days.day
                 ORDER BY days.day
-                """, sellerKeycloakSub, from, to, zone)
+                """,
+                        sellerKeycloakSub,
+                        from,
+                        to,
+                        zone)
                 .query(Day.class)
                 .list();
     }
@@ -89,7 +95,8 @@ public class JdbcSalesReport implements SalesReport {
 
     @Override
     public List<OrderRow> findOrders(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone, int limit) {
-        return query("""
+        return query(
+                        """
                 SELECT o.id, o.created_at, o.status, i.products, i.units, o.subtotal, o.product_discount, o.shipping_fee,
                        o.shipping_discount, c.by_shop AS discount_by_shop, o.points_discount, o.total,
                        CASE WHEN o.refund_status IS NOT NULL THEN coalesce(
@@ -106,7 +113,11 @@ public class JdbcSalesReport implements SalesReport {
                 """ + JdbcSellerEarnings.DISCOUNTS_AND_RETURNS + "WHERE " + PLACED + """
                 ORDER BY o.created_at, o.id
                 LIMIT :limit
-                """, sellerKeycloakSub, from, to, zone)
+                """,
+                        sellerKeycloakSub,
+                        from,
+                        to,
+                        zone)
                 .param("limit", limit)
                 .query((rs, rowNum) -> new OrderRow(
                         rs.getObject("id", UUID.class),
@@ -123,17 +134,23 @@ public class JdbcSalesReport implements SalesReport {
                         rs.getBigDecimal("total"),
                         rs.getBigDecimal("refund"),
                         rs.getString("refund_status") == null
-                                ? null : RefundStatus.valueOf(rs.getString("refund_status"))))
+                                ? null
+                                : RefundStatus.valueOf(rs.getString("refund_status"))))
                 .list();
     }
 
     @Override
     public List<ProductInterest> findInterest(
             String sellerKeycloakSub, Collection<UUID> productIds, LocalDate from, LocalDate to, ZoneId zone) {
-        return query("SELECT product_id, sum(carted) AS carted, sum(bought) AS bought" + INTEREST + """
+        return query(
+                        "SELECT product_id, sum(carted) AS carted, sum(bought) AS bought" + INTEREST + """
                 WHERE product_id = ANY (:productIds)
                 GROUP BY product_id
-                """, sellerKeycloakSub, from, to, zone)
+                """,
+                        sellerKeycloakSub,
+                        from,
+                        to,
+                        zone)
                 .param("productIds", productIds.toArray(UUID[]::new))
                 .query(ProductInterest.class)
                 .list();
@@ -141,20 +158,29 @@ public class JdbcSalesReport implements SalesReport {
 
     @Override
     public ProductInterest findTotalInterest(String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone) {
-        return query("SELECT CAST(NULL AS UUID) AS product_id, coalesce(sum(carted), 0) AS carted,"
-                + " coalesce(sum(bought), 0) AS bought" + INTEREST, sellerKeycloakSub, from, to, zone)
+        return query(
+                        "SELECT CAST(NULL AS UUID) AS product_id, coalesce(sum(carted), 0) AS carted,"
+                                + " coalesce(sum(bought), 0) AS bought" + INTEREST,
+                        sellerKeycloakSub,
+                        from,
+                        to,
+                        zone)
                 .query(ProductInterest.class)
                 .single();
     }
 
     @Override
     public int forgetAdditionsBefore(LocalDate day) {
-        return jdbcClient.sql("DELETE FROM cart_additions WHERE day < :day").param("day", day).update();
+        return jdbcClient
+                .sql("DELETE FROM cart_additions WHERE day < :day")
+                .param("day", day)
+                .update();
     }
 
     private JdbcClient.StatementSpec query(
             String sql, String sellerKeycloakSub, LocalDate from, LocalDate to, ZoneId zone) {
-        return jdbcClient.sql(sql)
+        return jdbcClient
+                .sql(sql)
                 .param("sub", sellerKeycloakSub)
                 .param("from", from)
                 .param("to", to)

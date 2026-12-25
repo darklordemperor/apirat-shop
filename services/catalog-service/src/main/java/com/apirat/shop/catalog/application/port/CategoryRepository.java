@@ -27,6 +27,5 @@ public interface CategoryRepository {
     void delete(UUID id, UUID moveProductsTo, Instant now);
 
     /** {@code products} leaves out deleted ones. */
-    record Usage(Category category, long products) {
-    }
+    record Usage(Category category, long products) {}
 }

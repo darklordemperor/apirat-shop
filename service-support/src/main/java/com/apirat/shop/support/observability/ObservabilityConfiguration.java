@@ -24,9 +24,11 @@ public class ObservabilityConfiguration {
     /** Jobs look for work all the time. Only the runs that found some, or failed, are worth a trace: they log it. */
     @Bean
     public SpanExportingPredicate ignoreIdleJobs() {
-        return span -> span.getName() == null || !span.getName().startsWith("task ")
+        return span -> span.getName() == null
+                || !span.getName().startsWith("task ")
                 || span.getTags().containsKey(EventTraces.HAS_EVENTS)
-                || span.getTags().containsKey(OpenTelemetryLogAppender.LOGGED) || span.getError() != null;
+                || span.getTags().containsKey(OpenTelemetryLogAppender.LOGGED)
+                || span.getError() != null;
     }
 
     @Bean

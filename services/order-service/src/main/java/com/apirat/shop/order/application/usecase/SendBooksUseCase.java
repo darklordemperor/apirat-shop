@@ -35,8 +35,7 @@ public class SendBooksUseCase {
             TransactionRunner transactions,
             Clock clock,
             Duration lookBack,
-            Duration settleWithin
-    ) {
+            Duration settleWithin) {
         this.books = books;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -62,7 +61,11 @@ public class SendBooksUseCase {
             List<UUID> some = finished.subList(from, Math.min(from + PER_EVENT, finished.size()));
             transactions.inTransaction(() -> {
                 List<OrderBooksEvent.Checkout> checkouts = some.isEmpty() ? List.of() : books.read(some);
-                outbox.append(OrderBooksEvent.TOPIC, "books", UUID.randomUUID().toString(), now,
+                outbox.append(
+                        OrderBooksEvent.TOPIC,
+                        "books",
+                        UUID.randomUUID().toString(),
+                        now,
                         new OrderBooksEvent(until, checkouts));
                 return null;
             });

@@ -43,8 +43,7 @@ public class ReviewProductUseCase {
             ProcessedEvents processedEvents,
             AdminActionLog actions,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.reviews = reviews;
         this.catalog = catalog;
         this.storage = storage;
@@ -61,8 +60,9 @@ public class ReviewProductUseCase {
         }
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, OrderChangedEvent.TOPIC, Instant.now(clock))) {
-                event.items().forEach(item ->
-                        reviews.addPurchase(event.customerKeycloakSub(), item.productId(), event.changedAt()));
+                event.items()
+                        .forEach(item ->
+                                reviews.addPurchase(event.customerKeycloakSub(), item.productId(), event.changedAt()));
             }
             return null;
         });
@@ -90,9 +90,21 @@ public class ReviewProductUseCase {
         }
         Instant now = Instant.now(clock);
         change(productId, () -> {
-            boolean first = reviews.findByCustomer(customerKeycloakSub, productId).isEmpty();
-            reviews.save(new Review(UUID.randomUUID(), productId, customerKeycloakSub, Review.shortened(username),
-                    stars, text, now, now, null, null, List.of(), 0));
+            boolean first =
+                    reviews.findByCustomer(customerKeycloakSub, productId).isEmpty();
+            reviews.save(new Review(
+                    UUID.randomUUID(),
+                    productId,
+                    customerKeycloakSub,
+                    Review.shortened(username),
+                    stars,
+                    text,
+                    now,
+                    now,
+                    null,
+                    null,
+                    List.of(),
+                    0));
             if (first) {
                 news.tell(product.shop().ownerKeycloakSub(), Kind.REVIEWED, product.product(), product.shop(), now);
             }
@@ -109,8 +121,10 @@ public class ReviewProductUseCase {
         PictureFile file = PictureFile.check(content);
         requireRoomForPicture(customerKeycloakSub, productId);
         StoredPicture picture = storage.save(file, true);
-        change(productId, () -> reviews.addPicture(
-                requireRoomForPicture(customerKeycloakSub, productId).id(), picture, Instant.now(clock)));
+        change(
+                productId,
+                () -> reviews.addPicture(
+                        requireRoomForPicture(customerKeycloakSub, productId).id(), picture, Instant.now(clock)));
     }
 
     public void removePicture(String customerKeycloakSub, UUID productId, UUID pictureId) {
@@ -141,14 +155,17 @@ public class ReviewProductUseCase {
 
     /** The customer can review the product again only after buying it again. */
     public void deleteAsAdmin(UUID reviewId, Admin admin, String reason) {
-        Review review = reviews.findById(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
+        Review review = reviews.findById(reviewId).orElseThrow(() -> new ResourceNotFoundException("Review not found"));
         ProductDetail product = catalog.getProduct(review.productId().toString());
         change(review.productId(), () -> {
             reviews.delete(reviewId, Instant.now(clock));
             reviews.removePurchase(review.customerKeycloakSub(), review.productId());
-            actions.append(admin, "REVIEW_DELETED",
-                    new Target(reviewId, product.product().name()), reason, Instant.now(clock));
+            actions.append(
+                    admin,
+                    "REVIEW_DELETED",
+                    new Target(reviewId, product.product().name()),
+                    reason,
+                    Instant.now(clock));
         });
     }
 
@@ -181,6 +198,5 @@ public class ReviewProductUseCase {
     }
 
     /** {@code helpfulIds}: the reviews of others that helped this customer. */
-    public record OwnReview(boolean allowed, Optional<Review> review, List<UUID> helpfulIds) {
-    }
+    public record OwnReview(boolean allowed, Optional<Review> review, List<UUID> helpfulIds) {}
 }

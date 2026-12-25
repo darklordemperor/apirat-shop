@@ -13,10 +13,8 @@ public interface AdminActionLog {
     void append(Admin admin, String action, Target target, String reason, Instant at);
 
     /** The name is stored as it was at that time. */
-    record Admin(String keycloakSub, String name) {
-    }
+    record Admin(String keycloakSub, String name) {}
 
     /** The name is stored too, because the target may be renamed or deleted later. */
-    record Target(UUID id, String name) {
-    }
+    record Target(UUID id, String name) {}
 }

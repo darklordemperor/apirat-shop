@@ -59,8 +59,7 @@ public class ReturnOrderUseCase {
             AdminActionLog actions,
             EventOutbox outbox,
             Clock clock,
-            OrderDeadlines deadlines
-    ) {
+            OrderDeadlines deadlines) {
         this.orders = orders;
         this.returns = returns;
         this.parcels = parcels;
@@ -86,21 +85,21 @@ public class ReturnOrderUseCase {
             Map<UUID, Integer> wanted,
             String reason,
             RefundOutcome simulatedRefundOutcome,
-            boolean refundToWallet
-    ) {
+            boolean refundToWallet) {
         Order order = lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
         return lifecycle.change(orderId, OrderStatus.RETURN_REQUESTED, () -> {
             Instant now = Instant.now(clock);
-            return returns.request(orderId, order.requestReturn(
-                            wanted, reason, refundToWallet, simulatedRefundOutcome.name(), now))
+            return returns.request(
+                            orderId,
+                            order.requestReturn(wanted, reason, refundToWallet, simulatedRefundOutcome.name(), now))
                     && publish(orderId, Change.RETURN_REQUESTED, now);
         });
     }
 
     public Order accept(String sellerKeycloakSub, UUID orderId) {
         lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
-        return lifecycle.change(orderId, Order::returnAccepted,
-                () -> accept(orderId, OrderStatus.RETURN_REQUESTED, null));
+        return lifecycle.change(
+                orderId, Order::returnAccepted, () -> accept(orderId, OrderStatus.RETURN_REQUESTED, null));
     }
 
     /**
@@ -130,8 +129,10 @@ public class ReturnOrderUseCase {
         }
         Map<UUID, Integer> returned = order.returnRequest().items().stream()
                 .collect(Collectors.toMap(ReturnItem::variantId, ReturnItem::quantity));
-        if (quantities.isEmpty() || quantities.entrySet().stream().anyMatch(entry ->
-                entry.getValue() < 1 || entry.getValue() > returned.getOrDefault(entry.getKey(), 0))) {
+        if (quantities.isEmpty()
+                || quantities.entrySet().stream()
+                        .anyMatch(entry ->
+                                entry.getValue() < 1 || entry.getValue() > returned.getOrDefault(entry.getKey(), 0))) {
             throw new BusinessConflictException("return-items-invalid", "These units were not returned");
         }
         return lifecycle.change(orderId, current -> false, () -> {
@@ -139,12 +140,17 @@ public class ReturnOrderUseCase {
             if (!returns.restock(orderId, quantities, now)) {
                 throw new BusinessConflictException("already-restocked", "The seller already did this for the order");
             }
-            outbox.append(ReturnRestockedEvent.TOPIC, "order", orderId.toString(), now, new ReturnRestockedEvent(
-                    orderId,
-                    quantities.entrySet().stream()
-                            .map(entry -> new ReturnRestockedEvent.Item(entry.getKey(), entry.getValue()))
-                            .toList(),
-                    now));
+            outbox.append(
+                    ReturnRestockedEvent.TOPIC,
+                    "order",
+                    orderId.toString(),
+                    now,
+                    new ReturnRestockedEvent(
+                            orderId,
+                            quantities.entrySet().stream()
+                                    .map(entry -> new ReturnRestockedEvent.Item(entry.getKey(), entry.getValue()))
+                                    .toList(),
+                            now));
             return true;
         });
     }
@@ -153,8 +159,7 @@ public class ReturnOrderUseCase {
         lifecycle.requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
         return lifecycle.change(orderId, OrderStatus.RETURN_DISPUTED, () -> {
             Instant now = Instant.now(clock);
-            return returns.refuse(orderId, refusal, now)
-                    && publish(orderId, Change.RETURN_REFUSED, now);
+            return returns.refuse(orderId, refusal, now) && publish(orderId, Change.RETURN_REFUSED, now);
         });
     }
 
@@ -167,13 +172,16 @@ public class ReturnOrderUseCase {
         return lifecycle.change(orderId, reached, () -> {
             boolean decided = refund
                     ? accept(orderId, OrderStatus.RETURN_DISPUTED, Reason.RETURN_ACCEPTED_BY_ADMIN)
-                    : lifecycle.complete(
-                            orderId, Set.of(OrderStatus.RETURN_DISPUTED), Reason.RETURN_REJECTED_BY_ADMIN);
+                    : lifecycle.complete(orderId, Set.of(OrderStatus.RETURN_DISPUTED), Reason.RETURN_REJECTED_BY_ADMIN);
             if (decided) {
                 returns.saveDecision(orderId, reason);
                 String number = orderId.toString().substring(0, 8).toUpperCase(Locale.ROOT);
-                actions.append(admin, refund ? "RETURN_ACCEPTED" : "RETURN_REJECTED",
-                        new Target(orderId, number + " " + order.shopName()), reason, Instant.now(clock));
+                actions.append(
+                        admin,
+                        refund ? "RETURN_ACCEPTED" : "RETURN_REJECTED",
+                        new Target(orderId, number + " " + order.shopName()),
+                        reason,
+                        Instant.now(clock));
             }
             return decided;
         });
@@ -182,7 +190,8 @@ public class ReturnOrderUseCase {
     /** Accepts the returns that a seller did not answer in time. Returns how many were changed. */
     public int acceptUnanswered() {
         return lifecycle.changeOverdue(
-                OrderStatus.RETURN_REQUESTED, Instant.now(clock).minus(deadlines.answerReturnWithin()),
+                OrderStatus.RETURN_REQUESTED,
+                Instant.now(clock).minus(deadlines.answerReturnWithin()),
                 id -> accept(id, OrderStatus.RETURN_REQUESTED, Reason.RETURN_NOT_ANSWERED));
     }
 
@@ -196,13 +205,18 @@ public class ReturnOrderUseCase {
         Order order = orders.findById(orderId).orElseThrow();
         points.giveBack(order, order.returnRequest().pointsBack(), now);
         OrderNews.publish(outbox, order, Change.RETURNED, reason, now);
-        outbox.append(OrderReturnedEvent.TOPIC, "order", orderId.toString(), now, new OrderReturnedEvent(
-                orderId,
-                order.checkoutId(),
-                order.returnRequest().refundAmount(),
-                RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
-                order.returnRequest().refundToWallet(),
-                now));
+        outbox.append(
+                OrderReturnedEvent.TOPIC,
+                "order",
+                orderId.toString(),
+                now,
+                new OrderReturnedEvent(
+                        orderId,
+                        order.checkoutId(),
+                        order.returnRequest().refundAmount(),
+                        RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
+                        order.returnRequest().refundToWallet(),
+                        now));
         if (!order.returnsEverything()) {
             lifecycle.complete(orderId, Set.of(OrderStatus.RETURNED), null);
         }

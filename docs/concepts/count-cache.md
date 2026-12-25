@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcProductSearch.java · L69–75](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L69-L75)
+[JdbcProductSearch.java · L72–78](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L72-L78)
 
 ```java
 Map<String, Object> params = new HashMap<>();
@@ -26,7 +26,7 @@ long total = criteria.publicOnly()
 
 Public count keys exclude page position. A bounded probe handles at most 1,000 matches directly. Larger results use a shared computation per key with a one-minute lifetime.
 
-[JdbcProductSearch.java · L99–116](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L99-L116)
+[JdbcProductSearch.java · L103–128](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L103-L128)
 
 ```java
 private long countPublic(Counted search, String filter, Map<String, Object> params) {
@@ -34,8 +34,11 @@ private long countPublic(Counted search, String filter, Map<String, Object> para
     if (kept != null && kept.until().isAfter(clock.instant())) {
         return kept.items();
     }
-    long upToLarge = jdbcClient.sql("SELECT count(*) FROM (SELECT 1 " + filter + " LIMIT " + (LARGE + 1) + ") found")
-            .params(params).query(Long.class).single();
+    long upToLarge = jdbcClient
+            .sql("SELECT count(*) FROM (SELECT 1 " + filter + " LIMIT " + (LARGE + 1) + ") found")
+            .params(params)
+            .query(Long.class)
+            .single();
     if (upToLarge <= LARGE) {
         return upToLarge;
     }
@@ -43,9 +46,14 @@ private long countPublic(Counted search, String filter, Map<String, Object> para
         largeTotals.clear();
     }
     // Whoever asks for the same meanwhile waits for this answer
-    return largeTotals.compute(search, (key, other) -> other != null && other.until().isAfter(clock.instant())
-            ? other
-            : new Total(count(filter, params), clock.instant().plus(KEEP_LARGE_TOTALS))).items();
+    return largeTotals
+            .compute(
+                    search,
+                    (key, other) -> other != null && other.until().isAfter(clock.instant())
+                            ? other
+                            : new Total(
+                                    count(filter, params), clock.instant().plus(KEEP_LARGE_TOTALS)))
+            .items();
 }
 ```
 

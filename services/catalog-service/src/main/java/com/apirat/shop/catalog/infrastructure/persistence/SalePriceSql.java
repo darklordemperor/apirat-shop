@@ -12,6 +12,5 @@ final class SalePriceSql {
     static final String CURRENT_PRICE =
             "(CASE WHEN " + SALE_RUNS + " THEN COALESCE(v.sale_price, v.price) ELSE v.price END)";
 
-    private SalePriceSql() {
-    }
+    private SalePriceSql() {}
 }

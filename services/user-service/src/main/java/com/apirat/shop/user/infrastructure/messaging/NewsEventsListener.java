@@ -16,12 +16,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class NewsEventsListener {
 
-    private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<ProductNewsEvent>> PRODUCT_NEWS = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<ChatMessageSentEvent>> CHAT_MESSAGE = new TypeReference<>() {
-    };
+    private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<ProductNewsEvent>> PRODUCT_NEWS = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<ChatMessageSentEvent>> CHAT_MESSAGE = new TypeReference<>() {};
 
     private final NotificationUseCase notifications;
     private final JsonMapper jsonMapper;

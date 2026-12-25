@@ -37,6 +37,7 @@ public class WebPushSender implements PushSender {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
     /** How long a push service keeps a message for a phone that is off. */
     private static final Duration KEEP = Duration.ofDays(1);
+
     private static final Duration SIGNATURE_VALID = Duration.ofHours(12);
 
     private final PushKeyStore keyStore;
@@ -44,16 +45,14 @@ public class WebPushSender implements PushSender {
     private final Clock clock;
     private final String contact;
     /** Never follows a redirect, which could lead anywhere. */
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
+    private final HttpClient http =
+            HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
+
     private final SecureRandom random = new SecureRandom();
     private volatile Keys keys;
 
     public WebPushSender(
-            PushKeyStore keyStore,
-            JsonMapper jsonMapper,
-            Clock clock,
-            @Value("${app.site-url}") String siteUrl
-    ) {
+            PushKeyStore keyStore, JsonMapper jsonMapper, Clock clock, @Value("${app.site-url}") String siteUrl) {
         this.keyStore = keyStore;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
@@ -80,19 +79,28 @@ public class WebPushSender implements PushSender {
     public Result send(PushSubscription subscription, PushMessage message) {
         URI endpoint = URI.create(subscription.endpoint());
         try {
-            byte[] body = WebPushEncryption.encrypt(jsonMapper.writeValueAsBytes(message), subscription.browserKey(),
-                    subscription.authSecret(), WebPushEncryption.newKeyPair(), newSalt());
-            HttpResponse<Void> response = http.send(HttpRequest.newBuilder(endpoint)
-                    .timeout(TIMEOUT)
-                    .header("TTL", String.valueOf(KEEP.toSeconds()))
-                    .header("Content-Encoding", "aes128gcm")
-                    .header("Content-Type", "application/octet-stream")
-                    .header("Authorization", "vapid t=" + sign(endpoint) + ", k=" + publicKey())
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                    .build(), HttpResponse.BodyHandlers.discarding());
+            byte[] body = WebPushEncryption.encrypt(
+                    jsonMapper.writeValueAsBytes(message),
+                    subscription.browserKey(),
+                    subscription.authSecret(),
+                    WebPushEncryption.newKeyPair(),
+                    newSalt());
+            HttpResponse<Void> response = http.send(
+                    HttpRequest.newBuilder(endpoint)
+                            .timeout(TIMEOUT)
+                            .header("TTL", String.valueOf(KEEP.toSeconds()))
+                            .header("Content-Encoding", "aes128gcm")
+                            .header("Content-Type", "application/octet-stream")
+                            .header("Authorization", "vapid t=" + sign(endpoint) + ", k=" + publicKey())
+                            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                            .build(),
+                    HttpResponse.BodyHandlers.discarding());
             return resultOf(response.statusCode(), endpoint);
         } catch (IOException ex) {
-            log.warn("Push service {} cannot be reached: {}", endpoint.getHost(), ex.getClass().getSimpleName());
+            log.warn(
+                    "Push service {} cannot be reached: {}",
+                    endpoint.getHost(),
+                    ex.getClass().getSimpleName());
             return Result.TRY_LATER;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -118,9 +126,12 @@ public class WebPushSender implements PushSender {
     private String sign(URI endpoint) throws GeneralSecurityException {
         String header = BASE64.encodeToString("{\"typ\":\"JWT\",\"alg\":\"ES256\"}".getBytes(UTF_8));
         String claims = BASE64.encodeToString(jsonMapper.writeValueAsBytes(Map.of(
-                "aud", endpoint.getScheme() + "://" + endpoint.getAuthority(),
-                "exp", Instant.now(clock).plus(SIGNATURE_VALID).getEpochSecond(),
-                "sub", contact)));
+                "aud",
+                endpoint.getScheme() + "://" + endpoint.getAuthority(),
+                "exp",
+                Instant.now(clock).plus(SIGNATURE_VALID).getEpochSecond(),
+                "sub",
+                contact)));
         Signature signature = Signature.getInstance("SHA256withECDSAinP1363Format");
         signature.initSign(keys().privateKey());
         signature.update((header + "." + claims).getBytes(UTF_8));
@@ -151,6 +162,5 @@ public class WebPushSender implements PushSender {
         return loaded;
     }
 
-    private record Keys(PrivateKey privateKey, String encodedPublicKey) {
-    }
+    private record Keys(PrivateKey privateKey, String encodedPublicKey) {}
 }

@@ -15,8 +15,8 @@ import com.apirat.shop.order.application.port.ParcelRepository;
 import com.apirat.shop.order.application.port.PointsRepository;
 import com.apirat.shop.order.application.port.ReturnRepository;
 import com.apirat.shop.order.application.port.SaleClaimRepository;
-import com.apirat.shop.order.application.port.SellerEarnings;
 import com.apirat.shop.order.application.port.SalesReport;
+import com.apirat.shop.order.application.port.SellerEarnings;
 import com.apirat.shop.order.application.port.TaxInvoiceRepository;
 import com.apirat.shop.order.application.usecase.CheckoutPricing;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
@@ -33,7 +33,6 @@ import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
 import com.apirat.shop.order.application.usecase.SendBooksUseCase;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
-import com.apirat.shop.support.web.RequestContextInterceptor;
 import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
 import com.apirat.shop.order.infrastructure.client.RestInventoryClient;
 import com.apirat.shop.order.infrastructure.client.RestMembershipClient;
@@ -42,6 +41,7 @@ import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.support.web.CircuitBreakerInterceptor;
+import com.apirat.shop.support.web.RequestContextInterceptor;
 import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
@@ -75,11 +75,7 @@ public class OrderUseCaseConfiguration {
 
     @Bean
     public ManageCartUseCase manageCartUseCase(
-            CartRepository carts,
-            CatalogClient catalog,
-            InventoryClient inventory,
-            Clock clock
-    ) {
+            CartRepository carts, CatalogClient catalog, InventoryClient inventory, Clock clock) {
         return new ManageCartUseCase(carts, catalog, inventory, clock);
     }
 
@@ -89,8 +85,7 @@ public class OrderUseCaseConfiguration {
             CatalogClient catalog,
             CouponRepository coupons,
             BundleRepository bundles,
-            MembershipClient memberships
-    ) {
+            MembershipClient memberships) {
         return new CheckoutPricing(carts, catalog, coupons, bundles, memberships);
     }
 
@@ -109,20 +104,27 @@ public class OrderUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock,
             @Value("${app.checkout.payment-window}") Duration paymentWindow,
-            @Value("${app.checkout.stock-window}") Duration stockWindow
-    ) {
+            @Value("${app.checkout.stock-window}") Duration stockWindow) {
         return new CheckoutUseCase(
-                checkouts, blockedSellers, carts, pricing, coupons, saleClaims, points, processedEvents, outbox, metrics,
-                transactions, clock, paymentWindow, stockWindow);
+                checkouts,
+                blockedSellers,
+                carts,
+                pricing,
+                coupons,
+                saleClaims,
+                points,
+                processedEvents,
+                outbox,
+                metrics,
+                transactions,
+                clock,
+                paymentWindow,
+                stockWindow);
     }
 
     @Bean
     public ManageCouponsUseCase manageCouponsUseCase(
-            CouponRepository coupons,
-            CatalogClient catalog,
-            MembershipClient memberships,
-            Clock clock
-    ) {
+            CouponRepository coupons, CatalogClient catalog, MembershipClient memberships, Clock clock) {
         return new ManageCouponsUseCase(coupons, catalog, memberships, clock);
     }
 
@@ -135,8 +137,7 @@ public class OrderUseCaseConfiguration {
     public OrderDeadlines orderDeadlines(
             @Value("${app.order.ship-within}") Duration shipWithin,
             @Value("${app.order.complete-after}") Duration completeAfter,
-            @Value("${app.order.answer-return-within}") Duration answerReturnWithin
-    ) {
+            @Value("${app.order.answer-return-within}") Duration answerReturnWithin) {
         return new OrderDeadlines(shipWithin, completeAfter, answerReturnWithin);
     }
 
@@ -152,8 +153,7 @@ public class OrderUseCaseConfiguration {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            @Value("${app.order.parcel-step}") Duration stepEvery
-    ) {
+            @Value("${app.order.parcel-step}") Duration stepEvery) {
         return new MoveParcelsUseCase(parcels, orders, outbox, transactions, clock, stepEvery);
     }
 
@@ -167,8 +167,7 @@ public class OrderUseCaseConfiguration {
             AdminActionLog actions,
             EventOutbox outbox,
             Clock clock,
-            OrderDeadlines deadlines
-    ) {
+            OrderDeadlines deadlines) {
         return new ReturnOrderUseCase(orders, returns, parcels, lifecycle, points, actions, outbox, clock, deadlines);
     }
 
@@ -179,8 +178,7 @@ public class OrderUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock,
             @Value("${app.books.look-back}") Duration lookBack,
-            @Value("${app.books.settle-within}") Duration settleWithin
-    ) {
+            @Value("${app.books.settle-within}") Duration settleWithin) {
         return new SendBooksUseCase(books, outbox, transactions, clock, lookBack, settleWithin);
     }
 
@@ -209,11 +207,21 @@ public class OrderUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock,
             OrderDeadlines deadlines,
-            @Value("${app.order.commission-rate}") BigDecimal commissionRate
-    ) {
+            @Value("${app.order.commission-rate}") BigDecimal commissionRate) {
         return new OrderLifecycleUseCase(
-                orders, earnings, blockedSellers, coupons, saleClaims, points, parcels, processedEvents, outbox, transactions, clock,
-                deadlines, commissionRate);
+                orders,
+                earnings,
+                blockedSellers,
+                coupons,
+                saleClaims,
+                points,
+                parcels,
+                processedEvents,
+                outbox,
+                transactions,
+                clock,
+                deadlines,
+                commissionRate);
     }
 
     private static RestClient restClient(String service, String baseUrl, ObservationRegistry observations) {

@@ -35,8 +35,7 @@ public class ProcessPaymentUseCase {
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.payments = payments;
         this.ledger = ledger;
         this.processedEvents = processedEvents;
@@ -50,8 +49,14 @@ public class ProcessPaymentUseCase {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, CheckoutStatusChangedEvent.TOPIC, now)) {
                 switch (event.status()) {
-                    case PENDING_PAYMENT -> payments.insert(Payment.open(event.checkoutId(), event.customerKeycloakSub(),
-                            event.totalAmount(), event.paymentExpiresAt()), now);
+                    case PENDING_PAYMENT ->
+                        payments.insert(
+                                Payment.open(
+                                        event.checkoutId(),
+                                        event.customerKeycloakSub(),
+                                        event.totalAmount(),
+                                        event.paymentExpiresAt()),
+                                now);
                     case CANCELLED -> cancel(event.checkoutId(), now);
                     case PENDING_STOCK, PAID -> {
                         // Nothing to collect yet, or already collected
@@ -68,8 +73,11 @@ public class ProcessPaymentUseCase {
             if (processedEvents.markProcessed(eventId, SubscriptionPurchaseChangedEvent.TOPIC, now)) {
                 switch (event.status()) {
                     case OPENED -> {
-                        Payment payment = Payment.open(event.purchaseId(), event.customerKeycloakSub(),
-                                event.amount(), event.paymentExpiresAt());
+                        Payment payment = Payment.open(
+                                event.purchaseId(),
+                                event.customerKeycloakSub(),
+                                event.amount(),
+                                event.paymentExpiresAt());
                         payments.insert(payment, now);
                         if (Boolean.TRUE.equals(event.chargeWallet())) {
                             chargeWithoutTheCustomer(payment, now);
@@ -87,11 +95,7 @@ public class ProcessPaymentUseCase {
     }
 
     public Payment charge(
-            String customerKeycloakSub,
-            UUID checkoutId,
-            String idempotencyKey,
-            SimulatedOutcome outcome
-    ) {
+            String customerKeycloakSub, UUID checkoutId, String idempotencyKey, SimulatedOutcome outcome) {
         return transactions.inTransaction(() -> {
             Payment payment = requireOwned(payments.lockByCheckout(checkoutId), customerKeycloakSub);
             Optional<SimulatedOutcome> previous = payments.findAttempt(payment.id(), idempotencyKey);
@@ -129,7 +133,11 @@ public class ProcessPaymentUseCase {
             Instant now = Instant.now(clock);
             Payment charged = payment.chargeFromWallet(now);
             ledger.addToCustomer(
-                    customerKeycloakSub, WalletEntryKind.PAYMENT, checkoutId, payment.amount().negate(), now);
+                    customerKeycloakSub,
+                    WalletEntryKind.PAYMENT,
+                    checkoutId,
+                    payment.amount().negate(),
+                    now);
             payments.insertAttempt(payment.id(), idempotencyKey, SimulatedOutcome.SUCCESS, now);
             payments.updateStatus(charged, now);
             announceDecision(payment, true, now);
@@ -150,14 +158,22 @@ public class ProcessPaymentUseCase {
             Payment cancelled = payment.cancel();
             payments.updateStatus(cancelled, now);
             if (payment.fromWallet()) {
-                ledger.addToCustomer(payment.customerKeycloakSub(), WalletEntryKind.REFUND, checkoutId,
-                        cancelled.refundedAmount().subtract(payment.refundedAmount()), now);
+                ledger.addToCustomer(
+                        payment.customerKeycloakSub(),
+                        WalletEntryKind.REFUND,
+                        checkoutId,
+                        cancelled.refundedAmount().subtract(payment.refundedAmount()),
+                        now);
             }
         });
     }
 
     private void announceDecision(Payment payment, boolean succeeded, Instant now) {
-        outbox.append(PaymentDecidedEvent.TOPIC, "checkout", payment.checkoutId().toString(), now,
+        outbox.append(
+                PaymentDecidedEvent.TOPIC,
+                "checkout",
+                payment.checkoutId().toString(),
+                now,
                 new PaymentDecidedEvent(payment.checkoutId(), payment.id(), succeeded, now));
     }
 

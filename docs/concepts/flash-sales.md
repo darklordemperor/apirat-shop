@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[SaleClaims.java · L62–72](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/SaleClaims.java#L62-L72)
+[SaleClaims.java · L65–76](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/SaleClaims.java#L65-L76)
 
 ```java
 SaleLimit limit = wanted.limit();
@@ -20,8 +20,9 @@ Quota quota = claims.claim(wanted.orderId(), wanted.productId(), limit.startsAt(
 if (limit.quantity() != null && quota.claimed() > limit.quantity()) {
     throw new BusinessConflictException("sale-sold-out", "Fewer units are left at the sale price");
 }
-if (limit.perCustomer() != null && limit.perCustomer()
-        < claims.countOf(checkout.customerKeycloakSub(), wanted.productId(), limit.startsAt())) {
+if (limit.perCustomer() != null
+        && limit.perCustomer()
+                < claims.countOf(checkout.customerKeycloakSub(), wanted.productId(), limit.startsAt())) {
     throw new BusinessConflictException(
             "sale-customer-limit", "One customer gets %d units at most".formatted(limit.perCustomer()));
 }
@@ -30,7 +31,7 @@ publish(quota, checkout.createdAt());
 
 Placement checks both caps. The release query marks claims as released and groups the relevant quantities for quota correction when orders cancel.
 
-[JdbcSaleClaimRepository.java · L70–79](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcSaleClaimRepository.java#L70-L79)
+[JdbcSaleClaimRepository.java · L74–83](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcSaleClaimRepository.java#L74-L83)
 
 ```java
         WITH released AS (

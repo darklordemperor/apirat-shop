@@ -22,6 +22,5 @@ public class InternalOrderController {
         return new CountResponse(orders.countOpen(jwt.getSubject()));
     }
 
-    public record CountResponse(int count) {
-    }
+    public record CountResponse(int count) {}
 }

@@ -25,28 +25,28 @@ public class JdbcBookDifferences implements BookDifferences, MeterBinder {
     }
 
     public record StoredDifference(
-            UUID id, UUID checkoutId, String kind, UUID referenceId, String expected, String found, Instant foundAt) {
-    }
+            UUID id, UUID checkoutId, String kind, UUID referenceId, String expected, String found, Instant foundAt) {}
 
     @Override
     public void replace(Collection<UUID> checkoutIds, List<Difference> found, Instant now) {
         jdbcClient.sql("""
                         INSERT INTO book_checks (id, last_checked_at) VALUES (1, :now)
                         ON CONFLICT (id) DO UPDATE SET last_checked_at = excluded.last_checked_at
-                        """)
-                .param("now", JdbcTimestamps.toUtc(now)).update();
+                        """).param("now", JdbcTimestamps.toUtc(now)).update();
         if (checkoutIds.isEmpty()) {
             return;
         }
         found.forEach(difference -> save(difference, now));
-        jdbcClient.sql("DELETE FROM book_differences WHERE checkout_id IN (:ids) AND last_seen_at < :now")
+        jdbcClient
+                .sql("DELETE FROM book_differences WHERE checkout_id IN (:ids) AND last_seen_at < :now")
                 .param("ids", checkoutIds)
                 .param("now", JdbcTimestamps.toUtc(now))
                 .update();
     }
 
     private void save(Difference difference, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO book_differences AS d
                             (id, checkout_id, kind, reference_id, expected, found, found_at, last_seen_at)
                         VALUES (:id, :checkoutId, :kind, :referenceId, :expected, :found, :now, :now)
@@ -68,7 +68,8 @@ public class JdbcBookDifferences implements BookDifferences, MeterBinder {
 
     /** Oldest first. */
     public List<StoredDifference> findOpen() {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, checkout_id, kind, reference_id, expected, found, found_at FROM book_differences
                         WHERE settled_at IS NULL ORDER BY found_at, id LIMIT :limit
                         """)
@@ -86,27 +87,33 @@ public class JdbcBookDifferences implements BookDifferences, MeterBinder {
 
     /** False when it is gone or already settled. */
     public boolean settle(UUID id, String settledBy, String note) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE book_differences SET settled_at = :now, settled_by = :by, note = :note
                         WHERE id = :id AND settled_at IS NULL
                         """)
-                .param("now", JdbcTimestamps.toUtc(Instant.now(clock)))
-                .param("by", settledBy)
-                .param("note", note)
-                .param("id", id)
-                .update() == 1;
+                        .param("now", JdbcTimestamps.toUtc(Instant.now(clock)))
+                        .param("by", settledBy)
+                        .param("note", note)
+                        .param("id", id)
+                        .update()
+                == 1;
     }
 
     @Override
     public void bindTo(MeterRegistry registry) {
-        Gauge.builder("apirat.books.differences", () -> number(
-                        "SELECT count(*) FROM book_differences WHERE settled_at IS NULL"))
-                .description("Records that differ from those of order-service and wait for an admin").register(registry);
+        Gauge.builder(
+                        "apirat.books.differences",
+                        () -> number("SELECT count(*) FROM book_differences WHERE settled_at IS NULL"))
+                .description("Records that differ from those of order-service and wait for an admin")
+                .register(registry);
         // Zero before the first time, which is no reason to worry
         Gauge.builder("apirat.books.last.check.age", () -> number("""
                         SELECT coalesce(max(extract(EPOCH FROM now() - last_checked_at)), 0) FROM book_checks
                         """))
-                .description("Time since the records were compared").baseUnit("seconds").register(registry);
+                .description("Time since the records were compared")
+                .baseUnit("seconds")
+                .register(registry);
     }
 
     private double number(String sql) {

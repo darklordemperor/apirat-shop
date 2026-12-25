@@ -12,11 +12,12 @@ flowchart TD
 
 ## How it works
 
-[JdbcStockRepository.java · L106–111](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/infrastructure/persistence/JdbcStockRepository.java#L106-L111)
+[JdbcStockRepository.java · L113–119](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/infrastructure/persistence/JdbcStockRepository.java#L113-L119)
 
 ```java
 public List<StockItem> lockAll(Collection<UUID> variantIds) {
-    return jdbcClient.sql(SELECT + "WHERE variant_id IN (:ids) ORDER BY variant_id FOR UPDATE")
+    return jdbcClient
+            .sql(SELECT + "WHERE variant_id IN (:ids) ORDER BY variant_id FOR UPDATE")
             .param("ids", variantIds)
             .query(this::mapRow)
             .list();
@@ -25,7 +26,7 @@ public List<StockItem> lockAll(Collection<UUID> variantIds) {
 
 The query takes row locks in variant ID order. The use case checks every requested quantity and records one reservation decision per checkout before adjusting reserved stock.
 
-[ReserveStockUseCase.java · L94–108](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L94-L108)
+[ReserveStockUseCase.java · L98–112](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L98-L112)
 
 ```java
 Map<UUID, StockItem> locked = stock.lockAll(wanted.keySet()).stream()

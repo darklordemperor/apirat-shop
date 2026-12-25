@@ -65,8 +65,7 @@ class UserServiceTestConfiguration {
     /** Remembers what would go to the push services on the internet. */
     static class FakePushSender implements PushSender {
 
-        record Push(String endpoint, PushMessage message) {
-        }
+        record Push(String endpoint, PushMessage message) {}
 
         final List<Push> sent = new CopyOnWriteArrayList<>();
         final Map<String, Result> answers = new ConcurrentHashMap<>();
@@ -96,14 +95,16 @@ class UserServiceTestConfiguration {
         }
 
         List<PushMessage> sentTo(String endpoint) {
-            return sent.stream().filter(push -> push.endpoint().equals(endpoint)).map(Push::message).toList();
+            return sent.stream()
+                    .filter(push -> push.endpoint().equals(endpoint))
+                    .map(Push::message)
+                    .toList();
         }
     }
 
     static class FakeMailer implements Mailer {
 
-        record Mail(String to, String subject, String text) {
-        }
+        record Mail(String to, String subject, String text) {}
 
         final List<Mail> sent = new CopyOnWriteArrayList<>();
         /** The mail server does not take what is for this address. */

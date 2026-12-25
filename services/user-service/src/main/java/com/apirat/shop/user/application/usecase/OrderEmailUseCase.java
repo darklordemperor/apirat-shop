@@ -39,8 +39,7 @@ public class OrderEmailUseCase {
             Mailer mailer,
             OrderEmailText text,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.queue = queue;
         this.users = users;
         this.mailer = mailer;
@@ -59,10 +58,18 @@ public class OrderEmailUseCase {
 
     /** Runs in the transaction that remembers the event. */
     void onOrderChanged(OrderChangedEvent event) {
-        kindOf(event.change()).ifPresent(kind -> queue.add(new OrderEmail(
-                UUID.randomUUID(), event.customerKeycloakSub(), kind, event.orderId(), event.shopName(),
-                event.items().getFirst().productName(), event.items().size() - 1, event.amount(), 0,
-                Instant.now(clock))));
+        kindOf(event.change())
+                .ifPresent(kind -> queue.add(new OrderEmail(
+                        UUID.randomUUID(),
+                        event.customerKeycloakSub(),
+                        kind,
+                        event.orderId(),
+                        event.shopName(),
+                        event.items().getFirst().productName(),
+                        event.items().size() - 1,
+                        event.amount(),
+                        0,
+                        Instant.now(clock))));
     }
 
     /** Returns false when there is nothing to do or the mail server has a problem, so it is better to wait. */
@@ -77,13 +84,16 @@ public class OrderEmailUseCase {
             Optional<UserAccount> recipient = users.findByKeycloakSub(email.recipientKeycloakSub())
                     .filter(user -> !user.email().isBlank());
             // Asked now and not when it was queued: somebody who switched it off wants no more
-            MessageSettings settings = recipient.map(user -> users.findMessageSettings(user.id())).orElse(null);
+            MessageSettings settings =
+                    recipient.map(user -> users.findMessageSettings(user.id())).orElse(null);
             if (settings == null || !settings.orderEmails()) {
                 queue.remove(email.id());
                 return true;
             }
             try {
-                mailer.send(recipient.get().email(), text.subject(email, settings.language()),
+                mailer.send(
+                        recipient.get().email(),
+                        text.subject(email, settings.language()),
                         text.body(email, settings.language()));
                 queue.remove(email.id());
                 return true;

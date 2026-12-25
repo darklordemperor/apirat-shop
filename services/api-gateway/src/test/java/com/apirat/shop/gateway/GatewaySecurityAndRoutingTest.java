@@ -44,18 +44,19 @@ class GatewaySecurityAndRoutingTest {
 
     @Test
     void loadsDownstreamRoutesForAllFiveServices() {
-        var routeIds = routeLocator.getRoutes()
+        var routeIds = routeLocator
+                .getRoutes()
                 .map(route -> route.getId())
                 .collectList()
                 .block();
 
-        assertThat(routeIds).contains(
-                "user-service",
-                "catalog-service",
-                "inventory-service",
-                "order-service",
-                "mock-payment-service"
-        );
+        assertThat(routeIds)
+                .contains(
+                        "user-service",
+                        "catalog-service",
+                        "inventory-service",
+                        "order-service",
+                        "mock-payment-service");
     }
 
     @Test
@@ -82,7 +83,8 @@ class GatewaySecurityAndRoutingTest {
         assertThat(matchingRouteIds("/api/v1/admin/orders")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/wallet")).containsExactly("mock-payment-service");
         assertThat(matchingRouteIds("/api/v1/seller/wallet/withdrawals")).containsExactly("mock-payment-service");
-        for (String service : List.of("user-service", "catalog-service", "inventory-service", "order-service", "mock-payment-service")) {
+        for (String service : List.of(
+                "user-service", "catalog-service", "inventory-service", "order-service", "mock-payment-service")) {
             assertThat(matchingRouteIds("/api/v1/my-data/" + service)).containsExactly(service);
         }
         assertThat(matchingRouteIds("/internal/v1/variants")).isEmpty();
@@ -90,7 +92,8 @@ class GatewaySecurityAndRoutingTest {
 
     private List<String> matchingRouteIds(String path) {
         var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path));
-        return routeLocator.getRoutes()
+        return routeLocator
+                .getRoutes()
                 .filterWhen(route -> route.getPredicate().apply(exchange))
                 .map(route -> route.getId())
                 .collectList()
@@ -99,23 +102,26 @@ class GatewaySecurityAndRoutingTest {
 
     @Test
     void anonymousSessionReturnsUnauthenticatedAndGeneratesRequestId() {
-        webTestClient.get()
+        webTestClient
+                .get()
                 .uri("/api/v1/auth/session")
                 .exchange()
-                .expectStatus().isOk()
-                .expectHeader().exists(HttpHeaderNames.X_REQUEST_ID)
+                .expectStatus()
+                .isOk()
+                .expectHeader()
+                .exists(HttpHeaderNames.X_REQUEST_ID)
                 .expectBody()
-                .jsonPath("$.authenticated").isEqualTo(false);
+                .jsonPath("$.authenticated")
+                .isEqualTo(false);
     }
 
     @Test
     void authenticatedOidcSessionReturnsProfileAndRolesWithoutTokens() {
-        webTestClient.mutateWith(mockOidcLogin()
+        webTestClient
+                .mutateWith(mockOidcLogin()
                         .authorities(
-                                new SimpleGrantedAuthority("ROLE_CUSTOMER"),
-                                new SimpleGrantedAuthority("ROLE_SELLER"))
-                        .idToken(token -> token
-                                .subject("sub-seller-01")
+                                new SimpleGrantedAuthority("ROLE_CUSTOMER"), new SimpleGrantedAuthority("ROLE_SELLER"))
+                        .idToken(token -> token.subject("sub-seller-01")
                                 .claim("preferred_username", "seller1")
                                 .claim("email", "seller1@apirat.local")
                                 .claim("name", "Nicha Merchant")))
@@ -123,21 +129,33 @@ class GatewaySecurityAndRoutingTest {
                 .uri("/api/v1/auth/session")
                 .header(HttpHeaderNames.X_REQUEST_ID, "req-test-12345678")
                 .exchange()
-                .expectStatus().isOk()
-                .expectHeader().valueEquals(HttpHeaderNames.X_REQUEST_ID, "req-test-12345678")
+                .expectStatus()
+                .isOk()
+                .expectHeader()
+                .valueEquals(HttpHeaderNames.X_REQUEST_ID, "req-test-12345678")
                 .expectBody()
-                .jsonPath("$.authenticated").isEqualTo(true)
-                .jsonPath("$.user.id").isEqualTo("sub-seller-01")
-                .jsonPath("$.user.username").isEqualTo("seller1")
-                .jsonPath("$.user.roles").isArray()
-                .jsonPath("$.accessToken").doesNotExist();
+                .jsonPath("$.authenticated")
+                .isEqualTo(true)
+                .jsonPath("$.user.id")
+                .isEqualTo("sub-seller-01")
+                .jsonPath("$.user.username")
+                .isEqualTo("seller1")
+                .jsonPath("$.user.roles")
+                .isArray()
+                .jsonPath("$.accessToken")
+                .doesNotExist();
     }
 
     @Test
     void aLoginCanAskKeycloakToChangeTheAuthenticatorButNothingElse() {
         assertThat(loginLocation("")).contains("ui_locales=th").doesNotContain("kc_action", "max_age");
-        webTestClient.get().uri("/oauth2/authorization/keycloak").cookie("lang", "en")
-                .exchange().expectHeader().value("Location", location -> assertThat(location).contains("ui_locales=en"));
+        webTestClient
+                .get()
+                .uri("/oauth2/authorization/keycloak")
+                .cookie("lang", "en")
+                .exchange()
+                .expectHeader()
+                .value("Location", location -> assertThat(location).contains("ui_locales=en"));
         assertThat(loginLocation("?action=add-authenticator"))
                 .contains("kc_action=CONFIGURE_TOTP", "max_age=300", "code_challenge=");
         assertThat(loginLocation("?action=add-passkey"))
@@ -145,51 +163,71 @@ class GatewaySecurityAndRoutingTest {
         UUID credential = UUID.randomUUID();
         assertThat(loginLocation("?action=remove-authenticator&credential=" + credential))
                 .contains("kc_action=delete_credential:" + credential);
-        for (String query : List.of("?action=UPDATE_PASSWORD", "?action=remove-authenticator",
+        for (String query : List.of(
+                "?action=UPDATE_PASSWORD",
+                "?action=remove-authenticator",
                 "?action=remove-authenticator&credential=x")) {
-            webTestClient.get().uri("/oauth2/authorization/keycloak" + query)
-                    .exchange().expectStatus().isBadRequest();
+            webTestClient
+                    .get()
+                    .uri("/oauth2/authorization/keycloak" + query)
+                    .exchange()
+                    .expectStatus()
+                    .isBadRequest();
         }
     }
 
     @Test
     void aLoginThatFailsLeadsBackToTheShop() {
-        webTestClient.get().uri("/login/oauth2/code/keycloak?error=access_denied&state=unknown")
+        webTestClient
+                .get()
+                .uri("/login/oauth2/code/keycloak?error=access_denied&state=unknown")
                 .exchange()
-                .expectStatus().is3xxRedirection()
-                .expectHeader().location("http://localhost:4200");
+                .expectStatus()
+                .is3xxRedirection()
+                .expectHeader()
+                .location("http://localhost:4200");
     }
 
     private String loginLocation(String query) {
-        return webTestClient.get().uri("/oauth2/authorization/keycloak" + query)
+        return webTestClient
+                .get()
+                .uri("/oauth2/authorization/keycloak" + query)
                 .exchange()
-                .expectStatus().is3xxRedirection()
-                .returnResult(Void.class).getResponseHeaders().getFirst("Location");
+                .expectStatus()
+                .is3xxRedirection()
+                .returnResult(Void.class)
+                .getResponseHeaders()
+                .getFirst("Location");
     }
 
     @Test
     void logoutRequiresCsrfTokenOnPost() {
-        webTestClient.mutateWith(mockOidcLogin())
+        webTestClient
+                .mutateWith(mockOidcLogin())
                 .post()
                 .uri("/api/v1/auth/logout")
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus()
+                .isForbidden();
 
-        webTestClient.mutateWith(mockOidcLogin())
+        webTestClient
+                .mutateWith(mockOidcLogin())
                 .mutateWith(csrf())
                 .post()
                 .uri("/api/v1/auth/logout")
                 .exchange()
-                .expectStatus().isNoContent();
+                .expectStatus()
+                .isNoContent();
     }
 
     @Test
     void internalPathsAreBlockedAtGatewayEdge() {
-        webTestClient.mutateWith(mockOidcLogin()
-                        .authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+        webTestClient
+                .mutateWith(mockOidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                 .get()
                 .uri("/internal/v1/inventory/reservations")
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus()
+                .isForbidden();
     }
 }

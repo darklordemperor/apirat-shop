@@ -12,23 +12,24 @@ flowchart TD
 
 ## How it works
 
-[JdbcProcessedEvents.java · L18–26](../../service-support/src/main/java/com/apirat/shop/support/messaging/JdbcProcessedEvents.java#L18-L26)
+[JdbcProcessedEvents.java · L18–27](../../service-support/src/main/java/com/apirat/shop/support/messaging/JdbcProcessedEvents.java#L18-L27)
 
 ```java
 public boolean markProcessed(UUID eventId, String eventType, Instant processedAt) {
-    return jdbcClient.sql("""
+    return jdbcClient
+                    .sql("""
                     INSERT INTO processed_events (event_id, event_type, processed_at)
                     VALUES (:eventId, :eventType, :processedAt)
                     ON CONFLICT (event_id) DO NOTHING
                     """)
-            .param("eventId", eventId)
-            .param("eventType", eventType)
-            .param("processedAt", JdbcTimestamps.toUtc(processedAt))
+                    .param("eventId", eventId)
+                    .param("eventType", eventType)
+                    .param("processedAt", JdbcTimestamps.toUtc(processedAt))
 ```
 
 Insert on conflict returns whether this consumer recorded a new ID. The checkout handler wraps the marker and change together. Inventory uses the same pattern.
 
-[CheckoutUseCase.java · L366–374](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L366-L374)
+[CheckoutUseCase.java · L388–396](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L388-L396)
 
 ```java
 private void applyOnce(UUID eventId, String eventType, Consumer<Instant> change) {

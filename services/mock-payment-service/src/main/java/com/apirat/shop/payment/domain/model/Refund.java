@@ -20,11 +20,13 @@ public record Refund(
         boolean toWallet,
         RefundStatus status,
         int automaticRetries,
-        Instant nextRetryAt
-) {
+        Instant nextRetryAt) {
     /** How long to wait before each automatic retry. */
     private static final List<Duration> RETRY_DELAYS = List.of(
-            Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(2),
+            Duration.ofMinutes(1),
+            Duration.ofMinutes(5),
+            Duration.ofMinutes(30),
+            Duration.ofHours(2),
             Duration.ofHours(12));
 
     public static Refund owed(UUID paymentId, UUID orderId, BigDecimal amount, boolean toWallet) {
@@ -49,7 +51,14 @@ public record Refund(
             case TIMEOUT -> RefundStatus.PROCESSING;
         };
         boolean retry = result != RefundStatus.SUCCEEDED && retries < RETRY_DELAYS.size();
-        return new Refund(id, paymentId, orderId, amount, toWallet, result, retries,
+        return new Refund(
+                id,
+                paymentId,
+                orderId,
+                amount,
+                toWallet,
+                result,
+                retries,
                 retry ? now.plus(RETRY_DELAYS.get(retries)) : null);
     }
 }

@@ -33,10 +33,8 @@ public interface PointsRepository {
         EXPIRED
     }
 
-    record Expiring(int points, Instant at) {
-    }
+    record Expiring(int points, Instant at) {}
 
     /** {@code points} is negative for those that are gone. {@code orderId} is null when a whole checkout used them. */
-    record Entry(Kind kind, int points, UUID orderId, Instant at, Instant expiresAt) {
-    }
+    record Entry(Kind kind, int points, UUID orderId, Instant at, Instant expiresAt) {}
 }

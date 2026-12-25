@@ -22,8 +22,12 @@ public class MicrometerCheckoutMetrics implements CheckoutMetrics {
 
     @Override
     public void changed(Checkout checkout, Instant now) {
-        String reason = checkout.orders().stream().map(Order::cancelReason).filter(Objects::nonNull)
-                .map(Enum::name).findFirst().orElse("NONE");
+        String reason = checkout.orders().stream()
+                .map(Order::cancelReason)
+                .filter(Objects::nonNull)
+                .map(Enum::name)
+                .findFirst()
+                .orElse("NONE");
         Timer.builder("apirat.checkout")
                 .description("Time from placing a checkout until it reached a status")
                 .tag("status", checkout.status().name())

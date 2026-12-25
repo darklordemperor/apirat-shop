@@ -32,7 +32,8 @@ public class JdbcCartRepository implements CartRepository {
 
     /** {@code table} and {@code order} are always constants, here and below, never user input. */
     private List<CartLine> find(String customerKeycloakSub, String table, String order) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT variant_id, quantity FROM %s
                         WHERE customer_keycloak_sub = :sub
                         ORDER BY %s, variant_id
@@ -44,13 +45,18 @@ public class JdbcCartRepository implements CartRepository {
 
     @Override
     public void add(String customerKeycloakSub, CartLine line, Instant addedAt) {
-        insert(customerKeycloakSub, line, addedAt,
-                "DO UPDATE SET quantity = LEAST(cart_items.quantity + excluded.quantity, " + CartLine.MAX_QUANTITY + ")");
+        insert(
+                customerKeycloakSub,
+                line,
+                addedAt,
+                "DO UPDATE SET quantity = LEAST(cart_items.quantity + excluded.quantity, " + CartLine.MAX_QUANTITY
+                        + ")");
     }
 
     @Override
     public void countAddition(UUID productId, String sellerKeycloakSub, LocalDate day) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO cart_additions (product_id, day, seller_keycloak_sub, times)
                         VALUES (:productId, :day, :sub, 1)
                         ON CONFLICT (product_id, day) DO UPDATE SET times = cart_additions.times + 1
@@ -63,19 +69,22 @@ public class JdbcCartRepository implements CartRepository {
 
     @Override
     public boolean setQuantity(String customerKeycloakSub, CartLine line) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE cart_items SET quantity = :quantity
                         WHERE customer_keycloak_sub = :sub AND variant_id = :variantId
                         """)
-                .param("quantity", line.quantity())
-                .param("sub", customerKeycloakSub)
-                .param("variantId", line.variantId())
-                .update() == 1;
+                        .param("quantity", line.quantity())
+                        .param("sub", customerKeycloakSub)
+                        .param("variantId", line.variantId())
+                        .update()
+                == 1;
     }
 
     @Override
     public void remove(String customerKeycloakSub, Collection<UUID> variantIds) {
-        jdbcClient.sql("DELETE FROM cart_items WHERE customer_keycloak_sub = :sub AND variant_id IN (:ids)")
+        jdbcClient
+                .sql("DELETE FROM cart_items WHERE customer_keycloak_sub = :sub AND variant_id IN (:ids)")
                 .param("sub", customerKeycloakSub)
                 .param("ids", variantIds)
                 .update();
@@ -93,7 +102,8 @@ public class JdbcCartRepository implements CartRepository {
 
     /** One statement, so the line is never in both or in neither. */
     private boolean move(String customerKeycloakSub, UUID variantId, Instant at, String from, String to) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         WITH moved AS (
                             DELETE FROM %1$s WHERE customer_keycloak_sub = :sub AND variant_id = :variantId
                             RETURNING customer_keycloak_sub, variant_id, quantity
@@ -103,15 +113,17 @@ public class JdbcCartRepository implements CartRepository {
                         ON CONFLICT (customer_keycloak_sub, variant_id)
                         DO UPDATE SET quantity = LEAST(%2$s.quantity + excluded.quantity, %3$d)
                         """.formatted(from, to, CartLine.MAX_QUANTITY))
-                .param("sub", customerKeycloakSub)
-                .param("variantId", variantId)
-                .param("at", JdbcTimestamps.toUtc(at))
-                .update() == 1;
+                        .param("sub", customerKeycloakSub)
+                        .param("variantId", variantId)
+                        .param("at", JdbcTimestamps.toUtc(at))
+                        .update()
+                == 1;
     }
 
     @Override
     public void removeSaved(String customerKeycloakSub, UUID variantId) {
-        jdbcClient.sql("DELETE FROM saved_items WHERE customer_keycloak_sub = :sub AND variant_id = :variantId")
+        jdbcClient
+                .sql("DELETE FROM saved_items WHERE customer_keycloak_sub = :sub AND variant_id = :variantId")
                 .param("sub", customerKeycloakSub)
                 .param("variantId", variantId)
                 .update();
@@ -124,7 +136,8 @@ public class JdbcCartRepository implements CartRepository {
 
     /** {@code onConflict} is always one of the two constants above, never user input. */
     private void insert(String customerKeycloakSub, CartLine line, Instant addedAt, String onConflict) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO cart_items (customer_keycloak_sub, variant_id, quantity, added_at)
                         VALUES (:sub, :variantId, :quantity, :addedAt)
                         ON CONFLICT (customer_keycloak_sub, variant_id)

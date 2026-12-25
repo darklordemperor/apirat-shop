@@ -65,6 +65,8 @@ groups:
       # The web server has no problems of its own as browsers do. The page may still work, as the browser tries again
       - alert: PagesFailOnServer
         expr: sum by (page) (increase(apirat_browser_errors_total{page=~"server/.*"}[15m])) > 2
+        # Later than the alert about a service that is down, which holds this one back (alertmanager.yml)
+        for: 2m
         annotations:
           summary: "Rendering {{ $labels.page }} failed {{ $value | humanize }} times in 15 minutes; see the log of api-gateway"
       - alert: SlowAnswers
@@ -86,6 +88,7 @@ groups:
           summary: "{{ $labels.consumergroup }} is {{ $value }} events behind"
       - alert: JobFailing
         expr: sum by (service, code_function) (increase(tasks_scheduled_execution_seconds_count{outcome="ERROR"}[15m])) > 2
+        for: 2m
         annotations:
           summary: "The job {{ $labels.code_function }} of {{ $labels.service }} fails again and again"
       - alert: DatabaseConnectionsUsedUp
@@ -146,6 +149,12 @@ groups:
         for: 10m
         annotations:
           summary: "The last backup is {{ $value | humanizeDuration }} old"
+      # PostgreSQL keeps what it cannot archive, until the disk is full
+      - alert: ChangesNotArchived
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        for: 10m
+        annotations:
+          summary: "PostgreSQL cannot archive its changes to backups/pitr; see: docker compose logs postgres"
       - alert: BackupFailing
         expr: apirat_backup_failed > 0
         for: 2h

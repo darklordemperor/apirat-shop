@@ -12,16 +12,18 @@ flowchart TD
 
 ## How it works
 
-[JdbcPointsRepository.java · L78–88](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcPointsRepository.java#L78-L88)
+[JdbcPointsRepository.java · L80–92](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcPointsRepository.java#L80-L92)
 
 ```java
 public boolean take(UUID checkoutId, String customerKeycloakSub, int points, Instant now) {
     // Always in the same order, so two checkouts of a customer cannot deadlock
-    List<Lot> lots = jdbcClient.sql(
-                    "SELECT id, remaining, expires_at" + USABLE + "ORDER BY expires_at, id FOR UPDATE")
+    List<Lot> lots = jdbcClient
+            .sql("SELECT id, remaining, expires_at" + USABLE + "ORDER BY expires_at, id FOR UPDATE")
             .param("sub", customerKeycloakSub)
             .param("now", JdbcTimestamps.toUtc(now))
-            .query((rs, rowNum) -> new Lot(rs.getObject("id", UUID.class), rs.getInt("remaining"),
+            .query((rs, rowNum) -> new Lot(
+                    rs.getObject("id", UUID.class),
+                    rs.getInt("remaining"),
                     JdbcTimestamps.instant(rs, "expires_at")))
             .list();
     int missing = points;
@@ -30,7 +32,7 @@ public boolean take(UUID checkoutId, String customerKeycloakSub, int points, Ins
 
 The locked lot query orders eligible balances. If taking the quoted amount fails, placement cannot keep the discount. A point offsets one baht up to half of products after coupons.
 
-[LoyaltyPoints.java · L47–55](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/LoyaltyPoints.java#L47-L55)
+[LoyaltyPoints.java · L49–57](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/LoyaltyPoints.java#L49-L57)
 
 ```java
 void take(Checkout checkout) {

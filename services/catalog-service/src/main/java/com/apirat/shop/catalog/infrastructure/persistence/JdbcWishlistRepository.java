@@ -19,7 +19,8 @@ public class JdbcWishlistRepository implements WishlistRepository {
 
     @Override
     public List<UUID> findProductIds(String customerKeycloakSub) {
-        return jdbcClient.sql("SELECT product_id FROM wishlist_items WHERE customer_keycloak_sub = :sub")
+        return jdbcClient
+                .sql("SELECT product_id FROM wishlist_items WHERE customer_keycloak_sub = :sub")
                 .param("sub", customerKeycloakSub)
                 .query(UUID.class)
                 .list();
@@ -27,7 +28,8 @@ public class JdbcWishlistRepository implements WishlistRepository {
 
     @Override
     public List<String> findCustomers(UUID productId) {
-        return jdbcClient.sql("SELECT customer_keycloak_sub FROM wishlist_items WHERE product_id = :productId")
+        return jdbcClient
+                .sql("SELECT customer_keycloak_sub FROM wishlist_items WHERE product_id = :productId")
                 .param("productId", productId)
                 .query(String.class)
                 .list();
@@ -35,22 +37,25 @@ public class JdbcWishlistRepository implements WishlistRepository {
 
     @Override
     public boolean claimNews(UUID productId, String kind, Instant now, Instant since) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO wishlist_news (product_id, kind, sent_at)
                         VALUES (:productId, :kind, :now)
                         ON CONFLICT (product_id, kind) DO UPDATE SET sent_at = excluded.sent_at
                         WHERE wishlist_news.sent_at <= :since
                         """)
-                .param("productId", productId)
-                .param("kind", kind)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("since", JdbcTimestamps.toUtc(since))
-                .update() == 1;
+                        .param("productId", productId)
+                        .param("kind", kind)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("since", JdbcTimestamps.toUtc(since))
+                        .update()
+                == 1;
     }
 
     @Override
     public void add(String customerKeycloakSub, UUID productId, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO wishlist_items (customer_keycloak_sub, product_id, added_at)
                         VALUES (:sub, :productId, :now)
                         ON CONFLICT DO NOTHING
@@ -63,7 +68,8 @@ public class JdbcWishlistRepository implements WishlistRepository {
 
     @Override
     public void remove(String customerKeycloakSub, UUID productId) {
-        jdbcClient.sql("DELETE FROM wishlist_items WHERE customer_keycloak_sub = :sub AND product_id = :productId")
+        jdbcClient
+                .sql("DELETE FROM wishlist_items WHERE customer_keycloak_sub = :sub AND product_id = :productId")
                 .param("sub", customerKeycloakSub)
                 .param("productId", productId)
                 .update();

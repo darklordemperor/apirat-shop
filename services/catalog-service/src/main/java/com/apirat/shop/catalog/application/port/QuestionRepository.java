@@ -26,12 +26,9 @@ public interface QuestionRepository {
 
     void delete(UUID id);
 
-    record QuestionPage(List<Question> items, int page, int size, long totalItems) {
-    }
+    record QuestionPage(List<Question> items, int page, int size, long totalItems) {}
 
-    record ShopQuestion(Question question, String productName, String productSlug) {
-    }
+    record ShopQuestion(Question question, String productName, String productSlug) {}
 
-    record ShopQuestionPage(List<ShopQuestion> items, int page, int size, long totalItems) {
-    }
+    record ShopQuestionPage(List<ShopQuestion> items, int page, int size, long totalItems) {}
 }

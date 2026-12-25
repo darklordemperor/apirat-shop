@@ -12,14 +12,18 @@ flowchart TD
 
 ## How it works
 
-[ModerateUserUseCase.java · L77–85](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/ModerateUserUseCase.java#L77-L85)
+[ModerateUserUseCase.java · L76–88](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/ModerateUserUseCase.java#L76-L88)
 
 ```java
 if (user.blocked() != blocked) {
     Instant now = Instant.now(clock);
     result = users.updateBlocked(userId, blocked, now);
-    actions.append(admin, blocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
-            new Target(userId, user.username()), reason, now);
+    actions.append(
+            admin,
+            blocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
+            new Target(userId, user.username()),
+            reason,
+            now);
     outbox.append(
             UserBlockedEvent.TOPIC,
             "user",
@@ -28,7 +32,7 @@ if (user.blocked() != blocked) {
 
 The user change records an audit entry and queues an event. Order service stores the seller state with an update time for cancellation work. Catalog handles visibility separately.
 
-[OrderLifecycleUseCase.java · L191–198](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L191-L198)
+[OrderLifecycleUseCase.java · L192–199](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L192-L199)
 
 ```java
 public void onUserBlocked(UUID eventId, UserBlockedEvent event) {

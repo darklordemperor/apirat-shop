@@ -32,7 +32,7 @@ There is no saga framework. The state is the `status` column of `checkouts`.
 
 ### Orchestrated: one method changes the state
 
-[CheckoutUseCase.java · L333–345](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L333-L345)
+[CheckoutUseCase.java · L346–358](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L346-L358)
 
 ```java
 private Optional<Checkout> transition(UUID checkoutId, OrderStatus from, Transition to, Instant now) {
@@ -54,7 +54,7 @@ Every change after placement passes through here. The update only matches a chec
 
 ### Orchestrated: answers come back to order service
 
-[CheckoutUseCase.java · L262–274](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L262-L274)
+[CheckoutUseCase.java · L272–287](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L272-L287)
 
 ```java
 public void onStockDecided(UUID eventId, StockReservationDecidedEvent event) {
@@ -63,8 +63,11 @@ public void onStockDecided(UUID eventId, StockReservationDecidedEvent event) {
             cancel(event.checkoutId(), OrderStatus.PENDING_STOCK, CancelReason.OUT_OF_STOCK, now);
             return;
         }
-        transition(event.checkoutId(), OrderStatus.PENDING_STOCK,
-                Transition.awaitPayment(now.plus(paymentWindow)), now)
+        transition(
+                        event.checkoutId(),
+                        OrderStatus.PENDING_STOCK,
+                        Transition.awaitPayment(now.plus(paymentWindow)),
+                        now)
                 .ifPresent(checkout -> carts.remove(
                         checkout.customerKeycloakSub(),
                         checkout.lines().stream().map(CartLine::variantId).toList()));
@@ -78,7 +81,7 @@ Inventory only says whether it reserved the goods. That this opens the payment i
 
 Both services read the same event. Inventory reacts to three of the four states:
 
-[ReserveStockUseCase.java · L61–68](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L61-L68)
+[ReserveStockUseCase.java · L60–67](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L60-L67)
 
 ```java
 switch (event.status()) {
@@ -93,12 +96,18 @@ switch (event.status()) {
 
 Payment reacts to two of them:
 
-[ProcessPaymentUseCase.java · L52–59](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/ProcessPaymentUseCase.java#L52-L59)
+[ProcessPaymentUseCase.java · L51–64](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/ProcessPaymentUseCase.java#L51-L64)
 
 ```java
 switch (event.status()) {
-    case PENDING_PAYMENT -> payments.insert(Payment.open(event.checkoutId(), event.customerKeycloakSub(),
-            event.totalAmount(), event.paymentExpiresAt()), now);
+    case PENDING_PAYMENT ->
+        payments.insert(
+                Payment.open(
+                        event.checkoutId(),
+                        event.customerKeycloakSub(),
+                        event.totalAmount(),
+                        event.paymentExpiresAt()),
+                now);
     case CANCELLED -> cancel(event.checkoutId(), now);
     case PENDING_STOCK, PAID -> {
         // Nothing to collect yet, or already collected
@@ -135,7 +144,7 @@ Solid arrows are HTTP, the others are Kafka. Each status event goes to both serv
 
 | Step | Who | Local transaction | Event |
 | ---: | --- | --- | --- |
-| 1 | Order | [Stores](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L218-L227) the checkout and its orders, takes sale units, coupons and points | `order.checkout-status-changed.v1` with `PENDING_STOCK` |
+| 1 | Order | [Stores](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L224-L233) the checkout and its orders, takes sale units, coupons and points | `order.checkout-status-changed.v1` with `PENDING_STOCK` |
 | 2 | Inventory | Reserves every line or none | `inventory.reservation-decided.v1` |
 | 3 | Order | Starts the 15-minute payment window, removes the bought lines from the cart | Status `PENDING_PAYMENT` |
 | 4 | Payment | Opens a payment for the amount in the event | None |

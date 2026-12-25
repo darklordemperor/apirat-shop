@@ -8,8 +8,7 @@ import java.time.ZoneOffset;
 
 public final class JdbcTimestamps {
 
-    private JdbcTimestamps() {
-    }
+    private JdbcTimestamps() {}
 
     public static OffsetDateTime toUtc(Instant instant) {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);

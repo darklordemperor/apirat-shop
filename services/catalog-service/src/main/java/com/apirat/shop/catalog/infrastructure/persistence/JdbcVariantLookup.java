@@ -33,7 +33,8 @@ public class JdbcVariantLookup implements VariantLookup {
             return List.of();
         }
         // A retired variant can have more values than the product now has groups; those lose their name only
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT v.id, v.product_id, p.slug, p.name, COALESCE(o.image_url, p.image_url) AS image_url,
                                v.sku, v.price AS regular_price,
                         """ + CURRENT_PRICE + """

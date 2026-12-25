@@ -15,8 +15,8 @@ import { VariantEdit, VariantRow } from './variant-matrix';
         class="grid grid-cols-2 items-center gap-2 border-t border-border-subtle pt-3"
         [class]="onSale() ? 'sm:grid-cols-[1.5fr_2fr_1fr_1fr]' : 'sm:grid-cols-[1.5fr_2fr_1fr]'"
       >
-        <label class="col-span-2 flex items-center gap-2 text-sm font-medium sm:col-span-1">
-          @if (row.optionValues.length > 0) {
+        @if (row.optionValues.length > 0) {
+          <label class="col-span-2 flex items-center gap-2 text-sm font-medium sm:col-span-1">
             <input
               type="checkbox"
               class="accent-brand-primary"
@@ -24,10 +24,10 @@ import { VariantEdit, VariantRow } from './variant-matrix';
               (change)="changed.emit({ row, change: { enabled: $any($event.target).checked } })"
             />
             {{ row.optionValues.join(' / ') }}
-          } @else {
-            <ng-container i18n>แบบมาตรฐาน</ng-container>
-          }
-        </label>
+          </label>
+        } @else {
+          <span i18n class="col-span-2 text-sm font-medium sm:col-span-1">แบบมาตรฐาน</span>
+        }
         <input
           appOnly="sku"
           class="field-input"

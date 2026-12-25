@@ -14,6 +14,4 @@ public record WalletEntry(
         BigDecimal balanceAfter,
         BigDecimal commission,
         UUID referenceId,
-        Instant createdAt
-) {
-}
+        Instant createdAt) {}

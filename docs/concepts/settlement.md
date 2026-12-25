@@ -12,15 +12,20 @@ flowchart TD
 
 ## How it works
 
-[OrderLifecycleUseCase.java · L245–251](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L245-L251)
+[OrderLifecycleUseCase.java · L253–264](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L253-L264)
 
 ```java
 Order order = orders.findById(orderId).orElseThrow();
 points.earn(order, now);
 OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
 Earnings earned = earnings.ofOrder(orderId, commissionRate);
-outbox.append(OrderCompletedEvent.TOPIC, "order", orderId.toString(), now, new OrderCompletedEvent(
-        orderId, order.sellerKeycloakSub(), earned.sellerAmount(), earned.commission(), now));
+outbox.append(
+        OrderCompletedEvent.TOPIC,
+        "order",
+        orderId.toString(),
+        now,
+        new OrderCompletedEvent(
+                orderId, order.sellerKeycloakSub(), earned.sellerAmount(), earned.commission(), now));
 return true;
 ```
 

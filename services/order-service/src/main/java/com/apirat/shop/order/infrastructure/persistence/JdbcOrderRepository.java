@@ -38,6 +38,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 SELECT found.id FROM checkouts JOIN orders found ON found.checkout_id = checkouts.id
                 WHERE checkouts.recipient_phone = :phone)
             """;
+
     private static final String ANY_ID = "00000000-0000-0000-0000-000000000000";
     private static final Pattern ID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
@@ -56,12 +57,19 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public Optional<Order> findById(UUID id) {
-        return rows.withItems(jdbcClient.sql(OrderRows.SELECT + "WHERE o.id = :id").param("id", id).query(rows::mapOrder).list())
-                .stream().findFirst();
+        return rows
+                .withItems(jdbcClient
+                        .sql(OrderRows.SELECT + "WHERE o.id = :id")
+                        .param("id", id)
+                        .query(rows::mapOrder)
+                        .list())
+                .stream()
+                .findFirst();
     }
 
     List<Order> findByCheckout(UUID checkoutId) {
-        return rows.withItems(jdbcClient.sql(OrderRows.SELECT + "WHERE o.checkout_id = :id ORDER BY o.shop_name, o.ships_on NULLS FIRST, o.id")
+        return rows.withItems(jdbcClient
+                .sql(OrderRows.SELECT + "WHERE o.checkout_id = :id ORDER BY o.shop_name, o.ships_on NULLS FIRST, o.id")
                 .param("id", checkoutId)
                 .query(rows::mapOrder)
                 .list());
@@ -79,8 +87,13 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public OrderPage findToShip(String sellerKeycloakSub, int limit) {
-        return findPage(FOR_SELLER, params(sellerKeycloakSub), new OrderFilter(Set.of(OrderStatus.PAID), null),
-                MOST_URGENT, 0, limit);
+        return findPage(
+                FOR_SELLER,
+                params(sellerKeycloakSub),
+                new OrderFilter(Set.of(OrderStatus.PAID), null),
+                MOST_URGENT,
+                0,
+                limit);
     }
 
     @Override
@@ -121,16 +134,20 @@ public class JdbcOrderRepository implements OrderRepository {
         }
         if (!filter.statuses().isEmpty()) {
             where += "AND o.status IN (:statuses) ";
-            params.put("statuses", filter.statuses().stream().map(OrderStatus::name).toList());
+            params.put(
+                    "statuses",
+                    filter.statuses().stream().map(OrderStatus::name).toList());
         }
-        long total = jdbcClient.sql("SELECT count(*) FROM orders o " + where)
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM orders o " + where)
                 .params(params)
                 .query(Long.class)
                 .single();
         String inOrder = "ORDER BY " + orderBy + ", o.id";
         // The page is cut first. Otherwise everything about the orders of all pages before it is read, too
-        List<Order> orders = jdbcClient.sql(OrderRows.SELECT + "WHERE o.id IN (SELECT o.id FROM orders o " + where
-                        + inOrder + " LIMIT :limit OFFSET :offset) " + inOrder)
+        List<Order> orders = jdbcClient
+                .sql(OrderRows.SELECT + "WHERE o.id IN (SELECT o.id FROM orders o " + where + inOrder
+                        + " LIMIT :limit OFFSET :offset) " + inOrder)
                 .params(params)
                 .param("limit", size)
                 .param("offset", (long) page * size)
@@ -141,15 +158,17 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public boolean transition(UUID id, Set<OrderStatus> from, OrderStatus to, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE orders SET status = :to, status_changed_at = :now, updated_at = :now
                         WHERE id = :id AND status IN (:from)
                         """)
-                .param("to", to.name())
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("id", id)
-                .param("from", from.stream().map(OrderStatus::name).toList())
-                .update() == 1;
+                        .param("to", to.name())
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("id", id)
+                        .param("from", from.stream().map(OrderStatus::name).toList())
+                        .update()
+                == 1;
     }
 
     @Override
@@ -163,48 +182,54 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     private boolean updateShipment(UUID id, Shipment shipment, Instant now, String alsoSet, OrderStatus expected) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE orders SET %s carrier = :carrier, tracking_number = :trackingNumber, updated_at = :now
                         WHERE id = :id AND status = :expected
                         """.formatted(alsoSet))
-                .param("carrier", shipment.carrier().name())
-                .param("trackingNumber", shipment.trackingNumber())
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("id", id)
-                .param("expected", expected.name())
-                .update() == 1;
+                        .param("carrier", shipment.carrier().name())
+                        .param("trackingNumber", shipment.trackingNumber())
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("id", id)
+                        .param("expected", expected.name())
+                        .update()
+                == 1;
     }
 
     @Override
     public boolean cancelPaid(UUID id, CancelReason reason, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE orders
                         SET status = 'CANCELLED', cancel_reason = :reason, refund_status = 'PENDING',
                             status_changed_at = :now, updated_at = :now
                         WHERE id = :id AND status = 'PAID'
                         """)
-                .param("reason", reason.name())
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("id", id)
-                .update() == 1;
+                        .param("reason", reason.name())
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("id", id)
+                        .update()
+                == 1;
     }
 
     @Override
     public boolean updateRefundStatus(UUID id, RefundStatus status, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE orders SET refund_status = :status, updated_at = :now
                         WHERE id = :id AND refund_status <> 'SUCCEEDED'
                         """)
-                .param("status", status.name())
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("id", id)
-                .update() == 1;
+                        .param("status", status.name())
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("id", id)
+                        .update()
+                == 1;
     }
 
     @Override
     public int countOpen(String customerKeycloakSub) {
-        return jdbcClient.sql("SELECT count(*) FROM orders o WHERE o.customer_keycloak_sub = :sub AND "
-                        + JdbcPersonalData.OPEN)
+        return jdbcClient
+                .sql("SELECT count(*) FROM orders o WHERE o.customer_keycloak_sub = :sub AND " + JdbcPersonalData.OPEN)
                 .param("sub", customerKeycloakSub)
                 .query(Integer.class)
                 .single();
@@ -212,7 +237,8 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public List<UUID> findUnchangedSince(OrderStatus status, Instant changedUntil, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id FROM orders
                         WHERE status = :status AND status_changed_at <= :until
                           -- As in OrderDeadlines: the shop does not have a pre-order before that day

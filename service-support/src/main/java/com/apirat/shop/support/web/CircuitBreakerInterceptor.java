@@ -36,18 +36,20 @@ public class CircuitBreakerInterceptor implements ClientHttpRequestInterceptor {
     }
 
     CircuitBreakerInterceptor(String service, Duration pause) {
-        breaker = CircuitBreaker.of(service, CircuitBreakerConfig.custom()
-                .slidingWindowSize(20)
-                .minimumNumberOfCalls(10)
-                .failureRateThreshold(50)
-                .slowCallDurationThreshold(Duration.ofMillis(1_500))
-                .slowCallRateThreshold(80)
-                .waitDurationInOpenState(pause)
-                .permittedNumberOfCallsInHalfOpenState(3)
-                .automaticTransitionFromOpenToHalfOpenEnabled(false)
-                .build());
-        breaker.getEventPublisher().onStateTransition(event ->
-                log.warn("Calls to {}: {}", service, event.getStateTransition()));
+        breaker = CircuitBreaker.of(
+                service,
+                CircuitBreakerConfig.custom()
+                        .slidingWindowSize(20)
+                        .minimumNumberOfCalls(10)
+                        .failureRateThreshold(50)
+                        .slowCallDurationThreshold(Duration.ofMillis(1_500))
+                        .slowCallRateThreshold(80)
+                        .waitDurationInOpenState(pause)
+                        .permittedNumberOfCallsInHalfOpenState(3)
+                        .automaticTransitionFromOpenToHalfOpenEnabled(false)
+                        .build());
+        breaker.getEventPublisher()
+                .onStateTransition(event -> log.warn("Calls to {}: {}", service, event.getStateTransition()));
     }
 
     @Override
@@ -61,7 +63,9 @@ public class CircuitBreakerInterceptor implements ClientHttpRequestInterceptor {
         try {
             ClientHttpResponse response = connectAndExecute(request, body, execution);
             if (response.getStatusCode().is5xxServerError()) {
-                breaker.onError(System.nanoTime() - start, TimeUnit.NANOSECONDS,
+                breaker.onError(
+                        System.nanoTime() - start,
+                        TimeUnit.NANOSECONDS,
                         new IOException("Status " + response.getStatusCode()));
             } else {
                 breaker.onSuccess(System.nanoTime() - start, TimeUnit.NANOSECONDS);
@@ -97,7 +101,10 @@ public class CircuitBreakerInterceptor implements ClientHttpRequestInterceptor {
 
         RequestTo(InetAddress address, HttpRequest request) {
             super(request);
-            uri = UriComponentsBuilder.fromUri(request.getURI()).host(literal(address)).build(true).toUri();
+            uri = UriComponentsBuilder.fromUri(request.getURI())
+                    .host(literal(address))
+                    .build(true)
+                    .toUri();
         }
 
         private static String literal(InetAddress address) {

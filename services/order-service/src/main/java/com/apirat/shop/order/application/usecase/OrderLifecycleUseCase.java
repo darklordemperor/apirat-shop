@@ -80,8 +80,7 @@ public class OrderLifecycleUseCase {
             TransactionRunner transactions,
             Clock clock,
             OrderDeadlines deadlines,
-            BigDecimal commissionRate
-    ) {
+            BigDecimal commissionRate) {
         this.orders = orders;
         this.earnings = earnings;
         this.blockedSellers = blockedSellers;
@@ -167,7 +166,9 @@ public class OrderLifecycleUseCase {
     public Order cancel(
             String customerKeycloakSub, UUID orderId, RefundOutcome simulatedRefundOutcome, boolean refundToWallet) {
         requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
-        return change(orderId, OrderStatus.CANCELLED,
+        return change(
+                orderId,
+                OrderStatus.CANCELLED,
                 () -> cancelPaid(orderId, CancelReason.CUSTOMER_CANCELLED, simulatedRefundOutcome, refundToWallet));
     }
 
@@ -199,19 +200,24 @@ public class OrderLifecycleUseCase {
 
     /** Cancels and refunds what a blocked seller has not shipped. Returns how many were changed. */
     public int cancelOfBlockedSellers() {
-        return changeEach(blockedSellers.findPaidOrders(BATCH_SIZE),
+        return changeEach(
+                blockedSellers.findPaidOrders(BATCH_SIZE),
                 id -> cancelPaid(id, CancelReason.SELLER_BLOCKED, RefundOutcome.SUCCESS, false));
     }
 
     /** Cancels and refunds paid orders the seller never shipped. Returns how many were changed. */
     public int cancelUnshipped() {
-        return changeOverdue(OrderStatus.PAID, Instant.now(clock).minus(deadlines.shipWithin()),
+        return changeOverdue(
+                OrderStatus.PAID,
+                Instant.now(clock).minus(deadlines.shipWithin()),
                 id -> cancelPaid(id, CancelReason.NOT_SHIPPED, RefundOutcome.SUCCESS, false));
     }
 
     /** Completes shipped orders the customer never confirmed. Returns how many were changed. */
     public int completeUnconfirmed() {
-        return changeOverdue(OrderStatus.SHIPPED, Instant.now(clock).minus(deadlines.completeAfter()),
+        return changeOverdue(
+                OrderStatus.SHIPPED,
+                Instant.now(clock).minus(deadlines.completeAfter()),
                 id -> complete(id, Set.of(OrderStatus.SHIPPED), Reason.NOT_CONFIRMED));
     }
 
@@ -221,7 +227,9 @@ public class OrderLifecycleUseCase {
 
     /** One transaction per order; false means someone acted on it in the meantime. */
     private int changeEach(List<UUID> orderIds, Function<UUID, Boolean> change) {
-        return (int) orderIds.stream().filter(id -> transactions.inTransaction(() -> change.apply(id))).count();
+        return (int) orderIds.stream()
+                .filter(id -> transactions.inTransaction(() -> change.apply(id)))
+                .count();
     }
 
     private boolean ship(UUID orderId, Shipment shipment) {
@@ -246,8 +254,13 @@ public class OrderLifecycleUseCase {
         points.earn(order, now);
         OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
         Earnings earned = earnings.ofOrder(orderId, commissionRate);
-        outbox.append(OrderCompletedEvent.TOPIC, "order", orderId.toString(), now, new OrderCompletedEvent(
-                orderId, order.sellerKeycloakSub(), earned.sellerAmount(), earned.commission(), now));
+        outbox.append(
+                OrderCompletedEvent.TOPIC,
+                "order",
+                orderId.toString(),
+                now,
+                new OrderCompletedEvent(
+                        orderId, order.sellerKeycloakSub(), earned.sellerAmount(), earned.commission(), now));
         return true;
     }
 
@@ -262,18 +275,27 @@ public class OrderLifecycleUseCase {
         saleClaims.giveBack(List.of(orderId), now);
         coupons.returnUses(order.checkoutId(), now);
         points.giveBack(order, now);
-        OrderNews.publish(outbox, order, Change.CANCELLED,
-                reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()), now);
-        outbox.append(OrderCancelledEvent.TOPIC, "order", orderId.toString(), now, new OrderCancelledEvent(
-                orderId,
-                order.checkoutId(),
-                order.total(),
-                order.items().stream()
-                        .map(item -> new OrderCancelledEvent.Item(item.variantId(), item.quantity()))
-                        .toList(),
-                simulatedRefundOutcome,
-                refundToWallet,
-                now));
+        OrderNews.publish(
+                outbox,
+                order,
+                Change.CANCELLED,
+                reason == CancelReason.CUSTOMER_CANCELLED ? null : Reason.valueOf(reason.name()),
+                now);
+        outbox.append(
+                OrderCancelledEvent.TOPIC,
+                "order",
+                orderId.toString(),
+                now,
+                new OrderCancelledEvent(
+                        orderId,
+                        order.checkoutId(),
+                        order.total(),
+                        order.items().stream()
+                                .map(item -> new OrderCancelledEvent.Item(item.variantId(), item.quantity()))
+                                .toList(),
+                        simulatedRefundOutcome,
+                        refundToWallet,
+                        now));
         return true;
     }
 

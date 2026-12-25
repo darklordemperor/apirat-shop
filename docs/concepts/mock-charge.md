@@ -12,25 +12,23 @@ flowchart TD
 
 ## How it works
 
-[ProcessPaymentUseCase.java · L92–102](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/ProcessPaymentUseCase.java#L92-L102)
+[ProcessPaymentUseCase.java · L98–106](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/ProcessPaymentUseCase.java#L98-L106)
 
 ```java
-        String idempotencyKey,
-        SimulatedOutcome outcome
-) {
-    return transactions.inTransaction(() -> {
-        Payment payment = requireOwned(payments.lockByCheckout(checkoutId), customerKeycloakSub);
-        Optional<SimulatedOutcome> previous = payments.findAttempt(payment.id(), idempotencyKey);
-        if (previous.isPresent()) {
-            if (previous.get() != outcome || payment.fromWallet()) {
-                throw new BusinessConflictException(
-                        "key-reused", "Idempotency-Key was already used for a different request");
-            }
+    String customerKeycloakSub, UUID checkoutId, String idempotencyKey, SimulatedOutcome outcome) {
+return transactions.inTransaction(() -> {
+    Payment payment = requireOwned(payments.lockByCheckout(checkoutId), customerKeycloakSub);
+    Optional<SimulatedOutcome> previous = payments.findAttempt(payment.id(), idempotencyKey);
+    if (previous.isPresent()) {
+        if (previous.get() != outcome || payment.fromWallet()) {
+            throw new BusinessConflictException(
+                    "key-reused", "Idempotency-Key was already used for a different request");
+        }
 ```
 
 The service locks the owned payment and checks prior attempts. It records the attempt but sends no decision for TIMEOUT. FAILURE sends a negative decision and SUCCESS sends a positive one.
 
-[ProcessPaymentUseCase.java · L106–113](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/ProcessPaymentUseCase.java#L106-L113)
+[ProcessPaymentUseCase.java · L110–117](../../services/mock-payment-service/src/main/java/com/apirat/shop/payment/application/usecase/ProcessPaymentUseCase.java#L110-L117)
 
 ```java
 Instant now = Instant.now(clock);

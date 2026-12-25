@@ -36,8 +36,9 @@ class CatalogServiceTestConfiguration {
     @Bean
     DynamicPropertyRegistrar storageProperties(GenericContainer<?> storageContainer) {
         return registry -> {
-            registry.add("app.storage.endpoint", () -> "http://%s:%d".formatted(
-                    storageContainer.getHost(), storageContainer.getMappedPort(8333)));
+            registry.add(
+                    "app.storage.endpoint",
+                    () -> "http://%s:%d".formatted(storageContainer.getHost(), storageContainer.getMappedPort(8333)));
             registry.add("app.storage.access-key", () -> "test");
             registry.add("app.storage.secret-key", () -> "test-secret");
         };

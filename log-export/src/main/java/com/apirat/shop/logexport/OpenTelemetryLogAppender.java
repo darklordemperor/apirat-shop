@@ -48,7 +48,9 @@ public class OpenTelemetryLogAppender extends AppenderBase<ILoggingEvent> implem
 
     @Override
     public void close() {
-        ((LoggerContext) LoggerFactory.getILoggerFactory()).getLogger(Logger.ROOT_LOGGER_NAME).detachAppender(this);
+        ((LoggerContext) LoggerFactory.getILoggerFactory())
+                .getLogger(Logger.ROOT_LOGGER_NAME)
+                .detachAppender(this);
         stop();
     }
 
@@ -58,7 +60,8 @@ public class OpenTelemetryLogAppender extends AppenderBase<ILoggingEvent> implem
             return;
         }
         Span.current().setAttribute(LOGGED, "true");
-        LogRecordBuilder line = loggers.get(event.getLoggerName()).logRecordBuilder()
+        LogRecordBuilder line = loggers.get(event.getLoggerName())
+                .logRecordBuilder()
                 .setTimestamp(event.getInstant())
                 .setSeverity(severity(event.getLevel()))
                 .setSeverityText(event.getLevel().toString())

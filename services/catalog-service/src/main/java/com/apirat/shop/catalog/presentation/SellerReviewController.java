@@ -39,14 +39,14 @@ public class SellerReviewController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "false") boolean unanswered,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return ShopReviewPageResponse.from(replies.list(jwt.getSubject(), unanswered, page, size));
     }
 
     @PutMapping("/{id}/reply")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reply(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReplyRequest request) {
+    public void reply(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReplyRequest request) {
         replies.reply(jwt.getSubject(), id, request.text().strip());
     }
 
@@ -56,14 +56,12 @@ public class SellerReviewController {
         replies.removeReply(jwt.getSubject(), id);
     }
 
-    public record ReplyRequest(@NotBlank @Size(max = 1000) String text) {
-    }
+    public record ReplyRequest(@NotBlank @Size(max = 1000) String text) {}
 
     public record ShopReviewResponse(ReviewResponse review, String productName, String productSlug) {
 
         static ShopReviewResponse from(ShopReview item) {
-            return new ShopReviewResponse(
-                    ReviewResponse.from(item.review()), item.productName(), item.productSlug());
+            return new ShopReviewResponse(ReviewResponse.from(item.review()), item.productName(), item.productSlug());
         }
     }
 

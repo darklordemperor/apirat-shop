@@ -93,9 +93,13 @@ class LoginKeysTest {
 
     private static String tokenOf(RSAKey signer) throws JOSEException {
         SignedJWT token = new SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signer.getKeyID()).build(),
-                new JWTClaimsSet.Builder().subject("somchai")
-                        .expirationTime(Date.from(Instant.now().plusSeconds(60))).build());
+                new JWSHeader.Builder(JWSAlgorithm.RS256)
+                        .keyID(signer.getKeyID())
+                        .build(),
+                new JWTClaimsSet.Builder()
+                        .subject("somchai")
+                        .expirationTime(Date.from(Instant.now().plusSeconds(60)))
+                        .build());
         token.sign(new RSASSASigner(signer));
         return token.serialize();
     }

@@ -30,16 +30,18 @@ flowchart TD
 
 Submission checks limits and duplicates. The decision first claims the open report. Dismissal writes an audit entry. Removal delegates to the specific moderation action.
 
-[ReportContentUseCase.java · L90–104](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReportContentUseCase.java#L90-L104)
+[ReportContentUseCase.java · L90–106](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReportContentUseCase.java#L90-L106)
 
 ```java
 if (!reports.decide(target, remove, now)) {
     throw new BusinessConflictException("already-reviewed", "The report was decided already");
 }
 if (!remove) {
-    String name = catalog.getProduct(target.productId().toString()).product().name();
-    actions.append(admin, "CONTENT_REPORT_DISMISSED",
-            new AdminActionLog.Target(target.id(), name), reason, now);
+    String name = catalog.getProduct(target.productId().toString())
+            .product()
+            .name();
+    actions.append(
+            admin, "CONTENT_REPORT_DISMISSED", new AdminActionLog.Target(target.id(), name), reason, now);
 } else if (target.reviewId() != null) {
     reviewProduct.deleteAsAdmin(target.reviewId(), admin, reason);
 } else if (target.questionId() != null) {

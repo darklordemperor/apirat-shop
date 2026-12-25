@@ -22,7 +22,8 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public void insert(Payment payment, Instant createdAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO payments
                             (id, checkout_id, customer_keycloak_sub, amount, status, expires_at, created_at, updated_at)
                         VALUES (:id, :checkoutId, :sub, :amount, :status, :expiresAt, :now, :now)
@@ -54,7 +55,8 @@ public class JdbcPaymentRepository implements PaymentRepository {
     }
 
     private Optional<Payment> find(String condition, UUID id) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, checkout_id, customer_keycloak_sub, amount, refunded_amount, status, expires_at,
                                from_wallet
                         FROM payments WHERE\s
@@ -74,7 +76,8 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public void updateStatus(Payment payment, Instant updatedAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE payments SET status = :status, refunded_amount = :refunded, from_wallet = :fromWallet,
                                updated_at = :now
                         WHERE id = :id
@@ -89,7 +92,8 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public Optional<SimulatedOutcome> findAttempt(UUID paymentId, String idempotencyKey) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT outcome FROM payment_attempts
                         WHERE payment_id = :paymentId AND idempotency_key = :key
                         """)
@@ -102,7 +106,8 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public void insertAttempt(UUID paymentId, String idempotencyKey, SimulatedOutcome outcome, Instant createdAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO payment_attempts (payment_id, idempotency_key, outcome, created_at)
                         VALUES (:paymentId, :key, :outcome, :now)
                         """)

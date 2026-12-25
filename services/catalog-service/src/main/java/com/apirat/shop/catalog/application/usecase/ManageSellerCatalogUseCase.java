@@ -61,8 +61,7 @@ public class ManageSellerCatalogUseCase {
             ProductNews news,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.shops = shops;
         this.products = products;
         this.pictures = pictures;
@@ -103,8 +102,7 @@ public class ManageSellerCatalogUseCase {
     public Shop updateProfile(String sellerSub, String name, String description) {
         Shop shop = requireActiveShop(sellerSub);
         if (shop.mall() && !shop.name().equals(name)) {
-            throw new BusinessConflictException(
-                    "mall-name-fixed", "A shop in Apirat Mall cannot change its name");
+            throw new BusinessConflictException("mall-name-fixed", "A shop in Apirat Mall cannot change its name");
         }
         return shops.updateProfile(shop.id(), name, description, Instant.now(clock));
     }
@@ -112,9 +110,11 @@ public class ManageSellerCatalogUseCase {
     /** Orders that are paid already still have to be sent in time. */
     public Shop planHoliday(String sellerSub, Holiday holiday) {
         LocalDate today = LocalDate.now(clock.withZone(Holiday.ZONE));
-        if (!holiday.opensOn().isAfter(holiday.closedFrom()) || !holiday.opensOn().isAfter(today)
+        if (!holiday.opensOn().isAfter(holiday.closedFrom())
+                || !holiday.opensOn().isAfter(today)
                 || holiday.closedFrom().plusDays(Holiday.MAX_DAYS).isBefore(holiday.opensOn())) {
-            throw new BusinessConflictException("holiday-invalid",
+            throw new BusinessConflictException(
+                    "holiday-invalid",
                     "The shop has to open again after it closes, and within %d days".formatted(Holiday.MAX_DAYS));
         }
         return shops.updateHoliday(requireActiveShop(sellerSub).id(), holiday, Instant.now(clock));
@@ -140,7 +140,9 @@ public class ManageSellerCatalogUseCase {
     }
 
     public enum Outcome {
-        CREATED, UPDATED, UNCHANGED
+        CREATED,
+        UPDATED,
+        UNCHANGED
     }
 
     /**
@@ -151,8 +153,10 @@ public class ManageSellerCatalogUseCase {
             String sellerSub, UUID productId, ProductDraft draft, Map<String, Integer> openingStock) {
         return transactions.inTransaction(() -> {
             UUID shopId = requireActiveShop(sellerSub).id();
-            UUID id = productId != null ? productId
-                    : products.findIdBySku(shopId, draft.variants().getFirst().sku()).orElse(null);
+            UUID id = productId != null
+                    ? productId
+                    : products.findIdBySku(shopId, draft.variants().getFirst().sku())
+                            .orElse(null);
             if (id == null) {
                 createProduct(sellerSub, draft, openingStock);
                 return Outcome.CREATED;
@@ -193,14 +197,13 @@ public class ManageSellerCatalogUseCase {
             UUID productId,
             long expectedVersion,
             ProductDraft draft,
-            Map<String, Integer> openingStock
-    ) {
+            Map<String, Integer> openingStock) {
         return transactions.inTransaction(() -> {
             Shop shop = requireActiveShop(sellerSub);
             Product current = requireOwnedProduct(shop, productId);
             requireCategory(draft.categoryId());
-            Preorder.check(draft.preorderShipsOn(), current.preorderShipsOn(),
-                    LocalDate.now(clock.withZone(Holiday.ZONE)));
+            Preorder.check(
+                    draft.preorderShipsOn(), current.preorderShipsOn(), LocalDate.now(clock.withZone(Holiday.ZONE)));
             Instant now = Instant.now(clock);
             Product revised = current.revise(draft, now);
             if (current.version() != expectedVersion || !products.update(revised)) {
@@ -271,7 +274,8 @@ public class ManageSellerCatalogUseCase {
         return transactions.inTransaction(() -> {
             requireOwnedProduct(requireActiveShop(sellerSub), productId);
             if (!pictures.addToGallery(productId, picture, Product.MAX_MORE_PICTURES, Instant.now(clock))) {
-                throw new BusinessConflictException("pictures-full",
+                throw new BusinessConflictException(
+                        "pictures-full",
                         "A product can have at most %d more pictures".formatted(Product.MAX_MORE_PICTURES));
             }
             return PICTURE_PATH + picture.id();
@@ -294,12 +298,7 @@ public class ManageSellerCatalogUseCase {
     }
 
     private void publishNewVariants(
-            Shop shop,
-            Product product,
-            List<ProductVariant> variants,
-            Map<String, Integer> openingStock,
-            Instant now
-    ) {
+            Shop shop, Product product, List<ProductVariant> variants, Map<String, Integer> openingStock, Instant now) {
         for (ProductVariant variant : variants) {
             outbox.append(
                     VariantCreatedEvent.TOPIC,
@@ -307,13 +306,20 @@ public class ManageSellerCatalogUseCase {
                     variant.id().toString(),
                     now,
                     new VariantCreatedEvent(
-                            variant.id(), product.id(), shop.id(), shop.ownerKeycloakSub(), variant.sku(),
-                            openingStock.get(variant.sku()), now));
+                            variant.id(),
+                            product.id(),
+                            shop.id(),
+                            shop.ownerKeycloakSub(),
+                            variant.sku(),
+                            openingStock.get(variant.sku()),
+                            now));
         }
     }
 
     private void requireOptionValue(String sellerSub, UUID productId, String optionValue) {
-        if (!requireOwnedProduct(requireActiveShop(sellerSub), productId).picturedValues().contains(optionValue)) {
+        if (!requireOwnedProduct(requireActiveShop(sellerSub), productId)
+                .picturedValues()
+                .contains(optionValue)) {
             throw new ResourceNotFoundException("Option value not found");
         }
     }

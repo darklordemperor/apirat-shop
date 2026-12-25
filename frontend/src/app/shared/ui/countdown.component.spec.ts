@@ -11,8 +11,8 @@ describe('CountdownComponent', () => {
 
   it('counts down and says once that the time is over', () => {
     const fixture = TestBed.createComponent(CountdownComponent);
-    let ended = 0;
-    fixture.componentInstance.ended.subscribe(() => ended++);
+    let finished = 0;
+    fixture.componentInstance.finished.subscribe(() => finished++);
     const show = (until: string) => {
       fixture.componentRef.setInput('until', until);
       fixture.detectChanges();
@@ -23,10 +23,10 @@ describe('CountdownComponent', () => {
     vi.advanceTimersByTime(1000);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toBe('00:00:01');
-    expect(ended).toBe(0);
+    expect(finished).toBe(0);
     vi.advanceTimersByTime(5000);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toBe('00:00:00');
-    expect(ended).toBe(1);
+    expect(finished).toBe(1);
   });
 });

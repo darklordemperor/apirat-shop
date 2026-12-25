@@ -18,6 +18,5 @@ public interface NotificationRepository {
 
     int deleteCreatedBefore(Instant before);
 
-    record NotificationPage(List<Notification> items, int page, int size, long totalItems) {
-    }
+    record NotificationPage(List<Notification> items, int page, int size, long totalItems) {}
 }

@@ -12,8 +12,7 @@ public record ShopStaffMember(
         String staffKeycloakSub,
         Set<ShopPermission> permissions,
         Instant invitedAt,
-        Instant acceptedAt
-) {
+        Instant acceptedAt) {
 
     public boolean accepted() {
         return acceptedAt != null;

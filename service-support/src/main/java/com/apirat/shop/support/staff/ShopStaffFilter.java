@@ -67,7 +67,9 @@ public class ShopStaffFilter extends OncePerRequestFilter {
             return new JwtAuthenticationToken(
                     jwt, with(caller.getAuthorities(), List.of(ShopPermission.values())), caller.getName());
         }
-        return staff.find(jwt.getSubject()).map(membership -> actingFor(membership, jwt)).orElse(caller);
+        return staff.find(jwt.getSubject())
+                .map(membership -> actingFor(membership, jwt))
+                .orElse(caller);
     }
 
     private static JwtAuthenticationToken actingFor(Membership membership, Jwt jwt) {

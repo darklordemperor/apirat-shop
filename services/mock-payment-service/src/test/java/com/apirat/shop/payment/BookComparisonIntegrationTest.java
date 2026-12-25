@@ -44,16 +44,22 @@ class BookComparisonIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private ProcessPaymentUseCase payments;
+
     @Autowired
     private RefundOrderUseCase refunds;
+
     @Autowired
     private ManageWalletUseCase wallets;
+
     @Autowired
     private CompareBooksUseCase compareBooks;
+
     @Autowired
     private MeterRegistry meterRegistry;
 
@@ -62,13 +68,20 @@ class BookComparisonIntegrationTest {
 
     @Test
     void recordsThatAgreeAreNoDifference() {
-        assertThat(compare(false, null, false, null)).as("cancelled before there was a payment").isEmpty();
+        assertThat(compare(false, null, false, null))
+                .as("cancelled before there was a payment")
+                .isEmpty();
         pay();
         assertThat(compare(true, null, false, null)).isEmpty();
-        wallets.onOrderCompleted(UUID.randomUUID(), new OrderCompletedEvent(
-                order, "seller-" + order, new BigDecimal("95.00"), new BigDecimal("5.00"), Instant.now()));
-        assertThat(compare(true, null, false, "100.00")).as("with the commission").isEmpty();
-        assertThat(meterRegistry.get("apirat.books.last.check.age").gauge().value()).isLessThan(60);
+        wallets.onOrderCompleted(
+                UUID.randomUUID(),
+                new OrderCompletedEvent(
+                        order, "seller-" + order, new BigDecimal("95.00"), new BigDecimal("5.00"), Instant.now()));
+        assertThat(compare(true, null, false, "100.00"))
+                .as("with the commission")
+                .isEmpty();
+        assertThat(meterRegistry.get("apirat.books.last.check.age").gauge().value())
+                .isLessThan(60);
     }
 
     @Test
@@ -76,14 +89,16 @@ class BookComparisonIntegrationTest {
         assertThat(compare(true, null, false, "0.00")).containsExactly("PAYMENT 100.00 null");
         pay();
         assertThat(compare(true, null, false, null)).as("gone by itself").isEmpty();
-        assertThat(compare(false, null, false, null)).as("cancelled, but the money is kept")
+        assertThat(compare(false, null, false, null))
+                .as("cancelled, but the money is kept")
                 .containsExactly("PAYMENT null 100.00");
-        assertThat(compare(true, "40.00", true, "60.00"))
-                .containsExactly("REFUND 40.00 null", "SALE 60.00 null");
+        assertThat(compare(true, "40.00", true, "60.00")).containsExactly("REFUND 40.00 null", "SALE 60.00 null");
 
         refund("30.00", RefundOutcome.FAILURE);
         assertThat(compare(true, "40.00", false, null)).containsExactly("REFUND 40.00 30.00");
-        assertThat(compare(true, "30.00", false, null)).as("both know that it is still owed").isEmpty();
+        assertThat(compare(true, "30.00", false, null))
+                .as("both know that it is still owed")
+                .isEmpty();
         assertThat(compare(true, "30.00", true, null)).containsExactly("REFUND_STATUS SUCCEEDED FAILED");
         assertThat(compare(true, null, false, null)).as("nobody asked for it").containsExactly("REFUND null 30.00");
     }
@@ -103,11 +118,16 @@ class BookComparisonIntegrationTest {
         compare(true, null, false, null);
         assertThat(open()).isEqualTo(before + 1);
         mockMvc.perform(get(BOOKS).with(user("SELLER"))).andExpect(status().isForbidden());
-        mockMvc.perform(get(BOOKS).with(user("ADMIN"))).andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.checkoutId == '%s')].expected".formatted(checkout)).value("100.00"));
+        mockMvc.perform(get(BOOKS).with(user("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.checkoutId == '%s')].expected".formatted(checkout))
+                        .value("100.00"));
 
-        UUID id = jdbcClient.sql("SELECT id FROM book_differences WHERE checkout_id = :id")
-                .param("id", checkout).query(UUID.class).single();
+        UUID id = jdbcClient
+                .sql("SELECT id FROM book_differences WHERE checkout_id = :id")
+                .param("id", checkout)
+                .query(UUID.class)
+                .single();
         settle(id, "CUSTOMER", "Paid by hand").andExpect(status().isForbidden());
         settle(id, "ADMIN", " ").andExpect(status().isBadRequest());
         settle(id, "ADMIN", "Paid by hand").andExpect(status().isNoContent());
@@ -126,8 +146,10 @@ class BookComparisonIntegrationTest {
     }
 
     private ResultActions settle(UUID id, String role, String note) throws Exception {
-        return mockMvc.perform(post(BOOKS + "/{id}/settle", id).with(user(role))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"%s\"}".formatted(note)));
+        return mockMvc.perform(post(BOOKS + "/{id}/settle", id)
+                .with(user(role))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"%s\"}".formatted(note)));
     }
 
     private void pay() {
@@ -136,13 +158,21 @@ class BookComparisonIntegrationTest {
     }
 
     private CheckoutStatusChangedEvent changed(Status status, String amount) {
-        return new CheckoutStatusChangedEvent(checkout, "customer", status, new BigDecimal(amount), List.of(),
-                Instant.now().plusSeconds(900), Instant.now());
+        return new CheckoutStatusChangedEvent(
+                checkout,
+                "customer",
+                status,
+                new BigDecimal(amount),
+                List.of(),
+                Instant.now().plusSeconds(900),
+                Instant.now());
     }
 
     private void refund(String amount, RefundOutcome outcome) {
-        refunds.onOrderCancelled(UUID.randomUUID(), new OrderCancelledEvent(
-                order, checkout, new BigDecimal(amount), List.of(), outcome, false, Instant.now()));
+        refunds.onOrderCancelled(
+                UUID.randomUUID(),
+                new OrderCancelledEvent(
+                        order, checkout, new BigDecimal(amount), List.of(), outcome, false, Instant.now()));
     }
 
     private List<String> compare(boolean paid, String refund, boolean refunded, String sold) {
@@ -152,9 +182,14 @@ class BookComparisonIntegrationTest {
     }
 
     private OrderBooksEvent statement(Instant until, boolean paid, String refund, boolean refunded, String sold) {
-        return new OrderBooksEvent(until, List.of(new OrderBooksEvent.Checkout(
-                checkout, paid, new BigDecimal("100.00"), List.of(new OrderBooksEvent.Order(
-                        order, refund != null, amount(refund), refunded, amount(sold), List.of())))));
+        return new OrderBooksEvent(
+                until,
+                List.of(new OrderBooksEvent.Checkout(
+                        checkout,
+                        paid,
+                        new BigDecimal("100.00"),
+                        List.of(new OrderBooksEvent.Order(
+                                order, refund != null, amount(refund), refunded, amount(sold), List.of())))));
     }
 
     private static BigDecimal amount(String text) {
@@ -165,8 +200,7 @@ class BookComparisonIntegrationTest {
         return jdbcClient.sql("""
                         SELECT concat_ws(' ', kind, coalesce(expected, 'null'), coalesce(found, 'null'))
                         FROM book_differences WHERE checkout_id = :id ORDER BY kind
-                        """)
-                .param("id", checkout).query(String.class).list();
+                        """).param("id", checkout).query(String.class).list();
     }
 
     private static RequestPostProcessor user(String role) {

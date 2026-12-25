@@ -38,8 +38,10 @@ class ShopStaffAccessTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
+
     @Autowired
     private JsonMapper jsonMapper;
 
@@ -67,16 +69,25 @@ class ShopStaffAccessTest {
 
     @Test
     void ownersNeedNoPermission() throws Exception {
-        for (String url : new String[]{ORDERS, SALES, COUPONS}) {
+        for (String url : new String[] {ORDERS, SALES, COUPONS}) {
             expect(url, "SELLER", 200);
         }
     }
 
     private void change(int second, ShopPermission... permissions) {
         Instant at = start.plusSeconds(second);
-        kafkaTemplate.send(ShopStaffChangedEvent.TOPIC, person, jsonMapper.writeValueAsString(
-                new EventEnvelope<>(UUID.randomUUID(), ShopStaffChangedEvent.TOPIC, 1, at, null,
-                        new ShopStaffChangedEvent(person, owner, Set.of(permissions), at)))).join();
+        kafkaTemplate
+                .send(
+                        ShopStaffChangedEvent.TOPIC,
+                        person,
+                        jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                UUID.randomUUID(),
+                                ShopStaffChangedEvent.TOPIC,
+                                1,
+                                at,
+                                null,
+                                new ShopStaffChangedEvent(person, owner, Set.of(permissions), at))))
+                .join();
     }
 
     private void awaitStatus(String url, int status) {
@@ -85,6 +96,7 @@ class ShopStaffAccessTest {
 
     private void expect(String url, String role, int status) throws Exception {
         mockMvc.perform(get(url).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role))
-                .jwt(token -> token.subject(person)))).andExpect(status().is(status));
+                        .jwt(token -> token.subject(person))))
+                .andExpect(status().is(status));
     }
 }

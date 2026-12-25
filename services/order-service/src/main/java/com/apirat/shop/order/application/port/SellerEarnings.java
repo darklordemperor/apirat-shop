@@ -13,6 +13,5 @@ public interface SellerEarnings {
     Earnings pendingOf(String sellerKeycloakSub, BigDecimal commissionRate);
 
     /** {@code commission} is already taken off {@code sellerAmount}. */
-    record Earnings(BigDecimal sellerAmount, BigDecimal commission) {
-    }
+    record Earnings(BigDecimal sellerAmount, BigDecimal commission) {}
 }

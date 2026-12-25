@@ -40,10 +40,8 @@ class UserServiceIntegrationTest {
     void authenticatedCustomerAutoProvisionsProfileAndEchoesRequestId() throws Exception {
         mockMvc.perform(get("/api/v1/users/me")
                         .header(HttpHeaderNames.X_REQUEST_ID, "req-user-test-001")
-                        .with(jwt()
-                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
-                                .jwt(builder -> builder
-                                        .subject("kc-sub-customer-1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                                .jwt(builder -> builder.subject("kc-sub-customer-1")
                                         .claim("preferred_username", "customer1")
                                         .claim("email", "customer1@apirat.local")
                                         .claim("name", "Somchai Buyer"))))
@@ -58,24 +56,21 @@ class UserServiceIntegrationTest {
     @Test
     void blockedUserIsRejectedWithProblemDetail403() throws Exception {
         mockMvc.perform(get("/api/v1/users/me")
-                        .with(jwt()
-                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
-                                .jwt(builder -> builder
-                                        .subject("kc-sub-blocked-1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                                .jwt(builder -> builder.subject("kc-sub-blocked-1")
                                         .claim("preferred_username", "blockeduser")
                                         .claim("email", "blocked@apirat.local"))))
                 .andExpect(status().isOk());
 
-        jdbcClient.sql("UPDATE users SET blocked = TRUE WHERE keycloak_sub = :sub")
+        jdbcClient
+                .sql("UPDATE users SET blocked = TRUE WHERE keycloak_sub = :sub")
                 .param("sub", "kc-sub-blocked-1")
                 .update();
 
         mockMvc.perform(get("/api/v1/users/me")
                         .header(HttpHeaderNames.X_REQUEST_ID, "req-blocked-9999")
-                        .with(jwt()
-                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
-                                .jwt(builder -> builder
-                                        .subject("kc-sub-blocked-1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                                .jwt(builder -> builder.subject("kc-sub-blocked-1")
                                         .claim("preferred_username", "blockeduser")
                                         .claim("email", "blocked@apirat.local"))))
                 .andExpect(status().isForbidden())
@@ -85,12 +80,10 @@ class UserServiceIntegrationTest {
 
     @Test
     void adminEndpointEnforcesAdminRole() throws Exception {
-        mockMvc.perform(get("/api/v1/admin/users")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+        mockMvc.perform(get("/api/v1/admin/users").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/v1/admin/users")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        mockMvc.perform(get("/api/v1/admin/users").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray());
     }
@@ -99,15 +92,15 @@ class UserServiceIntegrationTest {
     void adminFindsUsersByNameOrEmailAndByBlockState() throws Exception {
         for (String name : new String[] {"finder_one", "finderXtwo", "finder_three"}) {
             mockMvc.perform(get("/api/v1/users/me")
-                            .with(jwt()
-                                    .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
-                                    .jwt(builder -> builder
-                                            .subject("kc-" + name)
+                            .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                                    .jwt(builder -> builder.subject("kc-" + name)
                                             .claim("preferred_username", name)
                                             .claim("email", name + "@mail.test"))))
                     .andExpect(status().isOk());
         }
-        jdbcClient.sql("UPDATE users SET blocked = TRUE WHERE username = 'finder_three'").update();
+        jdbcClient
+                .sql("UPDATE users SET blocked = TRUE WHERE username = 'finder_three'")
+                .update();
 
         search("q", "FINDER", "size", "2")
                 .andExpect(jsonPath("$.items.length()").value(2))
@@ -125,8 +118,8 @@ class UserServiceIntegrationTest {
     }
 
     private ResultActions search(String... params) throws Exception {
-        MockHttpServletRequestBuilder request = get("/api/v1/admin/users")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        MockHttpServletRequestBuilder request =
+                get("/api/v1/admin/users").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")));
         for (int i = 0; i < params.length; i += 2) {
             request.param(params[i], params[i + 1]);
         }

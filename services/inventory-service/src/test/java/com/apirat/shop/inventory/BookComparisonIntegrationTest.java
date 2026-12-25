@@ -31,12 +31,16 @@ class BookComparisonIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private ManageStockUseCase manageStock;
+
     @Autowired
     private ReserveStockUseCase reserveStock;
+
     @Autowired
     private CompareBooksUseCase compareBooks;
+
     @Autowired
     private StockBooks books;
 
@@ -46,8 +50,10 @@ class BookComparisonIntegrationTest {
 
     @BeforeEach
     void stock() {
-        manageStock.onVariantCreated(UUID.randomUUID(), new VariantCreatedEvent(
-                variant, UUID.randomUUID(), UUID.randomUUID(), "seller", "SKU", 10, Instant.now()));
+        manageStock.onVariantCreated(
+                UUID.randomUUID(),
+                new VariantCreatedEvent(
+                        variant, UUID.randomUUID(), UUID.randomUUID(), "seller", "SKU", 10, Instant.now()));
     }
 
     @Test
@@ -66,7 +72,9 @@ class BookComparisonIntegrationTest {
     @Test
     void unitsThatWereNeverTakenOrAreStillHeldAreFound() {
         assertThat(compare(true, false, 2)).containsExactly("STOCK_TAKEN 2 null");
-        assertThat(compare(false, false, 2)).as("cancelled, and nothing is known").isEmpty();
+        assertThat(compare(false, false, 2))
+                .as("cancelled, and nothing is known")
+                .isEmpty();
         change(Status.PENDING_STOCK);
         assertThat(compare(false, false, 2)).as("cancelled, but still held").containsExactly("STOCK_TAKEN null 2");
         change(Status.CANCELLED);
@@ -87,43 +95,74 @@ class BookComparisonIntegrationTest {
         int before = books.countMismatches();
         change(Status.PENDING_STOCK);
         assertThat(books.countMismatches()).isEqualTo(before);
-        jdbcClient.sql("UPDATE stock_items SET reserved = 1 WHERE variant_id = :id").param("id", variant).update();
+        jdbcClient
+                .sql("UPDATE stock_items SET reserved = 1 WHERE variant_id = :id")
+                .param("id", variant)
+                .update();
         assertThat(books.countMismatches()).isEqualTo(before + 1);
-        jdbcClient.sql("UPDATE stock_items SET reserved = 2, on_hand = 9 WHERE variant_id = :id")
-                .param("id", variant).update();
+        jdbcClient
+                .sql("UPDATE stock_items SET reserved = 2, on_hand = 9 WHERE variant_id = :id")
+                .param("id", variant)
+                .update();
         assertThat(books.countMismatches()).isEqualTo(before + 1);
-        jdbcClient.sql("UPDATE stock_items SET on_hand = 10 WHERE variant_id = :id").param("id", variant).update();
+        jdbcClient
+                .sql("UPDATE stock_items SET on_hand = 10 WHERE variant_id = :id")
+                .param("id", variant)
+                .update();
         assertThat(books.countMismatches()).isEqualTo(before);
     }
 
     private void change(Status status) {
-        reserveStock.onCheckoutStatusChanged(UUID.randomUUID(), new CheckoutStatusChangedEvent(
-                checkout, "customer", status, BigDecimal.TEN,
-                List.of(new CheckoutStatusChangedEvent.Item(variant, 2, order)), null, Instant.now()));
+        reserveStock.onCheckoutStatusChanged(
+                UUID.randomUUID(),
+                new CheckoutStatusChangedEvent(
+                        checkout,
+                        "customer",
+                        status,
+                        BigDecimal.TEN,
+                        List.of(new CheckoutStatusChangedEvent.Item(variant, 2, order)),
+                        null,
+                        Instant.now()));
     }
 
     private void cancelOrder() {
-        reserveStock.onOrderCancelled(UUID.randomUUID(), new OrderCancelledEvent(order, checkout, BigDecimal.TEN,
-                List.of(new OrderCancelledEvent.Item(variant, 2)), RefundOutcome.SUCCESS, false, Instant.now()));
+        reserveStock.onOrderCancelled(
+                UUID.randomUUID(),
+                new OrderCancelledEvent(
+                        order,
+                        checkout,
+                        BigDecimal.TEN,
+                        List.of(new OrderCancelledEvent.Item(variant, 2)),
+                        RefundOutcome.SUCCESS,
+                        false,
+                        Instant.now()));
     }
 
     private List<String> compare(boolean paid, boolean cancelled, int units) {
-        compareBooks.onOrderBooks(
-                UUID.randomUUID(), statement(Instant.now().plusSeconds(60), paid, cancelled, units));
+        compareBooks.onOrderBooks(UUID.randomUUID(), statement(Instant.now().plusSeconds(60), paid, cancelled, units));
         return differences();
     }
 
     private OrderBooksEvent statement(Instant until, boolean paid, boolean cancelled, int units) {
-        return new OrderBooksEvent(until, List.of(new OrderBooksEvent.Checkout(checkout, paid, BigDecimal.TEN,
-                List.of(new OrderBooksEvent.Order(order, cancelled, null, false, null,
-                        List.of(new OrderBooksEvent.Item(variant, units)))))));
+        return new OrderBooksEvent(
+                until,
+                List.of(new OrderBooksEvent.Checkout(
+                        checkout,
+                        paid,
+                        BigDecimal.TEN,
+                        List.of(new OrderBooksEvent.Order(
+                                order,
+                                cancelled,
+                                null,
+                                false,
+                                null,
+                                List.of(new OrderBooksEvent.Item(variant, units)))))));
     }
 
     private List<String> differences() {
         return jdbcClient.sql("""
                         SELECT concat_ws(' ', kind, coalesce(expected, 'null'), coalesce(found, 'null'))
                         FROM book_differences WHERE checkout_id = :id ORDER BY kind
-                        """)
-                .param("id", checkout).query(String.class).list();
+                        """).param("id", checkout).query(String.class).list();
     }
 }

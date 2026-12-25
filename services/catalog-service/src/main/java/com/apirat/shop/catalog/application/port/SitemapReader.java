@@ -11,12 +11,9 @@ public interface SitemapReader {
 
     Sitemap read(int maxProducts, int maxShops);
 
-    record Sitemap(List<ProductEntry> products, List<ShopEntry> shops) {
-    }
+    record Sitemap(List<ProductEntry> products, List<ShopEntry> shops) {}
 
-    record ProductEntry(String slug, Instant updatedAt) {
-    }
+    record ProductEntry(String slug, Instant updatedAt) {}
 
-    record ShopEntry(UUID id, Instant updatedAt) {
-    }
+    record ShopEntry(UUID id, Instant updatedAt) {}
 }

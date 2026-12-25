@@ -17,8 +17,7 @@ public record OrderReturnedEvent(
         BigDecimal refundAmount,
         RefundOutcome simulatedRefundOutcome,
         Boolean refundToWallet,
-        Instant returnedAt
-) {
+        Instant returnedAt) {
 
     public static final String TOPIC = "order.order-returned.v1";
 }

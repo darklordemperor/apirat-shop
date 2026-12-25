@@ -51,7 +51,7 @@ A host loopback address means the current container inside Docker. Inspect envir
 
 From the root run docker compose --profile app config --quiet. Compare the service hostnames with the host ports in README. Validation does not start a container.
 
-Related · [Which dependency findings stop the security workflow?](scanning.md)
+Related · [Which findings stop the security workflow?](scanning.md)
 
 ---
 

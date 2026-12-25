@@ -3,6 +3,7 @@ package com.apirat.shop.support;
 import com.apirat.shop.support.messaging.EventHistoryCleanup;
 import com.apirat.shop.support.messaging.EventMessagingConfiguration;
 import com.apirat.shop.support.observability.ObservabilityConfiguration;
+import com.apirat.shop.support.persistence.DatabaseConfiguration;
 import com.apirat.shop.support.persistence.SpringTransactionRunner;
 import com.apirat.shop.support.port.TransactionRunner;
 import com.apirat.shop.support.security.LoginKeys;
@@ -25,7 +26,12 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 @Configuration
 @EnableScheduling
-@Import({EventMessagingConfiguration.class, DeadLetterController.class, ObservabilityConfiguration.class})
+@Import({
+    EventMessagingConfiguration.class,
+    DatabaseConfiguration.class,
+    DeadLetterController.class,
+    ObservabilityConfiguration.class
+})
 public class ServiceSupportConfiguration {
 
     @Bean
@@ -41,8 +47,7 @@ public class ServiceSupportConfiguration {
     @Bean
     public JwkSetUriJwtDecoderBuilderCustomizer rememberLoginKeys(
             @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String address) {
-        return decoder -> LoginKeys.rememberDuringOutage(
-                decoder, address, Duration.ofMinutes(5), Duration.ofHours(1));
+        return decoder -> LoginKeys.rememberDuringOutage(decoder, address, Duration.ofMinutes(5), Duration.ofHours(1));
     }
 
     /**
@@ -54,8 +59,7 @@ public class ServiceSupportConfiguration {
             JdbcClient jdbcClient,
             Clock clock,
             @Value("${app.event-history.keep-published:7d}") Duration keepPublished,
-            @Value("${app.event-history.keep-processed:30d}") Duration keepProcessed
-    ) {
+            @Value("${app.event-history.keep-processed:30d}") Duration keepProcessed) {
         return new EventHistoryCleanup(jdbcClient, clock, keepPublished, keepProcessed);
     }
 }

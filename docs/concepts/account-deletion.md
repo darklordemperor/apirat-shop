@@ -12,11 +12,12 @@ flowchart TD
 
 ## How it works
 
-[DeleteAccountUseCase.java · L53–62](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/DeleteAccountUseCase.java#L53-L62)
+[DeleteAccountUseCase.java · L52–62](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/DeleteAccountUseCase.java#L52-L62)
 
 ```java
 if (!account.username().equalsIgnoreCase(typedUsername.strip())) {
-    throw new BusinessConflictException("username-does-not-match", "The username is not the one of the account");
+    throw new BusinessConflictException(
+            "username-does-not-match", "The username is not the one of the account");
 }
 if (openBusiness.countOpenOrders() > 0) {
     throw new BusinessConflictException("orders-still-open", "Some orders are not finished yet");
@@ -29,16 +30,21 @@ transactions.inTransaction(() -> {
 
 The typed name confirms intent. A remaining balance needs explicit forfeiture. The local transaction queues deletion news and calls the identity provider. Other databases handle erasure independently.
 
-[DeleteAccountUseCase.java · L65–75](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/DeleteAccountUseCase.java#L65-L75)
+[DeleteAccountUseCase.java · L65–80](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/DeleteAccountUseCase.java#L65-L80)
 
 ```java
 if (identityProvider.isSeller(account.keycloakSub()) || identityProvider.isAdmin(account.keycloakSub())) {
-    throw new BusinessConflictException("account-has-duties", "Sellers and admins cannot delete an account");
+    throw new BusinessConflictException(
+            "account-has-duties", "Sellers and admins cannot delete an account");
 }
 Instant now = Instant.now(clock);
 staff.leaveAll(account.keycloakSub(), now);
 personalData.erase(account.keycloakSub());
-outbox.append(AccountDeletedEvent.TOPIC, "user", account.id().toString(), now,
+outbox.append(
+        AccountDeletedEvent.TOPIC,
+        "user",
+        account.id().toString(),
+        now,
         new AccountDeletedEvent(account.id(), account.keycloakSub(), now));
 // Last: it cannot be undone when something before it fails
 identityProvider.deleteLogin(account.keycloakSub());

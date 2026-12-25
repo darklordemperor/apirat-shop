@@ -15,7 +15,6 @@ public record VariantCreatedEvent(
         String sellerKeycloakSub,
         String sku,
         Integer openingStock,
-        Instant createdAt
-) {
+        Instant createdAt) {
     public static final String TOPIC = "catalog.variant-created.v1";
 }

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ProductQuestionsUseCase.java · L56–62](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ProductQuestionsUseCase.java#L56-L62)
+[ProductQuestionsUseCase.java · L55–61](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ProductQuestionsUseCase.java#L55-L61)
 
 ```java
     catalog.getProduct(productId.toString());
@@ -26,7 +26,7 @@ public List<Question> findWaiting(String customerKeycloakSub, UUID productId) {
 
 The two reads have different scopes. The write checks ownership and the number waiting for this customer and product before saving.
 
-[ProductQuestionsUseCase.java · L65–75](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ProductQuestionsUseCase.java#L65-L75)
+[ProductQuestionsUseCase.java · L64–77](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ProductQuestionsUseCase.java#L64-L77)
 
 ```java
 ProductDetail product = catalog.getProduct(productId.toString());
@@ -39,7 +39,10 @@ if (questions.findWaiting(customerKeycloakSub, productId).size() >= MAX_WAITING)
 }
 Instant now = Instant.now(clock);
 transactions.inTransaction(() -> {
-    questions.add(new Question(UUID.randomUUID(), productId, customerKeycloakSub,
+    questions.add(new Question(
+            UUID.randomUUID(),
+            productId,
+            customerKeycloakSub,
 ```
 
 ## Failure and limits

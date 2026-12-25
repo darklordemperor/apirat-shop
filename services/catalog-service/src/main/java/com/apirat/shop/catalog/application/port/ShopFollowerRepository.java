@@ -20,6 +20,5 @@ public interface ShopFollowerRepository {
 
     void remove(String customerKeycloakSub, UUID shopId);
 
-    record FollowedShop(UUID id, String name, boolean mall) {
-    }
+    record FollowedShop(UUID id, String name, boolean mall) {}
 }

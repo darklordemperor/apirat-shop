@@ -25,14 +25,15 @@ void everyFieldIsSentAndReadAsInTheSample(Class<?> event) {
 
 The current sample is checked for writing and reading. The older sample filename identifies the topic and the test asks the current mapper to read it.
 
-[EventContractTest.java · L39–46](../../shared-contracts/src/test/java/com/apirat/shop/contracts/events/EventContractTest.java#L39-L46)
+[EventContractTest.java · L39–47](../../shared-contracts/src/test/java/com/apirat/shop/contracts/events/EventContractTest.java#L39-L47)
 
 ```java
 @ParameterizedTest
 @MethodSource("oldSamples")
 void eventsOfEarlierVersionsCanStillBeRead(Path file) throws Exception {
     String topic = file.getFileName().toString().replaceFirst("\\.before-.*", "");
-    Class<?> event = events().filter(type -> topicOf(type).equals(topic)).findFirst().orElseThrow();
+    Class<?> event =
+            events().filter(type -> topicOf(type).equals(topic)).findFirst().orElseThrow();
     String json = Files.readString(file);
     assertDoesNotThrow(() -> MAPPER.readValue(json, event));
 }

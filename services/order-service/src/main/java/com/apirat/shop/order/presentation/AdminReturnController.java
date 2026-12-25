@@ -40,10 +40,12 @@ public class AdminReturnController {
     @PostMapping("/{orderId}/decision")
     public OrderResponse decide(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId, @Valid @RequestBody DecisionRequest request) {
-        return OrderResponse.from(returns.decide(orderId, request.refund(), adminOf(jwt), request.reason().strip()));
+        return OrderResponse.from(returns.decide(
+                orderId, request.refund(), adminOf(jwt), request.reason().strip()));
     }
 
     /** {@code refund}: true for the customer, false for the seller. Both of them can read the reason. */
-    public record DecisionRequest(@NotNull Boolean refund, @NotBlank @Size(max = 500) String reason) {
-    }
+    public record DecisionRequest(
+            @NotNull Boolean refund,
+            @NotBlank @Size(max = 500) String reason) {}
 }

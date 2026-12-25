@@ -47,6 +47,5 @@ public interface ProductRepository {
 
     boolean softDelete(UUID id, Instant deletedAt);
 
-    record PriceChange(UUID productId, boolean cheaper) {
-    }
+    record PriceChange(UUID productId, boolean cheaper) {}
 }

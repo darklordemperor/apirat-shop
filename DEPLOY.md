@@ -87,9 +87,23 @@ node scripts/database.mjs restore backups/<time> --replace
 docker compose up -d --no-build --wait
 ```
 
+### Go back to a moment
+
+After a mistake, such as deleted products, the last night may be too long ago. PostgreSQL also writes every change to `backups/pitr`, at the latest a minute later, and the backup of the night adds a copy of the whole server. With both, the databases can be saved as they were at any moment since the oldest copy (`PITR_KEEP`, 7 days). The shop goes on meanwhile:
+```sh
+node scripts/database.mjs at "2026-12-24 10:29:59+07"
+```
+This makes `backups/at-<time>`. Restore it as above, which also undoes everything that happened since: orders, payments and new accounts. It has no pictures, so those of today stay. To get back only a few things, read them from the files with `pg_restore` instead.
+
+The folder needs room for 7 compressed copies of the server and all changes of a week. The alert `ChangesNotArchived` says when PostgreSQL cannot write there. This also is on the same disk.
+
+A server that was set up before 2026-12-25 gets it with the next `docker compose up -d --no-build --wait`, which starts PostgreSQL again: the shop stops for a moment.
+
 ## Hear about problems
 
 The profile `alerts` runs with the shop: Prometheus looks at every service, the website, Caddy, Keycloak, the database, the storage of the pictures, Redis, Kafka, the backup and how full the disk is, and Alertmanager sends an email to `ALERT_EMAIL` when something needs a person. An email says what is wrong, comes again every 4 hours while it lasts, and another one says when it is over. The rules are in `docker/prometheus/alerts.yml` and `slo.yml`.
+
+The [runbook](docs/runbook.md) says for every alert what to do. When one thing causes others, only the cause arrives: if PostgreSQL is down, no emails about slow pages and waiting events.
 
 Most emails need a decision in the Admin Console: `/admin/dead-letters` for events that failed, `/admin/books` for money or stock that does not agree.
 

@@ -52,10 +52,7 @@ public class AddressController {
 
     @PutMapping("/{id}")
     public AddressResponse update(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID id,
-            @Valid @RequestBody AddressRequest request
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody AddressRequest request) {
         return AddressResponse.from(addresses.update(userId(jwt), id, request.toDetails()));
     }
 
@@ -78,10 +75,14 @@ public class AddressController {
     /** The same rules as for the address of a checkout. */
     public record AddressRequest(
             @NotBlank @Size(max = 100) String recipientName,
-            @NotNull @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE) String phone,
+
+            @NotNull @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE)
+            String phone,
+
             @NotBlank @Size(max = 500) String address,
-            @NotNull @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE) String postalCode
-    ) {
+
+            @NotNull @Pattern(regexp = ThaiPostalCode.PATTERN, message = ThaiPostalCode.MESSAGE)
+            String postalCode) {
         AddressDetails toDetails() {
             return new AddressDetails(recipientName, phone, address, postalCode);
         }
@@ -91,7 +92,11 @@ public class AddressController {
             UUID id, String recipientName, String phone, String address, String postalCode, boolean isDefault) {
         static AddressResponse from(DeliveryAddress saved) {
             return new AddressResponse(
-                    saved.id(), saved.recipientName(), saved.phone(), saved.address(), saved.postalCode(),
+                    saved.id(),
+                    saved.recipientName(),
+                    saved.phone(),
+                    saved.address(),
+                    saved.postalCode(),
                     saved.isDefault());
         }
     }

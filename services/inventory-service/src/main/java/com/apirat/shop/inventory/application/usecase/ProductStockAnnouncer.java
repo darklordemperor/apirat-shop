@@ -23,11 +23,18 @@ public class ProductStockAnnouncer {
 
     void announceChanges(Collection<StockItem> changed) {
         // A fixed order, because each product stays locked until the transaction ends
-        changed.stream().map(StockItem::productId).distinct().sorted().forEach(productId ->
-                stock.refreshProductState(productId).ifPresent(inStock -> {
+        changed.stream()
+                .map(StockItem::productId)
+                .distinct()
+                .sorted()
+                .forEach(productId -> stock.refreshProductState(productId).ifPresent(inStock -> {
                     // Read after the lock was taken, so the events of one product are in the right order
                     Instant now = Instant.now(clock);
-                    outbox.append(ProductStockChangedEvent.TOPIC, "product", productId.toString(), now,
+                    outbox.append(
+                            ProductStockChangedEvent.TOPIC,
+                            "product",
+                            productId.toString(),
+                            now,
                             new ProductStockChangedEvent(productId, inStock, now));
                 }));
     }

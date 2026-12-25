@@ -39,12 +39,16 @@ class AccountIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private JsonMapper jsonMapper;
+
     @Autowired
     private FakeIdentityProvider identityProvider;
+
     @Autowired
     private FakeOpenBusiness openBusiness;
 
@@ -75,16 +79,25 @@ class AccountIntegrationTest {
         identityProvider.admins.remove(sub);
         mockMvc.perform(delete("/api/v1/admin/users/{id}/authenticators", id).with(admin()))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/v1/users/me/authenticators").with(me())).andExpect(jsonPath("$").isEmpty());
-        assertThat(jdbcClient.sql("SELECT action FROM admin_actions WHERE target_id = :id")
-                .param("id", id).query(String.class).list()).containsExactly("AUTHENTICATOR_REMOVED");
+        mockMvc.perform(get("/api/v1/users/me/authenticators").with(me()))
+                .andExpect(jsonPath("$").isEmpty());
+        assertThat(jdbcClient
+                        .sql("SELECT action FROM admin_actions WHERE target_id = :id")
+                        .param("id", id)
+                        .query(String.class)
+                        .list())
+                .containsExactly("AUTHENTICATOR_REMOVED");
     }
 
     @Test
     void aCustomerTakesTheirDataAndLeaves() throws Exception {
         UUID id = userId();
-        mockMvc.perform(post("/api/v1/users/me/addresses").with(me()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"recipientName\":\"Somchai\",\"phone\":\"0812345678\",\"address\":\"Bangkok\",\"postalCode\":\"10110\"}"))
+        mockMvc.perform(
+                        post("/api/v1/users/me/addresses")
+                                .with(me())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"recipientName\":\"Somchai\",\"phone\":\"0812345678\",\"address\":\"Bangkok\",\"postalCode\":\"10110\"}"))
                 .andExpect(status().is2xxSuccessful());
         mockMvc.perform(get("/api/v1/my-data/user-service").with(me()))
                 .andExpect(jsonPath("$.profile.username").value(username))
@@ -109,11 +122,19 @@ class AccountIntegrationTest {
         leave(username, true).andExpect(status().isNoContent());
         assertThat(identityProvider.deleted).contains(sub);
         assertThat(countAddresses(id)).isZero();
-        assertThat(jdbcClient.sql("SELECT username || email || display_name FROM users WHERE id = :id")
-                .param("id", id).query(String.class).single()).isEqualTo("deleted-" + id);
-        assertThat(jdbcClient.sql("SELECT count(*) FROM outbox_events WHERE event_type = :type AND aggregate_id = :id")
-                .param("type", AccountDeletedEvent.TOPIC).param("id", id.toString())
-                .query(Integer.class).single()).isOne();
+        assertThat(jdbcClient
+                        .sql("SELECT username || email || display_name FROM users WHERE id = :id")
+                        .param("id", id)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("deleted-" + id);
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM outbox_events WHERE event_type = :type AND aggregate_id = :id")
+                        .param("type", AccountDeletedEvent.TOPIC)
+                        .param("id", id.toString())
+                        .query(Integer.class)
+                        .single())
+                .isOne();
         // The token is still valid for some minutes
         mockMvc.perform(get("/api/v1/users/me").with(me())).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/admin/users").param("q", "deleted-" + id).with(admin()))
@@ -128,23 +149,35 @@ class AccountIntegrationTest {
     }
 
     private ResultActions leave(String typed, boolean giveUpBalance) throws Exception {
-        return mockMvc.perform(post("/api/v1/users/me/deletion").with(me()).contentType(MediaType.APPLICATION_JSON)
+        return mockMvc.perform(post("/api/v1/users/me/deletion")
+                .with(me())
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"%s\",\"giveUpBalance\":%s}".formatted(typed, giveUpBalance)));
     }
 
     private int countAddresses(UUID id) {
-        return jdbcClient.sql("SELECT count(*) FROM delivery_addresses WHERE user_id = :id")
-                .param("id", id).query(Integer.class).single();
+        return jdbcClient
+                .sql("SELECT count(*) FROM delivery_addresses WHERE user_id = :id")
+                .param("id", id)
+                .query(Integer.class)
+                .single();
     }
 
     private UUID userId() throws Exception {
-        return UUID.fromString(jsonMapper.readTree(mockMvc.perform(get("/api/v1/users/me").with(me()))
-                .andReturn().getResponse().getContentAsByteArray()).path("id").asString());
+        return UUID.fromString(jsonMapper
+                .readTree(mockMvc.perform(get("/api/v1/users/me").with(me()))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray())
+                .path("id")
+                .asString());
     }
 
     private RequestPostProcessor me() {
-        return jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")).jwt(builder -> builder
-                .subject(sub).claim("preferred_username", username).claim("email", username + "@mail.test"));
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+                .jwt(builder -> builder.subject(sub)
+                        .claim("preferred_username", username)
+                        .claim("email", username + "@mail.test"));
     }
 
     private static RequestPostProcessor admin() {

@@ -38,6 +38,5 @@ public class PopularSearchController {
         searches.count(jwt.getSubject(), request.q());
     }
 
-    public record SearchRequest(@NotBlank @Size(max = 100) String q) {
-    }
+    public record SearchRequest(@NotBlank @Size(max = 100) String q) {}
 }

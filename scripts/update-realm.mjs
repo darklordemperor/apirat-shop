@@ -6,20 +6,17 @@
 //
 // Only the settings of the realm itself are changed: accounts, roles and clients stay as they are. A public server
 // (DEPLOY.md) keeps its mail server too.
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { DOCKER } from "./docker.mjs";
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { DOCKER } from './docker.mjs';
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const { realm, roles, defaultRoles, clients, users, ...settings } = JSON.parse(
-  readFileSync(
-    new URL("../docker/keycloak/realm-export.json", import.meta.url),
-    "utf8",
-  ),
+  readFileSync(new URL('../docker/keycloak/realm-export.json', import.meta.url), 'utf8'),
 );
 
-if (existsSync(new URL("../production/realm.json", import.meta.url))) {
+if (existsSync(new URL('../production/realm.json', import.meta.url))) {
   delete settings.smtpServer;
 }
 
@@ -31,17 +28,13 @@ $kcadm config credentials --config "$config" --server http://localhost:8080 --re
   --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" &&
 $kcadm update realms/${realm} --config "$config" -f -`;
 
-const result = spawnSync(
-  DOCKER,
-  ["compose", "exec", "-T", "keycloak", "sh", "-c", KCADM],
-  {
-    cwd: ROOT,
-    input: JSON.stringify(settings),
-    encoding: "utf8",
-  },
-);
+const result = spawnSync(DOCKER, ['compose', 'exec', '-T', 'keycloak', 'sh', '-c', KCADM], {
+  cwd: ROOT,
+  input: JSON.stringify(settings),
+  encoding: 'utf8',
+});
 if (result.status !== 0) {
   console.error(result.stderr || result.error || result.stdout);
   process.exit(1);
 }
-console.log(`Realm ${realm}: ${Object.keys(settings).join(", ")}`);
+console.log(`Realm ${realm}: ${Object.keys(settings).join(', ')}`);

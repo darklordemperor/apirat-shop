@@ -30,15 +30,13 @@ public class JdbcSubscriptionRenewalRepository implements SubscriptionRenewalRep
         return jdbcClient.sql("""
                         SELECT user_id, term_id, tier, period, price, next_attempt_at, failed
                         FROM subscription_renewals WHERE user_id = :userId
-                        """)
-                .param("userId", userId)
-                .query(this::map)
-                .optional();
+                        """).param("userId", userId).query(this::map).optional();
     }
 
     @Override
     public void switchOn(UUID userId, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO subscription_renewals (user_id, created_at) VALUES (:userId, :now)
                         ON CONFLICT (user_id) DO NOTHING
                         """)
@@ -49,12 +47,16 @@ public class JdbcSubscriptionRenewalRepository implements SubscriptionRenewalRep
 
     @Override
     public void switchOff(UUID userId) {
-        jdbcClient.sql("DELETE FROM subscription_renewals WHERE user_id = :userId").param("userId", userId).update();
+        jdbcClient
+                .sql("DELETE FROM subscription_renewals WHERE user_id = :userId")
+                .param("userId", userId)
+                .update();
     }
 
     @Override
     public void save(SubscriptionRenewal renewal) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE subscription_renewals
                         SET term_id = :termId, tier = :tier, period = :period, price = :price,
                             next_attempt_at = :nextAttemptAt, failed = :failed
@@ -72,14 +74,17 @@ public class JdbcSubscriptionRenewalRepository implements SubscriptionRenewalRep
 
     @Override
     public boolean markFailed(UUID userId) {
-        return jdbcClient.sql("UPDATE subscription_renewals SET failed = TRUE WHERE user_id = :userId AND NOT failed")
-                .param("userId", userId)
-                .update() == 1;
+        return jdbcClient
+                        .sql("UPDATE subscription_renewals SET failed = TRUE WHERE user_id = :userId AND NOT failed")
+                        .param("userId", userId)
+                        .update()
+                == 1;
     }
 
     @Override
     public List<UUID> findDue(Instant endingBefore, Instant now, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT r.user_id FROM subscription_renewals r
                         JOIN users u ON u.id = r.user_id AND NOT u.blocked
                         CROSS JOIN LATERAL (
@@ -101,12 +106,15 @@ public class JdbcSubscriptionRenewalRepository implements SubscriptionRenewalRep
         UUID termId = rs.getObject("term_id", UUID.class);
         return new SubscriptionRenewal(
                 rs.getObject("user_id", UUID.class),
-                termId == null ? null : new Notice(
-                        termId,
-                        MembershipTier.valueOf(rs.getString("tier")),
-                        BillingPeriod.valueOf(rs.getString("period")),
-                        rs.getBigDecimal("price"),
-                        rs.getObject("next_attempt_at", OffsetDateTime.class).toInstant()),
+                termId == null
+                        ? null
+                        : new Notice(
+                                termId,
+                                MembershipTier.valueOf(rs.getString("tier")),
+                                BillingPeriod.valueOf(rs.getString("period")),
+                                rs.getBigDecimal("price"),
+                                rs.getObject("next_attempt_at", OffsetDateTime.class)
+                                        .toInstant()),
                 rs.getBoolean("failed"));
     }
 }

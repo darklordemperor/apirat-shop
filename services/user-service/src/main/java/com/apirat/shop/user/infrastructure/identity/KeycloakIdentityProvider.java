@@ -27,14 +27,11 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     private static final String PASSKEY = "webauthn-passwordless";
     private static final long TOKEN_EXPIRY_SKEW_SECONDS = 30;
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT =
-            new ParameterizedTypeReference<>() {
-            };
+            new ParameterizedTypeReference<>() {};
     private static final ParameterizedTypeReference<List<RoleRepresentation>> ROLE_LIST =
-            new ParameterizedTypeReference<>() {
-            };
+            new ParameterizedTypeReference<>() {};
     private static final ParameterizedTypeReference<List<CredentialRepresentation>> CREDENTIAL_LIST =
-            new ParameterizedTypeReference<>() {
-            };
+            new ParameterizedTypeReference<>() {};
 
     private final RestClient restClient;
     private final KeycloakAdminProperties properties;
@@ -42,10 +39,7 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     private CachedToken cachedToken;
 
     public KeycloakIdentityProvider(
-            RestClient.Builder restClientBuilder,
-            KeycloakAdminProperties properties,
-            Clock clock
-    ) {
+            RestClient.Builder restClientBuilder, KeycloakAdminProperties properties, Clock clock) {
         this.restClient = restClientBuilder.baseUrl(properties.baseUrl()).build();
         this.properties = properties;
         this.clock = clock;
@@ -64,25 +58,31 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     private boolean hasRole(String keycloakSub, ShopRole wanted) {
         return call("read user roles", () -> {
             // "composite" also returns roles inherited through groups or composite roles
-            List<RoleRepresentation> roles = restClient.get()
-                    .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm/composite",
-                            properties.realm(), keycloakSub)
+            List<RoleRepresentation> roles = restClient
+                    .get()
+                    .uri(
+                            "/admin/realms/{realm}/users/{id}/role-mappings/realm/composite",
+                            properties.realm(),
+                            keycloakSub)
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .retrieve()
                     .body(ROLE_LIST);
-            return roles != null && roles.stream().anyMatch(role -> wanted.name().equals(role.name()));
+            return roles != null
+                    && roles.stream().anyMatch(role -> wanted.name().equals(role.name()));
         });
     }
 
     @Override
     public void grantSellerRole(String keycloakSub) {
         call("grant SELLER role", () -> {
-            RoleRepresentation sellerRole = restClient.get()
+            RoleRepresentation sellerRole = restClient
+                    .get()
                     .uri("/admin/realms/{realm}/roles/{role}", properties.realm(), ShopRole.SELLER.name())
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .retrieve()
                     .body(RoleRepresentation.class);
-            return restClient.post()
+            return restClient
+                    .post()
                     .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), keycloakSub)
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -96,13 +96,15 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     public void setLoginEnabled(String keycloakSub, boolean enabled) {
         call("update login status", () -> {
             // Read-modify-write: PUT replaces the profile, so a partial body could clear other fields
-            Map<String, Object> user = restClient.get()
+            Map<String, Object> user = restClient
+                    .get()
                     .uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakSub)
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .retrieve()
                     .body(JSON_OBJECT);
             user.put("enabled", enabled);
-            restClient.put()
+            restClient
+                    .put()
                     .uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakSub)
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -110,7 +112,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
                     .retrieve()
                     .toBodilessEntity();
             if (!enabled) {
-                restClient.post()
+                restClient
+                        .post()
                         .uri("/admin/realms/{realm}/users/{id}/logout", properties.realm(), keycloakSub)
                         .header(HttpHeaders.AUTHORIZATION, bearer())
                         .retrieve()
@@ -123,35 +126,48 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     @Override
     public List<Authenticator> findAuthenticators(String keycloakSub) {
         return call("read authenticators", () -> {
-            List<CredentialRepresentation> credentials = restClient.get()
+            List<CredentialRepresentation> credentials = restClient
+                    .get()
                     .uri("/admin/realms/{realm}/users/{id}/credentials", properties.realm(), keycloakSub)
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .retrieve()
                     .body(CREDENTIAL_LIST);
-            return credentials == null ? List.of() : credentials.stream()
-                    .filter(credential -> APP.equals(credential.type()) || PASSKEY.equals(credential.type()))
-                    .map(credential -> new Authenticator(credential.id(), credential.userLabel(),
-                            Instant.ofEpochMilli(credential.createdDate()), PASSKEY.equals(credential.type())))
-                    .toList();
+            return credentials == null
+                    ? List.of()
+                    : credentials.stream()
+                            .filter(credential -> APP.equals(credential.type()) || PASSKEY.equals(credential.type()))
+                            .map(credential -> new Authenticator(
+                                    credential.id(),
+                                    credential.userLabel(),
+                                    Instant.ofEpochMilli(credential.createdDate()),
+                                    PASSKEY.equals(credential.type())))
+                            .toList();
         });
     }
 
     @Override
     public void removeAuthenticators(String keycloakSub) {
-        findAuthenticators(keycloakSub).forEach(authenticator -> call("remove an authenticator", () -> restClient
-                .delete()
-                .uri("/admin/realms/{realm}/users/{id}/credentials/{credential}",
-                        properties.realm(), keycloakSub, authenticator.id())
-                .header(HttpHeaders.AUTHORIZATION, bearer())
-                .retrieve()
-                .toBodilessEntity()));
+        findAuthenticators(keycloakSub)
+                .forEach(authenticator -> call(
+                        "remove an authenticator",
+                        () -> restClient
+                                .delete()
+                                .uri(
+                                        "/admin/realms/{realm}/users/{id}/credentials/{credential}",
+                                        properties.realm(),
+                                        keycloakSub,
+                                        authenticator.id())
+                                .header(HttpHeaders.AUTHORIZATION, bearer())
+                                .retrieve()
+                                .toBodilessEntity()));
     }
 
     @Override
     public void deleteLogin(String keycloakSub) {
         call("delete a login", () -> {
             try {
-                return restClient.delete()
+                return restClient
+                        .delete()
                         .uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakSub)
                         .header(HttpHeaders.AUTHORIZATION, bearer())
                         .retrieve()
@@ -178,7 +194,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             form.add("grant_type", "client_credentials");
             form.add("client_id", properties.clientId());
             form.add("client_secret", properties.clientSecret());
-            TokenResponse token = restClient.post()
+            TokenResponse token = restClient
+                    .post()
                     .uri("/realms/{realm}/protocol/openid-connect/token", properties.realm())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(form)
@@ -193,18 +210,13 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         return "Bearer " + cachedToken.value();
     }
 
-    private record CachedToken(String value, Instant expiresAt) {
-    }
+    private record CachedToken(String value, Instant expiresAt) {}
 
     record TokenResponse(
             @JsonProperty("access_token") String accessToken,
-            @JsonProperty("expires_in") long expiresIn
-    ) {
-    }
+            @JsonProperty("expires_in") long expiresIn) {}
 
-    record RoleRepresentation(String id, String name) {
-    }
+    record RoleRepresentation(String id, String name) {}
 
-    record CredentialRepresentation(String id, String type, String userLabel, long createdDate) {
-    }
+    record CredentialRepresentation(String id, String type, String userLabel, long createdDate) {}
 }

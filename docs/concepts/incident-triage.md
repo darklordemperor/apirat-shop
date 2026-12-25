@@ -29,15 +29,16 @@ flowchart TD
   annotations:
 ```
 
-An unpublished event older than 60 seconds for a minute triggers OutboxStuck. Pending dead letters and exhausted refunds have separate alerts. Alertmanager groups by alert name.
+An unpublished event older than 60 seconds for a minute triggers OutboxStuck. Pending dead letters and exhausted refunds have separate alerts. Alertmanager groups by alert name. It waits half a minute for the cause to arrive, then holds back what only follows from it: when PostgreSQL is down, one email names PostgreSQL. The [runbook](../runbook.md) has a section for every alert, which CI checks.
 
-[alertmanager.yml · L8–13](../../docker/prometheus/alertmanager.yml#L8-L13)
+[alertmanager.yml · L8–14](../../docker/prometheus/alertmanager.yml#L8-L14)
 
 ```yaml
 route:
   receiver: admins
   group_by: [alertname]
-  group_wait: 10s
+  # Long enough for the cause to arrive too, see inhibit_rules
+  group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
 ```

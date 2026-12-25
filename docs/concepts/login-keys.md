@@ -12,11 +12,12 @@ flowchart TD
 
 ## How it works
 
-[LoginKeys.java · L39–46](../../service-support/src/main/java/com/apirat/shop/support/security/LoginKeys.java#L39-L46)
+[LoginKeys.java · L38–46](../../service-support/src/main/java/com/apirat/shop/support/security/LoginKeys.java#L38-L46)
 
 ```java
-        CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS,
-        JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT))
+                CONNECT_TIMEOUT_MILLIS,
+                READ_TIMEOUT_MILLIS,
+                JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT))
 .cache(readAgainAfter.toMillis(), WAIT_FOR_OTHERS_MILLIS)
 .refreshAheadCache(false)
 // A login with an unknown key makes it read them sooner, but not all the time

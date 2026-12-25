@@ -42,18 +42,14 @@ public class UserController {
     public UserController(
             SyncCurrentUserUseCase syncCurrentUserUseCase,
             ModerateUserUseCase moderateUserUseCase,
-            CurrentUserResolver currentUserResolver
-    ) {
+            CurrentUserResolver currentUserResolver) {
         this.syncCurrentUserUseCase = syncCurrentUserUseCase;
         this.moderateUserUseCase = moderateUserUseCase;
         this.currentUserResolver = currentUserResolver;
     }
 
     @GetMapping("/api/v1/users/me")
-    public UserProfileDto getCurrentUser(
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication authentication
-    ) {
+    public UserProfileDto getCurrentUser(@AuthenticationPrincipal Jwt jwt, Authentication authentication) {
         UserAccount account = currentUserResolver.requireActive(jwt);
         Set<String> roles = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
@@ -70,8 +66,7 @@ public class UserController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Boolean blocked,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         UserPage found = syncCurrentUserUseCase.searchUsers(new UserFilter(q, blocked), page, size);
         return new UserPageResponse(
                 found.items().stream().map(account -> toDto(account, Set.of())).toList(),
@@ -84,10 +79,7 @@ public class UserController {
     @PatchMapping("/api/v1/admin/users/{id}/block")
     @PreAuthorize("hasRole('ADMIN')")
     public UserProfileDto setUserBlocked(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody BlockRequest request
-    ) {
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BlockRequest request) {
         return toDto(moderateUserUseCase.setBlocked(id, request.blocked(), adminOf(jwt), request.reason()), Set.of());
     }
 
@@ -98,12 +90,11 @@ public class UserController {
         moderateUserUseCase.removeAuthenticators(id, adminOf(jwt));
     }
 
-    public record UserPageResponse(
-            List<UserProfileDto> items, int page, int size, long totalItems, long totalPages) {
-    }
+    public record UserPageResponse(List<UserProfileDto> items, int page, int size, long totalItems, long totalPages) {}
 
     /** Unblocking needs no reason. */
-    public record BlockRequest(@NotNull Boolean blocked, @Size(max = 500) String reason) {
+    public record BlockRequest(
+            @NotNull Boolean blocked, @Size(max = 500) String reason) {
 
         @AssertTrue(message = "is required to block a user")
         boolean isReasonGiven() {
@@ -120,7 +111,6 @@ public class UserController {
                 account.displayName(),
                 account.blocked(),
                 roles,
-                account.createdAt()
-        );
+                account.createdAt());
     }
 }

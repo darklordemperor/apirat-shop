@@ -25,6 +25,5 @@ public interface ChatReportRepository {
     /** Decides all reports of the conversation. Returns false when there was none. */
     boolean closeChat(UUID conversationId, Instant now);
 
-    record ReportPage(List<ChatReport> items, int page, int size, long totalItems) {
-    }
+    record ReportPage(List<ChatReport> items, int page, int size, long totalItems) {}
 }

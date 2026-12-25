@@ -57,8 +57,7 @@ public class SubscriptionUseCase {
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
-            Settings settings
-    ) {
+            Settings settings) {
         this.subscriptions = subscriptions;
         this.renewals = renewals;
         this.notifications = notifications;
@@ -88,18 +87,17 @@ public class SubscriptionUseCase {
             Optional<SubscriptionTerm> next,
             Optional<SubscriptionPurchase> payable,
             List<SubscriptionPlan> plans,
-            List<Subscription.Offer> offers
-    ) {
-    }
+            List<Subscription.Offer> offers) {}
 
     /** What the running term allows this month. */
-    public record Membership(MembershipTier tier, int monthlyCouponQuota, QuotaMonth month) {
-    }
+    public record Membership(MembershipTier tier, int monthlyCouponQuota, QuotaMonth month) {}
 
     public Overview getOverview(UUID userId) {
         Instant now = Instant.now(clock);
         Subscription subscription = subscriptions.findSubscription(userId, now);
-        List<SubscriptionPlan> plans = Arrays.stream(MembershipTier.values()).map(settings.plans()::get).toList();
+        List<SubscriptionPlan> plans = Arrays.stream(MembershipTier.values())
+                .map(settings.plans()::get)
+                .toList();
         List<Subscription.Offer> offers = plans.stream()
                 .flatMap(plan -> Arrays.stream(BillingPeriod.values())
                         .flatMap(period -> subscription.offer(plan, period, now, settings.zone()).stream()))
@@ -107,7 +105,9 @@ public class SubscriptionUseCase {
         return new Overview(
                 subscription.current(now),
                 subscription.next(now),
-                subscriptions.findPendingPurchase(userId).filter(purchase -> !purchase.renewal() && purchase.isPayableAt(now)),
+                subscriptions
+                        .findPendingPurchase(userId)
+                        .filter(purchase -> !purchase.renewal() && purchase.isPayableAt(now)),
                 plans,
                 offers);
     }
@@ -131,9 +131,10 @@ public class SubscriptionUseCase {
             users.findByIdForUpdate(user.id()).orElseThrow();
             Instant now = Instant.now(clock);
             Subscription subscription = subscriptions.findSubscription(user.id(), now);
-            Subscription.Offer offer = subscription.offer(settings.plans().get(tier), period, now, settings.zone())
-                    .orElseThrow(() -> new BusinessConflictException(
-                            "plan-unavailable", "This plan cannot be bought right now"));
+            Subscription.Offer offer = subscription
+                    .offer(settings.plans().get(tier), period, now, settings.zone())
+                    .orElseThrow(() ->
+                            new BusinessConflictException("plan-unavailable", "This plan cannot be bought right now"));
 
             subscriptions.findPendingPurchase(user.id()).ifPresent(replaced -> cancel(user, replaced, now));
             boolean upgrade = offer.kind() == PurchaseKind.UPGRADE;
@@ -196,31 +197,52 @@ public class SubscriptionUseCase {
     /** Of the charges that fail day after day, only the first is news. */
     private void tellAboutRenewal(UserAccount user, SubscriptionPurchase purchase, boolean succeeded, Instant now) {
         if (succeeded || renewals.markFailed(user.id())) {
-            notifications.insert(Notification.aboutMembership(user.keycloakSub(),
+            notifications.insert(Notification.aboutMembership(
+                    user.keycloakSub(),
                     succeeded ? NotificationKind.MEMBERSHIP_RENEWED : NotificationKind.MEMBERSHIP_NOT_PAID,
-                    purchase.tier(), purchase.amount(), now));
+                    purchase.tier(),
+                    purchase.amount(),
+                    now));
         }
     }
 
     private void activate(SubscriptionPurchase purchase, Instant now) {
         if (purchase.kind() == PurchaseKind.UPGRADE) {
-            SubscriptionTerm term = subscriptions.findTerm(purchase.upgradedTermId()).orElseThrow();
+            SubscriptionTerm term =
+                    subscriptions.findTerm(purchase.upgradedTermId()).orElseThrow();
             subscriptions.updateTerm(term.upgradedTo(purchase.tier(), purchase.fullPrice()), now);
             return;
         }
-        Instant startsAt = subscriptions.findSubscription(purchase.userId(), now).nextStart(now);
-        subscriptions.insertTerm(SubscriptionTerm.startingAt(startsAt, purchase.userId(), purchase.tier(),
-                purchase.period(), purchase.fullPrice(), settings.zone()), now);
+        Instant startsAt =
+                subscriptions.findSubscription(purchase.userId(), now).nextStart(now);
+        subscriptions.insertTerm(
+                SubscriptionTerm.startingAt(
+                        startsAt,
+                        purchase.userId(),
+                        purchase.tier(),
+                        purchase.period(),
+                        purchase.fullPrice(),
+                        settings.zone()),
+                now);
     }
 
     private void publish(
             UserAccount user,
             SubscriptionPurchase purchase,
             SubscriptionPurchaseChangedEvent.Status status,
-            Instant now
-    ) {
-        outbox.append(SubscriptionPurchaseChangedEvent.TOPIC, "subscription-purchase", purchase.id().toString(), now,
-                new SubscriptionPurchaseChangedEvent(purchase.id(), user.keycloakSub(), status, purchase.amount(),
-                        purchase.expiresAt(), purchase.renewal(), now));
+            Instant now) {
+        outbox.append(
+                SubscriptionPurchaseChangedEvent.TOPIC,
+                "subscription-purchase",
+                purchase.id().toString(),
+                now,
+                new SubscriptionPurchaseChangedEvent(
+                        purchase.id(),
+                        user.keycloakSub(),
+                        status,
+                        purchase.amount(),
+                        purchase.expiresAt(),
+                        purchase.renewal(),
+                        now));
     }
 }

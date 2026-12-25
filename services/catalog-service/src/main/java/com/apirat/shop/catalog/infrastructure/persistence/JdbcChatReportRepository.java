@@ -31,23 +31,26 @@ public class JdbcChatReportRepository implements ChatReportRepository {
 
     @Override
     public boolean add(UUID conversationId, boolean byShop, String reason, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO chat_reports (id, conversation_id, by_shop, reason, until_message_id, created_at)
                         SELECT :id, :conversationId, :byShop, :reason, max(m.id), :now
                         FROM chat_messages m WHERE m.conversation_id = :conversationId
                         ON CONFLICT (conversation_id, by_shop) WHERE status = 'OPEN' DO NOTHING
                         """)
-                .param("id", UUID.randomUUID())
-                .param("conversationId", conversationId)
-                .param("byShop", byShop)
-                .param("reason", reason)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .update() == 1;
+                        .param("id", UUID.randomUUID())
+                        .param("conversationId", conversationId)
+                        .param("byShop", byShop)
+                        .param("reason", reason)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .update()
+                == 1;
     }
 
     @Override
     public boolean isReported(UUID conversationId, boolean byShop) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT EXISTS (SELECT 1 FROM chat_reports
                                        WHERE conversation_id = :id AND by_shop = :byShop AND status = 'OPEN')
                         """)
@@ -59,7 +62,8 @@ public class JdbcChatReportRepository implements ChatReportRepository {
 
     @Override
     public Optional<ChatReport> find(UUID id) {
-        return jdbcClient.sql(SELECT_OPEN + " AND r.id = :id")
+        return jdbcClient
+                .sql(SELECT_OPEN + " AND r.id = :id")
                 .param("id", id)
                 .query(JdbcChatReportRepository::mapRow)
                 .optional();
@@ -67,38 +71,46 @@ public class JdbcChatReportRepository implements ChatReportRepository {
 
     @Override
     public ReportPage findAll(int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*) FROM chat_reports WHERE status = 'OPEN'")
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM chat_reports WHERE status = 'OPEN'")
                 .query(Long.class)
                 .single();
         return new ReportPage(
-                jdbcClient.sql(SELECT_OPEN + " ORDER BY r.created_at, r.id LIMIT :limit OFFSET :offset")
+                jdbcClient
+                        .sql(SELECT_OPEN + " ORDER BY r.created_at, r.id LIMIT :limit OFFSET :offset")
                         .param("limit", size)
                         .param("offset", (long) page * size)
                         .query(JdbcChatReportRepository::mapRow)
                         .list(),
-                page, size, total);
+                page,
+                size,
+                total);
     }
 
     @Override
     public boolean dismiss(UUID id, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE chat_reports SET status = 'DISMISSED', decided_at = :now
                         WHERE id = :id AND status = 'OPEN'
                         """)
-                .param("id", id)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .update() == 1;
+                        .param("id", id)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .update()
+                == 1;
     }
 
     @Override
     public boolean closeChat(UUID conversationId, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE chat_reports SET status = 'CLOSED_CHAT', decided_at = :now
                         WHERE conversation_id = :id AND status = 'OPEN'
                         """)
-                .param("id", conversationId)
-                .param("now", JdbcTimestamps.toUtc(now))
-                .update() > 0;
+                        .param("id", conversationId)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .update()
+                > 0;
     }
 
     private static ChatReport mapRow(ResultSet rs, int rowNum) throws SQLException {

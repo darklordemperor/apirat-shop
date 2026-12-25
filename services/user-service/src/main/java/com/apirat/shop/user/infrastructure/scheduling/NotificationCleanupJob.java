@@ -17,7 +17,8 @@ public class NotificationCleanupJob {
         this.notifications = notifications;
     }
 
-    @Scheduled(initialDelayString = "${app.event-history.initial-delay:1m}",
+    @Scheduled(
+            initialDelayString = "${app.event-history.initial-delay:1m}",
             fixedDelayString = "${app.event-history.cleanup-interval:1h}")
     public void deleteOld() {
         int deleted = notifications.deleteOld();

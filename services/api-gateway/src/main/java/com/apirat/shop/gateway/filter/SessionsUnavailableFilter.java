@@ -19,8 +19,10 @@ public class SessionsUnavailableFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        return chain.filter(exchange).onErrorMap(
-                ex -> ex instanceof DataAccessException || ex instanceof RedisException, ex ->
-                new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The logins cannot be read right now", ex));
+        return chain.filter(exchange)
+                .onErrorMap(
+                        ex -> ex instanceof DataAccessException || ex instanceof RedisException,
+                        ex -> new ResponseStatusException(
+                                HttpStatus.SERVICE_UNAVAILABLE, "The logins cannot be read right now", ex));
     }
 }

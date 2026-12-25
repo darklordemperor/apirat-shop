@@ -32,13 +32,15 @@ flowchart TD
 
 The denominator counts payment-ready events and stock timeouts. The good bucket includes readiness by five seconds. Sold-out decisions are excluded. A 0.005 error budget corresponds to 99.5 percent.
 
-[slo.yml · L62–72](../../docker/prometheus/slo.yml#L62-L72)
+[slo.yml · L62–75](../../docker/prometheus/slo.yml#L62-L75)
 
 ```yaml
 - alert: GoalAtRiskNow
   expr: >-
     slo:burn:rate1h > 14.4 and slo:burn:rate5m > 14.4
     and avg_over_time(slo:events:rate5m[1h]) * 3600 > 30
+  # Later than the alert about a cause, which holds this one back (alertmanager.yml)
+  for: 2m
   annotations:
     summary: "{{ $labels.slo }}: at this speed the share of errors for 30 days is used up in 2 days; see /d/goals"
 - alert: GoalAtRisk
@@ -46,6 +48,7 @@ The denominator counts payment-ready events and stock timeouts. The good bucket 
     slo:burn:rate6h > 6 and slo:burn:rate30m > 6
     and avg_over_time(slo:events:rate5m[6h]) * 21600 > 30
   annotations:
+    summary: "{{ $labels.slo }}: at this speed the share of errors for 30 days is used up in 5 days; see /d/goals"
 ```
 
 ## Failure and limits

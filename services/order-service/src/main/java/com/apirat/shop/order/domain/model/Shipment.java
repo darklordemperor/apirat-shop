@@ -9,8 +9,7 @@ import java.util.List;
  */
 public record Shipment(Carrier carrier, String trackingNumber, List<Reached> progress) {
 
-    public record Reached(ParcelStep step, Instant at) {
-    }
+    public record Reached(ParcelStep step, Instant at) {}
 
     public Shipment(Carrier carrier, String trackingNumber) {
         this(carrier, trackingNumber, null);

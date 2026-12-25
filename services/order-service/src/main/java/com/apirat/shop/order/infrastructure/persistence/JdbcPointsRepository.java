@@ -22,12 +22,12 @@ public class JdbcPointsRepository implements PointsRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    private record Lot(UUID id, int remaining, Instant expiresAt) {
-    }
+    private record Lot(UUID id, int remaining, Instant expiresAt) {}
 
     @Override
     public int balance(String customerKeycloakSub, Instant now) {
-        return jdbcClient.sql("SELECT coalesce(sum(remaining), 0)" + USABLE)
+        return jdbcClient
+                .sql("SELECT coalesce(sum(remaining), 0)" + USABLE)
                 .param("sub", customerKeycloakSub)
                 .param("now", JdbcTimestamps.toUtc(now))
                 .query(Integer.class)
@@ -36,7 +36,8 @@ public class JdbcPointsRepository implements PointsRepository {
 
     @Override
     public Expiring nextToExpire(String customerKeycloakSub, Instant now) {
-        return jdbcClient.sql("SELECT remaining, expires_at" + USABLE + "ORDER BY expires_at, id LIMIT 1")
+        return jdbcClient
+                .sql("SELECT remaining, expires_at" + USABLE + "ORDER BY expires_at, id LIMIT 1")
                 .param("sub", customerKeycloakSub)
                 .param("now", JdbcTimestamps.toUtc(now))
                 .query((rs, rowNum) -> new Expiring(rs.getInt("remaining"), JdbcTimestamps.instant(rs, "expires_at")))
@@ -46,7 +47,8 @@ public class JdbcPointsRepository implements PointsRepository {
 
     @Override
     public List<Entry> findHistory(String customerKeycloakSub, Instant now, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT * FROM (
                             SELECT kind, points, order_id, created_at AS at, expires_at
                             FROM point_lots WHERE customer_keycloak_sub = :sub
@@ -77,11 +79,13 @@ public class JdbcPointsRepository implements PointsRepository {
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean take(UUID checkoutId, String customerKeycloakSub, int points, Instant now) {
         // Always in the same order, so two checkouts of a customer cannot deadlock
-        List<Lot> lots = jdbcClient.sql(
-                        "SELECT id, remaining, expires_at" + USABLE + "ORDER BY expires_at, id FOR UPDATE")
+        List<Lot> lots = jdbcClient
+                .sql("SELECT id, remaining, expires_at" + USABLE + "ORDER BY expires_at, id FOR UPDATE")
                 .param("sub", customerKeycloakSub)
                 .param("now", JdbcTimestamps.toUtc(now))
-                .query((rs, rowNum) -> new Lot(rs.getObject("id", UUID.class), rs.getInt("remaining"),
+                .query((rs, rowNum) -> new Lot(
+                        rs.getObject("id", UUID.class),
+                        rs.getInt("remaining"),
                         JdbcTimestamps.instant(rs, "expires_at")))
                 .list();
         int missing = points;
@@ -91,7 +95,8 @@ public class JdbcPointsRepository implements PointsRepository {
                 break;
             }
             int taken = Math.min(missing, lot.remaining());
-            jdbcClient.sql("UPDATE point_lots SET remaining = remaining - :taken WHERE id = :id")
+            jdbcClient
+                    .sql("UPDATE point_lots SET remaining = remaining - :taken WHERE id = :id")
                     .param("taken", taken)
                     .param("id", lot.id())
                     .update();
@@ -101,7 +106,8 @@ public class JdbcPointsRepository implements PointsRepository {
         if (missing > 0) {
             return false;
         }
-        jdbcClient.sql("UPDATE checkouts SET points_expire_at = :expiresAt WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE checkouts SET points_expire_at = :expiresAt WHERE id = :id")
                 .param("expiresAt", JdbcTimestamps.toUtc(lastExpiry))
                 .param("id", checkoutId)
                 .update();
@@ -119,7 +125,8 @@ public class JdbcPointsRepository implements PointsRepository {
     }
 
     private void add(Kind kind, UUID orderId, int points, Instant now, Instant expiresAt, String expiry) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO point_lots
                             (id, customer_keycloak_sub, order_id, kind, points, remaining, created_at, expires_at)
                         SELECT gen_random_uuid(), o.customer_keycloak_sub, o.id, :kind, :points, :points, :now, %s

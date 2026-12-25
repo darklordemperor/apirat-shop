@@ -59,7 +59,8 @@ class OrderRows {
             return orders;
         }
         Map<UUID, List<OrderItem>> itemsByOrder = new HashMap<>();
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         SELECT order_id, variant_id, product_id, product_slug, product_name, option_label, sku,
                                unit_price, quantity, image_url, discount, bundle_id
                         FROM order_items WHERE order_id IN (:ids)
@@ -67,7 +68,8 @@ class OrderRows {
                         """)
                 .param("ids", orders.stream().map(Order::id).toList())
                 .query(rs -> {
-                    itemsByOrder.computeIfAbsent(rs.getObject("order_id", UUID.class), key -> new ArrayList<>())
+                    itemsByOrder
+                            .computeIfAbsent(rs.getObject("order_id", UUID.class), key -> new ArrayList<>())
                             .add(new OrderItem(
                                     rs.getObject("variant_id", UUID.class),
                                     rs.getObject("product_id", UUID.class),
@@ -82,20 +84,20 @@ class OrderRows {
                                     rs.getObject("bundle_id", UUID.class)));
                 });
         Map<UUID, List<ReturnItem>> returnsByOrder = new HashMap<>();
-        List<UUID> withReturn = orders.stream().filter(order -> order.returnRequest() != null).map(Order::id).toList();
+        List<UUID> withReturn = orders.stream()
+                .filter(order -> order.returnRequest() != null)
+                .map(Order::id)
+                .toList();
         if (!withReturn.isEmpty()) {
             jdbcClient.sql("""
                             SELECT order_id, variant_id, quantity, restocked FROM order_return_items
                             WHERE order_id IN (:ids)
-                            """)
-                    .param("ids", withReturn)
-                    .query(rs -> {
-                        returnsByOrder.computeIfAbsent(rs.getObject("order_id", UUID.class), key -> new ArrayList<>())
-                                .add(new ReturnItem(
-                                        rs.getObject("variant_id", UUID.class),
-                                        rs.getInt("quantity"),
-                                        rs.getInt("restocked")));
-                    });
+                            """).param("ids", withReturn).query(rs -> {
+                returnsByOrder
+                        .computeIfAbsent(rs.getObject("order_id", UUID.class), key -> new ArrayList<>())
+                        .add(new ReturnItem(
+                                rs.getObject("variant_id", UUID.class), rs.getInt("quantity"), rs.getInt("restocked")));
+            });
         }
         return orders.stream()
                 .map(order -> order.withItems(
@@ -146,23 +148,30 @@ class OrderRows {
                         rs.getString("recipient_name"),
                         rs.getString("recipient_phone"),
                         rs.getString("shipping_address")),
-                chosenCarrier == null ? null
-                        : new Delivery(Carrier.valueOf(chosenCarrier), rs.getInt("weight_grams"),
+                chosenCarrier == null
+                        ? null
+                        : new Delivery(
+                                Carrier.valueOf(chosenCarrier),
+                                rs.getInt("weight_grams"),
                                 rs.getObject("ships_on", LocalDate.class)),
                 mapShipment(rs, "carrier", "tracking_number", "sent_progress"),
-                returnReason == null ? null : new ReturnRequest(
-                        returnReason,
-                        rs.getBoolean("refund_to_wallet"),
-                        rs.getString("simulated_refund_outcome"),
-                        rs.getString("refusal"),
-                        rs.getString("decision"),
-                        JdbcTimestamps.instant(rs, "requested_at"),
-                        List.of(),
-                        rs.getBigDecimal("items_amount"),
-                        rs.getBigDecimal("refund_amount"),
-                        rs.getInt("points_back"),
-                        rs.getObject("restocked_at") == null ? null : JdbcTimestamps.instant(rs, "restocked_at"),
-                        mapShipment(rs, "return_carrier", "return_tracking_number", "return_progress")),
+                returnReason == null
+                        ? null
+                        : new ReturnRequest(
+                                returnReason,
+                                rs.getBoolean("refund_to_wallet"),
+                                rs.getString("simulated_refund_outcome"),
+                                rs.getString("refusal"),
+                                rs.getString("decision"),
+                                JdbcTimestamps.instant(rs, "requested_at"),
+                                List.of(),
+                                rs.getBigDecimal("items_amount"),
+                                rs.getBigDecimal("refund_amount"),
+                                rs.getInt("points_back"),
+                                rs.getObject("restocked_at") == null
+                                        ? null
+                                        : JdbcTimestamps.instant(rs, "restocked_at"),
+                                mapShipment(rs, "return_carrier", "return_tracking_number", "return_progress")),
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "status_changed_at"),
                 List.of());

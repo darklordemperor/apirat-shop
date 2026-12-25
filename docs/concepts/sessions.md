@@ -12,17 +12,14 @@ flowchart TD
 
 ## How it works
 
-[GatewaySecurityConfiguration.java · L208–215](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/config/GatewaySecurityConfiguration.java#L208-L215)
+[GatewaySecurityConfiguration.java · L207–211](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/config/GatewaySecurityConfiguration.java#L207-L211)
 
 ```java
 CookieWebSessionIdResolver resolver = new CookieWebSessionIdResolver();
 resolver.setCookieName("APIRAT_SESSION");
 resolver.setCookieMaxAge(Duration.ofHours(8));
-resolver.addCookieInitializer(builder -> builder
-        .path("/")
-        .httpOnly(true)
-        .secure(cookieSecure)
-        .sameSite("Lax"));
+resolver.addCookieInitializer(
+        builder -> builder.path("/").httpOnly(true).secure(cookieSecure).sameSite("Lax"));
 ```
 
 The authorization code flow uses PKCE. The cookie lasts eight hours, is HttpOnly and uses SameSite Lax. Secure defaults on and local HTTP turns it off. Server session timeout is 30 minutes. TokenRelay forwards authorization downstream.

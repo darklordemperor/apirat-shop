@@ -12,6 +12,7 @@ public class CountProductViewsUseCase {
 
     /** As in the sales report of order-service, which these numbers are compared with. */
     private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
+
     private static final int MAX_DAYS = 90;
     private static final int MOST_VIEWED = 50;
 
@@ -35,6 +36,5 @@ public class CountProductViewsUseCase {
     }
 
     /** {@code total} is of all products, also of those that are not in the list. */
-    public record Summary(long total, List<ViewedProduct> products) {
-    }
+    public record Summary(long total, List<ViewedProduct> products) {}
 }

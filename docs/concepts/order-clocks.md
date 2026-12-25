@@ -26,12 +26,13 @@ public Instant of(Order order) {
 
 PAID uses the shipping allowance. SHIPPED starts the confirmation period. RETURN_REQUESTED starts the seller response period. Each defaults to seven days.
 
-[OrderDeadlines.java · L27–31](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/OrderDeadlines.java#L27-L31)
+[OrderDeadlines.java · L27–32](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/OrderDeadlines.java#L27-L32)
 
 ```java
 private static Instant canShipFrom(Order order) {
     LocalDate shipsOn = order.delivery() == null ? null : order.delivery().shipsOn();
-    Instant begins = shipsOn == null ? Instant.MIN : shipsOn.atStartOfDay(ZONE).toInstant();
+    Instant begins =
+            shipsOn == null ? Instant.MIN : shipsOn.atStartOfDay(ZONE).toInstant();
     return begins.isAfter(order.statusChangedAt()) ? begins : order.statusChangedAt();
 }
 ```

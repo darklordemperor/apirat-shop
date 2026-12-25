@@ -37,7 +37,12 @@ public class ProblemDetailExceptionHandler extends ProblemDetailSupport {
     @ExceptionHandler(PictureStorageException.class)
     public ProblemDetail handleStorage(PictureStorageException ex, HttpServletRequest request) {
         log.error("Picture storage failed", ex);
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", "downstream-unavailable", ex.getMessage(), request);
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                "downstream-unavailable",
+                ex.getMessage(),
+                request);
     }
 
     @ExceptionHandler(InvalidProductException.class)

@@ -45,8 +45,7 @@ public class ShopStaffUseCase {
             NotificationRepository notifications,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.staff = staff;
         this.users = users;
         this.identityProvider = identityProvider;
@@ -81,8 +80,8 @@ public class ShopStaffUseCase {
                     UUID.randomUUID(), owner.keycloakSub(), person.keycloakSub(), permissions, now, null))) {
                 throw new BusinessConflictException("staff-already-invited", "Already works here or was invited");
             }
-            notifications.insert(Notification.aboutShop(
-                    person.keycloakSub(), NotificationKind.STAFF_INVITED, shopName, now));
+            notifications.insert(
+                    Notification.aboutShop(person.keycloakSub(), NotificationKind.STAFF_INVITED, shopName, now));
             return null;
         });
     }
@@ -140,8 +139,9 @@ public class ShopStaffUseCase {
     }
 
     private void publishAccess(String keycloakSub, Instant now) {
-        staff.findAccess(keycloakSub).forEach(access -> publish(
-                access.member(), access.active() ? access.member().permissions() : Set.of(), now));
+        staff.findAccess(keycloakSub)
+                .forEach(access -> publish(
+                        access.member(), access.active() ? access.member().permissions() : Set.of(), now));
     }
 
     private void end(ShopStaffMember member, Instant now) {
@@ -156,7 +156,11 @@ public class ShopStaffUseCase {
     }
 
     private void publish(ShopStaffMember member, Set<ShopPermission> permissions, Instant now) {
-        outbox.append(ShopStaffChangedEvent.TOPIC, "shop-staff", member.staffKeycloakSub(), now,
+        outbox.append(
+                ShopStaffChangedEvent.TOPIC,
+                "shop-staff",
+                member.staffKeycloakSub(),
+                now,
                 new ShopStaffChangedEvent(member.staffKeycloakSub(), member.ownerKeycloakSub(), permissions, now));
     }
 

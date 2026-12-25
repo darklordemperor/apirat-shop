@@ -22,9 +22,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** One request per second after the first three, for users and for visitors. */
-@SpringBootTest(properties = {
-        "app.rate-limit.user.per-second=1", "app.rate-limit.user.burst=3",
-        "app.rate-limit.visitor.per-second=1", "app.rate-limit.visitor.burst=3"})
+@SpringBootTest(
+        properties = {
+            "app.rate-limit.user.per-second=1", "app.rate-limit.user.burst=3",
+            "app.rate-limit.visitor.per-second=1", "app.rate-limit.visitor.burst=3"
+        })
 @ActiveProfiles("local")
 @Import(GatewayTestConfiguration.class)
 class RateLimitTest {
@@ -45,7 +47,9 @@ class RateLimitTest {
             exchange.close();
         });
         catalog.start();
-        registry.add("CATALOG_SERVICE_URI", () -> "http://localhost:" + catalog.getAddress().getPort());
+        registry.add(
+                "CATALOG_SERVICE_URI",
+                () -> "http://localhost:" + catalog.getAddress().getPort());
     }
 
     @AfterAll
@@ -55,8 +59,10 @@ class RateLimitTest {
 
     @BeforeEach
     void setUp() {
-        client = WebTestClient.bindToApplicationContext(applicationContext).apply(springSecurity())
-                .configureClient().build();
+        client = WebTestClient.bindToApplicationContext(applicationContext)
+                .apply(springSecurity())
+                .configureClient()
+                .build();
     }
 
     @Test
@@ -81,10 +87,19 @@ class RateLimitTest {
     }
 
     private List<Integer> statusesOf(String username, String address) {
-        WebTestClient user = username == null ? client : client.mutateWith(mockOidcLogin()
-                .idToken(token -> token.claim("preferred_username", username).subject(username)));
-        return IntStream.range(0, REQUESTS).mapToObj(request -> user.get().uri("/api/v1/categories")
-                .header("X-Forwarded-For", address)
-                .exchange().returnResult(Void.class).getStatus().value()).toList();
+        WebTestClient user = username == null
+                ? client
+                : client.mutateWith(mockOidcLogin()
+                        .idToken(token ->
+                                token.claim("preferred_username", username).subject(username)));
+        return IntStream.range(0, REQUESTS)
+                .mapToObj(request -> user.get()
+                        .uri("/api/v1/categories")
+                        .header("X-Forwarded-For", address)
+                        .exchange()
+                        .returnResult(Void.class)
+                        .getStatus()
+                        .value())
+                .toList();
     }
 }

@@ -24,7 +24,7 @@ const SHOWN = 10;
               <app-countdown
                 class="font-semibold text-brand-primary"
                 [until]="items()[0].sale!.endsAt"
-                (ended)="products.reload()"
+                (finished)="products.reload()"
               />
             </span>
           </h2>

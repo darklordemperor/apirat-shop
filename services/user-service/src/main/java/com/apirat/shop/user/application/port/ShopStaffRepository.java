@@ -41,13 +41,10 @@ public interface ShopStaffRepository {
     /** The accepted staff with the permission, without blocked ones. */
     List<String> findStaffWith(String ownerKeycloakSub, ShopPermission permission);
 
-    record StaffRow(ShopStaffMember member, String username, String displayName) {
-    }
+    record StaffRow(ShopStaffMember member, String username, String displayName) {}
 
-    record ShopRow(ShopStaffMember member, String shopName, String ownerName) {
-    }
+    record ShopRow(ShopStaffMember member, String shopName, String ownerName) {}
 
     /** {@code active} is false while the owner or the person is blocked. */
-    record Access(ShopStaffMember member, boolean active) {
-    }
+    record Access(ShopStaffMember member, boolean active) {}
 }

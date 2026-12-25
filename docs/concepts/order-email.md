@@ -12,19 +12,27 @@ flowchart TD
 
 ## How it works
 
-[OrderEmailUseCase.java · L61–65](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/OrderEmailUseCase.java#L61-L65)
+[OrderEmailUseCase.java · L60–72](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/OrderEmailUseCase.java#L60-L72)
 
 ```java
 void onOrderChanged(OrderChangedEvent event) {
-    kindOf(event.change()).ifPresent(kind -> queue.add(new OrderEmail(
-            UUID.randomUUID(), event.customerKeycloakSub(), kind, event.orderId(), event.shopName(),
-            event.items().getFirst().productName(), event.items().size() - 1, event.amount(), 0,
-            Instant.now(clock))));
+    kindOf(event.change())
+            .ifPresent(kind -> queue.add(new OrderEmail(
+                    UUID.randomUUID(),
+                    event.customerKeycloakSub(),
+                    kind,
+                    event.orderId(),
+                    event.shopName(),
+                    event.items().getFirst().productName(),
+                    event.items().size() - 1,
+                    event.amount(),
+                    0,
+                    Instant.now(clock))));
 ```
 
 The job locks due work, resolves the current recipient and checks the latest language and preference. Missing or opted-out recipients leave the queue without sending.
 
-[OrderEmailUseCase.java · L74–91](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/OrderEmailUseCase.java#L74-L91)
+[OrderEmailUseCase.java · L81–101](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/OrderEmailUseCase.java#L81-L101)
 
 ```java
     return false;
@@ -33,13 +41,16 @@ OrderEmail email = next.get();
 Optional<UserAccount> recipient = users.findByKeycloakSub(email.recipientKeycloakSub())
         .filter(user -> !user.email().isBlank());
 // Asked now and not when it was queued: somebody who switched it off wants no more
-MessageSettings settings = recipient.map(user -> users.findMessageSettings(user.id())).orElse(null);
+MessageSettings settings =
+        recipient.map(user -> users.findMessageSettings(user.id())).orElse(null);
 if (settings == null || !settings.orderEmails()) {
     queue.remove(email.id());
     return true;
 }
 try {
-    mailer.send(recipient.get().email(), text.subject(email, settings.language()),
+    mailer.send(
+            recipient.get().email(),
+            text.subject(email, settings.language()),
             text.body(email, settings.language()));
     queue.remove(email.id());
     return true;

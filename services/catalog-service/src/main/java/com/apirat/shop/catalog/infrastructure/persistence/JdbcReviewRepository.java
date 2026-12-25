@@ -43,7 +43,8 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO purchases (customer_keycloak_sub, product_id, completed_at)
                         VALUES (:sub, :productId, :completedAt)
                         ON CONFLICT DO NOTHING
@@ -56,7 +57,8 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public boolean hasPurchased(String customerKeycloakSub, UUID productId) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT EXISTS (
                             SELECT 1 FROM purchases WHERE customer_keycloak_sub = :sub AND product_id = :productId)
                         """)
@@ -68,7 +70,8 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public void removePurchase(String customerKeycloakSub, UUID productId) {
-        jdbcClient.sql("DELETE FROM purchases WHERE customer_keycloak_sub = :sub AND product_id = :productId")
+        jdbcClient
+                .sql("DELETE FROM purchases WHERE customer_keycloak_sub = :sub AND product_id = :productId")
                 .param("sub", customerKeycloakSub)
                 .param("productId", productId)
                 .update();
@@ -77,7 +80,8 @@ public class JdbcReviewRepository implements ReviewRepository {
     @Override
     public ReviewPage findByProduct(UUID productId, int page, int size) {
         return new ReviewPage(
-                jdbcClient.sql(SELECT + """
+                jdbcClient
+                        .sql(SELECT + """
                                 WHERE product_id = :productId
                                 ORDER BY helpful_count DESC, created_at DESC, id
                                 LIMIT :limit OFFSET :offset
@@ -87,12 +91,15 @@ public class JdbcReviewRepository implements ReviewRepository {
                         .param("offset", (long) page * size)
                         .query(JdbcReviewRepository::mapRow)
                         .list(),
-                page, size, findRating(productId).count());
+                page,
+                size,
+                findRating(productId).count());
     }
 
     @Override
     public Optional<Review> findByCustomer(String customerKeycloakSub, UUID productId) {
-        return jdbcClient.sql(SELECT + "WHERE customer_keycloak_sub = :sub AND product_id = :productId")
+        return jdbcClient
+                .sql(SELECT + "WHERE customer_keycloak_sub = :sub AND product_id = :productId")
                 .param("sub", customerKeycloakSub)
                 .param("productId", productId)
                 .query(JdbcReviewRepository::mapRow)
@@ -101,7 +108,8 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public Optional<Review> findById(UUID id) {
-        return jdbcClient.sql(SELECT + "WHERE id = :id")
+        return jdbcClient
+                .sql(SELECT + "WHERE id = :id")
                 .param("id", id)
                 .query(JdbcReviewRepository::mapRow)
                 .optional();
@@ -109,13 +117,15 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public ShopReviewPage findByShop(UUID shopId, boolean unansweredOnly, int page, int size) {
-        long total = jdbcClient.sql("SELECT count(*) " + OF_SHOP)
+        long total = jdbcClient
+                .sql("SELECT count(*) " + OF_SHOP)
                 .param("shopId", shopId)
                 .param("unansweredOnly", unansweredOnly)
                 .query(Long.class)
                 .single();
         return new ShopReviewPage(
-                jdbcClient.sql("SELECT " + COLUMNS + ", p.name AS product_name, p.slug AS product_slug " + OF_SHOP
+                jdbcClient
+                        .sql("SELECT " + COLUMNS + ", p.name AS product_name, p.slug AS product_slug " + OF_SHOP
                                 + "ORDER BY r.created_at DESC, r.id LIMIT :limit OFFSET :offset")
                         .param("shopId", shopId)
                         .param("unansweredOnly", unansweredOnly)
@@ -124,22 +134,29 @@ public class JdbcReviewRepository implements ReviewRepository {
                         .query((rs, rowNum) -> new ShopReview(
                                 mapRow(rs, rowNum), rs.getString("product_name"), rs.getString("product_slug")))
                         .list(),
-                page, size, total);
+                page,
+                size,
+                total);
     }
 
     @Override
     public boolean setReply(UUID id, String reply, Instant repliedAt) {
-        return jdbcClient.sql("UPDATE reviews SET seller_reply = :reply, seller_replied_at = :repliedAt WHERE id = :id")
-                .param("reply", reply, Types.VARCHAR)
-                .param("repliedAt", reply == null ? null : JdbcTimestamps.toUtc(repliedAt),
-                        Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("id", id)
-                .update() == 1;
+        return jdbcClient
+                        .sql("UPDATE reviews SET seller_reply = :reply, seller_replied_at = :repliedAt WHERE id = :id")
+                        .param("reply", reply, Types.VARCHAR)
+                        .param(
+                                "repliedAt",
+                                reply == null ? null : JdbcTimestamps.toUtc(repliedAt),
+                                Types.TIMESTAMP_WITH_TIMEZONE)
+                        .param("id", id)
+                        .update()
+                == 1;
     }
 
     @Override
     public void save(Review review) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO reviews
                             (id, product_id, customer_keycloak_sub, reviewer_name, stars, text, created_at, updated_at)
                         VALUES (:id, :productId, :sub, :reviewerName, :stars, :text, :createdAt, :updatedAt)
@@ -162,7 +179,8 @@ public class JdbcReviewRepository implements ReviewRepository {
     @Transactional(propagation = Propagation.MANDATORY)
     public void addPicture(UUID id, StoredPicture picture, Instant now) {
         files.use(picture.id());
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO review_pictures (id, review_id, content_type, has_small, added_at)
                         VALUES (:id, :reviewId, :contentType, :hasSmall, :now)
                         """)
@@ -177,8 +195,8 @@ public class JdbcReviewRepository implements ReviewRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean removePicture(UUID id, UUID pictureId, Instant now) {
-        List<UUID> removed = jdbcClient.sql(
-                        "DELETE FROM review_pictures WHERE id = :pictureId AND review_id = :id RETURNING id")
+        List<UUID> removed = jdbcClient
+                .sql("DELETE FROM review_pictures WHERE id = :pictureId AND review_id = :id RETURNING id")
                 .param("pictureId", pictureId)
                 .param("id", id)
                 .query(UUID.class)
@@ -190,10 +208,13 @@ public class JdbcReviewRepository implements ReviewRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void delete(UUID id, Instant now) {
-        files.release(jdbcClient.sql("DELETE FROM review_pictures WHERE review_id = :id RETURNING id")
-                .param("id", id)
-                .query(UUID.class)
-                .list(), now);
+        files.release(
+                jdbcClient
+                        .sql("DELETE FROM review_pictures WHERE review_id = :id RETURNING id")
+                        .param("id", id)
+                        .query(UUID.class)
+                        .list(),
+                now);
         jdbcClient.sql("DELETE FROM reviews WHERE id = :id").param("id", id).update();
     }
 
@@ -204,10 +225,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                             INSERT INTO review_votes (review_id, customer_keycloak_sub) VALUES (:id, :sub)
                             ON CONFLICT DO NOTHING RETURNING review_id)
                         UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id IN (SELECT review_id FROM added)
-                        """)
-                .param("id", id)
-                .param("sub", customerKeycloakSub)
-                .update();
+                        """).param("id", id).param("sub", customerKeycloakSub).update();
     }
 
     @Override
@@ -217,15 +235,13 @@ public class JdbcReviewRepository implements ReviewRepository {
                             DELETE FROM review_votes WHERE review_id = :id AND customer_keycloak_sub = :sub
                             RETURNING review_id)
                         UPDATE reviews SET helpful_count = helpful_count - 1 WHERE id IN (SELECT review_id FROM removed)
-                        """)
-                .param("id", id)
-                .param("sub", customerKeycloakSub)
-                .update();
+                        """).param("id", id).param("sub", customerKeycloakSub).update();
     }
 
     @Override
     public List<UUID> findVotes(UUID productId, String customerKeycloakSub) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT v.review_id FROM review_votes v JOIN reviews r ON r.id = v.review_id
                         WHERE r.product_id = :productId AND v.customer_keycloak_sub = :sub
                         """)
@@ -237,7 +253,8 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public Rating findRating(UUID productId) {
-        return jdbcClient.sql("SELECT rating_count AS count, rating_sum AS sum FROM products WHERE id = :id")
+        return jdbcClient
+                .sql("SELECT rating_count AS count, rating_sum AS sum FROM products WHERE id = :id")
                 .param("id", productId)
                 .query(Rating.class)
                 .single();
@@ -245,7 +262,8 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     @Override
     public void lockProduct(UUID productId) {
-        jdbcClient.sql("SELECT 1 FROM products WHERE id = :id FOR UPDATE")
+        jdbcClient
+                .sql("SELECT 1 FROM products WHERE id = :id FOR UPDATE")
                 .param("id", productId)
                 .query(Integer.class)
                 .single();
@@ -257,9 +275,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                         UPDATE products SET (rating_count, rating_sum) = (
                             SELECT count(*), coalesce(sum(stars), 0) FROM reviews WHERE product_id = :id)
                         WHERE id = :id
-                        """)
-                .param("id", productId)
-                .update();
+                        """).param("id", productId).update();
     }
 
     static Review mapRow(ResultSet rs, int rowNum) throws SQLException {

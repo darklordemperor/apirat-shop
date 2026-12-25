@@ -11,6 +11,4 @@ public record ShippingOption(
         BigDecimal baseFee,
         BigDecimal upcountryExtra,
         BigDecimal remoteExtra,
-        BigDecimal extraKgFee
-) {
-}
+        BigDecimal extraKgFee) {}

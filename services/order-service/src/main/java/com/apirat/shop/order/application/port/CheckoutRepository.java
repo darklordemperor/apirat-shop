@@ -29,8 +29,7 @@ public interface CheckoutRepository {
     /** Checkouts whose payment deadline has passed. */
     List<UUID> findPaymentExpired(Instant now, int limit);
 
-    record PlacedRequest(UUID checkoutId, String requestFingerprint) {
-    }
+    record PlacedRequest(UUID checkoutId, String requestFingerprint) {}
 
     record Transition(OrderStatus status, CancelReason cancelReason, Instant paymentExpiresAt) {
 

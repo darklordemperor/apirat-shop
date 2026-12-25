@@ -29,9 +29,7 @@ public interface MallApplicationRepository {
             MallApplicationStatus to,
             String reason,
             String decidedBy,
-            Instant decidedAt
-    );
+            Instant decidedAt);
 
-    record ApplicationWithShop(MallApplication application, String shopName, String shopDescription) {
-    }
+    record ApplicationWithShop(MallApplication application, String shopName, String shopDescription) {}
 }

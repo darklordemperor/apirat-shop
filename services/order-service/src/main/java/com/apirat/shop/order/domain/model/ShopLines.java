@@ -32,17 +32,25 @@ public record ShopLines(
     public static List<ShopLines> group(
             List<PricedLine> lines, ShippingZone zone, Map<UUID, Carrier> carriers, Set<UUID> apart) {
         return lines.stream()
-                .collect(Collectors.groupingBy(
-                        line -> line.variant().shopId(), LinkedHashMap::new, Collectors.toList()))
-                .entrySet().stream()
-                .map(entry -> new ShopLines(entry.getKey(), entry.getValue(), zone,
-                        option(entry.getValue(), carriers.get(entry.getKey())), apart.contains(entry.getKey())))
+                .collect(
+                        Collectors.groupingBy(line -> line.variant().shopId(), LinkedHashMap::new, Collectors.toList()))
+                .entrySet()
+                .stream()
+                .map(entry -> new ShopLines(
+                        entry.getKey(),
+                        entry.getValue(),
+                        zone,
+                        option(entry.getValue(), carriers.get(entry.getKey())),
+                        apart.contains(entry.getKey())))
                 .toList();
     }
 
     private static ShippingOption option(List<PricedLine> lines, Carrier carrier) {
         List<ShippingOption> options = lines.getFirst().variant().shippingOptions();
-        return options.stream().filter(option -> option.carrier() == carrier).findFirst().orElse(options.getFirst());
+        return options.stream()
+                .filter(option -> option.carrier() == carrier)
+                .findFirst()
+                .orElse(options.getFirst());
     }
 
     public String shopName() {
@@ -60,7 +68,8 @@ public record ShopLines(
 
     /** Whether the shop has only a part of it now. */
     public boolean canSendApart() {
-        return shipsOn() != null && lines.stream().anyMatch(line -> line.variant().preorderShipsOn() == null);
+        return shipsOn() != null
+                && lines.stream().anyMatch(line -> line.variant().preorderShipsOn() == null);
     }
 
     /** Each becomes an order: it has its own fee, and only its own products count for free shipping. */
@@ -90,7 +99,8 @@ public record ShopLines(
             return parcels.stream().map(parcel -> parcel.shippingFee(option)).reduce(BigDecimal.ZERO, BigDecimal::add);
         }
         BigDecimal freeFrom = freeShippingFrom();
-        boolean free = freeFrom != null && subtotal().compareTo(freeFrom) >= 0
+        boolean free = freeFrom != null
+                && subtotal().compareTo(freeFrom) >= 0
                 && option.equals(shippingOptions().getFirst());
         return free ? BigDecimal.ZERO.setScale(2) : option.feeFor(zone, weightGrams());
     }
@@ -100,13 +110,18 @@ public record ShopLines(
     }
 
     public int weightGrams() {
-        return lines.stream().mapToInt(line -> line.variant().weightGrams() * line.quantity()).sum();
+        return lines.stream()
+                .mapToInt(line -> line.variant().weightGrams() * line.quantity())
+                .sum();
     }
 
     /** The last product decides. Null when the shop has all of them. */
     public LocalDate shipsOn() {
-        return lines.stream().map(line -> line.variant().preorderShipsOn()).filter(Objects::nonNull)
-                .max(Comparator.naturalOrder()).orElse(null);
+        return lines.stream()
+                .map(line -> line.variant().preorderShipsOn())
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
     }
 
     /** Null when the shop never sends for free. */

@@ -38,9 +38,7 @@ public class RestOpenBusiness implements OpenBusiness {
         }
     }
 
-    private record Count(int count) {
-    }
+    private record Count(int count) {}
 
-    private record Balance(BigDecimal balance) {
-    }
+    private record Balance(BigDecimal balance) {}
 }

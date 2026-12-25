@@ -25,8 +25,7 @@ public class AdminOrderController {
             @RequestParam(defaultValue = "") Set<OrderStatus> status,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return OrderPageResponse.from(orders.listForAdmin(status, q, page, size), OrderDetailResponse::from);
     }
 }

@@ -23,26 +23,37 @@ public class JdbcPaymentBooks implements PaymentBooks {
 
     @Override
     public Map<UUID, Charged> findPayments(Collection<UUID> checkoutIds) {
-        return byId(checkoutIds, """
+        return byId(
+                checkoutIds,
+                """
                 SELECT checkout_id AS id, amount, status, updated_at FROM payments WHERE checkout_id IN (:ids)
-                """, (rs, rowNum) -> new Charged(rs.getBigDecimal("amount"),
-                PaymentStatus.valueOf(rs.getString("status")), JdbcTimestamps.instant(rs, "updated_at")));
+                """,
+                (rs, rowNum) -> new Charged(
+                        rs.getBigDecimal("amount"),
+                        PaymentStatus.valueOf(rs.getString("status")),
+                        JdbcTimestamps.instant(rs, "updated_at")));
     }
 
     @Override
     public Map<UUID, PaidBack> findRefunds(Collection<UUID> orderIds) {
-        return byId(orderIds, "SELECT order_id AS id, amount, status, updated_at FROM refunds WHERE order_id IN (:ids)",
-                (rs, rowNum) -> new PaidBack(rs.getBigDecimal("amount"),
-                        RefundStatus.valueOf(rs.getString("status")), JdbcTimestamps.instant(rs, "updated_at")));
+        return byId(
+                orderIds,
+                "SELECT order_id AS id, amount, status, updated_at FROM refunds WHERE order_id IN (:ids)",
+                (rs, rowNum) -> new PaidBack(
+                        rs.getBigDecimal("amount"),
+                        RefundStatus.valueOf(rs.getString("status")),
+                        JdbcTimestamps.instant(rs, "updated_at")));
     }
 
     @Override
     public Map<UUID, Sold> findSales(Collection<UUID> orderIds) {
-        return byId(orderIds, """
+        return byId(
+                orderIds,
+                """
                 SELECT reference_id AS id, amount + coalesce(commission, 0) AS amount, created_at
                 FROM wallet_entries WHERE kind = 'SALE' AND reference_id IN (:ids)
-                """, (rs, rowNum) -> new Sold(
-                rs.getBigDecimal("amount"), JdbcTimestamps.instant(rs, "created_at")));
+                """,
+                (rs, rowNum) -> new Sold(rs.getBigDecimal("amount"), JdbcTimestamps.instant(rs, "created_at")));
     }
 
     private <T> Map<UUID, T> byId(Collection<UUID> ids, String sql, RowMapper<T> mapper) {

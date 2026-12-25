@@ -53,8 +53,7 @@ public class ChatController {
     public ConversationPageResponse listOfCustomer(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return ConversationPageResponse.from(chat.listOfCustomer(jwt.getSubject(), page, size));
     }
 
@@ -64,13 +63,13 @@ public class ChatController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID shopId,
             @RequestParam(required = false) Long before,
-            @RequestParam(required = false) Long after
-    ) {
+            @RequestParam(required = false) Long after) {
         return ThreadResponse.from(chat.readAsCustomer(jwt.getSubject(), shopId, new Range(before, after)));
     }
 
     /** Sends a message that is only a picture. */
-    @PostMapping(path = OF_CUSTOMER + "/{shopId}/pictures",
+    @PostMapping(
+            path = OF_CUSTOMER + "/{shopId}/pictures",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
     @PreAuthorize("hasRole('CUSTOMER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -91,12 +90,7 @@ public class ChatController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void writeAsCustomer(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID shopId, @Valid @RequestBody MessageRequest request) {
-        chat.writeAsCustomer(
-                jwt.getSubject(),
-                name(jwt),
-                shopId,
-                request.text().strip(),
-                request.productId());
+        chat.writeAsCustomer(jwt.getSubject(), name(jwt), shopId, request.text().strip(), request.productId());
     }
 
     @PostMapping(OF_CUSTOMER + "/{shopId}/read")
@@ -121,8 +115,7 @@ public class ChatController {
     public ConversationPageResponse listOfShop(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return ConversationPageResponse.from(chat.listOfShop(jwt.getSubject(), page, size));
     }
 
@@ -132,8 +125,7 @@ public class ChatController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
             @RequestParam(required = false) Long before,
-            @RequestParam(required = false) Long after
-    ) {
+            @RequestParam(required = false) Long after) {
         return ThreadResponse.from(chat.readAsShop(jwt.getSubject(), id, new Range(before, after)));
     }
 
@@ -145,7 +137,8 @@ public class ChatController {
         chat.writeAsShop(jwt.getSubject(), id, request.text().strip());
     }
 
-    @PostMapping(path = OF_SHOP + "/{id}/pictures",
+    @PostMapping(
+            path = OF_SHOP + "/{id}/pictures",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, "image/webp"})
     @PreAuthorize("hasAuthority('SHOP_CHAT')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -185,21 +178,19 @@ public class ChatController {
     /** Only the browser of the one who asked may keep it. */
     static ResponseEntity<byte[]> picture(PictureFile picture) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate().immutable())
+                .cacheControl(
+                        CacheControl.maxAge(Duration.ofDays(1)).cachePrivate().immutable())
                 .contentType(MediaType.parseMediaType(picture.contentType()))
                 .body(picture.content());
     }
 
     /** {@code productId} only counts for customers. */
-    public record MessageRequest(@NotBlank @Size(max = 1000) String text, UUID productId) {
-    }
+    public record MessageRequest(@NotBlank @Size(max = 1000) String text, UUID productId) {}
 
     /** {@code until} is the id of the newest message that was seen. */
-    public record ReadRequest(@NotNull Long until) {
-    }
+    public record ReadRequest(@NotNull Long until) {}
 
-    public record ReportRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+    public record ReportRequest(@NotBlank @Size(max = 500) String reason) {}
 
     /** {@code open} is false when no more can be written. */
     public record ThreadResponse(
@@ -208,19 +199,35 @@ public class ChatController {
             boolean closedByAdmin,
             boolean reported,
             long otherReadId,
-            List<ChatMessage> messages
-    ) {
+            List<ChatMessage> messages) {
         static ThreadResponse from(Thread thread) {
-            return new ThreadResponse(thread.name(), thread.open(), thread.closedByAdmin(), thread.reported(),
-                    thread.otherReadId(), thread.messages());
+            return new ThreadResponse(
+                    thread.name(),
+                    thread.open(),
+                    thread.closedByAdmin(),
+                    thread.reported(),
+                    thread.otherReadId(),
+                    thread.messages());
         }
     }
 
     public record ConversationResponse(
-            UUID id, UUID shopId, String name, String lastText, boolean lastFromShop, Instant lastMessageAt, long unread) {
+            UUID id,
+            UUID shopId,
+            String name,
+            String lastText,
+            boolean lastFromShop,
+            Instant lastMessageAt,
+            long unread) {
         static ConversationResponse from(Summary summary) {
-            return new ConversationResponse(summary.id(), summary.shopId(), summary.name(), summary.lastText(),
-                    summary.lastFromShop(), summary.lastMessageAt(), summary.unread());
+            return new ConversationResponse(
+                    summary.id(),
+                    summary.shopId(),
+                    summary.name(),
+                    summary.lastText(),
+                    summary.lastFromShop(),
+                    summary.lastMessageAt(),
+                    summary.unread());
         }
     }
 

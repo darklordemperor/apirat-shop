@@ -37,22 +37,25 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public boolean insert(ShopStaffMember member) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         INSERT INTO shop_staff (id, owner_keycloak_sub, staff_keycloak_sub, permissions, invited_at)
                         VALUES (:id, :owner, :staff, :permissions, :invitedAt)
                         ON CONFLICT (owner_keycloak_sub, staff_keycloak_sub) DO NOTHING
                         """)
-                .param("id", member.id())
-                .param("owner", member.ownerKeycloakSub())
-                .param("staff", member.staffKeycloakSub())
-                .param("permissions", names(member.permissions()))
-                .param("invitedAt", JdbcTimestamps.toUtc(member.invitedAt()))
-                .update() == 1;
+                        .param("id", member.id())
+                        .param("owner", member.ownerKeycloakSub())
+                        .param("staff", member.staffKeycloakSub())
+                        .param("permissions", names(member.permissions()))
+                        .param("invitedAt", JdbcTimestamps.toUtc(member.invitedAt()))
+                        .update()
+                == 1;
     }
 
     @Override
     public List<StaffRow> findByOwner(String ownerKeycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                         , u.username, u.display_name
                         FROM shop_staff s JOIN users u ON u.keycloak_sub = s.staff_keycloak_sub
                         WHERE s.owner_keycloak_sub = :owner
@@ -65,8 +68,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public List<ShopRow> findByStaff(String staffKeycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + ", owner.display_name, "
-                        + SHOP_NAME.formatted("s.owner_keycloak_sub") + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + ", owner.display_name, " + SHOP_NAME.formatted("s.owner_keycloak_sub") + """
                          AS shop_name
                         FROM shop_staff s JOIN users owner ON owner.keycloak_sub = s.owner_keycloak_sub
                         WHERE s.staff_keycloak_sub = :staff AND NOT owner.blocked
@@ -79,7 +82,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public Optional<ShopStaffMember> findForUpdate(UUID id, String keycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                          FROM shop_staff s
                         WHERE s.id = :id AND :sub IN (s.owner_keycloak_sub, s.staff_keycloak_sub)
                         FOR UPDATE
@@ -92,7 +96,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public List<Access> findAccess(String keycloakSub) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                         , NOT owner.blocked AND NOT staff.blocked AS active
                         FROM shop_staff s
                         JOIN users owner ON owner.keycloak_sub = s.owner_keycloak_sub
@@ -106,7 +111,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public void updatePermissions(UUID id, Set<ShopPermission> permissions) {
-        jdbcClient.sql("UPDATE shop_staff SET permissions = :permissions WHERE id = :id")
+        jdbcClient
+                .sql("UPDATE shop_staff SET permissions = :permissions WHERE id = :id")
                 .param("permissions", names(permissions))
                 .param("id", id)
                 .update();
@@ -115,15 +121,17 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
     @Override
     public boolean accept(UUID id, Instant now) {
         try {
-            return jdbcClient.sql("""
+            return jdbcClient
+                            .sql("""
                             UPDATE shop_staff s SET accepted_at = :now
                             WHERE s.id = :id AND NOT EXISTS (
                                 SELECT 1 FROM shop_staff other
                                 WHERE other.staff_keycloak_sub = s.staff_keycloak_sub AND other.accepted_at IS NOT NULL)
                             """)
-                    .param("now", JdbcTimestamps.toUtc(now))
-                    .param("id", id)
-                    .update() == 1;
+                            .param("now", JdbcTimestamps.toUtc(now))
+                            .param("id", id)
+                            .update()
+                    == 1;
         } catch (DuplicateKeyException ex) {
             return false;
         }
@@ -136,7 +144,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public List<ShopStaffMember> deleteByStaff(String staffKeycloakSub) {
-        return jdbcClient.sql("DELETE FROM shop_staff s WHERE s.staff_keycloak_sub = :staff RETURNING " + COLUMNS)
+        return jdbcClient
+                .sql("DELETE FROM shop_staff s WHERE s.staff_keycloak_sub = :staff RETURNING " + COLUMNS)
                 .param("staff", staffKeycloakSub)
                 .query((rs, row) -> map(rs))
                 .list();
@@ -144,7 +153,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public Optional<String> findShopName(String ownerKeycloakSub) {
-        return jdbcClient.sql("SELECT " + SHOP_NAME.formatted(":owner"))
+        return jdbcClient
+                .sql("SELECT " + SHOP_NAME.formatted(":owner"))
                 .param("owner", ownerKeycloakSub)
                 .query((rs, row) -> Optional.ofNullable(rs.getString(1)))
                 .single();
@@ -152,7 +162,8 @@ public class JdbcShopStaffRepository implements ShopStaffRepository {
 
     @Override
     public List<String> findStaffWith(String ownerKeycloakSub, ShopPermission permission) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT s.staff_keycloak_sub
                         FROM shop_staff s JOIN users u ON u.keycloak_sub = s.staff_keycloak_sub
                         WHERE s.owner_keycloak_sub = :owner AND s.accepted_at IS NOT NULL

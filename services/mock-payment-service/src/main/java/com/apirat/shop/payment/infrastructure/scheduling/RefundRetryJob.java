@@ -17,9 +17,7 @@ public class RefundRetryJob {
     private final SimulatedOutcome outcome;
 
     public RefundRetryJob(
-            RefundOrderUseCase refundOrder,
-            @Value("${app.refund.retry-outcome:SUCCESS}") SimulatedOutcome outcome
-    ) {
+            RefundOrderUseCase refundOrder, @Value("${app.refund.retry-outcome:SUCCESS}") SimulatedOutcome outcome) {
         this.refundOrder = refundOrder;
         this.outcome = outcome;
     }

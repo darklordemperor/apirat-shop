@@ -25,15 +25,18 @@ public class AdminActionController {
         this.actions = actions;
     }
 
-    public record EntryPage(List<Entry> items, int page, int size, long totalItems, long totalPages) {
-    }
+    public record EntryPage(List<Entry> items, int page, int size, long totalItems, long totalPages) {}
 
     @GetMapping
     public EntryPage list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.clamp(size, 1, MAX_SIZE);
         long total = actions.count();
-        return new EntryPage(actions.find(safeSize, (long) safePage * safeSize), safePage, safeSize, total,
+        return new EntryPage(
+                actions.find(safeSize, (long) safePage * safeSize),
+                safePage,
+                safeSize,
+                total,
                 Math.ceilDiv(total, safeSize));
     }
 

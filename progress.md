@@ -497,6 +497,17 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - Tested in the same way: with the website frozen and the other three stopped, one email named all four after 86 seconds, and another one said when they were back. The disk alert came with a limit lowered for the test. Updating the website and Keycloak raised no alarm. The new program takes 16 MB.
 - **Not covered**: whether Caddy renews its certificates (only that it accepts connections), and the new probes with `compose.ha.yaml`, which was only checked as a configuration.
 
+### Ten tasks with the tools of another project: failures of the database, going back in time, a runbook, logs, and checks of style (`2026-12-25`)
+- **Limits for the database** (`service-support/src/main/resources/database.yml`): 3 s for a connection, 4 s for a lock, 30 s for a statement, 35 s without any answer. Customers get a 503 with `Retry-After` instead of waiting. Events wait while the database is away and no longer end as dead letters after a minute. Migrations have no limits.
+- **Going back to a moment** on a public server: `node scripts/database.mjs at <time>` (`DEPLOY.md`, "Go back to a moment"). Alert `ChangesNotArchived`.
+- **Runbook**: `docs/runbook.md` has a section for each of the 29 alerts, and CI fails when one is missing (`scripts/check-runbook.mjs`).
+- **Only the cause arrives**: `inhibit_rules` in `alertmanager.yml`.
+- **Logs and traces**: buttons between both in Grafana. Alloy brings the logs of what is not written in Java, without lines that look like a secret. Loki keeps a week on a volume.
+- **CI also runs** ZAP on the website, a search for secrets (`scan.mjs secrets`), ESLint, Prettier, Spotless (Palantir), Checkstyle and actionlint. About 400 Java files got their new format, nothing else changed in them, and the links from the guides to the code moved along.
+- Tested on 2026-12-25: backend 30 + 12 + 22 + 65 + 28 + 72 + 27 + 127, website 220, mutation tests 98% and 95%, in the browser Chromium 35 and Firefox with mobile Safari 50. In separate copies: rows were deleted and brought back from the minute before; a missing file of changes and a folder that cannot be written were noticed. With the database frozen under a running shop, answers came after 3.2 s, no event became a dead letter, and 18 alerts that only followed from it were held back. Two `ServiceDown` still arrived; the rule now covers them too, which was tested with alerts made by hand.
+- **Not tested**: going back in time with a large database, Alloy with all programs of the shop, and the new steps on GitHub itself.
+- **Known limit**: right after the cause is over, an alert that needs a few minutes to calm down, such as `ServerErrors`, can still arrive.
+
 ---
 
 ## Next Steps

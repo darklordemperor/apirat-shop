@@ -17,13 +17,11 @@ public record OrderCancelledEvent(
         List<Item> items,
         RefundOutcome simulatedRefundOutcome,
         Boolean refundToWallet,
-        Instant cancelledAt
-) {
+        Instant cancelledAt) {
 
     public static final String TOPIC = "order.order-cancelled.v1";
 
-    public record Item(UUID variantId, int quantity) {
-    }
+    public record Item(UUID variantId, int quantity) {}
 
     /** Result the mock payment provider is told to simulate. */
     public enum RefundOutcome {

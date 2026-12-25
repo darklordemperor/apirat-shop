@@ -26,20 +26,14 @@ import tools.jackson.databind.json.JsonMapper;
 public class CatalogEventsListener {
 
     private static final TypeReference<EventEnvelope<ShopStaffChangedEvent>> SHOP_STAFF_CHANGED =
-            new TypeReference<>() {
-            };
-    private static final TypeReference<EventEnvelope<SellerApprovedEvent>> SELLER_APPROVED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<UserBlockedEvent>> USER_BLOCKED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<ProductStockChangedEvent>> STOCK_CHANGED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<SaleUnitsClaimedEvent>> SALE_CLAIMED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
-    };
+            new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<SellerApprovedEvent>> SELLER_APPROVED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<UserBlockedEvent>> USER_BLOCKED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<ProductStockChangedEvent>> STOCK_CHANGED =
+            new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<SaleUnitsClaimedEvent>> SALE_CLAIMED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {};
 
     private final ReplicateSellerUseCase replicateSeller;
     private final ReplicateStockUseCase replicateStock;
@@ -56,8 +50,7 @@ public class CatalogEventsListener {
             ReviewProductUseCase reviews,
             PersonalDataEraser eraser,
             ShopStaffDirectory shopStaff,
-            JsonMapper jsonMapper
-    ) {
+            JsonMapper jsonMapper) {
         this.replicateSeller = replicateSeller;
         this.replicateStock = replicateStock;
         this.replicateSaleClaims = replicateSaleClaims;
@@ -94,14 +87,19 @@ public class CatalogEventsListener {
 
     @KafkaListener(topics = AccountDeletedEvent.TOPIC)
     public void onAccountDeleted(String message) {
-        handle(message, ACCOUNT_DELETED,
+        handle(
+                message,
+                ACCOUNT_DELETED,
                 (eventId, event) -> eraser.erase(eventId, AccountDeletedEvent.TOPIC, event.keycloakSub()));
     }
 
     @KafkaListener(topics = ShopStaffChangedEvent.TOPIC)
     public void onShopStaffChanged(String message) {
-        handle(message, SHOP_STAFF_CHANGED, (eventId, event) -> shopStaff.change(
-                event.staffKeycloakSub(), event.ownerKeycloakSub(), event.permissions(), event.changedAt()));
+        handle(
+                message,
+                SHOP_STAFF_CHANGED,
+                (eventId, event) -> shopStaff.change(
+                        event.staffKeycloakSub(), event.ownerKeycloakSub(), event.permissions(), event.changedAt()));
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

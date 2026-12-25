@@ -25,11 +25,9 @@ import java.util.function.Function;
  */
 final class CatalogResponses {
 
-    private CatalogResponses() {
-    }
+    private CatalogResponses() {}
 
-    record PageResponse<T>(
-            List<T> items, int page, int size, long totalItems, long totalPages, boolean approximate) {
+    record PageResponse<T>(List<T> items, int page, int size, long totalItems, long totalPages, boolean approximate) {
 
         static <T> PageResponse<T> from(ProductSearch.Page page, Function<ProductSearch.Summary, T> mapper) {
             return new PageResponse<>(
@@ -48,7 +46,9 @@ final class CatalogResponses {
         static SuggestionsResponse from(Suggestions suggestions) {
             return new SuggestionsResponse(
                     suggestions.products().stream().map(SuggestedProduct::from).toList(),
-                    suggestions.categories().stream().map(CategoryResponse::from).toList(),
+                    suggestions.categories().stream()
+                            .map(CategoryResponse::from)
+                            .toList(),
                     suggestions.shops());
         }
     }
@@ -73,7 +73,8 @@ final class CatalogResponses {
         /** Null when there is none, or when it is over. */
         static HolidayResponse from(Holiday holiday) {
             LocalDate today = LocalDate.now(Holiday.ZONE);
-            return holiday == null || !holiday.opensOn().isAfter(today) ? null
+            return holiday == null || !holiday.opensOn().isAfter(today)
+                    ? null
                     : new HolidayResponse(holiday.closedFrom(), holiday.opensOn(), holiday.isOn(today));
         }
     }
@@ -87,12 +88,18 @@ final class CatalogResponses {
             boolean mall,
             int followers,
             HolidayResponse holiday,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
         static ShopResponse from(Shop shop) {
             return new ShopResponse(
-                    shop.id(), shop.name(), shop.description(), shop.shippingOptions(), shop.freeShippingFrom(),
-                    shop.mall(), shop.followers(), HolidayResponse.from(shop.holiday()), shop.createdAt());
+                    shop.id(),
+                    shop.name(),
+                    shop.description(),
+                    shop.shippingOptions(),
+                    shop.freeShippingFrom(),
+                    shop.mall(),
+                    shop.followers(),
+                    HolidayResponse.from(shop.holiday()),
+                    shop.createdAt());
         }
     }
 
@@ -100,8 +107,9 @@ final class CatalogResponses {
     record RunningSale(Instant endsAt, Integer quantity, Integer left, Integer perCustomer) {
 
         static RunningSale from(Sale sale) {
-            return sale == null ? null : new RunningSale(
-                    sale.endsAt(), sale.quantity(), sale.left(), sale.perCustomer());
+            return sale == null
+                    ? null
+                    : new RunningSale(sale.endsAt(), sale.quantity(), sale.left(), sale.perCustomer());
         }
     }
 
@@ -122,14 +130,25 @@ final class CatalogResponses {
             int variantCount,
             BigDecimal ratingAverage,
             int ratingCount,
-            LocalDate preorderShipsOn
-    ) {
+            LocalDate preorderShipsOn) {
         static ProductCardResponse from(ProductSearch.Summary summary) {
             return new ProductCardResponse(
-                    summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
-                    summary.shopName(), summary.mall(), summary.minPrice(), summary.maxPrice(),
-                    summary.regularMinPrice(), summary.onSale(), RunningSale.from(summary.sale()), summary.variantCount(),
-                    summary.rating().average(), summary.rating().count(), summary.preorderShipsOn());
+                    summary.id(),
+                    summary.slug(),
+                    summary.name(),
+                    summary.imageUrl(),
+                    summary.shopId(),
+                    summary.shopName(),
+                    summary.mall(),
+                    summary.minPrice(),
+                    summary.maxPrice(),
+                    summary.regularMinPrice(),
+                    summary.onSale(),
+                    RunningSale.from(summary.sale()),
+                    summary.variantCount(),
+                    summary.rating().average(),
+                    summary.rating().count(),
+                    summary.preorderShipsOn());
         }
     }
 
@@ -148,13 +167,23 @@ final class CatalogResponses {
             boolean blocked,
             boolean hidden,
             boolean sellerBlocked,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
         static ManagedProductResponse from(ProductSearch.Summary summary) {
             return new ManagedProductResponse(
-                    summary.id(), summary.slug(), summary.name(), summary.imageUrl(), summary.shopId(),
-                    summary.shopName(), summary.minPrice(), summary.maxPrice(), summary.onSale(),
-                    summary.variantCount(), summary.blocked(), summary.hidden(), summary.sellerBlocked(), summary.createdAt());
+                    summary.id(),
+                    summary.slug(),
+                    summary.name(),
+                    summary.imageUrl(),
+                    summary.shopId(),
+                    summary.shopName(),
+                    summary.minPrice(),
+                    summary.maxPrice(),
+                    summary.onSale(),
+                    summary.variantCount(),
+                    summary.blocked(),
+                    summary.hidden(),
+                    summary.sellerBlocked(),
+                    summary.createdAt());
         }
     }
 
@@ -170,8 +199,12 @@ final class CatalogResponses {
 
         static VariantResponse from(Product product, ProductVariant variant, Instant now) {
             BigDecimal price = product.priceAt(variant, now);
-            return new VariantResponse(variant.id(), variant.sku(), price,
-                    price.compareTo(variant.price()) < 0 ? variant.price() : null, variant.optionValues());
+            return new VariantResponse(
+                    variant.id(),
+                    variant.sku(),
+                    price,
+                    price.compareTo(variant.price()) < 0 ? variant.price() : null,
+                    variant.optionValues());
         }
     }
 
@@ -201,8 +234,7 @@ final class CatalogResponses {
             List<OptionGroupResponse> optionGroups,
             List<VariantResponse> variants,
             RunningSale sale,
-            LocalDate preorderShipsOn
-    ) {
+            LocalDate preorderShipsOn) {
         static ProductDetailResponse from(ProductDetail detail) {
             Product product = detail.product();
             return new ProductDetailResponse(
@@ -217,7 +249,9 @@ final class CatalogResponses {
                     ShopResponse.from(detail.shop()),
                     detail.rating().average(),
                     detail.rating().count(),
-                    product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
+                    product.optionGroups().stream()
+                            .map(OptionGroupResponse::from)
+                            .toList(),
                     product.variants().stream()
                             .map(variant -> VariantResponse.from(product, variant, detail.readAt()))
                             .toList(),
@@ -242,8 +276,7 @@ final class CatalogResponses {
             List<SellerVariantResponse> variants,
             Sale sale,
             int weightGrams,
-            LocalDate preorderShipsOn
-    ) {
+            LocalDate preorderShipsOn) {
         static SellerProductResponse from(Product product) {
             return new SellerProductResponse(
                     product.id(),
@@ -257,7 +290,9 @@ final class CatalogResponses {
                     product.blocked(),
                     product.hidden(),
                     product.version(),
-                    product.optionGroups().stream().map(OptionGroupResponse::from).toList(),
+                    product.optionGroups().stream()
+                            .map(OptionGroupResponse::from)
+                            .toList(),
                     product.variants().stream().map(SellerVariantResponse::from).toList(),
                     product.sale(),
                     product.weightGrams(),

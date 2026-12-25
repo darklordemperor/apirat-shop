@@ -33,8 +33,38 @@ services:
 
   postgres:
     <<: *private
+    # Its log of changes goes to backups/pitr as well. With that and a nightly copy of the whole server, the data can be
+    # brought back as it was at any moment (docker/backup/backup.sh)
+    entrypoint:
+      - sh
+      - -c
+      - 'install -d -o postgres -g postgres -m 700 /archive /archive/wal && exec docker-entrypoint.sh "$$@"'
+      - sh
+    command:
+      - postgres
+      # As in compose.yaml
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - max_connections=200
+      - -c
+      - synchronous_standby_names=
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - archive_mode=on
+      # A file has its final name only when it is complete. When this fails, PostgreSQL keeps the file and tries again:
+      # see the alert ChangesNotArchived
+      - -c
+      - archive_command=gzip < %p > /archive/wal/%f.gz.new && sync /archive/wal/%f.gz.new && mv /archive/wal/%f.gz.new /archive/wal/%f.gz
+      # At the latest after a minute, so no more than that is missing
+      - -c
+      - archive_timeout=60s
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/production.mjs}
+    volumes:
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./backups/pitr:/archive
 
   redis:
     <<: *private

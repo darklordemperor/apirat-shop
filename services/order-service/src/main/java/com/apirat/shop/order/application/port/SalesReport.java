@@ -33,8 +33,7 @@ public interface SalesReport {
     int forgetAdditionsBefore(LocalDate day);
 
     /** {@code bought} is the number of orders with the product, not of units. */
-    record ProductInterest(UUID productId, long carted, long bought) {
-    }
+    record ProductInterest(UUID productId, long carted, long bought) {}
 
     /**
      * {@code products} names all of them with their options and quantities. {@code discountByShop} says who paid for the
@@ -54,15 +53,11 @@ public interface SalesReport {
             BigDecimal pointsDiscount,
             BigDecimal total,
             BigDecimal refund,
-            RefundStatus refundStatus
-    ) {
-    }
+            RefundStatus refundStatus) {}
 
     /** {@code sales} is the price of the products after the coupons of the shop, without shipping. */
-    record Day(LocalDate date, int orders, BigDecimal sales) {
-    }
+    record Day(LocalDate date, int orders, BigDecimal sales) {}
 
     /** With the name the product had in its latest order. */
-    record ProductSales(UUID productId, String slug, String name, int units) {
-    }
+    record ProductSales(UUID productId, String slug, String name, int units) {}
 }

@@ -48,8 +48,7 @@ public class SellerApplicationUseCase {
             AdminActionLog actions,
             EventOutbox outbox,
             TransactionRunner transactions,
-            Clock clock
-    ) {
+            Clock clock) {
         this.applications = applications;
         this.users = users;
         this.identityProvider = identityProvider;
@@ -62,14 +61,9 @@ public class SellerApplicationUseCase {
     }
 
     public SellerApplication submit(
-            UUID userId,
-            String shopName,
-            String description,
-            String phone,
-            String pickupAddress
-    ) {
-        SellerApplication application = SellerApplication.submit(
-                userId, shopName, description, phone, pickupAddress, Instant.now(clock));
+            UUID userId, String shopName, String description, String phone, String pickupAddress) {
+        SellerApplication application =
+                SellerApplication.submit(userId, shopName, description, phone, pickupAddress, Instant.now(clock));
         applications.insert(application);
         return application;
     }
@@ -85,8 +79,7 @@ public class SellerApplicationUseCase {
     public SellerApplication approve(UUID applicationId, Admin reviewer) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            SellerApplication approved =
-                    review(applicationId, SellerApplicationStatus.APPROVED, null, reviewer, now);
+            SellerApplication approved = review(applicationId, SellerApplicationStatus.APPROVED, null, reviewer, now);
             UserAccount applicant = requireApplicant(approved);
             if (applicant.blocked()) {
                 throw new BusinessConflictException("applicant-blocked", "Applicant account is blocked");
@@ -120,10 +113,12 @@ public class SellerApplicationUseCase {
     public SellerApplication reject(UUID applicationId, Admin reviewer, String reason) {
         return transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            SellerApplication rejected =
-                    review(applicationId, SellerApplicationStatus.REJECTED, reason, reviewer, now);
+            SellerApplication rejected = review(applicationId, SellerApplicationStatus.REJECTED, reason, reviewer, now);
             notifications.insert(Notification.aboutShop(
-                    requireApplicant(rejected).keycloakSub(), NotificationKind.SHOP_REJECTED, rejected.shopName(), now));
+                    requireApplicant(rejected).keycloakSub(),
+                    NotificationKind.SHOP_REJECTED,
+                    rejected.shopName(),
+                    now));
             return rejected;
         });
     }
@@ -134,14 +129,11 @@ public class SellerApplicationUseCase {
     }
 
     private SellerApplication review(
-            UUID applicationId,
-            SellerApplicationStatus decision,
-            String reason,
-            Admin reviewer,
-            Instant now
-    ) {
-        SellerApplication reviewed = applications.review(applicationId, decision, reason, reviewer.keycloakSub(), now)
-                .orElseThrow(() -> applications.findById(applicationId)
+            UUID applicationId, SellerApplicationStatus decision, String reason, Admin reviewer, Instant now) {
+        SellerApplication reviewed = applications
+                .review(applicationId, decision, reason, reviewer.keycloakSub(), now)
+                .orElseThrow(() -> applications
+                        .findById(applicationId)
                         .<RuntimeException>map(existing -> new BusinessConflictException(
                                 "already-reviewed", "Application was already reviewed: " + existing.status()))
                         .orElseGet(() -> new ResourceNotFoundException("Seller application not found")));

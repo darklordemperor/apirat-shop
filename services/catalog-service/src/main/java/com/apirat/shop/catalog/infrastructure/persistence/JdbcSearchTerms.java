@@ -17,7 +17,8 @@ public class JdbcSearchTerms implements SearchTerms {
 
     @Override
     public void count(String term, String customerKeycloakSub, LocalDate day) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO search_terms (day, term, customer_keycloak_sub) VALUES (:day, :term, :sub)
                         ON CONFLICT DO NOTHING
                         """)
@@ -29,12 +30,16 @@ public class JdbcSearchTerms implements SearchTerms {
 
     @Override
     public void deleteBefore(LocalDate day) {
-        jdbcClient.sql("DELETE FROM search_terms WHERE day < :day").param("day", day).update();
+        jdbcClient
+                .sql("DELETE FROM search_terms WHERE day < :day")
+                .param("day", day)
+                .update();
     }
 
     @Override
     public List<String> findPopular(int customers, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT term FROM search_terms
                         GROUP BY term
                         HAVING count(DISTINCT customer_keycloak_sub) >= :customers

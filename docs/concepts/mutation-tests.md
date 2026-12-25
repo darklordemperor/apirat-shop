@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[pom.xml · L198–209](../../pom.xml#L198-L209)
+[pom.xml · L223–234](../../pom.xml#L223-L234)
 
 ```xml
 <targetClasses>
@@ -31,7 +31,7 @@ flowchart TD
 
 The mutation profile targets order domain models and subscription classes. CI runs test-compile with that profile after ordinary verification. The configured threshold is 90 percent.
 
-[ci.yml · L35–40](../../.github/workflows/ci.yml#L35-L40)
+[ci.yml · L42–47](../../.github/workflows/ci.yml#L42-L47)
 
 ```yaml
     JAVA_TOOL_OPTIONS: "-Xmx512m"

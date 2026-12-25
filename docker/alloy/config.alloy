@@ -1,0 +1,60 @@
+// Sends the output of the containers to Loki. The services written in Java are left out, because they send their lines
+// themselves, together with the trace (log-export). Only the containers of this Compose project are read.
+discovery.docker "shop" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("PROJECT")]
+  }
+}
+
+discovery.relabel "shop" {
+  targets = discovery.docker.shop.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(user|catalog|inventory|order|mock-payment)-service|api-gateway|alloy|loki"
+    action        = "drop"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+}
+
+loki.source.docker "shop" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.shop.output
+  forward_to = [loki.process.shop.receiver]
+}
+
+loki.process "shop" {
+  // What belongs to nobody else: passwords, tokens and the values of statements
+  stage.drop {
+    expression = "(?i)(authorization|cookie|bearer |password|secret|token|parameters:|eyJ[a-z0-9_-]+\\.)"
+  }
+
+  // So that the dashboard finds warnings of all programs in the same way
+  stage.regex {
+    expression = "(?i)\\b(?P<severity>warn|error|fatal|panic)"
+  }
+
+  stage.template {
+    source   = "severity"
+    template = "{{ if .Value }}{{ if eq (ToLower .Value) \"warn\" }}WARN{{ else }}ERROR{{ end }}{{ end }}"
+  }
+
+  stage.structured_metadata {
+    values = { severity_text = "severity" }
+  }
+
+  forward_to = [loki.write.shop.receiver]
+}
+
+loki.write "shop" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

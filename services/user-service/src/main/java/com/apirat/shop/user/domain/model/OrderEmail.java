@@ -18,8 +18,7 @@ public record OrderEmail(
         int otherProducts,
         BigDecimal amount,
         int attempts,
-        Instant createdAt
-) {
+        Instant createdAt) {
 
     public enum Kind {
         PAID,

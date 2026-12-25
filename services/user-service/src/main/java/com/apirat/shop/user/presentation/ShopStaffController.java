@@ -43,7 +43,9 @@ public class ShopStaffController {
     @GetMapping(OF_OWNER)
     @PreAuthorize("hasRole('SELLER')")
     public List<StaffResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        return staff.listStaff(jwt.getSubject()).stream().map(StaffResponse::from).toList();
+        return staff.listStaff(jwt.getSubject()).stream()
+                .map(StaffResponse::from)
+                .toList();
     }
 
     @PostMapping(OF_OWNER)
@@ -70,7 +72,9 @@ public class ShopStaffController {
 
     @GetMapping(OF_STAFF)
     public List<MembershipResponse> listMemberships(@AuthenticationPrincipal Jwt jwt) {
-        return staff.listShops(jwt.getSubject()).stream().map(MembershipResponse::from).toList();
+        return staff.listShops(jwt.getSubject()).stream()
+                .map(MembershipResponse::from)
+                .toList();
     }
 
     @PostMapping(OF_STAFF + "/{id}/accept")
@@ -86,25 +90,32 @@ public class ShopStaffController {
     }
 
     public record InviteRequest(
-            @NotBlank @Size(max = 255) String username, @NotEmpty Set<@NotNull ShopPermission> permissions) {
-    }
+            @NotBlank @Size(max = 255) String username,
+            @NotEmpty Set<@NotNull ShopPermission> permissions) {}
 
-    public record PermissionsRequest(@NotEmpty Set<@NotNull ShopPermission> permissions) {
-    }
+    public record PermissionsRequest(@NotEmpty Set<@NotNull ShopPermission> permissions) {}
 
     public record StaffResponse(
             UUID id, String username, String displayName, Set<ShopPermission> permissions, boolean accepted) {
         static StaffResponse from(StaffRow row) {
-            return new StaffResponse(row.member().id(), row.username(), row.displayName(),
-                    row.member().permissions(), row.member().accepted());
+            return new StaffResponse(
+                    row.member().id(),
+                    row.username(),
+                    row.displayName(),
+                    row.member().permissions(),
+                    row.member().accepted());
         }
     }
 
     public record MembershipResponse(
             UUID id, String shopName, String ownerName, Set<ShopPermission> permissions, boolean accepted) {
         static MembershipResponse from(ShopRow row) {
-            return new MembershipResponse(row.member().id(), row.shopName(), row.ownerName(),
-                    row.member().permissions(), row.member().accepted());
+            return new MembershipResponse(
+                    row.member().id(),
+                    row.shopName(),
+                    row.ownerName(),
+                    row.member().permissions(),
+                    row.member().accepted());
         }
     }
 }

@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   scan:
-    name: Known vulnerabilities (Trivy)
+    name: Known vulnerabilities and secrets (Trivy)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -28,7 +28,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # A secret that was pushed counts as known to everybody: replace it, deleting the line is not enough
+      - name: Look for secrets in the files
+        run: node scripts/scan.mjs secrets
+
       - name: Build the images
+        if: success() || failure()
         run: docker compose --profile app --profile backup build
 
       # Fails only for serious vulnerabilities that a newer version fixes. Exceptions: .trivyignore

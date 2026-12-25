@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ShopStaffFilter.java · L76–85](../../service-support/src/main/java/com/apirat/shop/support/staff/ShopStaffFilter.java#L76-L85)
+[ShopStaffFilter.java · L78–87](../../service-support/src/main/java/com/apirat/shop/support/staff/ShopStaffFilter.java#L78-L87)
 
 ```java
         .claims(claims -> {
@@ -29,7 +29,7 @@ return new JwtAuthenticationToken(
 
 The filter builds a scoped identity from membership. The test switches permissions and checks orders, reports and coupons independently. Staff do not inherit the full SELLER role.
 
-[ShopStaffAccessTest.java · L47–57](../../services/order-service/src/test/java/com/apirat/shop/order/ShopStaffAccessTest.java#L47-L57)
+[ShopStaffAccessTest.java · L49–59](../../services/order-service/src/test/java/com/apirat/shop/order/ShopStaffAccessTest.java#L49-L59)
 
 ```java
 void staffDoOnlyWhatTheOwnerAllows() throws Exception {

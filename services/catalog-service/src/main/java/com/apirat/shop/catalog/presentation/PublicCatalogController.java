@@ -36,10 +36,12 @@ public class PublicCatalogController {
      * Replaces Spring Security's default "no-store", which would stop Angular SSR from handing the
      * response to the browser. Browsers still revalidate, so blocked products disappear at once.
      */
-    private static final CacheControl REVALIDATE = CacheControl.maxAge(Duration.ZERO).mustRevalidate();
+    private static final CacheControl REVALIDATE =
+            CacheControl.maxAge(Duration.ZERO).mustRevalidate();
 
     /** A picture never changes. The limit is for blocked products, whose pictures should not stay forever. */
-    private static final CacheControl PICTURE_CACHE = CacheControl.maxAge(Duration.ofDays(7)).cachePublic().immutable();
+    private static final CacheControl PICTURE_CACHE =
+            CacheControl.maxAge(Duration.ofDays(7)).cachePublic().immutable();
 
     private final BrowseCatalogUseCase catalog;
     private final RecommendProductsUseCase recommendations;
@@ -65,11 +67,21 @@ public class PublicCatalogController {
             @RequestParam(defaultValue = "false") boolean flash,
             @RequestParam(required = false) ProductSearch.Sort sort,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
-        ProductSearch.Page result = catalog.search(
-                new ProductSearch.Criteria(true, null, null, q, category, shopId, null,
-                new ProductSearch.PriceRange(minPrice, maxPrice), mall, flash, sort, page, size));
+            @RequestParam(defaultValue = "20") int size) {
+        ProductSearch.Page result = catalog.search(new ProductSearch.Criteria(
+                true,
+                null,
+                null,
+                q,
+                category,
+                shopId,
+                null,
+                new ProductSearch.PriceRange(minPrice, maxPrice),
+                mall,
+                flash,
+                sort,
+                page,
+                size));
         return ok(PageResponse.from(result, ProductCardResponse::from));
     }
 
@@ -88,7 +100,9 @@ public class PublicCatalogController {
     /** Those that this browser has seen before. It sends the ids, and nobody remembers them here. */
     @GetMapping("/api/v1/products/cards")
     public ResponseEntity<List<ProductCardResponse>> getCards(@RequestParam @NotEmpty @Size(max = 12) List<UUID> ids) {
-        return ok(recommendations.offeredOf(ids).stream().map(ProductCardResponse::from).toList());
+        return ok(recommendations.offeredOf(ids).stream()
+                .map(ProductCardResponse::from)
+                .toList());
     }
 
     @GetMapping("/api/v1/products/{idOrSlug}")
@@ -99,7 +113,9 @@ public class PublicCatalogController {
     /** What customers of this product also bought, and others like it. */
     @GetMapping("/api/v1/products/{id}/recommendations")
     public ResponseEntity<List<ProductCardResponse>> recommend(@PathVariable UUID id) {
-        return ok(recommendations.similarTo(id).stream().map(ProductCardResponse::from).toList());
+        return ok(recommendations.similarTo(id).stream()
+                .map(ProductCardResponse::from)
+                .toList());
     }
 
     /** {@code size=small} is for lists. */

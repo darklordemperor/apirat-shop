@@ -46,13 +46,17 @@ public class BundleController {
     /** Public, for the product pages. */
     @GetMapping("/api/v1/bundles")
     public List<BundleResponse> listRunning(@RequestParam UUID shopId, @RequestParam(required = false) UUID productId) {
-        return bundles.listRunning(shopId, productId).stream().map(BundleResponse::from).toList();
+        return bundles.listRunning(shopId, productId).stream()
+                .map(BundleResponse::from)
+                .toList();
     }
 
     @GetMapping(OF_SHOP)
     @PreAuthorize("hasAuthority('SHOP_COUPONS')")
     public List<ManagedBundleResponse> listOwn(@AuthenticationPrincipal Jwt jwt) {
-        return bundles.listForSeller(jwt.getSubject()).stream().map(ManagedBundleResponse::from).toList();
+        return bundles.listForSeller(jwt.getSubject()).stream()
+                .map(ManagedBundleResponse::from)
+                .toList();
     }
 
     @PostMapping(OF_SHOP)
@@ -78,8 +82,7 @@ public class BundleController {
             @Min(2) @Max(99) Integer minQuantity,
             @NotNull @Min(1) @Max(90) Integer percent,
             Instant startsAt,
-            @NotNull @Future Instant expiresAt
-    ) {
+            @NotNull @Future Instant expiresAt) {
         @AssertTrue(message = "a set needs 2 to 5 products and no quantity, the other kind needs a quantity")
         boolean isKindComplete() {
             if (kind == null || productIds == null) {
@@ -108,11 +111,17 @@ public class BundleController {
             Integer minQuantity,
             int percent,
             Instant startsAt,
-            Instant expiresAt
-    ) {
+            Instant expiresAt) {
         static BundleResponse from(Bundle bundle) {
-            return new BundleResponse(bundle.id(), bundle.name(), bundle.kind(), bundle.productIds(),
-                    bundle.minQuantity(), bundle.percent(), bundle.startsAt(), bundle.expiresAt());
+            return new BundleResponse(
+                    bundle.id(),
+                    bundle.name(),
+                    bundle.kind(),
+                    bundle.productIds(),
+                    bundle.minQuantity(),
+                    bundle.percent(),
+                    bundle.startsAt(),
+                    bundle.expiresAt());
         }
     }
 

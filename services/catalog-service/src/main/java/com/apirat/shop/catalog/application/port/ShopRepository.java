@@ -31,13 +31,7 @@ public interface ShopRepository {
 
     /** Creates the shop, applying a block that was received before the approval. */
     void insertApproved(
-            UUID id,
-            UUID ownerUserId,
-            String ownerKeycloakSub,
-            String name,
-            String description,
-            Instant approvedAt
-    );
+            UUID id, UUID ownerUserId, String ownerKeycloakSub, String name, String description, Instant approvedAt);
 
     /** Stores the owner's block state unless a newer one is already known, and mirrors it to the shop. */
     void applyOwnerBlockState(UUID ownerUserId, boolean blocked, Instant changedAt);

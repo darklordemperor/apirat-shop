@@ -49,14 +49,17 @@ public class JdbcProductSearch implements ProductSearch {
     @Override
     public Page search(Criteria criteria) {
         Page found = search(criteria, false);
-        return found.totalItems() == 0 && criteria.publicOnly() && !longWords(criteria.text()).isEmpty()
+        return found.totalItems() == 0
+                        && criteria.publicOnly()
+                        && !longWords(criteria.text()).isEmpty()
                 ? search(criteria, true)
                 : found;
     }
 
     @Override
     public List<ShopName> findShops(String text, int limit) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT id, name FROM shops WHERE name ILIKE :pattern AND NOT seller_blocked ORDER BY name LIMIT :limit
                         """)
                 .param("pattern", contains(text.strip()))
@@ -78,13 +81,14 @@ public class JdbcProductSearch implements ProductSearch {
         }
 
         // Names of columns in the result, so that it fits the inner and the outer query
-        String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "") + switch (criteria.sort()) {
-            case RELEVANCE -> "relevance DESC, listed_at DESC, id";
-            case NEWEST -> "listed_at DESC, id";
-            case PRICE_ASC -> "min_price ASC, id";
-            case PRICE_DESC -> "min_price DESC, id";
-            case SALE_ENDS -> "sale_ends_at, id";
-        };
+        String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "")
+                + switch (criteria.sort()) {
+                    case RELEVANCE -> "relevance DESC, listed_at DESC, id";
+                    case NEWEST -> "listed_at DESC, id";
+                    case PRICE_ASC -> "min_price ASC, id";
+                    case PRICE_DESC -> "min_price DESC, id";
+                    case SALE_ENDS -> "sale_ends_at, id";
+                };
         params.put("limit", criteria.size());
         params.put("offset", (long) criteria.page() * criteria.size());
         String listedAt = criteria.wishedBy() == null ? "p.created_at" : "w.added_at";
@@ -101,8 +105,11 @@ public class JdbcProductSearch implements ProductSearch {
         if (kept != null && kept.until().isAfter(clock.instant())) {
             return kept.items();
         }
-        long upToLarge = jdbcClient.sql("SELECT count(*) FROM (SELECT 1 " + filter + " LIMIT " + (LARGE + 1) + ") found")
-                .params(params).query(Long.class).single();
+        long upToLarge = jdbcClient
+                .sql("SELECT count(*) FROM (SELECT 1 " + filter + " LIMIT " + (LARGE + 1) + ") found")
+                .params(params)
+                .query(Long.class)
+                .single();
         if (upToLarge <= LARGE) {
             return upToLarge;
         }
@@ -110,13 +117,22 @@ public class JdbcProductSearch implements ProductSearch {
             largeTotals.clear();
         }
         // Whoever asks for the same meanwhile waits for this answer
-        return largeTotals.compute(search, (key, other) -> other != null && other.until().isAfter(clock.instant())
-                ? other
-                : new Total(count(filter, params), clock.instant().plus(KEEP_LARGE_TOTALS))).items();
+        return largeTotals
+                .compute(
+                        search,
+                        (key, other) -> other != null && other.until().isAfter(clock.instant())
+                                ? other
+                                : new Total(
+                                        count(filter, params), clock.instant().plus(KEEP_LARGE_TOTALS)))
+                .items();
     }
 
     private long count(String filter, Map<String, Object> params) {
-        return jdbcClient.sql("SELECT count(*) " + filter).params(params).query(Long.class).single();
+        return jdbcClient
+                .sql("SELECT count(*) " + filter)
+                .params(params)
+                .query(Long.class)
+                .single();
     }
 
     @Override
@@ -126,7 +142,8 @@ public class JdbcProductSearch implements ProductSearch {
         }
         Map<String, Object> params = new HashMap<>(Map.of(
                 "ids", ids.stream().map(UUID::toString).toArray(String[]::new), "limit", ids.size(), "offset", 0));
-        return findSummaries("p.created_at", "array_position(CAST(:ids AS UUID[]), p.id)", """
+        return findSummaries(
+                "p.created_at", "array_position(CAST(:ids AS UUID[]), p.id)", """
                  FROM products p JOIN shops s ON s.id = p.shop_id
                  WHERE p.id = ANY (CAST(:ids AS UUID[])) AND p.deleted_at IS NULL AND
                 """ + VISIBLE, "relevance", params);
@@ -135,7 +152,8 @@ public class JdbcProductSearch implements ProductSearch {
     private List<Summary> findSummaries(
             String listedAt, String relevance, String filter, String orderBy, Map<String, Object> params) {
         // The page is cut first, so variants are read only for the products on it
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
                         SELECT p.*, variants.*
                         FROM (
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
@@ -158,7 +176,8 @@ public class JdbcProductSearch implements ProductSearch {
                                 WHERE v.product_id = p.id AND v.active
                             ) prices
                         ) variants
-                        ORDER BY\s""" + orderBy)
+                        ORDER BY\s"""
+                        + orderBy)
                 .params(params)
                 .query((rs, rowNum) -> new Summary(
                         rs.getObject("id", UUID.class),
@@ -184,12 +203,14 @@ public class JdbcProductSearch implements ProductSearch {
     }
 
     private static Sale mapSale(ResultSet rs) throws SQLException {
-        return !rs.getBoolean("on_sale") ? null : new Sale(
-                JdbcTimestamps.instant(rs, "sale_starts_at"),
-                JdbcTimestamps.instant(rs, "sale_ends_at"),
-                rs.getObject("sale_quantity", Integer.class),
-                rs.getObject("sale_per_customer", Integer.class),
-                rs.getInt("sale_claimed"));
+        return !rs.getBoolean("on_sale")
+                ? null
+                : new Sale(
+                        JdbcTimestamps.instant(rs, "sale_starts_at"),
+                        JdbcTimestamps.instant(rs, "sale_ends_at"),
+                        rs.getObject("sale_quantity", Integer.class),
+                        rs.getObject("sale_per_customer", Integer.class),
+                        rs.getInt("sale_claimed"));
     }
 
     /** Only fixed SQL fragments are concatenated; every user value is a bound parameter. */
@@ -216,7 +237,8 @@ public class JdbcProductSearch implements ProductSearch {
             params.put("shopId", criteria.shopId());
         }
         if (criteria.followedBy() != null) {
-            sql.append(" AND p.shop_id IN (SELECT shop_id FROM shop_followers WHERE customer_keycloak_sub = :followedBy)");
+            sql.append(
+                    " AND p.shop_id IN (SELECT shop_id FROM shop_followers WHERE customer_keycloak_sub = :followedBy)");
             params.put("followedBy", criteria.followedBy());
         }
         if (criteria.categorySlug() != null) {
@@ -294,7 +316,9 @@ public class JdbcProductSearch implements ProductSearch {
     private static List<String> longWords(String text) {
         return text == null
                 ? List.of()
-                : words(text).stream().filter(word -> word.length() >= SHORTEST_GUESS).toList();
+                : words(text).stream()
+                        .filter(word -> word.length() >= SHORTEST_GUESS)
+                        .toList();
     }
 
     private static String contains(String text) {
@@ -325,7 +349,8 @@ public class JdbcProductSearch implements ProductSearch {
      * shops or categories match.
      */
     private String[] findNamed(String table, String pattern) {
-        return jdbcClient.sql("SELECT id FROM " + table + " WHERE name ILIKE :pattern")
+        return jdbcClient
+                .sql("SELECT id FROM " + table + " WHERE name ILIKE :pattern")
                 .param("pattern", pattern)
                 .query((rs, rowNum) -> rs.getString("id"))
                 .list()
@@ -336,9 +361,7 @@ public class JdbcProductSearch implements ProductSearch {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
-    private record Counted(Criteria criteria, boolean approximate) {
-    }
+    private record Counted(Criteria criteria, boolean approximate) {}
 
-    private record Total(long items, Instant until) {
-    }
+    private record Total(long items, Instant until) {}
 }

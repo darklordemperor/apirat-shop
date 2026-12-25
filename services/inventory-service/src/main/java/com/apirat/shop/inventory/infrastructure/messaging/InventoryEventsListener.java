@@ -25,21 +25,14 @@ import tools.jackson.databind.json.JsonMapper;
 public class InventoryEventsListener {
 
     private static final TypeReference<EventEnvelope<ShopStaffChangedEvent>> SHOP_STAFF_CHANGED =
-            new TypeReference<>() {
-            };
-    private static final TypeReference<EventEnvelope<VariantCreatedEvent>> VARIANT_CREATED = new TypeReference<>() {
-    };
+            new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<VariantCreatedEvent>> VARIANT_CREATED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<CheckoutStatusChangedEvent>> CHECKOUT_CHANGED =
-            new TypeReference<>() {
-            };
-    private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<ReturnRestockedEvent>> RETURN_RESTOCKED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {
-    };
-    private static final TypeReference<EventEnvelope<OrderBooksEvent>> ORDER_BOOKS = new TypeReference<>() {
-    };
+            new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderCancelledEvent>> ORDER_CANCELLED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<ReturnRestockedEvent>> RETURN_RESTOCKED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<OrderBooksEvent>> ORDER_BOOKS = new TypeReference<>() {};
 
     private final ManageStockUseCase manageStock;
     private final ReserveStockUseCase reserveStock;
@@ -54,8 +47,7 @@ public class InventoryEventsListener {
             CompareBooksUseCase compareBooks,
             PersonalDataEraser eraser,
             ShopStaffDirectory shopStaff,
-            JsonMapper jsonMapper
-    ) {
+            JsonMapper jsonMapper) {
         this.manageStock = manageStock;
         this.reserveStock = reserveStock;
         this.compareBooks = compareBooks;
@@ -91,14 +83,19 @@ public class InventoryEventsListener {
 
     @KafkaListener(topics = AccountDeletedEvent.TOPIC)
     public void onAccountDeleted(String message) {
-        handle(message, ACCOUNT_DELETED,
+        handle(
+                message,
+                ACCOUNT_DELETED,
                 (eventId, event) -> eraser.erase(eventId, AccountDeletedEvent.TOPIC, event.keycloakSub()));
     }
 
     @KafkaListener(topics = ShopStaffChangedEvent.TOPIC)
     public void onShopStaffChanged(String message) {
-        handle(message, SHOP_STAFF_CHANGED, (eventId, event) -> shopStaff.change(
-                event.staffKeycloakSub(), event.ownerKeycloakSub(), event.permissions(), event.changedAt()));
+        handle(
+                message,
+                SHOP_STAFF_CHANGED,
+                (eventId, event) -> shopStaff.change(
+                        event.staffKeycloakSub(), event.ownerKeycloakSub(), event.permissions(), event.changedAt()));
     }
 
     private <T> void handle(String message, TypeReference<EventEnvelope<T>> type, BiConsumer<UUID, T> handler) {

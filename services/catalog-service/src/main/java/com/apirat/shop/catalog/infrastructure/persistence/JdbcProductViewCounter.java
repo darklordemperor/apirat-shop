@@ -29,15 +29,13 @@ public class JdbcProductViewCounter implements ProductViewCounter {
                         WHERE p.id = :id AND p.deleted_at IS NULL AND NOT p.blocked AND NOT p.hidden
                           AND NOT s.seller_blocked
                         ON CONFLICT (product_id, day) DO UPDATE SET views = product_views.views + 1
-                        """)
-                .param("id", productId)
-                .param("day", day)
-                .update();
+                        """).param("id", productId).param("day", day).update();
     }
 
     @Override
     public long countAll(String sellerKeycloakSub, LocalDate from) {
-        return jdbcClient.sql("SELECT coalesce(sum(v.views), 0) " + OF_SELLER)
+        return jdbcClient
+                .sql("SELECT coalesce(sum(v.views), 0) " + OF_SELLER)
                 .param("sub", sellerKeycloakSub)
                 .param("from", from)
                 .query(Long.class)
@@ -46,7 +44,8 @@ public class JdbcProductViewCounter implements ProductViewCounter {
 
     @Override
     public List<ViewedProduct> findMostViewed(String sellerKeycloakSub, LocalDate from, int limit) {
-        return jdbcClient.sql("SELECT p.id AS product_id, p.slug, p.name, sum(v.views) AS views " + OF_SELLER + """
+        return jdbcClient
+                .sql("SELECT p.id AS product_id, p.slug, p.name, sum(v.views) AS views " + OF_SELLER + """
                           AND p.deleted_at IS NULL
                         GROUP BY p.id
                         ORDER BY views DESC, p.id
