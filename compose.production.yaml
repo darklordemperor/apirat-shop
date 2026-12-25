@@ -136,6 +136,39 @@ services:
       NG_ALLOWED_HOSTS: ${SHOP_HOST:?run scripts/production.mjs}
       TRUSTED_PROXY_HOPS: 1
 
+  # The profile "alerts": problems arrive at ALERT_EMAIL. Prometheus and Alertmanager keep their ports of compose.yaml,
+  # which only a tunnel reaches
+  prometheus:
+    restart: unless-stopped
+
+  alertmanager:
+    restart: unless-stopped
+    entrypoint: ["sh", "/alertmanager.sh"]
+    environment:
+      ALERT_EMAIL: ${ALERT_EMAIL:-${ACME_EMAIL:?run scripts/production.mjs}}
+      SMTP_HOST: ${SMTP_HOST:?run scripts/production.mjs}
+      SMTP_PORT: ${SMTP_PORT:?run scripts/production.mjs}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?run scripts/production.mjs}
+    volumes:
+      - ./docker/prometheus/alertmanager.sh:/alertmanager.sh:ro
+
+  postgres-metrics:
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/production.mjs}
+      METRICS_DB_PASSWORD: ${METRICS_DB_PASSWORD:?missing in .env, see DEPLOY.md}
+
+  postgres-exporter:
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_PASS: ${METRICS_DB_PASSWORD:?missing in .env, see DEPLOY.md}
+
+  redis-exporter:
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/production.mjs}
+
   # Emails really leave the server here
   mailpit:
     profiles: ["development"]

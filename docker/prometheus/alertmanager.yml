@@ -1,5 +1,5 @@
-# Alerts arrive as emails in Mailpit, a mailbox on this computer: http://localhost:8025. To really send them, put
-# another smtp_smarthost and address here, with the password in a file (smtp_auth_password_file), never in Git.
+# Alerts arrive as emails in Mailpit, a mailbox on this computer: http://localhost:8025. On a public server
+# alertmanager.sh puts the settings of .env in place of `global` and of the address, and the emails really go out.
 global:
   smtp_smarthost: mailpit:1025
   smtp_from: alerts@apirat.local

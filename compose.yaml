@@ -422,8 +422,9 @@ services:
     volumes:
       - ./backups:/backups
 
+  # The profile "alerts" is the part of "monitoring" that sends emails, without the dashboards, traces and logs
   prometheus:
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "alerts"]
     image: prom/prometheus:v3.2.1
     container_name: apirat-shop-prometheus
     depends_on: [postgres-exporter, redis-exporter, kafka-exporter]
@@ -435,12 +436,14 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=35d
       - --storage.tsdb.retention.size=5GB
+      # An update brings new rules, but no new container
+      - --enable-feature=auto-reload-config
     volumes:
       - ./docker/prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
 
   postgres-metrics:
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "alerts"]
     image: postgres:18-alpine
     depends_on:
       postgres:
@@ -455,7 +458,7 @@ services:
       - ./docker/postgres/metrics.sh:/metrics.sh:ro
 
   postgres-exporter:
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "alerts"]
     image: prometheuscommunity/postgres-exporter:v0.18.1
     depends_on:
       postgres-metrics:
@@ -469,7 +472,7 @@ services:
       DATA_SOURCE_PASS: ${METRICS_DB_PASSWORD:-metrics_dev}
 
   redis-exporter:
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "alerts"]
     image: oliver006/redis_exporter:v1.80.1
     environment:
       REDIS_ADDR: redis://redis:6379
@@ -477,7 +480,7 @@ services:
 
   # Knows how far each service is behind, also when the service itself does not answer
   kafka-exporter:
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "alerts"]
     image: danielqsj/kafka-exporter:v1.9.0
     # It ends when Kafka does not answer yet
     restart: unless-stopped
@@ -487,7 +490,7 @@ services:
     command: ["--kafka.server=kafka:29092"]
 
   alertmanager:
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "alerts"]
     image: prom/alertmanager:v0.28.1
     container_name: apirat-shop-alertmanager
     ports:

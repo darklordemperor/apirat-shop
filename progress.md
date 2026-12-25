@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-24` (Phase 9 hardening by **Claude Code**)
+Last updated: `2026-12-25` (Phase 9 hardening by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -488,8 +488,14 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - New migrations: payment V11, inventory V10, order V33-V35, user V16.
 - Tested on 2026-12-24: backend 30 + 10 + 21 + 65 + 27 + 72 + 23 + 126, website 205, and in the browser with everything twice: Chromium 34, Firefox 22, mobile Safari 27 (the others are left out there on purpose). While people signed in and bought, each Keycloak was killed once (1 of 567 logins failed, the longest took 2.2 seconds, no order failed) and the leading Kafka (2 of 236 orders were not ready to pay within 15 seconds, no event was lost).
 
+### Alerts on a public server (`2026-12-25`)
+- **Profile `alerts`**: Prometheus, Alertmanager and the exporters, without dashboards, traces and logs. `production.mjs init` switches it on, and `docker/prometheus/alertmanager.sh` takes the mail server and `ALERT_EMAIL` from `.env`. An older `.env` needs `METRICS_DB_PASSWORD` (`DEPLOY.md`, "Hear about problems").
+- Fixed on the way: `scripts/update.mjs` named the profile `app`, which replaced those in `.env`, so a deployment never updated the backup. `InstanceLost` took the old container of every rolling update for a lost one; it now compares with the usual number of the last hour.
+- Tested with a separate copy of the production setup and a mail server that insists on STARTTLS and a login: a stopped service, a broken event and a rule added while it ran each led to an email. A rolling update replaced `order-service` and an exporter without a false alarm. The rule tests pass, and the new one fails with the rule from before. The profile used 109 MB of 3.5 GB a few minutes after the start, without customers.
+- **Not tested**: a real email provider, a real server, and how much memory Prometheus needs after weeks.
+
 ---
 
 ## Next Steps
 
-Known limits: without `compose.ha.yaml`, losing Redis signs everybody out and losing PostgreSQL, Kafka or Keycloak stops the shop or a part of it; the storage always runs once; alert emails stay in the local mailbox.
+Known limits: without `compose.ha.yaml`, losing Redis signs everybody out and losing PostgreSQL, Kafka or Keycloak stops the shop or a part of it; the storage always runs once; alerts run on the same server as the shop, so nobody hears about it when the whole server is gone.

@@ -10,7 +10,7 @@ The money in the shop stays simulated. Nobody can really pay, and customers shou
 |---|---|
 | A server | Linux with 8 GB of memory, 2 or more processors and 60 GB of disk, from any provider. All containers together use about 4 GB when idle, and an update needs up to 1 GB more for a moment |
 | Two host names | One for the shop, one for the login, such as `shop.example.com` and `login.example.com`. Both point to the address of the server (`A` records) |
-| An email service | SMTP with a user, a password and STARTTLS (usually port 587). Without it nobody can confirm an account or hear about an order |
+| An email service | SMTP with a user, a password and STARTTLS (usually port 587). Without it nobody can confirm an account or hear about an order, and no alert arrives |
 | Open ports | 80 and 443 for everybody, 22 (SSH) for you. Nothing else |
 
 ## Set up the server once
@@ -22,7 +22,7 @@ The money in the shop stays simulated. Nobody can really pay, and customers shou
    ```sh
    node scripts/production.mjs init --shop shop.example.com --login login.example.com --email you@example.com
    ```
-5. Open `.env` and fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD`. Put a copy of the file in a safe place: the data cannot be read without its passwords.
+5. Open `.env` and fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD`. Alerts go to `ALERT_EMAIL`, which is the address from step 4. Put a copy of the file in a safe place: the data cannot be read without its passwords.
 6. Start the shop. The first time, the server builds it, which takes a while:
    ```sh
    docker compose up -d --build --wait
@@ -32,6 +32,10 @@ The money in the shop stays simulated. Nobody can really pay, and customers shou
    node scripts/production.mjs make-admin <username>
    ```
    Switch the second step on for it at `/security`.
+8. Send yourself a test alert. The email comes within a minute:
+   ```sh
+   docker compose exec alertmanager amtool --alertmanager.url=http://localhost:9093 alert add alertname=Test --annotation='summary="The alerts arrive"'
+   ```
 
 There are no test accounts. Do not load the demo data (`seed-demo.mjs`): the passwords of its accounts are in this repository.
 
@@ -83,6 +87,21 @@ node scripts/database.mjs restore backups/<time> --replace
 docker compose up -d --no-build --wait
 ```
 
+## Hear about problems
+
+The profile `alerts` runs with the shop: Prometheus looks at every service, the database, Redis, Kafka and the backup, and Alertmanager sends an email to `ALERT_EMAIL` when something needs a person. An email says what is wrong, comes again every 4 hours while it lasts, and another one says when it is over. The rules are in `docker/prometheus/alerts.yml` and `slo.yml`.
+
+Most emails need a decision in the Admin Console: `/admin/dead-letters` for events that failed, `/admin/books` for money or stock that does not agree.
+
+**It runs on the same server as the shop.** When the whole server is gone, no email comes either. Let a service somewhere else ask for `https://<SHOP_HOST>` every few minutes.
+
+To see the alerts, or to silence one while you repair something, open a tunnel, then http://localhost:9090/alerts or http://localhost:9093:
+```sh
+ssh -L 9090:localhost:9090 -L 9093:localhost:9093 deploy@<server>
+```
+
+A `.env` that was made before 2026-12-25 needs three changes, then `docker compose up -d --no-build --wait`: add `alerts` to `COMPOSE_PROFILES`, `ALERT_EMAIL=<your address>`, and `METRICS_DB_PASSWORD=` with the output of `openssl rand -hex 24`. Without the last one no command of Docker Compose works there.
+
 ## Administer the logins
 
 The console of Keycloak cannot be reached from the internet. Open a tunnel, then http://localhost:8180/admin with the user `admin` and `KEYCLOAK_ADMIN_PASSWORD`:
@@ -100,4 +119,4 @@ With names that end in `.localhost`, Caddy makes its own certificate, and the br
 
 ## What is not included
 
-One server means one place that can fail: there is no second server, and an update of PostgreSQL, Kafka, Keycloak or the storage itself stops the shop for a moment. `compose.ha.yaml`, which runs every service, Keycloak and the database twice and Kafka three times, is for the development setup and was not tried together with `compose.production.yaml`. Traces, dashboards and alerts (the profile `monitoring`) are for development and are not started.
+One server means one place that can fail: there is no second server, and an update of PostgreSQL, Kafka, Keycloak or the storage itself stops the shop for a moment. `compose.ha.yaml`, which runs every service, Keycloak and the database twice and Kafka three times, is for the development setup and was not tried together with `compose.production.yaml`. Traces, logs in one place and dashboards (the rest of the profile `monitoring`) are for development and are not started.
