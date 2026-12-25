@@ -12,7 +12,7 @@ groups:
       - alert: InstanceLost
         expr: >-
           count by (service) (up{job="apirat-services"} == 1)
-          < max_over_time(count by (service) (up{job="apirat-services"} == 1)[15m:1m])
+          < quantile_over_time(0.5, count by (service) (up{job="apirat-services"} == 1)[1h:1m])
         for: 2m
         annotations:
           summary: "{{ $labels.service }} runs with only {{ $value }} instances"
