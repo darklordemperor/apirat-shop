@@ -9,11 +9,12 @@ import { OrderCardComponent } from '../checkout/order-card.component';
 import { orderNumber } from '../checkout/order-number';
 import { ORDER_STATUS_LABELS } from '../checkout/order-status';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 /** For helping customers and sellers. There is nothing to change here on purpose. */
 @Component({
   selector: 'app-admin-orders-page',
-  imports: [OrderCardComponent, ShopButtonComponent],
+  imports: [OrderCardComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form
@@ -93,7 +94,10 @@ import { LOCALE } from '../../core/language';
         </div>
       }
     } @else {
-      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <div class="grid items-start gap-3 pt-6 lg:grid-cols-2">
+        <app-skeleton shape="orders" [count]="2" />
+        <app-skeleton shape="orders" [count]="2" />
+      </div>
     }
   `,
 })

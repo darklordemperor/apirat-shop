@@ -3,12 +3,13 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MessageSettings } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { PushSettingsComponent } from './push-settings.component';
 
 /** What to tell somebody who is not in the shop right now. Every change is saved at once. */
 @Component({
   selector: 'app-message-settings',
-  imports: [PushSettingsComponent],
+  imports: [PushSettingsComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -47,6 +48,8 @@ import { PushSettingsComponent } from './push-settings.component';
         </div>
       } @else if (settings.error()) {
         <p class="mt-3 text-danger" role="alert">{{ message(settings.error()) }}</p>
+      } @else {
+        <app-skeleton class="mt-3" shape="lines" [count]="3" />
       }
       @if (error()) {
         <p class="mt-3 text-danger" role="alert">{{ error() }}</p>

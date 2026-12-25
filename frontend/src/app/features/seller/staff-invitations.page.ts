@@ -6,12 +6,13 @@ import { ShopApi } from '../../core/api/shop-api';
 import { StaffMembership } from '../../core/auth/auth.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { permissionLabels } from './shop-permissions';
 
 /** For whoever a seller wants to work for the shop. */
 @Component({
   selector: 'app-staff-invitations-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-xl space-y-4">
@@ -66,7 +67,7 @@ import { permissionLabels } from './shop-permissions';
           }
         </ul>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="rows" [count]="1" />
       }
     </section>
   `,

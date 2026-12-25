@@ -24,6 +24,7 @@ import { ReasonFormComponent } from '../admin/reason-form.component';
 import { formatDateTime } from '../../shared/format-date-time';
 import { shrinkPicture } from '../../shared/shrink-picture';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { every } from './every';
 
 const REFRESH_EVERY_MS = 4_000;
@@ -36,7 +37,7 @@ const LONGEST_SIDE = 1280;
 @Component({
   selector: 'app-chat-thread',
   host: { class: 'block' },
-  imports: [ReasonFormComponent, RouterLink, ShopButtonComponent],
+  imports: [ReasonFormComponent, RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel flex h-[calc(100dvh-20rem)] min-h-96 flex-col p-0 text-sm">
@@ -140,13 +141,11 @@ const LONGEST_SIDE = 1280;
             </div>
           </div>
         } @empty {
-          <p class="text-center text-ink-muted" role="status">
-            @if (loaded()) {
-              <ng-container i18n>ยังไม่มีข้อความ เริ่มทักได้เลย</ng-container>
-            } @else if (!error()) {
-              <ng-container i18n>กำลังโหลด…</ng-container>
-            }
-          </p>
+          @if (loaded()) {
+            <p i18n class="text-center text-ink-muted" role="status">ยังไม่มีข้อความ เริ่มทักได้เลย</p>
+          } @else if (!error()) {
+            <app-skeleton shape="messages" [count]="4" />
+          }
         }
       </div>
 

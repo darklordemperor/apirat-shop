@@ -5,6 +5,7 @@ import { problemMessage } from '../../core/api/problem';
 import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const SERVICES = [
   { name: 'order-service', label: $localize`คำสั่งซื้อ` },
@@ -16,7 +17,7 @@ const SERVICES = [
 
 @Component({
   selector: 'app-admin-dead-letters-page',
-  imports: [ShopButtonComponent],
+  imports: [ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p i18n class="mb-3 text-sm text-ink-muted">
@@ -67,7 +68,7 @@ const SERVICES = [
               }
             </ul>
           } @else {
-            <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+            <app-skeleton shape="rows" [count]="1" />
           }
         </section>
       }

@@ -18,6 +18,7 @@ import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directi
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { describeCoupon } from './coupon-text';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 /** At most 10 digits and 2 decimals, like the service accepts. */
 const MONEY = Validators.pattern(/^\d{1,10}(\.\d{1,2})?$/);
@@ -30,7 +31,7 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
 /** Coupons of the platform or of the seller's shop, depending on the `issuer` in the route data. */
 @Component({
   selector: 'app-coupons-page',
-  imports: [OnlyCharactersDirective, ReactiveFormsModule, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, ReactiveFormsModule, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -229,7 +230,7 @@ function percentUpTo100(form: AbstractControl): ValidationErrors | null {
           }
         </ul>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="rows" [count]="3" />
       }
     </section>
   `,

@@ -8,11 +8,18 @@ import { SellerApi } from '../../core/api/seller-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { reviewerName } from '../../shared/reviewer-name';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { StarsComponent } from '../../shared/ui/stars.component';
 
 @Component({
   selector: 'app-seller-reviews-page',
-  imports: [ReviewPicturesComponent, RouterLink, ShopButtonComponent, StarsComponent],
+  imports: [
+    ReviewPicturesComponent,
+    RouterLink,
+    ShopButtonComponent,
+    SkeletonComponent,
+    StarsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -151,7 +158,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
           </div>
         }
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="rows" [count]="4" />
       }
     </section>
   `,

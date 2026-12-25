@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 /**
  * What is loading: cards of the product grid, the page of a product, panels with a picture such as orders, rows of a
- * list, a chart, or lines of text.
+ * list, a chart, the fields of a form, the messages of a chat, or lines of text.
  */
-export type SkeletonShape = 'products' | 'product' | 'orders' | 'rows' | 'chart' | 'lines';
+export type SkeletonShape =
+  'products' | 'product' | 'orders' | 'rows' | 'chart' | 'form' | 'messages' | 'lines';
 
 /** Keeps the place of what is loading, in about its size, so the page does not jump when it arrives. */
 @Component({
@@ -70,6 +71,24 @@ export type SkeletonShape = 'products' | 'product' | 'orders' | 'rows' | 'chart'
           <div class="space-y-4">
             <span class="skeleton h-12 w-48"></span>
             <span class="skeleton h-40"></span>
+          </div>
+        }
+        @case ('form') {
+          <div class="space-y-4">
+            @for (item of items(); track item) {
+              <div>
+                <span class="skeleton h-4 w-24"></span>
+                <span class="skeleton mt-2 h-9 rounded-xl"></span>
+              </div>
+            }
+            <span class="skeleton h-9 w-28 rounded-xl"></span>
+          </div>
+        }
+        @case ('messages') {
+          <div class="space-y-3">
+            @for (item of items(); track item) {
+              <span class="skeleton h-9 w-3/5 rounded-2xl even:ml-auto even:w-2/5"></span>
+            }
           </div>
         }
         @case ('lines') {

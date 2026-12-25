@@ -6,11 +6,12 @@ import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { formatPhone } from '../../shared/phone-number';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { AddressFieldsComponent, addressForm } from './address-fields.component';
 
 @Component({
   selector: 'app-addresses-page',
-  imports: [AddressFieldsComponent, ReactiveFormsModule, ShopButtonComponent],
+  imports: [AddressFieldsComponent, ReactiveFormsModule, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -59,7 +60,10 @@ import { AddressFieldsComponent, addressForm } from './address-fields.component'
           </app-shop-button>
         </div>
       } @else if (!addresses.hasValue()) {
-        <p i18n class="panel text-sm text-ink-muted">กำลังโหลด…</p>
+        <div class="grid gap-3 md:grid-cols-2">
+          <app-skeleton shape="rows" [count]="1" />
+          <app-skeleton shape="rows" [count]="1" />
+        </div>
       } @else {
         <ul class="grid gap-3 md:grid-cols-2">
           @for (item of addresses.value(); track item.id) {

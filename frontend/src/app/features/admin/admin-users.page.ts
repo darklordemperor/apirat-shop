@@ -6,10 +6,11 @@ import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from './reason-form.component';
 import { LOCALE } from '../../core/language';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-admin-users-page',
-  imports: [ReasonFormComponent, ShopButtonComponent],
+  imports: [ReasonFormComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="mb-3 flex flex-wrap gap-2" (submit)="$event.preventDefault(); search(text.value)">
@@ -117,7 +118,7 @@ import { LOCALE } from '../../core/language';
         </div>
       }
     } @else {
-      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton class="pt-6" shape="rows" [count]="6" />
     }
   `,
 })

@@ -13,11 +13,18 @@ import { Shop } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { ShopHolidayFormComponent } from './shop-holiday-form.component';
 
 @Component({
   selector: 'app-shop-settings-page',
-  imports: [ReactiveFormsModule, RouterLink, ShopButtonComponent, ShopHolidayFormComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ShopButtonComponent,
+    ShopHolidayFormComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-xl space-y-4">
@@ -82,7 +89,7 @@ import { ShopHolidayFormComponent } from './shop-holiday-form.component';
         </form>
         <app-shop-holiday-form [holiday]="shop.value().holiday" (changed)="shop.set($event)" />
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton class="panel" shape="form" [count]="2" />
       }
     </section>
   `,

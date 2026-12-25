@@ -6,11 +6,12 @@ import { AdminApi } from '../../core/api/admin-api';
 import { formatPriceRange } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { ReasonFormComponent } from './reason-form.component';
 
 @Component({
   selector: 'app-admin-products-page',
-  imports: [ProductImageComponent, ReasonFormComponent, ShopButtonComponent],
+  imports: [ProductImageComponent, ReasonFormComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="mb-3 flex gap-2" (submit)="$event.preventDefault(); search(text.value)">
@@ -111,7 +112,7 @@ import { ReasonFormComponent } from './reason-form.component';
         </div>
       }
     } @else {
-      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton shape="rows" [count]="6" />
     }
   `,
 })

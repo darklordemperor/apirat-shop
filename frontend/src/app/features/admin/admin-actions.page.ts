@@ -4,6 +4,7 @@ import { AdminAction, AdminActionKind, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   USER_BLOCKED: $localize`ระงับผู้ใช้`,
@@ -33,7 +34,7 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
 
 @Component({
   selector: 'app-admin-actions-page',
-  imports: [ShopButtonComponent],
+  imports: [ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Every service keeps the history of its own decisions -->
@@ -90,7 +91,7 @@ type HistoryService = 'user-service' | 'catalog-service' | 'order-service';
         </div>
       }
     } @else {
-      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton shape="rows" [count]="6" />
     }
   `,
 })

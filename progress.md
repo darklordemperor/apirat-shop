@@ -431,7 +431,7 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - **Still so**: the browser tests need a computer that is not busy: with the processor at its limit, pages can take longer than the 5 seconds that a test waits. Running them dozens of times against one stack fills the cart of `customer2` (50 items).
 
 ### Ten more tasks: dark mode, bundles, emails, statistics, an app and others (`2026-12-24`)
-- **Loading**: grey shapes in the size of what comes (`app-skeleton`), so pages stay where they are. `layout.spec.ts` measures it with slow answers.
+- **Loading**: grey shapes in the size of what comes (`app-skeleton`), so pages stay where they are. `layout.spec.ts` measures it with slow answers. Since `2026-12-25` every page and section that loads has one, also forms and chats; `skeleton.component.spec.ts` checks those that were added then. Extras that may stay empty, such as recommendations and the flash sale, show nothing until they are there.
 - **Dark mode**: see `HANDOFF.md`. `server.ts` writes the choice (cookie `theme`) into the page.
 - **Reviews with pictures**: up to 4, in the object storage like all pictures.
 - **Reports as CSV**: orders for the seller dashboard and movements of the wallet for `/seller/earnings`.

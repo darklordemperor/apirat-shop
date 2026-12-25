@@ -4,12 +4,13 @@ import { AdminSellerApplication, SellerApplicationStatus } from '../../core/api/
 import { problemMessage } from '../../core/api/problem';
 import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-admin-applications-page',
-  imports: [ShopButtonComponent],
+  imports: [ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-3">
@@ -99,7 +100,7 @@ const PAGE_SIZE = 20;
           }
         </div>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="rows" [count]="3" />
       }
     </div>
   `,

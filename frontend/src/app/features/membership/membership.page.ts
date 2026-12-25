@@ -19,6 +19,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
 import { PaymentSimulatorComponent } from '../../shared/ui/payment-simulator.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { MembershipRenewalComponent } from './membership-renewal.component';
 import { describeOffer, formatDate, PERIOD_NAMES, TIER_NAMES } from './membership-text';
 
@@ -32,7 +33,12 @@ const TIER_COUPONS = {
 
 @Component({
   selector: 'app-membership-page',
-  imports: [MembershipRenewalComponent, PaymentSimulatorComponent, ShopButtonComponent],
+  imports: [
+    MembershipRenewalComponent,
+    PaymentSimulatorComponent,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
@@ -129,7 +135,12 @@ const TIER_COUPONS = {
       } @else if (overview.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(overview.error()) }}</p>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton class="panel" shape="lines" [count]="2" />
+        <div class="grid gap-4 md:grid-cols-3">
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+        </div>
       }
     </section>
   `,

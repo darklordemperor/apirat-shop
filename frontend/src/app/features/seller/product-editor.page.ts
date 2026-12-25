@@ -15,6 +15,7 @@ import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { MorePicturesComponent } from './more-pictures.component';
 import { PicturePickerComponent } from './picture-picker.component';
 import { PreorderFieldsComponent } from './preorder-fields.component';
@@ -46,6 +47,7 @@ import { VariantRowsComponent } from './variant-rows.component';
     RouterLink,
     SaleFieldsComponent,
     ShopButtonComponent,
+    SkeletonComponent,
     VariantRowsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,7 +66,7 @@ import { VariantRowsComponent } from './variant-rows.component';
     @if (existing.error()) {
       <p class="panel mt-4 text-sm text-danger" role="alert">{{ message(existing.error()) }}</p>
     } @else if (productId && !existing.hasValue()) {
-      <p i18n class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton class="panel mt-4" shape="form" [count]="5" />
     } @else {
       <form class="mt-4 space-y-4" (submit)="$event.preventDefault(); save()">
         <div class="panel space-y-4">

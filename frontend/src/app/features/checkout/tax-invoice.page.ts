@@ -24,12 +24,19 @@ import { formatPrice } from '../../shared/format-price';
 import { isTaxId } from '../../shared/tax-id';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { returnedQuantity } from './order-status';
 
 /** Asks for the tax invoice of an order once, and prints it. */
 @Component({
   selector: 'app-tax-invoice-page',
-  imports: [OnlyCharactersDirective, ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [
+    OnlyCharactersDirective,
+    ReactiveFormsModule,
+    RouterLink,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mx-auto block max-w-2xl' },
   template: `
@@ -45,7 +52,7 @@ import { returnedQuantity } from './order-status';
     @if (detail.error() ?? invoice.error(); as problem) {
       <p class="panel text-sm text-danger" role="alert">{{ message(problem) }}</p>
     } @else if (!detail.hasValue() || invoice.isLoading()) {
-      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton class="panel" shape="lines" [count]="12" />
     } @else {
       @let order = detail.value().order;
       @if (invoice.value(); as paper) {

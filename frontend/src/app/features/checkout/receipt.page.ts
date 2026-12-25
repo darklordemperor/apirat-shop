@@ -7,12 +7,13 @@ import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { formatPhone } from '../../shared/phone-number';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status';
 
 /** One order on one sheet of paper. The browser prints it or saves it as a PDF. */
 @Component({
   selector: 'app-receipt-page',
-  imports: [RouterLink, ShopButtonComponent],
+  imports: [RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mx-auto block max-w-2xl' },
   template: `
@@ -28,7 +29,7 @@ import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status'
     @if (detail.error()) {
       <p class="panel text-sm text-danger" role="alert">{{ message(detail.error()) }}</p>
     } @else if (!detail.hasValue()) {
-      <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton class="panel" shape="lines" [count]="12" />
     } @else {
       @let order = detail.value().order;
       @let shipTo = detail.value().shipTo;

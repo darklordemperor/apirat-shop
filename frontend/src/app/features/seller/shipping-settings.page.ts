@@ -6,6 +6,7 @@ import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { CARRIER_LABELS, deliveryName } from '../checkout/order-status';
 
 const FEES = [
@@ -18,7 +19,7 @@ const FEES = [
 /** Which carriers customers can choose, and what each of them costs. */
 @Component({
   selector: 'app-shipping-settings-page',
-  imports: [OnlyCharactersDirective, RouterLink, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-3xl space-y-4 text-sm">
@@ -32,7 +33,7 @@ const FEES = [
       @if (shop.error()) {
         <p class="panel text-danger" role="alert">{{ message(shop.error()) }}</p>
       } @else if (!shop.hasValue()) {
-        <p i18n class="text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton class="panel" shape="form" [count]="3" />
       } @else {
         <form class="space-y-4" (submit)="$event.preventDefault(); save(free.valueAsNumber)">
           @for (option of options(); track option.carrier) {

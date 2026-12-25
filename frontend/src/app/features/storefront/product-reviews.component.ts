@@ -23,6 +23,7 @@ import { StarsComponent } from '../../shared/ui/stars.component';
 import { ReasonFormComponent } from '../admin/reason-form.component';
 import { ReportContentComponent } from '../../shared/ui/report-content.component';
 import { ReviewPicturesComponent } from '../../shared/ui/review-pictures.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { ReviewFormComponent } from './review-form.component';
 
 /** The reviews of a product, and the form of a customer who received it. */
@@ -34,6 +35,7 @@ import { ReviewFormComponent } from './review-form.component';
     ReviewFormComponent,
     ReviewPicturesComponent,
     ShopButtonComponent,
+    SkeletonComponent,
     StarsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +54,8 @@ import { ReviewFormComponent } from './review-form.component';
       } @else {
         <p i18n class="mt-2 text-xs text-ink-muted">เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</p>
       }
+    } @else if (own.isLoading()) {
+      <app-skeleton class="mt-2" shape="lines" [count]="1" />
     }
     @if (notice()) {
       <p class="mt-2 text-sm font-medium text-brand-primary" role="status">{{ notice() }}</p>
@@ -162,6 +166,8 @@ import { ReviewFormComponent } from './review-form.component';
       }
     } @else if (reviews.error()) {
       <p i18n class="mt-2 text-sm text-ink-muted">โหลดรีวิวไม่สำเร็จ</p>
+    } @else {
+      <app-skeleton class="mt-4" shape="lines" [count]="3" />
     }
   `,
 })

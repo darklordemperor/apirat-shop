@@ -966,10 +966,6 @@
         <source> ลองใหม่ </source>
         <target> Try again </target>
       </trans-unit>
-      <trans-unit id="1345884466935134801" datatype="html">
-        <source>กำลังโหลด…</source>
-        <target>Loading…</target>
-      </trans-unit>
       <trans-unit id="8562183640342355005" datatype="html">
         <source> ค่าเริ่มต้น </source>
         <target> Default </target>
@@ -5501,6 +5497,10 @@
       <trans-unit id="5891345467570450344" datatype="html">
         <source> ร้านจะหยุดพักตั้งแต่ <x id="INTERPOLATION"/> และเปิดอีกครั้ง <x id="INTERPOLATION_1"/> </source>
         <target> This shop will be on holiday from <x id="INTERPOLATION"/> and opens again on <x id="INTERPOLATION_1"/> </target>
+      </trans-unit>
+      <trans-unit id="1345884466935134801" datatype="html">
+        <source>กำลังโหลด…</source>
+        <target>Loading…</target>
       </trans-unit>
       <trans-unit id="7989263578602235160" datatype="html">
         <source><x id="INTERPOLATION"/> จาก 5 ดาว</source>

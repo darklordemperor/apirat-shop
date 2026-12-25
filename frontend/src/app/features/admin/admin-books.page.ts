@@ -6,6 +6,7 @@ import { problemMessage } from '../../core/api/problem';
 import { AdminApi } from '../../core/api/admin-api';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { ReasonFormComponent } from './reason-form.component';
 
 const SERVICES = [
@@ -25,7 +26,7 @@ const KINDS: Record<string, string> = {
 /** Where money and stock are not what the orders say. An admin looks into it; nothing is corrected from here. */
 @Component({
   selector: 'app-admin-books-page',
-  imports: [ReasonFormComponent, RouterLink, ShopButtonComponent],
+  imports: [ReasonFormComponent, RouterLink, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -118,7 +119,7 @@ const KINDS: Record<string, string> = {
               }
             </ul>
           } @else {
-            <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+            <app-skeleton shape="rows" [count]="1" />
           }
         </section>
       }

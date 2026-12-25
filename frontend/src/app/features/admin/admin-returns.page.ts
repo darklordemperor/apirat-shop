@@ -4,13 +4,14 @@ import { Order, Page } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { AdminApi } from '../../core/api/admin-api';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
 import { ReasonFormComponent } from './reason-form.component';
 
 /** Returns that the customer and the seller do not agree about, longest waiting first. */
 @Component({
   selector: 'app-admin-returns-page',
-  imports: [OrderCardComponent, ReasonFormComponent, ShopButtonComponent],
+  imports: [OrderCardComponent, ReasonFormComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-3">
@@ -71,7 +72,7 @@ import { ReasonFormComponent } from './reason-form.component';
           </div>
         }
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="orders" [count]="3" />
       }
     </div>
   `,

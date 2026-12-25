@@ -2,13 +2,14 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
 import { Page, ProductCard } from '../../core/api/api.models';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 type Picked = Pick<ProductCard, 'id' | 'name' | 'imageUrl'>;
 
 /** Picks products of one shop, up to `max`. */
 @Component({
   selector: 'app-bundle-products',
-  imports: [ProductImageComponent],
+  imports: [ProductImageComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block space-y-2' },
   template: `
@@ -65,6 +66,8 @@ type Picked = Pick<ProductCard, 'id' | 'name' | 'imageUrl'>;
           <li i18n class="py-1.5 text-ink-muted">ไม่พบสินค้า</li>
         }
       </ul>
+    } @else if (found.isLoading()) {
+      <app-skeleton class="py-1.5" shape="lines" [count]="4" />
     }
   `,
 })

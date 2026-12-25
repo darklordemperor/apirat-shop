@@ -7,12 +7,13 @@ import { formatDateTime } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { WALLET_ENTRY_LABELS } from './wallet-entry-labels';
 
 /** Balance, one kind of transfer and the history of a wallet: the money of a customer or the earnings of a seller. */
 @Component({
   selector: 'app-wallet-panel',
-  imports: [OnlyCharactersDirective, ShopButtonComponent],
+  imports: [OnlyCharactersDirective, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-4">
@@ -23,7 +24,7 @@ import { WALLET_ENTRY_LABELS } from './wallet-entry-labels';
         } @else if (wallet.error()) {
           <p class="text-sm text-danger" role="alert">{{ message(wallet.error()) }}</p>
         } @else {
-          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <app-skeleton class="py-2.5" shape="lines" [count]="1" />
         }
 
         <form
@@ -118,7 +119,7 @@ import { WALLET_ENTRY_LABELS } from './wallet-entry-labels';
         } @else if (entries.error()) {
           <p class="mt-2 text-sm text-danger" role="alert">{{ message(entries.error()) }}</p>
         } @else {
-          <p i18n class="mt-2 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <app-skeleton class="mt-4" shape="lines" [count]="6" />
         }
       </div>
     </div>

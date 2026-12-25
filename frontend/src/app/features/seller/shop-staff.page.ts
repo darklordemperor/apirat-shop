@@ -5,12 +5,13 @@ import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { ShopPermission } from '../../core/auth/auth.models';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { PermissionPickerComponent } from './permission-picker.component';
 import { permissionLabels } from './shop-permissions';
 
 @Component({
   selector: 'app-shop-staff-page',
-  imports: [PermissionPickerComponent, ShopButtonComponent],
+  imports: [PermissionPickerComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-2xl space-y-4">
@@ -105,7 +106,7 @@ import { permissionLabels } from './shop-permissions';
           }
         </ul>
       } @else {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="rows" [count]="2" />
       }
     </section>
   `,

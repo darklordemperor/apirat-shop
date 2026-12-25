@@ -4,11 +4,12 @@ import { PendingEarnings } from '../../core/api/api.models';
 import { ReportDownloadComponent } from './report-download.component';
 import { problemMessage } from '../../core/api/problem';
 import { formatPrice } from '../../shared/format-price';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { WalletPanelComponent } from '../wallet/wallet-panel.component';
 
 @Component({
   selector: 'app-seller-earnings-page',
-  imports: [ReportDownloadComponent, WalletPanelComponent],
+  imports: [ReportDownloadComponent, SkeletonComponent, WalletPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-2xl space-y-4">
@@ -24,7 +25,7 @@ import { WalletPanelComponent } from '../wallet/wallet-panel.component';
         } @else if (pending.error()) {
           <p class="text-sm text-danger" role="alert">{{ message(pending.error()) }}</p>
         } @else {
-          <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+          <app-skeleton shape="lines" [count]="3" />
         }
       </div>
       <app-wallet-panel

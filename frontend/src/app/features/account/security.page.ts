@@ -8,11 +8,12 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { formatDateTime } from '../../shared/format-date-time';
 import { saveFile } from '../../shared/save-file';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { DeleteAccountComponent } from './delete-account.component';
 
 @Component({
   selector: 'app-security-page',
-  imports: [DeleteAccountComponent, NgTemplateOutlet, ShopButtonComponent],
+  imports: [DeleteAccountComponent, NgTemplateOutlet, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-2xl space-y-4">
@@ -58,7 +59,7 @@ import { DeleteAccountComponent } from './delete-account.component';
             }
           </app-shop-button>
         } @else {
-          <p i18n class="text-ink-muted" role="status">กำลังโหลด…</p>
+          <app-skeleton shape="lines" [count]="2" />
         }
       </section>
 
@@ -79,6 +80,8 @@ import { DeleteAccountComponent } from './delete-account.component';
           <app-shop-button variant="secondary" (pressed)="auth.addPasskey()">
             <ng-container i18n>เพิ่มพาสคีย์</ng-container>
           </app-shop-button>
+        } @else if (!authenticators.error()) {
+          <app-skeleton shape="lines" [count]="2" />
         }
       </section>
 

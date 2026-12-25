@@ -6,6 +6,7 @@ import { problemMessage } from '../../core/api/problem';
 import { ownReviewUrl } from '../../core/api/shop-api';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { ReviewFormComponent } from '../storefront/review-form.component';
 
 const POLL_MS = 1500;
@@ -14,7 +15,13 @@ const MAX_POLLS = 14;
 /** One product of a completed order, and the review of it. */
 @Component({
   selector: 'app-order-item-review',
-  imports: [ProductImageComponent, ReviewFormComponent, RouterLink, ShopButtonComponent],
+  imports: [
+    ProductImageComponent,
+    ReviewFormComponent,
+    RouterLink,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'panel block space-y-4', 'data-testid': 'item-review' },
   template: `
@@ -48,6 +55,8 @@ const MAX_POLLS = 14;
         [own]="own.value()"
         (changed)="own.reload()"
       />
+    } @else if (!own.hasValue()) {
+      <app-skeleton shape="form" [count]="2" />
     } @else if (polls() < maxPolls) {
       <p i18n class="text-sm text-ink-muted" role="status">กำลังเตรียมแบบรีวิว…</p>
     } @else {

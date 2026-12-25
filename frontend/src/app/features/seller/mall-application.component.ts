@@ -5,11 +5,12 @@ import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 /** Status of the shop in Apirat Mall, and the form to apply. */
 @Component({
   selector: 'app-mall-application',
-  imports: [MallBadgeComponent, ShopButtonComponent],
+  imports: [MallBadgeComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -63,7 +64,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           <p class="text-danger" role="alert">{{ error() }}</p>
         }
       } @else {
-        <p i18n class="text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton shape="lines" [count]="2" />
       }
     </section>
   `,

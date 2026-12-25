@@ -4,11 +4,12 @@ import { PushSettings } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { BrowserApp, endPush } from '../../core/browser-app';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 /** Messages on this phone or computer while the website is closed, and the website as an app. */
 @Component({
   selector: 'app-push-settings',
-  imports: [ShopButtonComponent],
+  imports: [ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block space-y-3' },
   template: `
@@ -37,6 +38,8 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
           </label>
         }
       }
+    } @else if (!settings.error() && !state.error()) {
+      <app-skeleton shape="lines" [count]="1" />
     }
     @if (error() || settings.error() || state.error()) {
       <p class="text-danger" role="alert">

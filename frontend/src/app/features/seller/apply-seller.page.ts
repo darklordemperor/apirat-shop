@@ -9,17 +9,24 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { THAI_PHONE } from '../../shared/phone-number';
 import { PhoneInputComponent } from '../../shared/ui/phone-input.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 @Component({
   selector: 'app-apply-seller-page',
-  imports: [PhoneInputComponent, ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [
+    PhoneInputComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-xl space-y-4">
       <h1 i18n class="text-xl font-bold text-ink-primary">เปิดร้านกับ Apirat Shop</h1>
 
       @if (application.isLoading()) {
-        <p i18n class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton class="panel" shape="form" [count]="4" />
       } @else if (application.error()) {
         <p class="panel text-sm text-danger" role="alert">{{ message(application.error()) }}</p>
       } @else {

@@ -17,11 +17,12 @@ import { formatDateTime } from '../../shared/format-date-time';
 import { reviewerName } from '../../shared/reviewer-name';
 import { ReportContentComponent } from '../../shared/ui/report-content.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
 /** What others asked about a product, with the answers of the shop, and a form to ask more. */
 @Component({
   selector: 'app-product-questions',
-  imports: [ReportContentComponent, ShopButtonComponent],
+  imports: [ReportContentComponent, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block text-sm', 'data-testid': 'product-questions' },
   template: `
@@ -125,6 +126,8 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
       }
     } @else if (questions.error()) {
       <p i18n class="mt-2 text-ink-muted">โหลดคำถามไม่สำเร็จ</p>
+    } @else {
+      <app-skeleton class="mt-4" shape="lines" [count]="3" />
     }
   `,
 })
