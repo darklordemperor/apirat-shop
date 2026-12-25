@@ -7,20 +7,26 @@ import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.RecommendProductsUseCase;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.presentation.CatalogResponses.CategoryResponse;
+import com.apirat.shop.catalog.presentation.CatalogResponses.OptionGroupResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ProductCardResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ProductDetailResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ShopResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.SuggestionsResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -58,31 +64,19 @@ public class PublicCatalogController {
 
     @GetMapping("/api/v1/products")
     public ResponseEntity<PageResponse<ProductCardResponse>> searchProducts(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) UUID shopId,
-            @RequestParam(required = false) @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal minPrice,
-            @RequestParam(required = false) @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal maxPrice,
-            @RequestParam(defaultValue = "false") boolean mall,
-            @RequestParam(defaultValue = "false") boolean flash,
+            @ParameterObject @Valid SearchRequest search,
             @RequestParam(required = false) ProductSearch.Sort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        ProductSearch.Page result = catalog.search(new ProductSearch.Criteria(
-                true,
-                null,
-                null,
-                q,
-                category,
-                shopId,
-                null,
-                new ProductSearch.PriceRange(minPrice, maxPrice),
-                mall,
-                flash,
-                sort,
-                page,
-                size));
-        return ok(PageResponse.from(result, ProductCardResponse::from));
+        return ok(PageResponse.from(catalog.search(search.toCriteria(sort, page, size)), ProductCardResponse::from));
+    }
+
+    /** The sizes, colors and so on to narrow the same search with, the most common ones first. */
+    @GetMapping("/api/v1/products/options")
+    public ResponseEntity<List<OptionGroupResponse>> listOptions(@ParameterObject @Valid SearchRequest search) {
+        return ok(catalog.listOptions(search.toCriteria(null, 0, 1)).stream()
+                .map(OptionGroupResponse::from)
+                .toList());
     }
 
     /** While somebody types into the search field. */
@@ -131,6 +125,56 @@ public class PublicCatalogController {
     @GetMapping("/api/v1/shops/{id}")
     public ResponseEntity<ShopResponse> getShop(@PathVariable UUID id) {
         return ok(ShopResponse.from(catalog.getShop(id)));
+    }
+
+    /**
+     * {@code category} is a slug. {@code option} is the name of a group and a value, such as "Size:M", as often as
+     * needed: any of the values of a group, but all of the groups.
+     */
+    public record SearchRequest(
+            String q,
+            String category,
+            UUID shopId,
+
+            @PositiveOrZero @Digits(integer = 10, fraction = 2)
+            BigDecimal minPrice,
+
+            @PositiveOrZero @Digits(integer = 10, fraction = 2)
+            BigDecimal maxPrice,
+
+            Boolean mall,
+            Boolean flash,
+            Boolean ready,
+            @Min(1) @Max(5) Integer minStars,
+
+            @Size(max = 30) List<@Size(max = 101) @Pattern(regexp = "[^:]+:.+") String> option) {
+
+        ProductSearch.Criteria toCriteria(ProductSearch.Sort sort, int page, int size) {
+            List<ProductSearch.OptionChoice> options = option == null
+                    ? List.of()
+                    : option.stream()
+                            .map(choice -> choice.split(":", 2))
+                            .map(parts -> new ProductSearch.OptionChoice(parts[0].strip(), parts[1].strip()))
+                            .toList();
+            return new ProductSearch.Criteria(
+                    true,
+                    null,
+                    null,
+                    q,
+                    category,
+                    shopId,
+                    null,
+                    new ProductSearch.Filters(
+                            new ProductSearch.PriceRange(minPrice, maxPrice),
+                            Boolean.TRUE.equals(mall),
+                            Boolean.TRUE.equals(flash),
+                            Boolean.TRUE.equals(ready),
+                            minStars,
+                            options),
+                    sort,
+                    page,
+                    size);
+        }
     }
 
     private static <T> ResponseEntity<T> ok(T body) {

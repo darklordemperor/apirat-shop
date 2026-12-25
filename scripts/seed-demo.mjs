@@ -336,6 +336,65 @@ const SHOPS = [
   },
 ];
 
+/** Slug, name, and the products in it. */
+const SUBCATEGORIES = {
+  electronics: [
+    ['audio', 'หูฟังและลำโพง', ['wireless-earbuds', 'bluetooth-speaker']],
+    [
+      'computer-accessories',
+      'อุปกรณ์คอมพิวเตอร์',
+      ['mechanical-keyboard', 'gaming-mouse', 'usb-c-hub', 'webcam-1080p'],
+    ],
+  ],
+  fashion: [
+    ['tops', 'เสื้อ', ['cotton-tshirt', 'linen-shirt', 'denim-jacket']],
+    ['pants', 'กางเกง', ['wide-leg-pants']],
+    ['fashion-accessories', 'กระเป๋าและเครื่องประดับ', ['canvas-tote', 'leather-belt', 'bucket-hat']],
+  ],
+};
+const SPECS = {
+  'wireless-earbuds': {
+    การเชื่อมต่อ: 'Bluetooth 5.3',
+    แบตเตอรี่: '8 ชั่วโมง',
+    กันน้ำ: 'IPX4',
+    น้ำหนัก: '5 กรัมต่อข้าง',
+  },
+  'bluetooth-speaker': {
+    การเชื่อมต่อ: 'Bluetooth 5.3',
+    แบตเตอรี่: '12 ชั่วโมง',
+    กันน้ำ: 'IP67',
+    น้ำหนัก: '540 กรัม',
+  },
+  'mechanical-keyboard': { การเชื่อมต่อ: 'USB-C, Bluetooth', แบตเตอรี่: '4000 mAh', จำนวนปุ่ม: '84' },
+  'gaming-mouse': { การเชื่อมต่อ: 'ไร้สาย 2.4 GHz', แบตเตอรี่: '70 ชั่วโมง', น้ำหนัก: '63 กรัม' },
+  'smart-watch': { การเชื่อมต่อ: 'Bluetooth 5.2', แบตเตอรี่: '10 วัน', กันน้ำ: '5 ATM' },
+  'cotton-tshirt': { วัสดุ: 'ผ้าฝ้าย 100%', ทรง: 'พอดีตัว', การซัก: 'ซักเครื่องได้ น้ำเย็น' },
+  'linen-shirt': { วัสดุ: 'ลินิน 55% ผ้าฝ้าย 45%', ทรง: 'หลวม', การซัก: 'ซักมือ' },
+  'denim-jacket': { วัสดุ: 'ผ้าฝ้าย 98% สแปนเด็กซ์ 2%', ทรง: 'หลวม', การซัก: 'ซักเครื่องได้ กลับด้าน' },
+  'wide-leg-pants': { วัสดุ: 'โพลีเอสเตอร์ 95% สแปนเด็กซ์ 5%', ทรง: 'ขากว้าง เอวสูง' },
+  'summer-dress': { วัสดุ: 'เรยอน 100%', ทรง: 'เข้ารูปช่วงเอว', การซัก: 'ซักมือ' },
+  'running-shoes': { วัสดุ: 'ตาข่ายระบายอากาศ', น้ำหนัก: '240 กรัม', ส้นสูงกว่าหน้าเท้า: '8 มม.' },
+};
+/** The measures, and their values by size. */
+const SIZE_CHARTS = {
+  'cotton-tshirt': [
+    ['รอบอก (ซม.)', 'ความยาว (ซม.)'],
+    { S: ['92', '66'], M: ['98', '69'], L: ['104', '72'] },
+  ],
+  'linen-shirt': [
+    ['รอบอก (ซม.)', 'ความยาว (ซม.)', 'แขน (ซม.)'],
+    { S: ['100', '70', '58'], M: ['106', '72', '60'], L: ['112', '74', ''] },
+  ],
+  'wide-leg-pants': [
+    ['รอบเอว (ซม.)', 'รอบสะโพก (ซม.)'],
+    { S: ['64–70', '92'], M: ['70–76', '98'], L: ['76–82', '104'] },
+  ],
+  'running-shoes': [
+    ['ความยาวเท้า (ซม.)', 'US'],
+    { 40: ['25', '7'], 41: ['26', '8'], 42: ['26.5', '8.5'], 43: ['27.5', '9.5'] },
+  ],
+};
+
 // Money in baht. `shop` makes it a shop coupon.
 const COUPONS = [
   { code: 'WELCOME50', type: 'PRODUCT', kind: 'FIXED', value: 50, min: 300, limit: 1000 },
@@ -583,6 +642,7 @@ function buildShops(users) {
       return {
         id: id(`product:${slug}`),
         slug,
+        original: slug,
         name,
         description,
         options,
@@ -938,6 +998,9 @@ function reviewSql(checkouts, subs) {
     `UPDATE products SET rating_count = r.count, rating_sum = r.sum
      FROM (SELECT product_id, count(*) AS count, sum(stars) AS sum FROM reviews GROUP BY product_id) r
      WHERE r.product_id = products.id;
+     UPDATE products SET buyer_count = b.count
+     FROM (SELECT product_id, count(*) AS count FROM purchases GROUP BY product_id) b
+     WHERE b.product_id = products.id AND products.buyer_count < b.count;
      INSERT INTO review_votes (review_id, customer_keycloak_sub)
      SELECT r.id, voter FROM reviews r, unnest(${literal([...new Set(purchases.map(({ customer }) => subs.get(customer)))])}) voter
      WHERE r.id IN (${reviews.map(({ customer, product }) => literal(id(`review:${customer}:${product.id}`))).join(',')})
@@ -1019,6 +1082,48 @@ function flashSales(shops) {
         UPDATE product_variants v SET sale_price = round(v.price * 0.8, 2) FROM started WHERE v.product_id = started.id;\n`;
     })
     .join('');
+}
+
+/** Leaves alone what a seller has filled in or put somewhere else. */
+function productFacts(shops, categories) {
+  const products = shops.flatMap((shop) => shop.products);
+  const idsOf = (slugs) =>
+    products
+      .filter(({ original }) => slugs.includes(original))
+      .map((product) => literal(product.id))
+      .join(',');
+  const subcategories = Object.entries(SUBCATEGORIES).flatMap(([main, below]) =>
+    below.map(([slug, name, slugs]) => ({ main: categories.get(main), slug, name, slugs })),
+  );
+  return (
+    subcategories
+      .filter(({ main }) => main)
+      .map(
+        ({
+          main,
+          slug,
+          name,
+          slugs,
+        }) => `INSERT INTO categories (id, slug, name, parent_id, position)
+          SELECT ${literal(id(`category:${slug}`))}, ${literal(slug)}, ${literal(name)}, ${literal(main)}, max(position) + 1
+          FROM categories ON CONFLICT DO NOTHING;
+        UPDATE products p SET category_id = c.id FROM categories c
+         WHERE c.slug = ${literal(slug)} AND p.category_id = ${literal(main)} AND p.id IN (${idsOf(slugs)});\n`,
+      )
+      .join('') +
+    Object.entries(SPECS)
+      .map(([slug, facts]) => {
+        const specs = Object.entries(facts).map(([name, value]) => ({ name, value }));
+        const [measures, sizes] = SIZE_CHARTS[slug] ?? [];
+        const chart = measures && {
+          measures,
+          rows: Object.entries(sizes).map(([size, values]) => ({ size, values })),
+        };
+        return `UPDATE products SET specs = ${literal(JSON.stringify(specs))}, size_chart = ${literal(chart && JSON.stringify(chart))}
+          WHERE id IN (${idsOf([slug])}) AND specs = '[]' AND size_chart IS NULL;\n`;
+      })
+      .join('')
+  );
 }
 
 /** The first one costs what the orders of the demo paid. */
@@ -1137,6 +1242,7 @@ function catalogSql(shops, userIds, subs, categories, existing) {
       ),
     ) +
     flashSales(shops) +
+    productFacts(shops, categories) +
     insert(
       'product_views',
       attentionRows(shops, (product, day) => ({

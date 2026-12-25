@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ManageCategoriesUseCase.java · L61–69](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageCategoriesUseCase.java#L61-L69)
+[ManageCategoriesUseCase.java · L83–91](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageCategoriesUseCase.java#L83-L91)
 
 ```java
 public void reorder(List<UUID> ids) {
@@ -26,9 +26,11 @@ public void reorder(List<UUID> ids) {
     });
 ```
 
-Reordering validates the complete ID set. Deletion checks both categories, moves through the repository and appends an audit entry within the transaction.
+Categories have two levels: a main category (`parentId` is null) and those below it. Searching in a main category also finds what is in the ones below. Every change of the levels first locks the categories, so that two administrators cannot build a third level together.
 
-[ManageCategoriesUseCase.java · L73–84](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageCategoriesUseCase.java#L73-L84)
+Reordering validates the complete ID set. Deletion refuses a category that still has others below it, checks both categories, moves through the repository and appends an audit entry within the transaction.
+
+[ManageCategoriesUseCase.java · L95–109](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageCategoriesUseCase.java#L95-L109)
 
 ```java
 public void delete(UUID id, UUID moveProductsTo, Admin admin, String reason) {
@@ -37,12 +39,15 @@ public void delete(UUID id, UUID moveProductsTo, Admin admin, String reason) {
     }
     transactions.inTransaction(() -> {
         Instant now = Instant.now(clock);
+        categories.lock();
         Category category = require(id);
+        if (hasCategoriesBelow(id)) {
+            throw new BusinessConflictException("category-not-empty", "Others are still below this category");
+        }
         require(moveProductsTo);
         categories.delete(id, moveProductsTo, now);
         actions.append(admin, "CATEGORY_DELETED", target(category), reason, now);
         return null;
-    });
 ```
 
 ## Failure and limits
@@ -51,7 +56,7 @@ A stale reorder can fail if another admin changed the set. The reorder method it
 
 ## How to check
 
-Compare [CategoryManagementIntegrationTest](../../services/catalog-service/src/test/java/com/apirat/shop/catalog/CategoryManagementIntegrationTest.java) with the calls to actions.append in the use case. Check the same-target rejection and the destination lookup.
+Compare [CategoryManagementIntegrationTest](../../services/catalog-service/src/test/java/com/apirat/shop/catalog/CategoryManagementIntegrationTest.java) with the calls to actions.append in the use case. Check the same-target rejection, the destination lookup and `categoriesHaveTwoLevels`.
 
 Related · [How does following a shop differ from saving an item?](saved-interests.md)
 

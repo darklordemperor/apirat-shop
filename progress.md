@@ -1,6 +1,6 @@
 # Apirat Shop — Multi-Agent Progress Tracker
 
-Last updated: `2026-12-25` (Phase 9 hardening by **Claude Code**)
+Last updated: `2026-12-26` (Phase 9 hardening by **Claude Code**)
 
 > **For Next Agent (`Claude Code` / `Codex` / `Antigravity`)**:
 > 1. Read [HANDOFF.md](HANDOFF.md) first for all domain rules and **Confirmed `(proposed)` Decisions**.
@@ -507,6 +507,15 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - Tested on 2026-12-25: backend 30 + 12 + 22 + 65 + 28 + 72 + 27 + 127, website 220, mutation tests 98% and 95%, in the browser Chromium 35 and Firefox with mobile Safari 50. In separate copies: rows were deleted and brought back from the minute before; a missing file of changes and a folder that cannot be written were noticed. With the database frozen under a running shop, answers came after 3.2 s, no event became a dead letter, and 18 alerts that only followed from it were held back. Two `ServiceDown` still arrived; the rule now covers them too, which was tested with alerts made by hand.
 - **Not tested**: going back in time with a large database, Alloy with all programs of the shop, and the new steps on GitHub itself.
 - **Known limit**: right after the cause is over, an alert that needs a few minutes to calm down, such as `ServerErrors`, can still arrive.
+
+### Filters, subcategories, details and size charts (`2026-12-26`)
+- **Filters and orders** in the shop: rating, ready to ship, options such as size and color, best selling, highest rated. New `GET /api/v1/products/options`.
+- **Subcategories**: two levels, in the shop, the product form, CSV files and `/admin/categories`. New `PUT /api/v1/admin/categories/{id}/parent`, and `CATEGORY_MOVED` in the history.
+- **Details and size chart** of a product, in the form of the seller and on the product page. `/compare` puts the details side by side.
+- New migration: catalog V40. The demo data has five subcategories, details and size charts.
+- With 100,000 products in a temporary database (time in PostgreSQL only): a page of best selling, highest rated, ready to ship or a main category takes less than 1 ms. Filtering by a size that half of them have went from 453 to about 1 ms a page, with a second check that finds the products by option first. The exact number of such a large result takes 0.5 to 1.3 s and is kept for a minute.
+- Tested on 2026-12-26: catalog-service 81, website 262, lint and the build in both languages. In Chromium, wide and narrow: the shop, product and compare pages with the real catalog-service and demo data; the admin page and the product form with made-up answers. V40 was applied to a database with purchases.
+- **Not tested**: the browser tests with all services, and the demo script with all databases.
 
 ---
 

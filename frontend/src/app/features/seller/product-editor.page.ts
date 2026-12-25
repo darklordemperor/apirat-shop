@@ -10,9 +10,16 @@ import {
   untracked,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Category, ProductRequest, SellerProduct } from '../../core/api/api.models';
+import {
+  Category,
+  ProductRequest,
+  SellerProduct,
+  SizeChart,
+  Spec,
+} from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
+import { categoryPath } from '../../shared/category-tree';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -22,6 +29,8 @@ import { PreorderFieldsComponent } from './preorder-fields.component';
 import { ProductOptionsComponent } from './product-options.component';
 import { ProductPictures } from './product-pictures';
 import { saleDraft, SaleFieldsComponent, saleRequest } from './sale-fields.component';
+import { SizeChartFieldsComponent } from './size-chart-fields.component';
+import { SpecFieldsComponent } from './spec-fields.component';
 import {
   buildRows,
   countCombinations,
@@ -47,7 +56,9 @@ import { VariantRowsComponent } from './variant-rows.component';
     RouterLink,
     SaleFieldsComponent,
     ShopButtonComponent,
+    SizeChartFieldsComponent,
     SkeletonComponent,
+    SpecFieldsComponent,
     VariantRowsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,7 +106,7 @@ import { VariantRowsComponent } from './variant-rows.component';
               @if (categories.hasValue()) {
                 @for (category of categories.value(); track category.id) {
                   <option [value]="category.id" [selected]="category.id === categoryId()">
-                    {{ category.name }}
+                    {{ categoryPath(category, categories.value()) }}
                   </option>
                 }
               }
@@ -162,6 +173,9 @@ import { VariantRowsComponent } from './variant-rows.component';
         </app-more-pictures>
 
         <app-product-options class="panel" [(groups)]="groupDrafts" />
+
+        <app-spec-fields class="panel" [(specs)]="specs" />
+        <app-size-chart-fields class="panel" [(chart)]="sizeChart" [sizes]="sizes()" />
 
         @if (picturedValues().length > 0) {
           <div class="panel space-y-3">
@@ -235,6 +249,7 @@ export class ProductEditorPageComponent {
   readonly productId = inject(ActivatedRoute).snapshot.paramMap.get('id');
   readonly maxVariants = MAX_VARIANTS;
   readonly message = problemMessage;
+  readonly categoryPath = categoryPath;
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
   readonly existing = httpResource<SellerProduct>(() =>
@@ -250,6 +265,8 @@ export class ProductEditorPageComponent {
   private readonly edits = signal<VariantEdits>({});
   readonly sale = signal(saleDraft(null));
   readonly preorderShipsOn = signal<string | null>(null);
+  readonly specs = signal<readonly Spec[]>([]);
+  readonly sizeChart = signal<SizeChart | null>(null);
   /** Also set after creating a product, so a failed picture upload does not create it again. */
   private saved: { readonly id: string; readonly version: number } | null = null;
   readonly saving = signal(false);
@@ -257,6 +274,9 @@ export class ProductEditorPageComponent {
   readonly pictures = new ProductPictures((message) => this.error.set(message));
 
   private readonly groups = computed(() => parseGroups(this.groupDrafts()));
+  readonly sizes = computed(
+    () => this.groups().find(({ name }) => /ไซ[ซส]|ขนาด|size/i.test(name))?.values ?? [],
+  );
   readonly picturedValues = computed(() => this.groups()[0]?.values ?? []);
   readonly tooManyVariants = computed(() => countCombinations(this.groups()) > MAX_VARIANTS);
   readonly rows = computed(() =>
@@ -307,6 +327,8 @@ export class ProductEditorPageComponent {
       sale: saleRequest(this.sale()),
       weightGrams: this.weightGrams(),
       preorderShipsOn: this.preorderShipsOn(),
+      specs: this.specs(),
+      sizeChart: this.sizeChart() ?? { measures: [], rows: [] },
     };
 
     this.saving.set(true);
@@ -329,6 +351,8 @@ export class ProductEditorPageComponent {
     this.pictures.load(product);
     this.sale.set(saleDraft(product.sale));
     this.preorderShipsOn.set(product.preorderShipsOn);
+    this.specs.set(product.specs);
+    this.sizeChart.set(product.sizeChart);
     this.name.set(product.name);
     this.description.set(product.description);
     this.weightGrams.set(product.weightGrams);

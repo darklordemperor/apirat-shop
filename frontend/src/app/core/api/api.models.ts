@@ -28,6 +28,8 @@ export interface Category {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
+  /** Null for a main category. One below it has none below itself. */
+  readonly parentId: string | null;
 }
 
 /** `baseFee` is for the first kilogram in and around Bangkok. */
@@ -203,6 +205,18 @@ export interface OptionGroup {
   readonly values: readonly string[];
 }
 
+/** A fact about a product, for example its material. */
+export interface Spec {
+  readonly name: string;
+  readonly value: string;
+}
+
+/** `values` has one for each of the `measures`, empty when the shop does not know it. */
+export interface SizeChart {
+  readonly measures: readonly string[];
+  readonly rows: readonly { readonly size: string; readonly values: readonly string[] }[];
+}
+
 export interface ProductVariant {
   readonly id: string;
   readonly sku: string;
@@ -224,9 +238,14 @@ export interface ProductDetail {
   readonly optionImageUrls: Readonly<Record<string, string>>;
   readonly moreImageUrls: readonly string[];
   readonly category: Category;
+  /** Null when the product is in a main category. */
+  readonly parentCategory: Category | null;
   readonly shop: Shop;
   readonly ratingAverage: number | null;
   readonly ratingCount: number;
+  readonly specs: readonly Spec[];
+  /** Null without one. */
+  readonly sizeChart: SizeChart | null;
   readonly optionGroups: readonly OptionGroup[];
   readonly variants: readonly ProductVariant[];
   /** Null when no sale runs now. */
@@ -268,6 +287,9 @@ export interface SellerProduct {
   /** `claimed` units are ordered. */
   readonly sale: (Sale & { readonly claimed: number }) | null;
   readonly weightGrams: number;
+  readonly specs: readonly Spec[];
+  /** Null without one. */
+  readonly sizeChart: SizeChart | null;
   /** The day from which the shop sends it, like "2026-12-31", while that day is still to come. */
   readonly preorderShipsOn: string | null;
 }
@@ -284,6 +306,9 @@ export interface ProductRequest {
   readonly weightGrams: number;
   /** Null when the shop has the product already. */
   readonly preorderShipsOn: string | null;
+  readonly specs: readonly Spec[];
+  /** Without measures and rows it takes the size chart away; null would leave it as it is. */
+  readonly sizeChart: SizeChart;
 }
 
 export type SellerApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -346,6 +371,7 @@ export type AdminActionKind =
   | 'MALL_REVOKED'
   | 'CATEGORY_CREATED'
   | 'CATEGORY_RENAMED'
+  | 'CATEGORY_MOVED'
   | 'CATEGORY_DELETED'
   | 'REVIEW_DELETED'
   | 'QUESTION_DELETED'

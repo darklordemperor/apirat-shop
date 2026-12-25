@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ProductDraft.java · L25–28](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L25-L28)
+[ProductDraft.java · L28–31](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L28-L31)
 
 ```java
 public static final int MAX_WEIGHT_GRAMS = 100_000;
@@ -23,7 +23,7 @@ public static final int MAX_VARIANTS = 100;
 
 The draft caps products at three option groups, twenty values per group and one hundred variants. Group names must be distinct and values cannot be blank.
 
-[ProductDraft.java · L54–69](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L54-L69)
+[ProductDraft.java · L114–129](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/domain/model/ProductDraft.java#L114-L129)
 
 ```java
 require(

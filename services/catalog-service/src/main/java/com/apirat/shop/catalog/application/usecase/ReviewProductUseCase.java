@@ -60,9 +60,12 @@ public class ReviewProductUseCase {
         }
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, OrderChangedEvent.TOPIC, Instant.now(clock))) {
-                event.items()
-                        .forEach(item ->
-                                reviews.addPurchase(event.customerKeycloakSub(), item.productId(), event.changedAt()));
+                // Always in the same order, so that two orders with the same products do not wait for each other
+                event.items().stream()
+                        .map(OrderChangedEvent.Item::productId)
+                        .distinct()
+                        .sorted()
+                        .forEach(id -> reviews.addPurchase(event.customerKeycloakSub(), id, event.changedAt()));
             }
             return null;
         });

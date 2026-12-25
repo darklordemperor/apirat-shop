@@ -1,5 +1,7 @@
 export const PRODUCT_SORT_OPTIONS = [
   { value: 'NEWEST', label: $localize`มาใหม่` },
+  { value: 'BEST_SELLING', label: $localize`ขายดี` },
+  { value: 'TOP_RATED', label: $localize`คะแนนสูงสุด` },
   { value: 'PRICE_ASC', label: $localize`ราคาต่ำ → สูง` },
   { value: 'PRICE_DESC', label: $localize`ราคาสูง → ต่ำ` },
 ] as const;

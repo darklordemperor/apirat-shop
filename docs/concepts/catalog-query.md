@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcProductSearch.java · L50–57](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L50-L57)
+[JdbcProductSearch.java · L67–74](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L67-L74)
 
 ```java
 public Page search(Criteria criteria) {
@@ -27,7 +27,7 @@ public Page search(Criteria criteria) {
 
 The fallback depends on the first count. Public sorting puts stock first and uses ID to break ties. Limit and offset come from page size and page number.
 
-[JdbcProductSearch.java · L84–94](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L84-L94)
+[JdbcProductSearch.java · L146–158](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L146-L158)
 
 ```java
 String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "")
@@ -36,6 +36,8 @@ String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "")
             case NEWEST -> "listed_at DESC, id";
             case PRICE_ASC -> "min_price ASC, id";
             case PRICE_DESC -> "min_price DESC, id";
+            case BEST_SELLING -> "buyer_count DESC, id";
+            case TOP_RATED -> "rating_score DESC, id";
             case SALE_ENDS -> "sale_ends_at, id";
         };
 params.put("limit", criteria.size());
@@ -43,8 +45,15 @@ params.put("offset", (long) criteria.page() * criteria.size());
 String listedAt = criteria.wishedBy() == null ? "p.created_at" : "w.added_at";
 ```
 
+### Filters
+
+`GET /api/v1/products` narrows a list by price, Mall, rating (`minStars`), goods that can be sent now (`ready`) and options (`option=Size:M`, repeated). Values of the same group are alternatives; different groups must all fit one variant, so a shirt with a red S and a blue M is no red M. `GET /api/v1/products/options` says what there is to choose from in the same search. It ignores the options chosen already, otherwise the other sizes would disappear after the first click.
+
+The option filter asks twice: once by group and value, which has indexes and tells PostgreSQL how common the value is, and once for the variant. Highest rated counts as if every product had five more reviews of 3.5 stars, so one perfect review does not beat forty good ones. Best selling counts customers who kept the product, not units.
+
 ## Failure and limits
 
+A chosen size counts as ready to ship when any variant of the product is in stock, because catalog does not know the stock of each variant.
 A large public count can be cached for a minute. Offset pages can shift as prices and stock change. A stable tie breaker cannot freeze a live catalog.
 
 ## How to check

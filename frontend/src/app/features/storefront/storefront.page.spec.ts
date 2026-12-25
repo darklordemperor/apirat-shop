@@ -1,7 +1,8 @@
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { StorefrontPageComponent } from './storefront.page';
 
 const card = (id: string) => ({
@@ -83,5 +84,43 @@ describe('StorefrontPageComponent', () => {
       [],
       expect.objectContaining({ queryParams: { page: 1 } }),
     );
+  });
+
+  it('passes the filters in the address on, and only those the catalog knows', () => {
+    const query = convertToParamMap({
+      category: 'fashion',
+      ready: 'true',
+      minStars: '4',
+      option: ['Size:M', 'broken', 'Size:L'],
+      sort: 'BEST_SELLING',
+      maxPrice: 'cheap',
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: of(query), snapshot: { queryParamMap: query } },
+        },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(StorefrontPageComponent);
+    fixture.detectChanges();
+
+    const products = http.expectOne((request) => request.url === '/api/v1/products').request.params;
+    expect(products.toString()).toBe(
+      'category=fashion&ready=true&minStars=4&page=0&size=20&option=Size:M&option=Size:L&sort=BEST_SELLING',
+    );
+    const options = http.expectOne((request) => request.url.endsWith('/options')).request.params;
+    expect(options.toString()).toBe('category=fashion&ready=true&minStars=4');
+
+    fixture.componentInstance.clearFilters();
+    const cleared = navigate.mock.calls[0][1]!.queryParams!;
+    expect(Object.keys(cleared)).toEqual(expect.arrayContaining(['option', 'ready', 'minStars']));
+    expect(Object.values(cleared).every((value) => value === null)).toBe(true);
   });
 });

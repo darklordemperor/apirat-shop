@@ -10,6 +10,7 @@ import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.SitemapReader;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.Category;
+import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.Rating;
@@ -68,8 +69,9 @@ public class BrowseCatalogUseCase {
         this.clock = clock;
     }
 
-    /** {@code readAt} decides which prices count. */
-    public record ProductDetail(Product product, Shop shop, Category category, Rating rating, Instant readAt) {}
+    /** {@code parentCategory} is null for a main category. {@code readAt} decides which prices count. */
+    public record ProductDetail(
+            Product product, Shop shop, Category category, Category parentCategory, Rating rating, Instant readAt) {}
 
     public record Suggestions(
             List<ProductSearch.Summary> products, List<Category> categories, List<ProductSearch.ShopName> shops) {}
@@ -80,6 +82,11 @@ public class BrowseCatalogUseCase {
 
     public ProductSearch.Page search(ProductSearch.Criteria criteria) {
         return productSearch.search(criteria);
+    }
+
+    /** To narrow down what a search finds. */
+    public List<OptionGroup> listOptions(ProductSearch.Criteria criteria) {
+        return productSearch.findOptions(criteria);
     }
 
     /** For somebody who is still typing. */
@@ -99,9 +106,7 @@ public class BrowseCatalogUseCase {
                                 null,
                                 null,
                                 null,
-                                ProductSearch.PriceRange.ANY,
-                                false,
-                                false,
+                                ProductSearch.Filters.NONE,
                                 null,
                                 0,
                                 MAX_SUGGESTED_PRODUCTS))
@@ -124,7 +129,10 @@ public class BrowseCatalogUseCase {
                 .filter(candidate -> !candidate.sellerBlocked())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Category category = categories.findById(product.categoryId()).orElseThrow();
-        return new ProductDetail(product, shop, category, reviews.findRating(product.id()), Instant.now(clock));
+        Category parent = Optional.ofNullable(category.parentId())
+                .flatMap(categories::findById)
+                .orElse(null);
+        return new ProductDetail(product, shop, category, parent, reviews.findRating(product.id()), Instant.now(clock));
     }
 
     public PictureFile getPicture(UUID id, boolean small) {

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ProductCsvController.java · L74–79](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L74-L79)
+[ProductCsvController.java · L77–82](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L77-L82)
 
 ```java
 byte[] content = body.readNBytes(ProductCsv.MAX_BYTES + 1);
@@ -25,7 +25,7 @@ sellerCatalog.getShop(jwt.getSubject());
 
 After the file size check, each parsed draft goes through validation and the seller import operation. The response collects successes and errors.
 
-[ProductCsvController.java · L85–102](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L85-L102)
+[ProductCsvController.java · L86–103](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/presentation/csv/ProductCsvController.java#L86-L103)
 
 ```java
 for (Group group : ProductCsv.read(content)) {
@@ -47,6 +47,8 @@ for (Group group : ProductCsv.read(content)) {
         errors.add(new ImportError(group.line(), group.name(), ex.code(), null));
     } catch (ResourceNotFoundException ex) {
 ```
+
+A subcategory is written as `Main > Sub`, or just `Sub` when no other category has that name. The file has no columns for details and the size chart; an import leaves both as they are.
 
 ## Failure and limits
 

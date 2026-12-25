@@ -12,6 +12,8 @@ import com.apirat.shop.catalog.domain.model.ProductVariant;
 import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.catalog.domain.model.ShippingOption;
 import com.apirat.shop.catalog.domain.model.Shop;
+import com.apirat.shop.catalog.domain.model.SizeChart;
+import com.apirat.shop.catalog.domain.model.Spec;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,10 +62,11 @@ final class CatalogResponses {
         }
     }
 
-    record CategoryResponse(UUID id, String slug, String name) {
+    /** {@code parentId} is null for a main category. */
+    record CategoryResponse(UUID id, String slug, String name, UUID parentId) {
 
         static CategoryResponse from(Category category) {
-            return new CategoryResponse(category.id(), category.slug(), category.name());
+            return new CategoryResponse(category.id(), category.slug(), category.name(), category.parentId());
         }
     }
 
@@ -218,7 +221,10 @@ final class CatalogResponses {
         }
     }
 
-    /** {@code sale} is null when no sale runs now, {@code preorderShipsOn} unless that day is still to come. */
+    /**
+     * {@code parentCategory} is null when the product is in a main category, {@code sale} when no sale runs now,
+     * {@code preorderShipsOn} unless that day is still to come, and {@code sizeChart} without one.
+     */
     record ProductDetailResponse(
             UUID id,
             String slug,
@@ -228,13 +234,16 @@ final class CatalogResponses {
             Map<String, String> optionImageUrls,
             List<String> moreImageUrls,
             CategoryResponse category,
+            CategoryResponse parentCategory,
             ShopResponse shop,
             BigDecimal ratingAverage,
             int ratingCount,
             List<OptionGroupResponse> optionGroups,
             List<VariantResponse> variants,
             RunningSale sale,
-            LocalDate preorderShipsOn) {
+            LocalDate preorderShipsOn,
+            List<Spec> specs,
+            SizeChart sizeChart) {
         static ProductDetailResponse from(ProductDetail detail) {
             Product product = detail.product();
             return new ProductDetailResponse(
@@ -246,6 +255,7 @@ final class CatalogResponses {
                     product.optionImageUrls(),
                     product.moreImageUrls(),
                     CategoryResponse.from(detail.category()),
+                    detail.parentCategory() == null ? null : CategoryResponse.from(detail.parentCategory()),
                     ShopResponse.from(detail.shop()),
                     detail.rating().average(),
                     detail.rating().count(),
@@ -256,7 +266,9 @@ final class CatalogResponses {
                             .map(variant -> VariantResponse.from(product, variant, detail.readAt()))
                             .toList(),
                     product.onSaleAt(detail.readAt()) ? RunningSale.from(product.sale()) : null,
-                    Preorder.ahead(product.preorderShipsOn()));
+                    Preorder.ahead(product.preorderShipsOn()),
+                    product.specs(),
+                    product.sizeChart());
         }
     }
 
@@ -276,7 +288,9 @@ final class CatalogResponses {
             List<SellerVariantResponse> variants,
             Sale sale,
             int weightGrams,
-            LocalDate preorderShipsOn) {
+            LocalDate preorderShipsOn,
+            List<Spec> specs,
+            SizeChart sizeChart) {
         static SellerProductResponse from(Product product) {
             return new SellerProductResponse(
                     product.id(),
@@ -296,7 +310,9 @@ final class CatalogResponses {
                     product.variants().stream().map(SellerVariantResponse::from).toList(),
                     product.sale(),
                     product.weightGrams(),
-                    Preorder.ahead(product.preorderShipsOn()));
+                    Preorder.ahead(product.preorderShipsOn()),
+                    product.specs(),
+                    product.sizeChart());
         }
     }
 }

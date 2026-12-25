@@ -4,6 +4,8 @@ import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.CU
 import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.SALE_RUNS;
 
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.domain.model.Holiday;
+import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.Preorder;
 import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Sale;
@@ -17,9 +19,11 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -32,6 +36,19 @@ public class JdbcProductSearch implements ProductSearch {
     private static final int SHORTEST_GUESS = 3;
 
     private static final String VISIBLE = "NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked";
+
+    /**
+     * The average as if there were five more reviews with 3.5 stars, so that a single one does not decide. An index has
+     * the same expression.
+     */
+    private static final String RATING_SCORE =
+            "(CASE WHEN p.rating_count = 0 THEN 0 ELSE (p.rating_sum + 17.5) / (p.rating_count + 5) END)";
+
+    /** Choices to offer, and from how many products at most. */
+    private static final int MAX_OPTION_GROUPS = 4;
+
+    private static final int MAX_OPTION_VALUES = 15;
+    private static final int OPTIONS_FROM = 1_000;
 
     private static final int LARGE = 1_000;
     private static final int MAX_LARGE_TOTALS = 1_000;
@@ -68,6 +85,51 @@ public class JdbcProductSearch implements ProductSearch {
                 .list();
     }
 
+    @Override
+    public List<OptionGroup> findOptions(Criteria criteria) {
+        Map<String, Object> params = new HashMap<>();
+        String filter = buildFilter(criteria.withoutOptions(), false, params);
+        params.put("products", OPTIONS_FROM);
+        params.put("groups", MAX_OPTION_GROUPS);
+        params.put("values", MAX_OPTION_VALUES);
+        // Shops write names in their own way, so "Size" and "size" are one group, called as most of them do. A comma
+        // would become two choices on the way back, and a colon ends the name of the group
+        return jdbcClient
+                .sql("""
+                        WITH found AS (
+                            SELECT p.id
+                        """ + filter + """
+                             ORDER BY p.in_stock DESC, p.created_at DESC, p.id LIMIT :products
+                        ), choices AS (
+                            SELECT lower(g.name) AS name_key, lower(o.value) AS value_key,
+                                   mode() WITHIN GROUP (ORDER BY g.name) AS name,
+                                   mode() WITHIN GROUP (ORDER BY o.value) AS value,
+                                   count(*) AS products, min(o.position) AS position
+                            FROM found f
+                            JOIN product_option_groups g ON g.product_id = f.id
+                            JOIN product_option_values o ON o.group_id = g.id
+                            WHERE g.name !~ '[:,]' AND o.value !~ ','
+                            GROUP BY lower(g.name), lower(o.value)
+                        ), common AS (
+                            SELECT *, sum(products) OVER (PARTITION BY name_key) AS group_products,
+                                   row_number() OVER (
+                                       PARTITION BY name_key ORDER BY products DESC, position, value_key) AS place
+                            FROM choices
+                        )
+                        SELECT (array_agg(name ORDER BY products DESC, name))[1] AS name,
+                               array_agg(value ORDER BY position, products DESC, value_key) AS option_values
+                        FROM common
+                        WHERE place <= :values
+                        GROUP BY name_key, group_products
+                        ORDER BY group_products DESC, name_key
+                        LIMIT :groups
+                        """)
+                .params(params)
+                .query((rs, rowNum) -> new OptionGroup(rs.getString("name"), List.of((String[])
+                        rs.getArray("option_values").getArray())))
+                .list();
+    }
+
     private Page search(Criteria criteria, boolean approximate) {
         Map<String, Object> params = new HashMap<>();
         String filter = buildFilter(criteria, approximate, params);
@@ -87,6 +149,8 @@ public class JdbcProductSearch implements ProductSearch {
                     case NEWEST -> "listed_at DESC, id";
                     case PRICE_ASC -> "min_price ASC, id";
                     case PRICE_DESC -> "min_price DESC, id";
+                    case BEST_SELLING -> "buyer_count DESC, id";
+                    case TOP_RATED -> "rating_score DESC, id";
                     case SALE_ENDS -> "sale_ends_at, id";
                 };
         params.put("limit", criteria.size());
@@ -159,9 +223,9 @@ public class JdbcProductSearch implements ProductSearch {
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
                                    p.blocked, p.hidden, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
                                    p.sale_starts_at, p.sale_ends_at, p.sale_quantity, p.sale_per_customer, p.sale_claimed,
-                                   p.rating_count, p.rating_sum, p.preorder_ships_on,
-                                   %s AS listed_at, %s AS relevance
-                        """.formatted(listedAt, relevance) + filter + " ORDER BY " + orderBy + """
+                                   p.rating_count, p.rating_sum, p.preorder_ships_on, p.buyer_count,
+                                   %s AS rating_score, %s AS listed_at, %s AS relevance
+                        """.formatted(RATING_SCORE, listedAt, relevance) + filter + " ORDER BY " + orderBy + """
                              LIMIT :limit OFFSET :offset
                         ) p
                         CROSS JOIN LATERAL (
@@ -170,7 +234,8 @@ public class JdbcProductSearch implements ProductSearch {
                                    bool_or(prices.current < prices.regular) AS on_sale, count(*) AS variant_count
                             FROM (
                                 SELECT v.price AS regular,
-                        """ + CURRENT_PRICE + """
+                        """
+                        + CURRENT_PRICE + """
                                  AS current
                                 FROM product_variants v
                                 WHERE v.product_id = p.id AND v.active
@@ -218,7 +283,6 @@ public class JdbcProductSearch implements ProductSearch {
         StringBuilder sql = new StringBuilder("""
                  FROM products p
                  JOIN shops s ON s.id = p.shop_id
-                 JOIN categories c ON c.id = p.category_id
                 """);
         if (criteria.wishedBy() != null) {
             sql.append(" JOIN wishlist_items w ON w.product_id = p.id AND w.customer_keycloak_sub = :wishedBy");
@@ -242,16 +306,10 @@ public class JdbcProductSearch implements ProductSearch {
             params.put("followedBy", criteria.followedBy());
         }
         if (criteria.categorySlug() != null) {
-            sql.append(" AND c.slug = :categorySlug");
-            params.put("categorySlug", criteria.categorySlug());
+            sql.append(" AND p.category_id = ANY (CAST(:inCategories AS UUID[]))");
+            params.put("inCategories", findCategories("slug = :wanted", criteria.categorySlug()));
         }
-        if (criteria.mallOnly()) {
-            sql.append(" AND s.is_mall");
-        }
-        if (criteria.flashSale()) {
-            sql.append(" AND p.sale_quantity IS NOT NULL AND ").append(SALE_RUNS);
-        }
-        addPriceFilter(criteria.price(), sql, params);
+        addFilters(criteria.filters(), sql, params);
         if (approximate) {
             // One word that looks right is enough. How right is pg_trgm.word_similarity_threshold in application.yml;
             // unlike a comparison with word_similarity(), the operator finds the names with the index
@@ -266,6 +324,60 @@ public class JdbcProductSearch implements ProductSearch {
         return sql.toString();
     }
 
+    private void addFilters(Filters filters, StringBuilder sql, Map<String, Object> params) {
+        if (filters.mallOnly()) {
+            sql.append(" AND s.is_mall");
+        }
+        if (filters.flashSale()) {
+            sql.append(" AND p.sale_quantity IS NOT NULL AND ").append(SALE_RUNS);
+        }
+        if (filters.ready()) {
+            sql.append("""
+                     AND p.in_stock AND (p.preorder_ships_on IS NULL OR p.preorder_ships_on <= CAST(:today AS DATE))
+                     AND (s.closed_from IS NULL OR s.closed_from > CAST(:today AS DATE)
+                          OR s.opens_on <= CAST(:today AS DATE))
+                    """);
+            params.put("today", LocalDate.now(clock.withZone(Holiday.ZONE)));
+        }
+        if (filters.minStars() != null) {
+            sql.append(" AND p.rating_count > 0 AND p.rating_sum >= :minStars * p.rating_count");
+            params.put("minStars", filters.minStars());
+        }
+        addPriceFilter(filters.price(), sql, params);
+        addOptionFilter(filters.options(), sql, params);
+    }
+
+    /** Any of the values of a group, but all groups on the same variant. */
+    private static void addOptionFilter(List<OptionChoice> options, StringBuilder sql, Map<String, Object> params) {
+        if (options.isEmpty()) {
+            return;
+        }
+        Map<String, List<String>> values = options.stream()
+                .collect(Collectors.groupingBy(
+                        option -> option.group().toLowerCase(Locale.ROOT),
+                        Collectors.mapping(option -> option.value().toLowerCase(Locale.ROOT), Collectors.toList())));
+        StringBuilder sameVariant = new StringBuilder(" AND EXISTS (SELECT 1 FROM product_variants v");
+        int number = 0;
+        for (Map.Entry<String, List<String>> group : values.entrySet()) {
+            // Says the same as the check of the variants, but PostgreSQL can tell how many products it finds
+            sql.append("""
+                     AND p.id IN (
+                         SELECT g.product_id
+                         FROM product_option_groups g JOIN product_option_values o ON o.group_id = g.id
+                         WHERE lower(g.name) = :group%1$d AND lower(o.value) = ANY (CAST(:values%1$d AS TEXT[])))
+                    """.formatted(number));
+            sameVariant.append("""
+                     JOIN product_option_groups g%1$d ON g%1$d.product_id = v.product_id AND lower(g%1$d.name) = :group%1$d
+                          AND lower(v.option_values[g%1$d.position + 1]) = ANY (CAST(:values%1$d AS TEXT[]))
+                    """.formatted(number));
+            params.put("group" + number, group.getKey());
+            params.put("values" + number, group.getValue().toArray(String[]::new));
+            number++;
+        }
+        // OFFSET 0 keeps it a check of each product, so that a page is found without looking at all of them
+        sql.append(sameVariant).append(" WHERE v.product_id = p.id AND v.active OFFSET 0)");
+    }
+
     private void addWordFilter(List<String> words, StringBuilder sql, Map<String, Object> params) {
         for (int i = 0; i < words.size(); i++) {
             sql.append("""
@@ -274,8 +386,8 @@ public class JdbcProductSearch implements ProductSearch {
                     """.formatted(i));
             String pattern = contains(words.get(i));
             params.put("word" + i, pattern);
-            params.put("shops" + i, findNamed("shops", pattern));
-            params.put("categories" + i, findNamed("categories", pattern));
+            params.put("shops" + i, findIds("SELECT id FROM shops WHERE name ILIKE :wanted", pattern));
+            params.put("categories" + i, findCategories("name ILIKE :wanted", pattern));
         }
     }
 
@@ -348,13 +460,21 @@ public class JdbcProductSearch implements ProductSearch {
      * Looked up before the products: PostgreSQL uses the index on the product name only when it knows how few
      * shops or categories match.
      */
-    private String[] findNamed(String table, String pattern) {
+    private String[] findIds(String sql, String wanted) {
         return jdbcClient
-                .sql("SELECT id FROM " + table + " WHERE name ILIKE :pattern")
-                .param("pattern", pattern)
+                .sql(sql)
+                .param("wanted", wanted)
                 .query((rs, rowNum) -> rs.getString("id"))
                 .list()
                 .toArray(String[]::new);
+    }
+
+    /** With those below them. */
+    private String[] findCategories(String condition, String wanted) {
+        return findIds("""
+                WITH wanted AS (SELECT id FROM categories WHERE %s)
+                SELECT id FROM categories WHERE id IN (SELECT id FROM wanted) OR parent_id IN (SELECT id FROM wanted)
+                """.formatted(condition), wanted);
     }
 
     private static String escapeLike(String text) {

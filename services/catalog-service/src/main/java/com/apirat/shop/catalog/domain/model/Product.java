@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * of the first option group that have their own; {@code moreImageUrls} are further pictures of the product.
  * The seller can take a product off the shop ({@code hidden}), an admin can block it. {@code sale} is null without one.
  * {@code weightGrams} is that of one unit with its packaging. {@code preorderShipsOn} is null unless it is, or was, a
- * {@link Preorder}.
+ * {@link Preorder}. {@code sizeChart} is null without one.
  */
 public record Product(
         UUID id,
@@ -39,6 +39,8 @@ public record Product(
         Sale sale,
         int weightGrams,
         LocalDate preorderShipsOn,
+        List<Spec> specs,
+        SizeChart sizeChart,
         List<OptionGroup> optionGroups,
         List<ProductVariant> variants,
         Instant createdAt,
@@ -52,6 +54,7 @@ public record Product(
     public Product {
         optionImageUrls = Map.copyOf(optionImageUrls);
         moreImageUrls = List.copyOf(moreImageUrls);
+        specs = List.copyOf(specs);
         optionGroups = List.copyOf(optionGroups);
         variants = List.copyOf(variants);
     }
@@ -74,6 +77,8 @@ public record Product(
                 draft.sale(),
                 draft.weightGrams() == null ? USUAL_WEIGHT_GRAMS : draft.weightGrams(),
                 draft.preorderShipsOn(),
+                draft.specs() == null ? List.of() : draft.specs(),
+                sizeChartAfter(draft, null),
                 draft.optionGroups(),
                 draft.variants().stream()
                         .map(variant -> toVariant(UUID.randomUUID(), variant))
@@ -128,6 +133,8 @@ public record Product(
                 draft.sale() == null ? null : draft.sale().continuing(sale),
                 draft.weightGrams() == null ? weightGrams : draft.weightGrams(),
                 draft.preorderShipsOn(),
+                draft.specs() == null ? specs : draft.specs(),
+                sizeChartAfter(draft, sizeChart),
                 draft.optionGroups(),
                 draft.variants().stream()
                         .map(variant -> {
@@ -148,6 +155,8 @@ public record Product(
                 && variants.equals(earlier.variants)
                 && weightGrams == earlier.weightGrams
                 && Objects.equals(preorderShipsOn, earlier.preorderShipsOn)
+                && specs.equals(earlier.specs)
+                && Objects.equals(sizeChart, earlier.sizeChart)
                 && Objects.equals(sale, earlier.sale);
     }
 
@@ -167,6 +176,13 @@ public record Product(
         return variants.stream()
                 .filter(variant -> !previousIds.contains(variant.id()))
                 .toList();
+    }
+
+    private static SizeChart sizeChartAfter(ProductDraft draft, SizeChart current) {
+        if (draft.sizeChart() == null) {
+            return current;
+        }
+        return draft.sizeChart().isEmpty() ? null : draft.sizeChart();
     }
 
     private static ProductVariant toVariant(UUID id, VariantDraft draft) {

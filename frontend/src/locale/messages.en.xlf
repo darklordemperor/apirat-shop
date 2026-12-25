@@ -514,6 +514,14 @@
         <source>ข้อมูลตัวเลือกสินค้าไม่ครบหรือไม่ถูกต้อง</source>
         <target>The options of the product are incomplete or not valid</target>
       </trans-unit>
+      <trans-unit id="2453507533633787965" datatype="html">
+        <source>ข้อมูลจำเพาะมีได้ไม่เกิน 20 บรรทัด ชื่อต้องไม่ซ้ำกัน และต้องกรอกให้ครบ</source>
+        <target>At most 20 lines of details, each complete and with a name of its own</target>
+      </trans-unit>
+      <trans-unit id="1852643280276008489" datatype="html">
+        <source>ตารางไซซ์ต้องมีชื่อไซซ์และชื่อช่องวัดครบ และต้องไม่ซ้ำกัน</source>
+        <target>Every size and every measure in the size chart needs a name of its own</target>
+      </trans-unit>
       <trans-unit id="8272006644598524722" datatype="html">
         <source>กรุณาเลือกหมวดหมู่</source>
         <target>Please choose a category</target>
@@ -638,6 +646,14 @@
         <source>มีหมวดหมู่ที่ใช้ชื่อในลิงก์นี้แล้ว</source>
         <target>A category already uses this name in links</target>
       </trans-unit>
+      <trans-unit id="8593097399018910687" datatype="html">
+        <source>หมวดหมู่มีได้สองชั้น หมวดที่มีหมวดย่อยอยู่แล้วย้ายไปอยู่ใต้หมวดอื่นไม่ได้</source>
+        <target>There are two levels of categories. One that has subcategories cannot go below another</target>
+      </trans-unit>
+      <trans-unit id="8907234619427968071" datatype="html">
+        <source>ยังมีหมวดย่อยอยู่ใต้หมวดนี้ กรุณาย้ายหรือลบหมวดย่อยก่อน</source>
+        <target>This category still has subcategories. Move or delete them first</target>
+      </trans-unit>
       <trans-unit id="4474322803108246545" datatype="html">
         <source>รายการหมวดหมู่เปลี่ยนไปแล้ว กรุณาลองใหม่</source>
         <target>The list of categories has changed. Please try again</target>
@@ -729,6 +745,14 @@
       <trans-unit id="5707284118506478456" datatype="html">
         <source>ราคา</source>
         <target>Price</target>
+      </trans-unit>
+      <trans-unit id="4965109477902979826" datatype="html">
+        <source>ข้อมูลจำเพาะ</source>
+        <target>Details</target>
+      </trans-unit>
+      <trans-unit id="5098720327449260498" datatype="html">
+        <source>ตารางไซซ์</source>
+        <target>Size chart</target>
       </trans-unit>
       <trans-unit id="4171441543801010536" datatype="html">
         <source>ตัวเลือก</source>
@@ -1194,6 +1218,10 @@
         <source>เปลี่ยนชื่อหมวดหมู่</source>
         <target>Rename category</target>
       </trans-unit>
+      <trans-unit id="5746035041425287729" datatype="html">
+        <source>ย้ายหมวดหมู่</source>
+        <target>Move category</target>
+      </trans-unit>
       <trans-unit id="695258608807928780" datatype="html">
         <source>ลบหมวดหมู่</source>
         <target>Delete category</target>
@@ -1422,6 +1450,14 @@
         <source>เช่น pets</source>
         <target>e.g. pets</target>
       </trans-unit>
+      <trans-unit id="4668054702214299540" datatype="html">
+        <source>อยู่ใต้หมวด </source>
+        <target>Below category </target>
+      </trans-unit>
+      <trans-unit id="5564727014719411776" datatype="html">
+        <source>ไม่มี (เป็นหมวดหลัก)</source>
+        <target>None (main category)</target>
+      </trans-unit>
       <trans-unit id="6748877679026975134" datatype="html">
         <source><x id="START_TAG_SPAN"/><x id="INTERPOLATION"/><x id="CLOSE_TAG_SPAN"/> · สินค้า <x id="INTERPOLATION_1"/> รายการ </source>
         <target><x id="START_TAG_SPAN"/><x id="INTERPOLATION"/><x id="CLOSE_TAG_SPAN"/> · <x id="INTERPOLATION_1"/> products </target>
@@ -1438,6 +1474,10 @@
         <source> เปลี่ยนชื่อ </source>
         <target> Rename </target>
       </trans-unit>
+      <trans-unit id="2743102421248575389" datatype="html">
+        <source> ย้าย </source>
+        <target> Move </target>
+      </trans-unit>
       <trans-unit id="5363682148946212369" datatype="html">
         <source>ชื่อใหม่</source>
         <target>New name</target>
@@ -1445,6 +1485,10 @@
       <trans-unit id="1172394560863897858" datatype="html">
         <source>ยกเลิก</source>
         <target>Cancel</target>
+      </trans-unit>
+      <trans-unit id="6088431576762705777" datatype="html">
+        <source>ย้ายไปอยู่ใต้หมวด </source>
+        <target>Move below category </target>
       </trans-unit>
       <trans-unit id="2132914080578454851" datatype="html">
         <source>ย้ายสินค้าไปที่ </source>
@@ -3758,9 +3802,9 @@
         <source>สินค้าใหม่ให้เว้น product_id ว่าง แถวที่ชื่อเหมือนกันจะเป็นสินค้าเดียวกัน</source>
         <target>Leave product_id empty for new products. Rows with the same name become one product</target>
       </trans-unit>
-      <trans-unit id="9119484704640273407" datatype="html">
-        <source>category ใช้ชื่อหมวดหมู่ตามที่เห็นในร้าน</source>
-        <target>category is the name of a category as shown in the shop</target>
+      <trans-unit id="5835789246244933246" datatype="html">
+        <source> category ใช้ชื่อหมวดหมู่ตามที่เห็นในร้าน ถ้าชื่อหมวดย่อยซ้ำกันให้เขียนหมวดหลักนำหน้า เช่น เสื้อผ้า &gt; เสื้อยืด </source>
+        <target> category is the name of the category as shown in the shop. If two subcategories have the same name, write the main category first, such as Clothing &gt; T-shirts </target>
       </trans-unit>
       <trans-unit id="9177060797495379720" datatype="html">
         <source>ถ้าลบแถวของแบบหนึ่งออก แบบนั้นจะเลิกขาย แต่ถ้าลบทุกแถวของสินค้า สินค้านั้นจะไม่ถูกแตะต้อง</source>
@@ -4758,6 +4802,86 @@
         <source>เลือกสิทธิ์อย่างน้อยหนึ่งอย่าง</source>
         <target>Choose at least one permission</target>
       </trans-unit>
+      <trans-unit id="5451710193105718083" datatype="html">
+        <source> ไม่บังคับ ช่วยให้ลูกค้าเลือกไซซ์ถูกตั้งแต่ครั้งแรก ช่องที่ไม่รู้ค่าเว้นว่างได้ </source>
+        <target> Optional. Helps customers choose the right size the first time. Leave empty what you do not know </target>
+      </trans-unit>
+      <trans-unit id="7777776599123642287" datatype="html">
+        <source> ลบตาราง </source>
+        <target> Remove chart </target>
+      </trans-unit>
+      <trans-unit id="778298131169516984" datatype="html">
+        <source> + เพิ่มตารางไซซ์ </source>
+        <target> + Add size chart </target>
+      </trans-unit>
+      <trans-unit id="4184463283307347015" datatype="html">
+        <source>ไซซ์</source>
+        <target>Size</target>
+      </trans-unit>
+      <trans-unit id="207920742711074423" datatype="html">
+        <source>รอบอก (ซม.)</source>
+        <target>Chest (cm)</target>
+      </trans-unit>
+      <trans-unit id="5800106427674381546" datatype="html">
+        <source>ชื่อช่องวัดที่ <x id="INTERPOLATION"/></source>
+        <target>Name of measure <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="8200303426390432659" datatype="html">
+        <source>ลบช่องวัดที่ <x id="INTERPOLATION"/></source>
+        <target>Remove measure <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="1135422381437526099" datatype="html">
+        <source>ชื่อไซซ์แถวที่ <x id="INTERPOLATION"/></source>
+        <target>Name of the size in row <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="8818526498783961881" datatype="html">
+        <source>แถวที่ <x id="INTERPOLATION"/> ช่องวัดที่ <x id="INTERPOLATION_1"/></source>
+        <target>Row <x id="INTERPOLATION"/>, measure <x id="INTERPOLATION_1"/></target>
+      </trans-unit>
+      <trans-unit id="7796297381568504114" datatype="html">
+        <source>ลบไซซ์แถวที่ <x id="INTERPOLATION"/></source>
+        <target>Remove the size in row <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="2655325642849439060" datatype="html">
+        <source> + เพิ่มไซซ์ </source>
+        <target> + Add size </target>
+      </trans-unit>
+      <trans-unit id="8267688174473093041" datatype="html">
+        <source> + เพิ่มช่องวัด </source>
+        <target> + Add measure </target>
+      </trans-unit>
+      <trans-unit id="7581453822308645705" datatype="html">
+        <source> ไม่บังคับ ใช้ชื่อเดียวกันในทุกสินค้า ลูกค้าจะเปรียบเทียบได้ทีละบรรทัด </source>
+        <target> Optional. With the same names in all products, customers can compare them line by line </target>
+      </trans-unit>
+      <trans-unit id="1347076449328349814" datatype="html">
+        <source> + เพิ่มข้อมูล </source>
+        <target> + Add detail </target>
+      </trans-unit>
+      <trans-unit id="8878242832605618568" datatype="html">
+        <source>ชื่อข้อมูล </source>
+        <target>Name of the detail </target>
+      </trans-unit>
+      <trans-unit id="4142105781759154864" datatype="html">
+        <source>วัสดุ</source>
+        <target>Material</target>
+      </trans-unit>
+      <trans-unit id="3447136064453689056" datatype="html">
+        <source>รายละเอียดของข้อมูล </source>
+        <target>What it is </target>
+      </trans-unit>
+      <trans-unit id="3353649283239632546" datatype="html">
+        <source>ผ้าฝ้าย 100%</source>
+        <target>100% cotton</target>
+      </trans-unit>
+      <trans-unit id="7291225316775220862" datatype="html">
+        <source>ลบข้อมูล <x id="INTERPOLATION"/></source>
+        <target>Remove detail <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="3791112523947918946" datatype="html">
+        <source>ลบ</source>
+        <target>Delete</target>
+      </trans-unit>
       <trans-unit id="7650211958447676406" datatype="html">
         <source>เจ้าของร้าน: <x id="INTERPOLATION"/></source>
         <target>Shop owner: <x id="INTERPOLATION"/></target>
@@ -4842,6 +4966,14 @@
         <source>ราคาลด <x id="INTERPOLATION"/></source>
         <target>Sale price of <x id="INTERPOLATION"/></target>
       </trans-unit>
+      <trans-unit id="7545636137387042470" datatype="html">
+        <source> ทั้งหมด </source>
+        <target> All </target>
+      </trans-unit>
+      <trans-unit id="7988771511180356775" datatype="html">
+        <source>หมวดหมู่ย่อย</source>
+        <target>Subcategories</target>
+      </trans-unit>
       <trans-unit id="1514021134609252051" datatype="html">
         <source>เปรียบเทียบได้ครั้งละ <x id="INTERPOLATION"/> ชิ้น</source>
         <target>You can compare <x id="INTERPOLATION"/> products at a time</target>
@@ -4917,6 +5049,14 @@
       <trans-unit id="9178066950264865698" datatype="html">
         <source>ลิงก์อาจพิมพ์ผิด หรือหน้านี้ถูกย้ายไปแล้ว</source>
         <target>The link may be misspelled, or the page has moved</target>
+      </trans-unit>
+      <trans-unit id="2014481660092346379" datatype="html">
+        <source>สี ไซซ์ และตัวเลือกอื่น</source>
+        <target>Color, size and other options</target>
+      </trans-unit>
+      <trans-unit id="3976149792327516957" datatype="html">
+        <source>สินค้าเหล่านี้ไม่มีตัวเลือกให้กรอง</source>
+        <target>These products have no options to filter by</target>
       </trans-unit>
       <trans-unit id="7652847225732912033" datatype="html">
         <source>· รวมสินค้าทุกอย่างในร้าน</source>
@@ -5058,10 +5198,6 @@
         <source>ลบคำถาม <x id="INTERPOLATION"/></source>
         <target>Delete the question <x id="INTERPOLATION"/></target>
       </trans-unit>
-      <trans-unit id="3791112523947918946" datatype="html">
-        <source>ลบ</source>
-        <target>Delete</target>
-      </trans-unit>
       <trans-unit id="7865298984912049530" datatype="html">
         <source>โหลดคำถามไม่สำเร็จ</source>
         <target>Could not load the questions</target>
@@ -5113,6 +5249,14 @@
       <trans-unit id="4324693158000396100" datatype="html">
         <source>มาใหม่</source>
         <target>Newest</target>
+      </trans-unit>
+      <trans-unit id="5533625514815057416" datatype="html">
+        <source>ขายดี</source>
+        <target>Best selling</target>
+      </trans-unit>
+      <trans-unit id="6728732932457166214" datatype="html">
+        <source>คะแนนสูงสุด</source>
+        <target>Highest rated</target>
       </trans-unit>
       <trans-unit id="5300906299260404608" datatype="html">
         <source>ราคาต่ำ → สูง</source>
@@ -5266,6 +5410,22 @@
         <source>ใช้ช่วงราคา</source>
         <target>Use price range</target>
       </trans-unit>
+      <trans-unit id="767304603654018574" datatype="html">
+        <source>คะแนนรีวิว</source>
+        <target>Review rating</target>
+      </trans-unit>
+      <trans-unit id="4887946454304870202" datatype="html">
+        <source>ทุกคะแนน</source>
+        <target>Any rating</target>
+      </trans-unit>
+      <trans-unit id="8239549895495091432" datatype="html">
+        <source> <x id="INTERPOLATION"/> ดาวขึ้นไป </source>
+        <target> <x id="INTERPOLATION"/> stars and up </target>
+      </trans-unit>
+      <trans-unit id="5733292089802118547" datatype="html">
+        <source>พร้อมส่ง</source>
+        <target>Ready to ship</target>
+      </trans-unit>
       <trans-unit id="1400810299850258531" datatype="html">
         <source>เฉพาะ Apirat Mall</source>
         <target>Only Apirat Mall</target>
@@ -5273,10 +5433,6 @@
       <trans-unit id="1729464415656060381" datatype="html">
         <source> ล้างตัวกรอง </source>
         <target> Clear filters </target>
-      </trans-unit>
-      <trans-unit id="7545636137387042470" datatype="html">
-        <source> ทั้งหมด </source>
-        <target> All </target>
       </trans-unit>
       <trans-unit id="2798663424809611210" datatype="html">
         <source>Flash Sale ที่กำลังลดราคา</source>

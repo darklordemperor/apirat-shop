@@ -68,12 +68,18 @@ export class AdminApi extends ApiWriter {
     return this.send(() => this.http.delete(`/api/v1/admin/products/${id}`, { body: { reason } }));
   }
 
-  createCategory(slug: string, name: string): Promise<unknown> {
-    return this.send(() => this.http.post('/api/v1/admin/categories', { slug, name }));
+  /** `parentId` is null for a main category. */
+  createCategory(slug: string, name: string, parentId: string | null): Promise<unknown> {
+    return this.send(() => this.http.post('/api/v1/admin/categories', { slug, name, parentId }));
   }
 
   renameCategory(id: string, name: string): Promise<unknown> {
     return this.send(() => this.http.patch(`/api/v1/admin/categories/${id}`, { name }));
+  }
+
+  /** Below another category, or with null to the main ones. */
+  moveCategory(id: string, parentId: string | null): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/admin/categories/${id}/parent`, { parentId }));
   }
 
   /** Names every category once, in the order customers should see. */

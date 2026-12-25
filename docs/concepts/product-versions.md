@@ -33,17 +33,16 @@ publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingSt
 
 The service confirms ownership and category before comparing versions. A concurrent save can still land between reading the row and updating it. The database therefore repeats the condition at write time.
 
-[JdbcProductRepository.java · L131–138](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L131-L138)
+[JdbcProductRepository.java · L136–142](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L136-L142)
 
 ```java
-       sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
-       sale_claim_revision =
-           CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
-       sale_running = :saleRunning, weight_grams = :weightGrams,
-       preorder_ships_on = CAST(:preorderShipsOn AS DATE), version = :version,
-       updated_at = :updatedAt
- WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
-""")
+      sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
+      sale_claim_revision =
+          CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
+      sale_running = :saleRunning, weight_grams = :weightGrams,
+      preorder_ships_on = CAST(:preorderShipsOn AS DATE), specs = CAST(:specs AS JSONB),
+      size_chart = CAST(:sizeChart AS JSONB), version = :version, updated_at = :updatedAt
+WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
 ```
 
 ## Failure and limits

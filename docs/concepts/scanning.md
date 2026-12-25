@@ -34,7 +34,7 @@ flowchart TD
 
 The vulnerability scan targets high and critical vulnerabilities with fixes, applies the repository ignore file and returns a failing exit status for matches. The schedule also runs weekly on Monday.
 
-[scan.mjs · L34–42](../../scripts/scan.mjs#L34-L42)
+[scan.mjs · L41–49](../../scripts/scan.mjs#L41-L49)
 
 ```javascript
 const VULNERABILITIES = ['--scanners', 'vuln', '--severity', 'HIGH,CRITICAL', '--ignore-unfixed'];

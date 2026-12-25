@@ -35,6 +35,9 @@ describe('ProductEditorPageComponent', () => {
       { sku: 'MUG', price: 100, salePrice: null, optionValues: [] },
     ]);
     expect(creation.body.sale).toBeNull();
+    expect(creation.body.specs).toEqual([]);
+    // Takes one away that was there
+    expect(creation.body.sizeChart).toEqual({ measures: [], rows: [] });
     const upload = await answer('/api/v1/seller/products/p1/picture', 'PUT', {}, 503);
     expect(upload.body).toBe(picture);
     expect(upload.headers.get('Content-Type')).toBe('image/jpeg');

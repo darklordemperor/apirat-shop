@@ -17,7 +17,6 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,7 +53,8 @@ public class ProductCsvController {
 
     @GetMapping(produces = TEXT_CSV + ";charset=UTF-8")
     public ResponseEntity<String> export(@AuthenticationPrincipal Jwt jwt) {
-        Map<UUID, String> names = categories.findAll().stream().collect(Collectors.toMap(Category::id, Category::name));
+        Map<UUID, Category> known =
+                categories.findAll().stream().collect(Collectors.toMap(Category::id, category -> category));
         return ResponseEntity.ok()
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
@@ -62,7 +62,10 @@ public class ProductCsvController {
                                 .filename("products.csv")
                                 .build()
                                 .toString())
-                .body(ProductCsv.format(sellerCatalog.listAllProducts(jwt.getSubject()), names::get));
+                .body(ProductCsv.format(sellerCatalog.listAllProducts(jwt.getSubject()), id -> {
+                    Category category = known.get(id);
+                    return ProductCsv.categoryPath(category, known.get(category.parentId()));
+                }));
     }
 
     /**
@@ -77,9 +80,7 @@ public class ProductCsvController {
         }
         // Without a shop there is no point in reporting every row
         sellerCatalog.getShop(jwt.getSubject());
-        Map<String, UUID> categoryIds = categories.findAll().stream()
-                .collect(Collectors.toMap(
-                        category -> category.name().toLowerCase(Locale.ROOT), Category::id, (first, second) -> first));
+        Map<String, UUID> categoryIds = ProductCsv.categoriesByText(categories.findAll());
         Map<Outcome, Integer> saved = new EnumMap<>(Outcome.class);
         List<ImportError> errors = new ArrayList<>();
         for (Group group : ProductCsv.read(content)) {

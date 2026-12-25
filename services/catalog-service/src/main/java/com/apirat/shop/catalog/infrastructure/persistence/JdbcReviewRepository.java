@@ -45,9 +45,13 @@ public class JdbcReviewRepository implements ReviewRepository {
     public void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt) {
         jdbcClient
                 .sql("""
-                        INSERT INTO purchases (customer_keycloak_sub, product_id, completed_at)
-                        VALUES (:sub, :productId, :completedAt)
-                        ON CONFLICT DO NOTHING
+                        WITH added AS (
+                            INSERT INTO purchases (customer_keycloak_sub, product_id, completed_at)
+                            VALUES (:sub, :productId, :completedAt)
+                            ON CONFLICT DO NOTHING
+                            RETURNING product_id
+                        )
+                        UPDATE products SET buyer_count = buyer_count + 1 WHERE id IN (SELECT product_id FROM added)
                         """)
                 .param("sub", customerKeycloakSub)
                 .param("productId", productId)

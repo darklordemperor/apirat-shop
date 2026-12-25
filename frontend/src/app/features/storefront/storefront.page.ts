@@ -13,7 +13,9 @@ import { Category, ProductPage } from '../../core/api/api.models';
 import { PageMeta } from '../../core/page-meta';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { CategoryChipsComponent } from './category-chips.component';
 import { FlashSaleComponent } from './flash-sale.component';
+import { OptionFilterComponent, SearchParams } from './option-filter.component';
 import { knownPrice, priceRange } from './price-filter';
 import { ProductGridComponent } from './product-grid.component';
 import {
@@ -28,13 +30,28 @@ import { RecommendationsComponent } from './recommendations.component';
 import { SearchBoxComponent } from './search-box.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
-const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort'] as const;
+const FILTERS = [
+  'q',
+  'category',
+  'minPrice',
+  'maxPrice',
+  'minStars',
+  'ready',
+  'mall',
+  'flash',
+  'option',
+  'sort',
+] as const;
+/** The least number of stars to choose from. */
+const STARS = [4, 3] as const;
 
 @Component({
   selector: 'app-storefront-page',
   imports: [
+    CategoryChipsComponent,
     FlashSaleComponent,
     OnlyCharactersDirective,
+    OptionFilterComponent,
     ProductGridComponent,
     RecentlyViewedComponent,
     RecommendationsComponent,
@@ -64,6 +81,7 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
           navigate({
             q: search.text() || null,
             sort: null,
+            option: null,
             ...priceRange(minPrice.value, maxPrice.value),
           })
         "
@@ -72,8 +90,8 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
         <app-search-box
           #search
           [value]="query().get('q') ?? ''"
-          (categoryPicked)="navigate({ q: null, category: $event })"
-          (searched)="search.remember(); navigate({ q: $event, sort: null })"
+          (categoryPicked)="navigate({ q: null, category: $event, option: null })"
+          (searched)="search.remember(); navigate({ q: $event, sort: null, option: null })"
         />
         <app-shop-button i18n type="submit">ค้นหา</app-shop-button>
         <select
@@ -119,6 +137,30 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
             [value]="query().get('maxPrice') ?? ''"
           />
           <app-shop-button i18n type="submit" variant="secondary">ใช้ช่วงราคา</app-shop-button>
+          <select
+            #stars
+            aria-label="คะแนนรีวิว"
+            i18n-aria-label
+            class="field-select w-40"
+            (change)="navigate({ minStars: stars.value || null })"
+          >
+            <option i18n value="" [selected]="minStars() === null">ทุกคะแนน</option>
+            @for (least of starChoices; track least) {
+              <option i18n [value]="least" [selected]="least === minStars()">
+                {{ least }} ดาวขึ้นไป
+              </option>
+            }
+          </select>
+          <label class="flex items-center gap-2 px-1 py-2 font-medium">
+            <input
+              #ready
+              type="checkbox"
+              class="size-4 accent-brand-primary"
+              [checked]="readyOnly()"
+              (change)="navigate({ ready: ready.checked ? 'true' : null })"
+            />
+            <ng-container i18n>พร้อมส่ง</ng-container>
+          </label>
           <label class="flex items-center gap-2 px-1 py-2 font-medium">
             <input
               #mall
@@ -142,26 +184,18 @@ const FILTERS = ['q', 'category', 'minPrice', 'maxPrice', 'mall', 'flash', 'sort
         </div>
       </form>
 
-      <nav
-        aria-label="หมวดหมู่สินค้า"
-        i18n-aria-label
-        class="-mx-4 flex gap-2 scroll-row px-4 text-sm sm:mx-0 sm:flex-wrap sm:px-0"
-      >
-        <button i18n type="button" [class]="chipClass(null)" (click)="navigate({ category: null })">
-          ทั้งหมด
-        </button>
-        @if (categories.hasValue()) {
-          @for (category of categories.value(); track category.id) {
-            <button
-              type="button"
-              [class]="chipClass(category.slug)"
-              (click)="navigate({ category: category.slug })"
-            >
-              {{ category.name }}
-            </button>
-          }
-        }
-      </nav>
+      <app-category-chips
+        [categories]="categories.hasValue() ? categories.value() : []"
+        [selected]="query().get('category')"
+        (picked)="navigate({ category: $event, option: null })"
+      />
+      @if (offersOptions()) {
+        <app-option-filter
+          [search]="searched()"
+          [chosen]="options()"
+          (chosenChange)="navigate({ option: $event })"
+        />
+      }
 
       @if (showsFlashSale()) {
         <app-flash-sale />
@@ -213,6 +247,23 @@ export class StorefrontPageComponent {
   );
   readonly page = computed(() => pageNumber(this.query().get('page')));
   readonly mallOnly = computed(() => this.query().get('mall') === 'true');
+  readonly readyOnly = computed(() => this.query().get('ready') === 'true');
+  readonly starChoices = STARS;
+  readonly minStars = computed(
+    () => STARS.find((stars) => String(stars) === this.query().get('minStars')) ?? null,
+  );
+  /** Like "Size:M". Anything else would be an error for the catalog. */
+  readonly options = computed(
+    () =>
+      this.query()
+        .getAll('option')
+        .filter((option) => /^[^:]+:./.test(option)),
+    { equal: sameTexts },
+  );
+  /** Over all products the choices would be a jumble. */
+  readonly offersOptions = computed(
+    () => this.query().has('q') || this.query().has('category') || this.options().length > 0,
+  );
   readonly flashOnly = computed(() => this.query().get('flash') === 'true');
   readonly filtered = computed(() => FILTERS.some((key) => this.query().has(key)));
   readonly priceRange = priceRange;
@@ -226,7 +277,23 @@ export class StorefrontPageComponent {
 
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
   readonly products = httpResource<ProductPage>(() => {
-    const params: Record<string, string | number> = { page: this.page(), size: PRODUCT_PAGE_SIZE };
+    const params: Record<string, string | number | readonly string[]> = {
+      ...this.searched(),
+      page: this.page(),
+      size: PRODUCT_PAGE_SIZE,
+    };
+    if (this.options().length) {
+      params['option'] = this.options();
+    }
+    const sort = knownSort(this.query().get('sort'));
+    if (sort) {
+      params['sort'] = sort;
+    }
+    return { url: '/api/v1/products', params };
+  });
+  /** Without the options, the order and the page. */
+  readonly searched = computed<SearchParams>(() => {
+    const params: Record<string, string | number> = {};
     for (const key of ['q', 'category'] as const) {
       const value = this.query().get(key);
       if (value) {
@@ -245,11 +312,14 @@ export class StorefrontPageComponent {
     if (this.flashOnly()) {
       params['flash'] = 'true';
     }
-    const sort = knownSort(this.query().get('sort'));
-    if (sort) {
-      params['sort'] = sort;
+    if (this.readyOnly()) {
+      params['ready'] = 'true';
     }
-    return { url: '/api/v1/products', params };
+    const minStars = this.minStars();
+    if (minStars) {
+      params['minStars'] = minStars;
+    }
+    return params;
   });
 
   constructor() {
@@ -264,15 +334,8 @@ export class StorefrontPageComponent {
     });
   }
 
-  chipClass(slug: string | null): string {
-    const base = 'shrink-0 rounded-full border px-3 py-1.5 font-medium ';
-    return this.query().get('category') === slug
-      ? base + 'border-brand-primary text-brand-primary'
-      : base + 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
-  }
-
   /** Changing a filter always returns to the first page. */
-  navigate(queryParams: Record<string, string | number | null>): void {
+  navigate(queryParams: Record<string, string | number | readonly string[] | null>): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { page: null, ...queryParams },
@@ -287,4 +350,8 @@ export class StorefrontPageComponent {
   goToPage(page: number): void {
     this.navigate({ page: page === 0 ? null : page });
   }
+}
+
+function sameTexts(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((text, i) => text === b[i]);
 }

@@ -18,7 +18,8 @@ const PRODUCT: ProductDetail = {
   imageUrl: '/product-images/tee.webp',
   optionImageUrls: { White: '/white.webp' },
   moreImageUrls: ['/back.webp'],
-  category: { id: 'c1', slug: 'fashion', name: 'Fashion' },
+  category: { id: 'c1', slug: 'shirts', name: 'Shirts', parentId: 'c0' },
+  parentCategory: { id: 'c0', slug: 'fashion', name: 'Fashion', parentId: null },
   shop: {
     id: 's1',
     name: 'Shop',
@@ -33,6 +34,8 @@ const PRODUCT: ProductDetail = {
   },
   ratingAverage: 4.5,
   ratingCount: 2,
+  specs: [{ name: 'Material', value: 'Cotton' }],
+  sizeChart: { measures: ['Chest', 'Length'], rows: [{ size: 'S', values: ['90', ''] }] },
   optionGroups: [
     { name: 'Color', values: ['Black', 'White'] },
     { name: 'Size', values: ['S', 'M'] },
@@ -201,6 +204,24 @@ describe('ProductDetailPageComponent', () => {
     expect(add).toHaveBeenCalledWith('v1', 2);
     expect(set).toHaveBeenCalledWith('v1', 2);
     expect(navigate).toHaveBeenCalledWith(['/cart'], { queryParams: { only: 'v1' } });
+  });
+
+  it('shows the details, the size chart and where the product belongs', async () => {
+    http.expectOne('/api/v1/products/tee').flush(PRODUCT);
+    await vi.waitFor(() =>
+      http.expectOne((r) => r.url === '/api/v1/inventory/availability').flush([]),
+    );
+    noReviews();
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    const links = [...element.querySelectorAll('[data-testid="category"] a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/?category=fashion',
+      '/?category=shirts',
+    ]);
+    expect(element.querySelector('[data-testid="specs"]')?.textContent).toContain('Cotton');
+    const cells = [...element.querySelectorAll('[data-testid="size-chart"] tbody tr > *')];
+    expect(cells.map((cell) => cell.textContent.trim())).toEqual(['S', '90', '–']);
   });
 
   it('shows a not-found message for a missing product', async () => {

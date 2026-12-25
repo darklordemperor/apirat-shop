@@ -34,15 +34,17 @@ public class JdbcProductRepository implements ProductRepository {
     private static final String SELECT_PRODUCT = """
             SELECT id, shop_id, category_id, slug, name, description, image_url, blocked, hidden, version,
                    sale_starts_at, sale_ends_at, sale_quantity, sale_per_customer, sale_claimed, weight_grams, preorder_ships_on,
-                   created_at, updated_at
+                   specs, size_chart, created_at, updated_at
             FROM products
             WHERE deleted_at IS NULL AND
             """;
 
     private final JdbcClient jdbcClient;
+    private final ProductFactsJson factsJson;
 
-    public JdbcProductRepository(JdbcClient jdbcClient) {
+    public JdbcProductRepository(JdbcClient jdbcClient, ProductFactsJson factsJson) {
         this.jdbcClient = jdbcClient;
+        this.factsJson = factsJson;
     }
 
     @Override
@@ -94,12 +96,13 @@ public class JdbcProductRepository implements ProductRepository {
                 .sql("""
                         INSERT INTO products
                             (id, shop_id, category_id, slug, name, description, min_price, sale_starts_at, sale_ends_at,
-                             sale_quantity, sale_per_customer, sale_running, weight_grams, preorder_ships_on, version,
-                             created_at, updated_at)
+                             sale_quantity, sale_per_customer, sale_running, weight_grams, preorder_ships_on, specs,
+                             size_chart, version, created_at, updated_at)
                         VALUES
                             (:id, :shopId, :categoryId, :slug, :name, :description, :minPrice, :saleStartsAt, :saleEndsAt,
                              :saleQuantity, :salePerCustomer, :saleRunning, :weightGrams,
-                             CAST(:preorderShipsOn AS DATE), :version, :createdAt, :updatedAt)
+                             CAST(:preorderShipsOn AS DATE), CAST(:specs AS JSONB), CAST(:sizeChart AS JSONB),
+                             :version, :createdAt, :updatedAt)
                         """)
                 .param("id", product.id())
                 .param("shopId", product.shopId())
@@ -110,6 +113,8 @@ public class JdbcProductRepository implements ProductRepository {
                 .params(priceParams(product))
                 .param("weightGrams", product.weightGrams())
                 .param("preorderShipsOn", product.preorderShipsOn())
+                .param("specs", factsJson.write(product.specs()))
+                .param("sizeChart", factsJson.write(product.sizeChart()))
                 .param("version", product.version())
                 .param("createdAt", JdbcTimestamps.toUtc(product.createdAt()))
                 .param("updatedAt", JdbcTimestamps.toUtc(product.updatedAt()))
@@ -132,8 +137,8 @@ public class JdbcProductRepository implements ProductRepository {
                                sale_claim_revision =
                                    CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claim_revision ELSE 0 END,
                                sale_running = :saleRunning, weight_grams = :weightGrams,
-                               preorder_ships_on = CAST(:preorderShipsOn AS DATE), version = :version,
-                               updated_at = :updatedAt
+                               preorder_ships_on = CAST(:preorderShipsOn AS DATE), specs = CAST(:specs AS JSONB),
+                               size_chart = CAST(:sizeChart AS JSONB), version = :version, updated_at = :updatedAt
                          WHERE id = :id AND version = :version - 1 AND deleted_at IS NULL
                         """)
                 .param("categoryId", revised.categoryId())
@@ -142,6 +147,8 @@ public class JdbcProductRepository implements ProductRepository {
                 .params(priceParams(revised))
                 .param("weightGrams", revised.weightGrams())
                 .param("preorderShipsOn", revised.preorderShipsOn())
+                .param("specs", factsJson.write(revised.specs()))
+                .param("sizeChart", factsJson.write(revised.sizeChart()))
                 .param("version", revised.version())
                 .param("updatedAt", JdbcTimestamps.toUtc(revised.updatedAt()))
                 .param("id", revised.id())
@@ -409,6 +416,8 @@ public class JdbcProductRepository implements ProductRepository {
                 row.sale(),
                 row.weightGrams(),
                 row.preorderShipsOn(),
+                factsJson.readSpecs(row.specs()),
+                factsJson.readSizeChart(row.sizeChart()),
                 groups,
                 variants,
                 row.createdAt(),
@@ -433,6 +442,8 @@ public class JdbcProductRepository implements ProductRepository {
             Sale sale,
             int weightGrams,
             LocalDate preorderShipsOn,
+            String specs,
+            String sizeChart,
             Instant createdAt,
             Instant updatedAt) {
         static ProductRow from(ResultSet rs, int rowNum) throws SQLException {
@@ -458,6 +469,8 @@ public class JdbcProductRepository implements ProductRepository {
                     sale,
                     rs.getInt("weight_grams"),
                     rs.getObject("preorder_ships_on", LocalDate.class),
+                    rs.getString("specs"),
+                    rs.getString("size_chart"),
                     JdbcTimestamps.instant(rs, "created_at"),
                     JdbcTimestamps.instant(rs, "updated_at"));
         }

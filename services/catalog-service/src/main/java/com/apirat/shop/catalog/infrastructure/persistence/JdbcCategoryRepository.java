@@ -13,6 +13,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcCategoryRepository implements CategoryRepository {
 
+    /** Needs the category as "c" and the one above it as "parent". */
+    private static final String AS_CUSTOMERS_SEE_THEM =
+            " ORDER BY coalesce(parent.position, c.position), coalesce(parent.id, c.id), parent.id IS NOT NULL, c.position";
+
     private final JdbcClient jdbcClient;
 
     public JdbcCategoryRepository(JdbcClient jdbcClient) {
@@ -21,16 +25,16 @@ public class JdbcCategoryRepository implements CategoryRepository {
 
     @Override
     public List<Category> findAll() {
-        return jdbcClient
-                .sql("SELECT id, slug, name FROM categories ORDER BY position")
-                .query(Category.class)
-                .list();
+        return jdbcClient.sql("""
+                        SELECT c.id, c.slug, c.name, c.parent_id
+                        FROM categories c LEFT JOIN categories parent ON parent.id = c.parent_id
+                        """ + AS_CUSTOMERS_SEE_THEM).query(Category.class).list();
     }
 
     @Override
     public Optional<Category> findById(UUID id) {
         return jdbcClient
-                .sql("SELECT id, slug, name FROM categories WHERE id = :id")
+                .sql("SELECT id, slug, name, parent_id FROM categories WHERE id = :id")
                 .param("id", id)
                 .query(Category.class)
                 .optional();
@@ -40,14 +44,28 @@ public class JdbcCategoryRepository implements CategoryRepository {
     public List<Usage> findAllWithProducts() {
         return jdbcClient
                 .sql("""
-                        SELECT c.id, c.slug, c.name, count(p.id) AS products
-                        FROM categories c LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL
-                        GROUP BY c.id
-                        ORDER BY c.position
-                        """)
+                        SELECT c.id, c.slug, c.name, c.parent_id, count(p.id) AS products
+                        FROM categories c
+                        LEFT JOIN categories parent ON parent.id = c.parent_id
+                        LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL
+                        GROUP BY c.id, parent.id
+                        """ + AS_CUSTOMERS_SEE_THEM)
                 .query((rs, rowNum) -> new Usage(
-                        new Category(rs.getObject("id", UUID.class), rs.getString("slug"), rs.getString("name")),
+                        new Category(
+                                rs.getObject("id", UUID.class),
+                                rs.getString("slug"),
+                                rs.getString("name"),
+                                rs.getObject("parent_id", UUID.class)),
                         rs.getLong("products")))
+                .list();
+    }
+
+    @Override
+    public void lock() {
+        // Sellers can still put products into them
+        jdbcClient
+                .sql("SELECT id FROM categories ORDER BY id FOR NO KEY UPDATE")
+                .query(UUID.class)
                 .list();
     }
 
@@ -55,13 +73,14 @@ public class JdbcCategoryRepository implements CategoryRepository {
     public boolean insert(Category category) {
         return jdbcClient
                         .sql("""
-                        INSERT INTO categories (id, slug, name, position)
-                        SELECT :id, :slug, :name, coalesce(max(position), 0) + 1 FROM categories
+                        INSERT INTO categories (id, slug, name, parent_id, position)
+                        SELECT :id, :slug, :name, CAST(:parentId AS UUID), coalesce(max(position), 0) + 1 FROM categories
                         ON CONFLICT (slug) DO NOTHING
                         """)
                         .param("id", category.id())
                         .param("slug", category.slug())
                         .param("name", category.name())
+                        .param("parentId", category.parentId())
                         .update()
                 == 1;
     }
@@ -71,6 +90,15 @@ public class JdbcCategoryRepository implements CategoryRepository {
         jdbcClient
                 .sql("UPDATE categories SET name = :name WHERE id = :id")
                 .param("name", name)
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public void move(UUID id, UUID parentId) {
+        jdbcClient
+                .sql("UPDATE categories SET parent_id = CAST(:parentId AS UUID) WHERE id = :id")
+                .param("parentId", parentId)
                 .param("id", id)
                 .update();
     }

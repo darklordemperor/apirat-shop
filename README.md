@@ -302,7 +302,7 @@ Sellers find it under **Seller Center → หลายรายการด้�
 | Column | Meaning |
 |---|---|
 | `product_id` | Empty for a new product. Without it, a product that already has the SKU of the first row is changed |
-| `category` | Name of the category, as customers see it |
+| `category` | Name of the category, as customers see it. A subcategory is `Main > Sub`; its name alone is enough when no other category has it |
 | `option1_name`, `option1_value` ... `option3_value` | For products with variants: one row per variant, with the same `name` |
 | `sale_price`, `sale_starts`, `sale_ends` | Times of Thailand, such as `2027-01-31 18:00` |
 | `opening_stock` | Only for new variants |

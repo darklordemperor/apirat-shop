@@ -78,8 +78,15 @@ export interface CatalogService {
     readonly remoteExtra?: number;
     readonly upcountryExtra?: number;
   };
+  readonly SizeChart: {
+    readonly measures?: readonly string[];
+    readonly rows?: readonly CatalogService['SizeChart.Row'][];
+  };
+  readonly 'SizeChart.Row': { readonly size?: string; readonly values?: readonly string[] };
+  readonly Spec: { readonly name?: string; readonly value?: string };
   readonly 'AdminCategoryController.CreateRequest': {
     readonly name: string;
+    readonly parentId?: string;
     readonly slug: string;
   };
   readonly 'AdminCategoryController.DeleteRequest': {
@@ -89,9 +96,11 @@ export interface CatalogService {
   readonly 'AdminCategoryController.ManagedCategoryResponse': {
     readonly id?: string;
     readonly name?: string;
+    readonly parentId?: string;
     readonly products?: number;
     readonly slug?: string;
   };
+  readonly 'AdminCategoryController.MoveRequest': { readonly parentId?: string };
   readonly 'AdminCategoryController.RenameRequest': { readonly name: string };
   readonly 'AdminProductController.BlockRequest': {
     readonly blocked: boolean;
@@ -101,6 +110,7 @@ export interface CatalogService {
   readonly 'CatalogResponses.CategoryResponse': {
     readonly id?: string;
     readonly name?: string;
+    readonly parentId?: string;
     readonly slug?: string;
   };
   readonly 'CatalogResponses.HolidayResponse': {
@@ -171,12 +181,15 @@ export interface CatalogService {
     readonly name?: string;
     readonly optionGroups?: readonly CatalogService['CatalogResponses.OptionGroupResponse'][];
     readonly optionImageUrls?: Readonly<Record<string, string>>;
+    readonly parentCategory?: CatalogService['CatalogResponses.CategoryResponse'];
     readonly preorderShipsOn?: string;
     readonly ratingAverage?: number;
     readonly ratingCount?: number;
     readonly sale?: CatalogService['CatalogResponses.RunningSale'];
     readonly shop?: CatalogService['CatalogResponses.ShopResponse'];
+    readonly sizeChart?: CatalogService['SizeChart'];
     readonly slug?: string;
+    readonly specs?: readonly CatalogService['Spec'][];
     readonly variants?: readonly CatalogService['CatalogResponses.VariantResponse'][];
   };
   readonly 'CatalogResponses.RunningSale': {
@@ -198,7 +211,9 @@ export interface CatalogService {
     readonly optionImageUrls?: Readonly<Record<string, string>>;
     readonly preorderShipsOn?: string;
     readonly sale?: CatalogService['Sale'];
+    readonly sizeChart?: CatalogService['SizeChart'];
     readonly slug?: string;
+    readonly specs?: readonly CatalogService['Spec'][];
     readonly variants?: readonly CatalogService['CatalogResponses.SellerVariantResponse'][];
     readonly version?: number;
     readonly weightGrams?: number;
@@ -406,6 +421,8 @@ export interface CatalogService {
     readonly optionGroups: readonly CatalogService['SellerCatalogController.OptionGroupRequest'][];
     readonly preorderShipsOn?: string;
     readonly sale?: CatalogService['SellerCatalogController.SaleRequest'];
+    readonly sizeChart?: CatalogService['SellerCatalogController.SizeChartRequest'];
+    readonly specs?: readonly CatalogService['SellerCatalogController.SpecRequest'][];
     readonly variants: readonly CatalogService['SellerCatalogController.VariantRequest'][];
     readonly weightGrams?: number;
   };
@@ -427,6 +444,15 @@ export interface CatalogService {
     readonly description: string;
     readonly name: string;
   };
+  readonly 'SellerCatalogController.SizeChartRequest': {
+    readonly measures: readonly string[];
+    readonly rows: readonly CatalogService['SellerCatalogController.SizeRequest'][];
+  };
+  readonly 'SellerCatalogController.SizeRequest': {
+    readonly size: string;
+    readonly values: readonly string[];
+  };
+  readonly 'SellerCatalogController.SpecRequest': { readonly name: string; readonly value: string };
   readonly 'SellerCatalogController.UpdateProductRequest': {
     readonly product: CatalogService['SellerCatalogController.ProductRequest'];
     readonly version: number;

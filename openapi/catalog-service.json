@@ -176,6 +176,36 @@
         "tags" : [ "admin-category-controller" ]
       }
     },
+    "/api/v1/admin/categories/{id}/parent" : {
+      "put" : {
+        "operationId" : "move",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.AdminCategoryController.MoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-category-controller" ]
+      }
+    },
     "/api/v1/admin/chat-reports" : {
       "get" : {
         "operationId" : "list_9",
@@ -1132,16 +1162,46 @@
           "name" : "mall",
           "required" : false,
           "schema" : {
-            "type" : "boolean",
-            "default" : false
+            "type" : "boolean"
           }
         }, {
           "in" : "query",
           "name" : "flash",
           "required" : false,
           "schema" : {
-            "type" : "boolean",
-            "default" : false
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ready",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minStars",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "option",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 101,
+              "minLength" : 0,
+              "pattern" : "[^:]+:.+"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
           }
         }, {
           "in" : "query",
@@ -1149,7 +1209,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "RELEVANCE", "NEWEST", "PRICE_ASC", "PRICE_DESC", "SALE_ENDS" ]
+            "enum" : [ "RELEVANCE", "NEWEST", "PRICE_ASC", "PRICE_DESC", "BEST_SELLING", "TOP_RATED", "SALE_ENDS" ]
           }
         }, {
           "in" : "query",
@@ -1210,6 +1270,112 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.CatalogResponses.ProductCardResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-catalog-controller" ]
+      }
+    },
+    "/api/v1/products/options" : {
+      "get" : {
+        "operationId" : "listOptions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "shopId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minPrice",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "maxPrice",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "mall",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "flash",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ready",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minStars",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "option",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 101,
+              "minLength" : 0,
+              "pattern" : "[^:]+:.+"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.CatalogResponses.OptionGroupResponse"
                   }
                 }
               }
@@ -3249,6 +3415,48 @@
           }
         }
       },
+      "com.apirat.shop.catalog.domain.model.SizeChart" : {
+        "type" : "object",
+        "properties" : {
+          "measures" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.catalog.domain.model.SizeChart.Row"
+            }
+          }
+        }
+      },
+      "com.apirat.shop.catalog.domain.model.SizeChart.Row" : {
+        "type" : "object",
+        "properties" : {
+          "size" : {
+            "type" : "string"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "com.apirat.shop.catalog.domain.model.Spec" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
       "com.apirat.shop.catalog.presentation.AdminCategoryController.CreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -3256,6 +3464,10 @@
             "type" : "string",
             "maxLength" : 60,
             "minLength" : 0
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "slug" : {
             "type" : "string",
@@ -3291,12 +3503,25 @@
           "name" : {
             "type" : "string"
           },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "products" : {
             "type" : "integer",
             "format" : "int64"
           },
           "slug" : {
             "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.catalog.presentation.AdminCategoryController.MoveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -3345,6 +3570,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "slug" : {
             "type" : "string"
@@ -3587,6 +3816,9 @@
               "type" : "string"
             }
           },
+          "parentCategory" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.CatalogResponses.CategoryResponse"
+          },
           "preorderShipsOn" : {
             "type" : "string",
             "format" : "date"
@@ -3604,8 +3836,17 @@
           "shop" : {
             "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.CatalogResponses.ShopResponse"
           },
+          "sizeChart" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.catalog.domain.model.SizeChart"
+          },
           "slug" : {
             "type" : "string"
+          },
+          "specs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.catalog.domain.model.Spec"
+            }
           },
           "variants" : {
             "type" : "array",
@@ -3687,8 +3928,17 @@
           "sale" : {
             "$ref" : "#/components/schemas/com.apirat.shop.catalog.domain.model.Sale"
           },
+          "sizeChart" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.catalog.domain.model.SizeChart"
+          },
           "slug" : {
             "type" : "string"
+          },
+          "specs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.catalog.domain.model.Spec"
+            }
           },
           "variants" : {
             "type" : "array",
@@ -4532,6 +4782,17 @@
           "sale" : {
             "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.SellerCatalogController.SaleRequest"
           },
+          "sizeChart" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.SellerCatalogController.SizeChartRequest"
+          },
+          "specs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.SellerCatalogController.SpecRequest"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
           "variants" : {
             "type" : "array",
             "items" : {
@@ -4616,6 +4877,67 @@
           }
         },
         "required" : [ "description", "name" ]
+      },
+      "com.apirat.shop.catalog.presentation.SellerCatalogController.SizeChartRequest" : {
+        "type" : "object",
+        "properties" : {
+          "measures" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 40,
+              "minLength" : 0
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.catalog.presentation.SellerCatalogController.SizeRequest"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "measures", "rows" ]
+      },
+      "com.apirat.shop.catalog.presentation.SellerCatalogController.SizeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "size" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 20,
+              "minLength" : 0
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "size", "values" ]
+      },
+      "com.apirat.shop.catalog.presentation.SellerCatalogController.SpecRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "value" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name", "value" ]
       },
       "com.apirat.shop.catalog.presentation.SellerCatalogController.UpdateProductRequest" : {
         "type" : "object",

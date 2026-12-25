@@ -41,6 +41,7 @@ import { CompareButtonComponent } from './compare-button.component';
 import { RecentlyViewedComponent } from './recently-viewed.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { ProductBundlesComponent } from './product-bundles.component';
+import { ProductFactsComponent } from './product-facts.component';
 import { ProductQuestionsComponent } from './product-questions.component';
 import { ProductReviewsComponent } from './product-reviews.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -53,6 +54,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     MallBadgeComponent,
     OnlyCharactersDirective,
     ProductBundlesComponent,
+    ProductFactsComponent,
     ProductImageComponent,
     ProductQuestionsComponent,
     ProductReviewsComponent,
@@ -102,7 +104,23 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
         <div class="space-y-5">
           <div>
-            <p class="text-xs font-medium text-ink-muted">{{ item.category.name }}</p>
+            <p class="text-xs font-medium text-ink-muted" data-testid="category">
+              @if (item.parentCategory; as parent) {
+                <a
+                  routerLink="/"
+                  [queryParams]="{ category: parent.slug }"
+                  class="hover:underline"
+                  >{{ parent.name }}</a
+                >
+                ›
+              }
+              <a
+                routerLink="/"
+                [queryParams]="{ category: item.category.slug }"
+                class="hover:underline"
+                >{{ item.category.name }}</a
+              >
+            </p>
             <div class="mt-1 flex items-start justify-between gap-3">
               <h1 class="text-xl font-bold text-ink-primary">{{ item.name }}</h1>
               <app-wish-button [productId]="item.id" [name]="item.name" />
@@ -278,6 +296,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
         <div class="md:col-span-2">
           <h2 i18n class="font-bold text-ink-primary">รายละเอียดสินค้า</h2>
           <p class="mt-2 text-sm whitespace-pre-line text-ink-muted">{{ item.description }}</p>
+          <app-product-facts class="mt-5" [specs]="item.specs" [sizeChart]="item.sizeChart" />
           <app-report-content class="mt-3" [productId]="item.id" />
         </div>
       </article>

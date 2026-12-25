@@ -3,6 +3,7 @@ package com.apirat.shop.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -1217,6 +1218,197 @@ class ProductCatalogIntegrationTest {
                 .param("id", seller.shopId())
                 .update();
         assertMatches(seller, 1, "mall", "true");
+    }
+
+    @Test
+    void customersFilterByRatingAndWhatShipsNow() throws Exception {
+        Seller seller = approvedSeller();
+        String product =
+                create(seller, keyboard("Rated and ready", 1)).path("id").asString();
+
+        assertMatches(seller, 0, "minStars", "1");
+        rate(product, 2, 8);
+        assertMatches(seller, 1, "minStars", "4");
+        assertMatches(seller, 0, "minStars", "5");
+        for (String wrong : new String[] {"0", "6", "x"}) {
+            mockMvc.perform(get("/api/v1/products").param("minStars", wrong)).andExpect(status().isBadRequest());
+        }
+
+        assertMatches(seller, 0, "ready", "true");
+        publishStock(product, true, Instant.now());
+        assertMatches(seller, 1, "ready", "true");
+        LocalDate today = LocalDate.now(Holiday.ZONE);
+        shipsFrom(product, today.plusDays(1));
+        assertMatches(seller, 0, "ready", "true");
+        shipsFrom(product, today);
+        assertMatches(seller, 1, "ready", "true");
+        holiday(seller, today, today.plusDays(2)).andExpect(status().isOk());
+        assertMatches(seller, 0, "ready", "true");
+        holiday(seller, today.plusDays(1), today.plusDays(2)).andExpect(status().isOk());
+        assertMatches(seller, 1, "ready", "true");
+    }
+
+    @Test
+    void customersFilterByOptionsOfTheSameVariant() throws Exception {
+        Seller seller = approvedSeller();
+        String shirt = """
+                {"name":"%s","description":"Soft","categoryId":"%s",
+                 "optionGroups":[{"name":"%s","values":["Red","Blue"]},{"name":"Size","values":["S","M"]}],
+                 "variants":[{"sku":"%s-1","price":100,"optionValues":["Red","S"]},
+                             {"sku":"%s-2","price":100,"optionValues":["Blue","M"]}]}
+                """;
+        create(seller, shirt.formatted("Shirt one", ELECTRONICS, "Color", "A", "A"));
+        create(seller, shirt.formatted("Shirt two", ELECTRONICS, "Color", "B", "B"));
+        create(seller, shirt.formatted("Shirt three", ELECTRONICS, "COLOR", "C", "C"));
+        create(seller, keyboard("No size", 1));
+
+        assertMatches(seller, 3, "option", "size:m");
+        assertMatches(seller, 3, "option", "Color:Red");
+        assertMatches(seller, 4, "option", "Color:Red", "option", "Color:Black");
+        assertMatches(seller, 3, "option", "Color:Blue", "option", "Size:M");
+        // Both are there, but no variant has both
+        assertMatches(seller, 0, "option", "Color:Red", "option", "Size:M");
+        assertMatches(seller, 0, "option", "Color:M");
+        for (String wrong : new String[] {"Color", ":Red", "Color:"}) {
+            mockMvc.perform(get("/api/v1/products").param("option", wrong)).andExpect(status().isBadRequest());
+        }
+
+        // What is chosen already does not take the other choices away
+        mockMvc.perform(get("/api/v1/products/options")
+                        .param("shopId", seller.shopId().toString())
+                        .param("option", "Size:M"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name").value(contains("Color", "Size")))
+                .andExpect(jsonPath("$[0].values").value(containsInAnyOrder("Red", "Blue", "Black", "White")))
+                .andExpect(jsonPath("$[1].values").value(contains("S", "M")));
+    }
+
+    @Test
+    void customersSortByRatingAndByWhatSellsBest() throws Exception {
+        Seller seller = approvedSeller();
+        String single =
+                create(seller, keyboard("One perfect review", 1)).path("id").asString();
+        String many =
+                create(seller, keyboard("Many good reviews", 2)).path("id").asString();
+        String none = create(seller, keyboard("No review", 3)).path("id").asString();
+        rate(single, 1, 5);
+        rate(many, 40, 188);
+        assertOrder(seller, "TOP_RATED", many, single, none);
+
+        String customer = "buyer-" + UUID.randomUUID();
+        completeOrder(customer, seller, none);
+        completeOrder("other-" + customer, seller, none);
+        completeOrder(customer, seller, single);
+        // Somebody who buys it again is still one customer
+        completeOrder(customer, seller, single);
+        completeOrder(customer, seller, single);
+        assertOrder(seller, "BEST_SELLING", none, single, many);
+    }
+
+    private void assertOrder(Seller seller, String sort, String... ids) throws Exception {
+        for (int page = 0; page < ids.length; page++) {
+            list(seller, sort, page).andExpect(jsonPath("$.items[0].id").value(ids[page]));
+        }
+    }
+
+    private void rate(String product, int count, int sum) {
+        jdbcClient
+                .sql("UPDATE products SET rating_count = :count, rating_sum = :sum WHERE id = CAST(:id AS UUID)")
+                .param("count", count)
+                .param("sum", sum)
+                .param("id", product)
+                .update();
+    }
+
+    private void shipsFrom(String product, LocalDate day) {
+        jdbcClient
+                .sql("UPDATE products SET preorder_ships_on = :day WHERE id = CAST(:id AS UUID)")
+                .param("day", day)
+                .param("id", product)
+                .update();
+    }
+
+    @Test
+    void aMainCategoryShowsWhatIsInTheOnesBelow() throws Exception {
+        Seller seller = approvedSeller();
+        String slug = "below-" + UUID.randomUUID();
+        UUID below = UUID.randomUUID();
+        jdbcClient
+                .sql("""
+                        INSERT INTO categories (id, slug, name, parent_id, position)
+                        VALUES (:id, :slug, 'Trackballs', CAST(:parent AS UUID), 1000)
+                        """)
+                .param("id", below)
+                .param("slug", slug)
+                .param("parent", ELECTRONICS)
+                .update();
+        String product = create(seller, keyboard("Ball", 1).replace(ELECTRONICS, below.toString()))
+                .path("id")
+                .asString();
+        try {
+            assertMatches(seller, 1, "category", slug);
+            assertMatches(seller, 1, "category", "electronics");
+            assertMatches(seller, 0, "category", "fashion");
+            assertMatches(seller, 0, "category", "unknown");
+            mockMvc.perform(get("/api/v1/products/{id}", product))
+                    .andExpect(jsonPath("$.category.slug").value(slug))
+                    .andExpect(jsonPath("$.parentCategory.slug").value("electronics"));
+            assertThat(mockMvc.perform(get("/api/v1/seller/products/csv").with(asSeller(seller)))
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString(StandardCharsets.UTF_8))
+                    .contains(" > Trackballs,");
+        } finally {
+            // Other tests count on the categories of the migration
+            jdbcClient
+                    .sql("UPDATE products SET category_id = CAST(:to AS UUID) WHERE category_id = :id")
+                    .param("to", ELECTRONICS)
+                    .param("id", below)
+                    .update();
+            jdbcClient
+                    .sql("DELETE FROM categories WHERE id = :id")
+                    .param("id", below)
+                    .update();
+        }
+    }
+
+    @Test
+    void specsAndSizeChartAreShownAndSurviveAFile() throws Exception {
+        Seller seller = approvedSeller();
+        String facts = """
+                "specs":[{"name":"Material","value":"Aluminium"}],
+                "sizeChart":{"measures":["Width (cm)"],"rows":[{"size":"75%","values":["32"]},{"size":"Full","values":[""]}]},
+                """;
+        String product = keyboard("With facts", 1);
+        String id = create(seller, product.replace("\"variants\"", facts + "\"variants\""))
+                .path("id")
+                .asString();
+        assertFacts(id);
+
+        String exported = mockMvc.perform(get("/api/v1/seller/products/csv").with(asSeller(seller)))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        importFile(seller, exported).andExpect(jsonPath("$.unchanged").value(1));
+        importFile(seller, exported.replace("With facts", "Still with facts"))
+                .andExpect(jsonPath("$.updated").value(1));
+        assertFacts(id);
+
+        String wrong = product.replace("\"variants\"", "\"specs\":[{\"name\":\"Empty\",\"value\":\"\"}],\"variants\"");
+        post(seller, wrong).andExpect(status().isBadRequest());
+        String uneven =
+                "\"sizeChart\":{\"measures\":[\"a\",\"b\"],\"rows\":[{\"size\":\"M\",\"values\":[\"1\"]}]},\"variants\"";
+        post(seller, product.replace("\"variants\"", uneven))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(containsString("size-chart-invalid")));
+    }
+
+    private void assertFacts(String id) throws Exception {
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.specs[0].name").value("Material"))
+                .andExpect(jsonPath("$.specs[0].value").value("Aluminium"))
+                .andExpect(jsonPath("$.sizeChart.measures").value(contains("Width (cm)")))
+                .andExpect(jsonPath("$.sizeChart.rows[*].size").value(contains("75%", "Full")));
     }
 
     private void assertMatches(Seller seller, int expected, String... filters) throws Exception {

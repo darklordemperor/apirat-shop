@@ -7,6 +7,7 @@ import { CompareButtonComponent } from './compare-button.component';
 import { ComparePageComponent } from './compare.page';
 
 function product(slug: string, ...prices: number[]) {
+  const material = { name: slug === 'mug' ? 'Material' : 'material', value: `${slug} stuff` };
   return {
     id: slug,
     slug,
@@ -14,6 +15,7 @@ function product(slug: string, ...prices: number[]) {
     imageUrl: null,
     ratingAverage: null,
     ratingCount: 0,
+    specs: slug === 'mug' ? [material, { name: 'Volume', value: '350 ml' }] : [material],
     optionGroups: prices.length > 1 ? [{ name: 'Size', values: ['S', 'L'] }] : [],
     variants: prices.map((price, i) => ({ id: `${slug}${i}`, price })),
     shop: {
@@ -63,7 +65,10 @@ describe('Comparing products', () => {
       );
     expect(cells()[0]).toEqual(['฿50.00ถูกที่สุด', '฿90.00 – ฿120.00']);
     expect(cells()[2]).toEqual(['แบบเดียว', 'Size: S, L']);
-    expect(cells()[3]).toEqual(['สินค้าหมด', 'มีของ']);
+    // The same fact is one line, however the shops write its name
+    expect(cells()[3]).toEqual(['mug stuff', 'hat stuff']);
+    expect(cells()[4]).toEqual(['350 ml', '–']);
+    expect(cells()[5]).toEqual(['สินค้าหมด', 'มีของ']);
     expect(page.textContent).toContain('สินค้า 1 ชิ้นไม่มีขายแล้ว');
     expect(compared.items()).toEqual(['mug', 'hat']);
 

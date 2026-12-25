@@ -20,6 +20,7 @@ const ACTION_LABELS: Readonly<Record<AdminActionKind, string>> = {
   MALL_REVOKED: $localize`ถอนจาก Apirat Mall`,
   CATEGORY_CREATED: $localize`เพิ่มหมวดหมู่`,
   CATEGORY_RENAMED: $localize`เปลี่ยนชื่อหมวดหมู่`,
+  CATEGORY_MOVED: $localize`ย้ายหมวดหมู่`,
   CATEGORY_DELETED: $localize`ลบหมวดหมู่`,
   REVIEW_DELETED: $localize`ลบรีวิว`,
   QUESTION_DELETED: $localize`ลบคำถาม`,

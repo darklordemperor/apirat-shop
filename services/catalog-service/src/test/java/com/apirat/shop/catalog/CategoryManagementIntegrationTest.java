@@ -2,6 +2,7 @@ package com.apirat.shop.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -56,10 +57,12 @@ class CategoryManagementIntegrationTest {
                 .param("id", FASHION)
                 .param("slug", slug)
                 .update();
-        jdbcClient
-                .sql("DELETE FROM categories WHERE slug = :slug")
-                .param("slug", slug)
-                .update();
+        for (String created : List.of(slug + "-below", slug)) {
+            jdbcClient
+                    .sql("DELETE FROM categories WHERE slug = :slug")
+                    .param("slug", created)
+                    .update();
+        }
     }
 
     @Test
@@ -78,6 +81,43 @@ class CategoryManagementIntegrationTest {
         mockMvc.perform(get("/api/v1/categories"))
                 .andExpect(jsonPath("$[-1:].name").value(contains("Pets and plants")));
         assertThat(history(id())).containsExactly("CATEGORY_CREATED:Pets", "CATEGORY_RENAMED:Pets");
+    }
+
+    @Test
+    void categoriesHaveTwoLevels() throws Exception {
+        send(post(PATH), create(slug, "Shoes", FASHION))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.parentId").value(FASHION));
+        UUID shoes = id();
+        // Right after the last one of its main category, not at the end
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[1].id").value(FASHION))
+                .andExpect(jsonPath("$[2].slug").value(slug))
+                .andExpect(jsonPath("$[2].parentId").value(FASHION));
+
+        send(post(PATH), create(slug + "-below", "Boots", shoes.toString()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(endsWith("category-levels")));
+        send(post(PATH), create(slug + "-below", "Boots", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound());
+        send(delete(PATH + "/{id}", FASHION), deletion(shoes, "Unused"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(endsWith("category-not-empty")));
+
+        move(shoes, null).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[-1:].slug").value(contains(slug)));
+        send(post(PATH), create(slug + "-below", "Boots", shoes.toString())).andExpect(status().isCreated());
+        // One with others below it cannot go down, nor can any go below itself
+        move(shoes, FASHION).andExpect(status().isConflict());
+        move(shoes, shoes.toString()).andExpect(status().isConflict());
+        assertThat(history(shoes)).containsExactly("CATEGORY_CREATED:Shoes", "CATEGORY_MOVED:Shoes");
+    }
+
+    private ResultActions move(UUID category, String parent) throws Exception {
+        return send(
+                put(PATH + "/{id}/parent", category),
+                "{\"parentId\":%s}".formatted(parent == null ? null : "\"" + parent + "\""));
     }
 
     @Test
@@ -180,6 +220,10 @@ class CategoryManagementIntegrationTest {
 
     private static String create(String slug, String name) {
         return "{\"slug\":\"%s\",\"name\":\"%s\"}".formatted(slug, name);
+    }
+
+    private static String create(String slug, String name, String parent) {
+        return "{\"slug\":\"%s\",\"name\":\"%s\",\"parentId\":\"%s\"}".formatted(slug, name, parent);
     }
 
     private static String deletion(UUID target, String reason) {

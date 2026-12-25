@@ -47,7 +47,7 @@ public class AdminCategoryController {
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRequest request) {
         return CategoryResponse.from(
-                categories.create(request.slug(), request.name().strip(), adminOf(jwt)));
+                categories.create(request.slug(), request.name().strip(), request.parentId(), adminOf(jwt)));
     }
 
     @PatchMapping("/{id}")
@@ -55,6 +55,12 @@ public class AdminCategoryController {
     public void rename(
             @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody RenameRequest request) {
         categories.rename(id, request.name().strip(), adminOf(jwt));
+    }
+
+    @PutMapping("/{id}/parent")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void move(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @RequestBody MoveRequest request) {
+        categories.move(id, request.parentId(), adminOf(jwt));
     }
 
     /** Names every category once, in the order customers should see. */
@@ -79,7 +85,11 @@ public class AdminCategoryController {
                     message = "must be small letters and digits with dashes between")
             String slug,
 
-            @NotBlank @Size(max = 60) String name) {}
+            @NotBlank @Size(max = 60) String name,
+            UUID parentId) {}
+
+    /** {@code parentId} is null to make it a main category. */
+    public record MoveRequest(UUID parentId) {}
 
     public record RenameRequest(@NotBlank @Size(max = 60) String name) {}
 
@@ -87,13 +97,14 @@ public class AdminCategoryController {
             @NotNull UUID moveProductsTo,
             @NotBlank @Size(max = 500) String reason) {}
 
-    record ManagedCategoryResponse(UUID id, String slug, String name, long products) {
+    record ManagedCategoryResponse(UUID id, String slug, String name, UUID parentId, long products) {
 
         static ManagedCategoryResponse from(Usage usage) {
             return new ManagedCategoryResponse(
                     usage.category().id(),
                     usage.category().slug(),
                     usage.category().name(),
+                    usage.category().parentId(),
                     usage.products());
         }
     }

@@ -44,6 +44,8 @@ private read(): readonly string[] {
   }
 ```
 
+The page shows one line for each detail that at least one of the products has. Names match without regard to capital letters, so shops that write "Material" and "material" share a line.
+
 ## Failure and limits
 
 Invalid storage becomes an empty list. When persistence is forbidden the selection may last only for the tab. A stored ID does not guarantee availability.

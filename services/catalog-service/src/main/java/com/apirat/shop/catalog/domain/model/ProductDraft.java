@@ -11,7 +11,8 @@ import java.util.UUID;
 
 /**
  * Everything a seller can edit on a product, normalized and validated as a whole. {@code sale} is null without a sale.
- * {@code weightGrams} is null to leave it as it is. {@code preorderShipsOn} is null unless it is a {@link Preorder}.
+ * {@code weightGrams}, {@code specs} and {@code sizeChart} are null to leave them as they are; an empty size chart takes
+ * it away. {@code preorderShipsOn} is null unless it is a {@link Preorder}.
  */
 public record ProductDraft(
         String name,
@@ -21,11 +22,16 @@ public record ProductDraft(
         List<VariantDraft> variants,
         Sale sale,
         Integer weightGrams,
-        LocalDate preorderShipsOn) {
+        LocalDate preorderShipsOn,
+        List<Spec> specs,
+        SizeChart sizeChart) {
     public static final int MAX_WEIGHT_GRAMS = 100_000;
     public static final int MAX_OPTION_GROUPS = 3;
     public static final int MAX_VALUES_PER_GROUP = 20;
     public static final int MAX_VARIANTS = 100;
+    public static final int MAX_SPECS = 20;
+    public static final int MAX_MEASURES = 8;
+    public static final int MAX_SIZES = 20;
 
     /** {@code salePrice} is null for a variant that takes no part in the sale. */
     public record VariantDraft(String sku, BigDecimal price, BigDecimal salePrice, List<String> optionValues) {}
@@ -45,9 +51,63 @@ public record ProductDraft(
                         variant.salePrice(),
                         variant.optionValues().stream().map(String::strip).toList()))
                 .toList();
+        specs = specs == null
+                ? null
+                : specs.stream()
+                        .map(spec -> new Spec(spec.name().strip(), spec.value().strip()))
+                        .toList();
+        sizeChart = sizeChart == null
+                ? null
+                : new SizeChart(
+                        sizeChart.measures().stream().map(String::strip).toList(),
+                        sizeChart.rows().stream()
+                                .map(row -> new SizeChart.Row(
+                                        row.size().strip(),
+                                        row.values().stream().map(String::strip).toList()))
+                                .toList());
+        validateSpecs(specs);
+        validateSizeChart(sizeChart);
         validateOptionGroups(optionGroups);
         validateVariants(optionGroups, variants);
         validateSale(sale, variants);
+    }
+
+    private static void validateSpecs(List<Spec> specs) {
+        if (specs == null) {
+            return;
+        }
+        require(
+                specs.size() <= MAX_SPECS
+                        && specs.stream()
+                                .noneMatch(spec ->
+                                        spec.name().isEmpty() || spec.value().isEmpty())
+                        && allDistinct(specs.stream().map(Spec::name).toList()),
+                "specs-invalid",
+                "A product can have at most " + MAX_SPECS + " facts, each with a name of its own and a value");
+    }
+
+    private static void validateSizeChart(SizeChart chart) {
+        if (chart == null || chart.isEmpty()) {
+            return;
+        }
+        List<String> sizes = chart.rows().stream().map(SizeChart.Row::size).toList();
+        require(
+                isListOfNames(chart.measures(), MAX_MEASURES) && isListOfNames(sizes, MAX_SIZES),
+                "size-chart-invalid",
+                "A size chart needs 1 to %d measures and 1 to %d sizes, each with a name of its own"
+                        .formatted(MAX_MEASURES, MAX_SIZES));
+        require(
+                chart.rows().stream()
+                        .allMatch(row -> row.values().size() == chart.measures().size()),
+                "size-chart-invalid",
+                "Every size needs one value for each measure, which can be empty");
+    }
+
+    private static boolean isListOfNames(List<String> names, int max) {
+        return !names.isEmpty()
+                && names.size() <= max
+                && names.stream().noneMatch(String::isEmpty)
+                && allDistinct(names);
     }
 
     private static void validateOptionGroups(List<OptionGroup> groups) {

@@ -37,9 +37,12 @@ public class ManageCategoriesUseCase {
         return categories.findAllWithProducts();
     }
 
-    public Category create(String slug, String name, Admin admin) {
-        Category category = new Category(UUID.randomUUID(), slug, name);
+    /** {@code parentId} is null for a main category. */
+    public Category create(String slug, String name, UUID parentId, Admin admin) {
+        Category category = new Category(UUID.randomUUID(), slug, name, parentId);
         return transactions.inTransaction(() -> {
+            categories.lock();
+            requireMain(parentId);
             if (!categories.insert(category)) {
                 throw new BusinessConflictException("category-slug-taken", "Another category has this slug");
             }
@@ -53,6 +56,25 @@ public class ManageCategoriesUseCase {
             Category category = require(id);
             categories.rename(id, name);
             actions.append(admin, "CATEGORY_RENAMED", target(category), "→ " + name, Instant.now(clock));
+            return null;
+        });
+    }
+
+    /** Below another category, or with null to the main ones. Its products go with it. */
+    public void move(UUID id, UUID parentId, Admin admin) {
+        transactions.inTransaction(() -> {
+            categories.lock();
+            Category category = require(id);
+            if (parentId != null) {
+                if (id.equals(parentId) || hasCategoriesBelow(id)) {
+                    throw new BusinessConflictException(
+                            "category-levels", "A category with others below it cannot be below another one");
+                }
+                requireMain(parentId);
+            }
+            categories.move(id, parentId);
+            String where = parentId == null ? "–" : require(parentId).name();
+            actions.append(admin, "CATEGORY_MOVED", target(category), "→ " + where, Instant.now(clock));
             return null;
         });
     }
@@ -76,12 +98,27 @@ public class ManageCategoriesUseCase {
         }
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
+            categories.lock();
             Category category = require(id);
+            if (hasCategoriesBelow(id)) {
+                throw new BusinessConflictException("category-not-empty", "Others are still below this category");
+            }
             require(moveProductsTo);
             categories.delete(id, moveProductsTo, now);
             actions.append(admin, "CATEGORY_DELETED", target(category), reason, now);
             return null;
         });
+    }
+
+    private boolean hasCategoriesBelow(UUID id) {
+        return categories.findAll().stream().anyMatch(other -> id.equals(other.parentId()));
+    }
+
+    /** Nothing to check for null: there is nothing above a main category. */
+    private void requireMain(UUID parentId) {
+        if (parentId != null && require(parentId).parentId() != null) {
+            throw new BusinessConflictException("category-levels", "There are only two levels of categories");
+        }
     }
 
     private Category require(UUID id) {

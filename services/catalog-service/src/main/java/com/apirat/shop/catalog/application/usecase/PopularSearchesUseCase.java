@@ -44,7 +44,7 @@ public class PopularSearchesUseCase {
 
     private boolean findsSomething(String term) {
         ProductSearch.Page found = products.search(new ProductSearch.Criteria(
-                true, null, null, term, null, null, null, ProductSearch.PriceRange.ANY, false, false, null, 0, 1));
+                true, null, null, term, null, null, null, ProductSearch.Filters.NONE, null, 0, 1));
         // Not when it only finds what is spelled in a similar way
         return found.totalItems() > 0 && !found.approximate();
     }

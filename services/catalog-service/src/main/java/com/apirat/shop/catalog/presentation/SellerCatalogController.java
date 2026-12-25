@@ -10,6 +10,8 @@ import com.apirat.shop.catalog.domain.model.ProductDraft;
 import com.apirat.shop.catalog.domain.model.ProductDraft.VariantDraft;
 import com.apirat.shop.catalog.domain.model.Sale;
 import com.apirat.shop.catalog.domain.model.ShippingOption;
+import com.apirat.shop.catalog.domain.model.SizeChart;
+import com.apirat.shop.catalog.domain.model.Spec;
 import com.apirat.shop.catalog.presentation.CatalogResponses.ManagedProductResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.PageResponse;
 import com.apirat.shop.catalog.presentation.CatalogResponses.SellerProductResponse;
@@ -249,10 +251,27 @@ public class SellerCatalogController {
             @NotBlank @Size(max = 100) String name,
             @NotBlank @Size(max = 1000) String description) {}
 
+    public record SpecRequest(
+            @NotBlank @Size(max = 50) String name,
+            @NotBlank @Size(max = 200) String value) {}
+
+    /** Without measures and rows it takes the size chart away. */
+    public record SizeChartRequest(
+            @NotNull @Size(max = ProductDraft.MAX_MEASURES) List<@NotBlank @Size(max = 40) String> measures,
+
+            @NotNull @Size(max = ProductDraft.MAX_SIZES) List<@NotNull @Valid SizeRequest> rows) {}
+
+    /** {@code values}: one for each measure, empty when it is not known. */
+    public record SizeRequest(
+            @NotBlank @Size(max = 50) String size,
+
+            @NotNull @Size(max = ProductDraft.MAX_MEASURES) List<@NotNull @Size(max = 20) String> values) {}
+
     /** {@code version} is the value last read by the client; a stale version is rejected with 409. */
     public record UpdateProductRequest(
             @NotNull Long version, @NotNull @Valid ProductRequest product) {}
 
+    /** {@code specs} and {@code sizeChart} are null to leave them as they are. */
     public record ProductRequest(
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 5000) String description,
@@ -264,7 +283,9 @@ public class SellerCatalogController {
             @NotEmpty @Size(max = ProductDraft.MAX_VARIANTS) List<@NotNull @Valid VariantRequest> variants,
             @Valid SaleRequest sale,
             @Min(1) @Max(ProductDraft.MAX_WEIGHT_GRAMS) Integer weightGrams,
-            LocalDate preorderShipsOn) {
+            LocalDate preorderShipsOn,
+            @Size(max = ProductDraft.MAX_SPECS) List<@NotNull @Valid SpecRequest> specs,
+            @Valid SizeChartRequest sizeChart) {
         public ProductDraft toDraft() {
             return new ProductDraft(
                     name,
@@ -279,7 +300,19 @@ public class SellerCatalogController {
                             .toList(),
                     sale == null ? null : new Sale(sale.startsAt(), sale.endsAt(), sale.quantity(), sale.perCustomer()),
                     weightGrams,
-                    preorderShipsOn);
+                    preorderShipsOn,
+                    specs == null
+                            ? null
+                            : specs.stream()
+                                    .map(spec -> new Spec(spec.name(), spec.value()))
+                                    .toList(),
+                    sizeChart == null
+                            ? null
+                            : new SizeChart(
+                                    sizeChart.measures(),
+                                    sizeChart.rows().stream()
+                                            .map(row -> new SizeChart.Row(row.size(), row.values()))
+                                            .toList()));
         }
     }
 

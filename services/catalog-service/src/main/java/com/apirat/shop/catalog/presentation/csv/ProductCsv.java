@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog.presentation.csv;
 
 import com.apirat.shop.catalog.domain.exception.InvalidProductException;
+import com.apirat.shop.catalog.domain.model.Category;
 import com.apirat.shop.catalog.domain.model.Product;
 import com.apirat.shop.catalog.domain.model.ProductVariant;
 import com.apirat.shop.catalog.presentation.SellerCatalogController.OptionGroupRequest;
@@ -49,6 +50,7 @@ final class ProductCsv {
     private static final String OPENING_STOCK = "opening_stock";
     private static final String WEIGHT = "weight_grams";
     private static final String PREORDER = "preorder_ships_on";
+    private static final String CATEGORY_SEPARATOR = " > ";
     private static final int OPTIONS = 3;
     private static final int MAX_OPENING_STOCK = 1_000_000;
 
@@ -161,7 +163,31 @@ final class ProductCsv {
         return List.copyOf(groups.values());
     }
 
-    /** {@code categories} is by name in lower case. */
+    /** Unlike its name, no other category has the path of one below another. */
+    static String categoryPath(Category category, Category parent) {
+        return parent == null ? category.name() : parent.name() + CATEGORY_SEPARATOR + category.name();
+    }
+
+    /** By path, and by name when that says which one is meant. All in lower case. */
+    static Map<String, UUID> categoriesByText(List<Category> categories) {
+        Map<UUID, Category> byId = categories.stream().collect(Collectors.toMap(Category::id, category -> category));
+        Map<String, UUID> found = new HashMap<>();
+        for (Category category : categories) {
+            found.putIfAbsent(
+                    categoryPath(category, byId.get(category.parentId())).toLowerCase(Locale.ROOT), category.id());
+        }
+        categories.stream()
+                .filter(category -> category.parentId() != null)
+                .collect(Collectors.groupingBy(category -> category.name().toLowerCase(Locale.ROOT)))
+                .forEach((name, same) -> {
+                    if (same.size() == 1) {
+                        found.putIfAbsent(name, same.getFirst().id());
+                    }
+                });
+        return found;
+    }
+
+    /** {@code categories} is by what the file can say. */
     static Parsed parse(Group group, Map<String, UUID> categories) {
         Map<String, String> first = group.rows().getFirst();
         List<Integer> options = IntStream.rangeClosed(1, OPTIONS)
@@ -199,7 +225,10 @@ final class ProductCsv {
                         variants,
                         sale(group.rows()),
                         weight(first),
-                        preorder(first)),
+                        preorder(first),
+                        // Sellers write them on the page of the product, like its pictures
+                        null,
+                        null),
                 group.rows().stream()
                         .filter(row -> !get(row, OPENING_STOCK).isEmpty())
                         .collect(Collectors.toMap(row -> get(row, SKU), ProductCsv::openingStock, (a, b) -> a)));

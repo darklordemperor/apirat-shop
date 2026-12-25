@@ -137,6 +137,14 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                 </td>
               }
             </tr>
+            @for (name of specNames(); track name) {
+              <tr class="border-t border-border-subtle align-top" data-testid="spec">
+                <th scope="row" [class]="rowHeading">{{ name }}</th>
+                @for (product of products(); track product.slug) {
+                  <td class="p-3 wrap-anywhere">{{ specValue(product, name) }}</td>
+                }
+              </tr>
+            }
             <tr class="border-t border-border-subtle align-top">
               <th i18n scope="row" [class]="rowHeading">สต็อก</th>
               @for (product of products(); track product.slug) {
@@ -229,6 +237,12 @@ export class ComparePageComponent {
     return second && first.price < second.price ? first.slug : null;
   });
 
+  /** Every fact that at least one of them has. Shops write "Color" and "color". */
+  readonly specNames = computed(() => {
+    const names = this.products().flatMap(({ specs }) => specs.map(({ name }) => name));
+    return names.filter((name, i) => names.findIndex((other) => sameName(name, other)) === i);
+  });
+
   protected readonly date = formatDate;
   protected readonly shipping = formatShipping;
 
@@ -237,6 +251,10 @@ export class ComparePageComponent {
       lowestPrice(product),
       Math.max(...product.variants.map(({ price }) => price)),
     );
+  }
+
+  protected specValue({ specs }: ProductDetail, name: string): string {
+    return specs.find((spec) => sameName(spec.name, name))?.value ?? '–';
   }
 
   /** Undefined until stock is known. */
@@ -262,6 +280,10 @@ export class ComparePageComponent {
       throw error;
     }
   }
+}
+
+function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 function lowestPrice(product: ProductDetail): number {
