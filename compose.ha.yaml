@@ -55,7 +55,7 @@ x-postgres-client: &postgres-client
 # Three, because more than half of them have to agree on who leads. Every event is on all three, and counts as
 # published when two have it
 x-kafka: &kafka
-  image: apache/kafka:3.9.2
+  image: apache/kafka:4.4.0
   healthcheck:
     test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
     interval: 10s
