@@ -74,11 +74,11 @@ import { ReviewFormComponent } from './review-form.component';
                 class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface-canvas"
                 [class.bg-surface-canvas]="stars() === bar.stars"
                 [attr.aria-pressed]="stars() === bar.stars"
-                ariaLabel="{{ bar.stars }} ดาว {{ bar.count }} รีวิว"
-                i18n-ariaLabel
                 (click)="stars.set(stars() === bar.stars ? 0 : bar.stars)"
               >
+                <span i18n class="sr-only">{{ bar.stars }} ดาว {{ bar.count }} รีวิว</span>
                 <span
+                  aria-hidden="true"
                   class="w-8 shrink-0"
                   [class]="stars() === bar.stars ? 'font-bold text-brand-primary' : ''"
                   >{{ bar.stars }} ★</span
@@ -89,7 +89,9 @@ import { ReviewFormComponent } from './review-form.component';
                     [style.width.%]="bar.percent"
                   ></span>
                 </span>
-                <span class="w-10 shrink-0 text-right text-ink-muted">{{ bar.count }}</span>
+                <span aria-hidden="true" class="w-10 shrink-0 text-right text-ink-muted">{{
+                  bar.count
+                }}</span>
               </button>
             </li>
           }

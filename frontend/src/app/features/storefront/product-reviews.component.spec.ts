@@ -92,13 +92,15 @@ describe('ProductReviewsComponent', () => {
     const bars = () => [
       ...page.querySelectorAll<HTMLButtonElement>('[data-testid="star-counts"] button'),
     ];
+    // What is read out is not what is drawn
     expect(bars().map((bar) => bar.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
-      '5 ★3',
-      '4 ★1',
-      '3 ★0',
-      '2 ★0',
-      '1 ★0',
+      '5 ดาว 3 รีวิว5 ★3',
+      '4 ดาว 1 รีวิว4 ★1',
+      '3 ดาว 0 รีวิว3 ★0',
+      '2 ดาว 0 รีวิว2 ★0',
+      '1 ดาว 0 รีวิว1 ★0',
     ]);
+    expect(bars()[0].querySelectorAll('[aria-hidden="true"]').length).toBe(2);
 
     bars()[2].click();
     fixture.detectChanges();
