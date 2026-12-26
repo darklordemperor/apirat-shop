@@ -1,4 +1,4 @@
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
@@ -6,7 +6,7 @@ COPY frontend/ ./
 COPY openapi/ /openapi/
 RUN npm run build
 
-FROM node:24-alpine
+FROM node:26-alpine
 # Fixes that are newer than the base image. The server needs no npm, which brings vulnerable packages of its own.
 RUN apk upgrade --no-cache \
     && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
