@@ -427,7 +427,7 @@ services:
   # The profile "alerts" is the part of "monitoring" that sends emails, without the dashboards, traces and logs
   prometheus:
     profiles: ["monitoring", "alerts"]
-    image: prom/prometheus:v3.2.1
+    image: prom/prometheus:v3.17.0
     container_name: apirat-shop-prometheus
     depends_on: [postgres-exporter, redis-exporter, kafka-exporter, blackbox-exporter]
     ports:
@@ -461,7 +461,7 @@ services:
 
   postgres-exporter:
     profiles: ["monitoring", "alerts"]
-    image: prometheuscommunity/postgres-exporter:v0.18.1
+    image: prometheuscommunity/postgres-exporter:v0.21.1
     depends_on:
       postgres-metrics:
         condition: service_completed_successfully
@@ -475,7 +475,7 @@ services:
 
   redis-exporter:
     profiles: ["monitoring", "alerts"]
-    image: oliver006/redis_exporter:v1.80.1
+    image: oliver006/redis_exporter:v1.100.0
     environment:
       REDIS_ADDR: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-apirat_redis_dev}
@@ -483,7 +483,7 @@ services:
   # Knows how far each service is behind, also when the service itself does not answer
   kafka-exporter:
     profiles: ["monitoring", "alerts"]
-    image: danielqsj/kafka-exporter:v1.9.0
+    image: danielqsj/kafka-exporter:v1.12.0
     # It ends when Kafka does not answer yet
     restart: unless-stopped
     depends_on:
@@ -498,7 +498,7 @@ services:
 
   alertmanager:
     profiles: ["monitoring", "alerts"]
-    image: prom/alertmanager:v0.28.1
+    image: prom/alertmanager:v0.35.1
     container_name: apirat-shop-alertmanager
     ports:
       - "127.0.0.1:${ALERTMANAGER_HOST_PORT:-9093}:9093"
@@ -507,7 +507,7 @@ services:
 
   # The mailbox of everybody: Keycloak, the shop and the alerts send here, and nothing leaves this computer
   mailpit:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     container_name: apirat-shop-mailpit
     ports:
       - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
@@ -519,14 +519,14 @@ services:
   jaeger:
     profiles: ["monitoring"]
     # Newer versions no longer answer at /api/traces, where Grafana 11 asks for them
-    image: jaegertracing/jaeger:2.20.0
+    image: jaegertracing/jaeger:2.23.0
     container_name: apirat-shop-jaeger
     ports:
       - "127.0.0.1:${JAEGER_OTLP_HOST_PORT:-4318}:4318"
 
   loki:
     profiles: ["monitoring"]
-    image: grafana/loki:3.5.8
+    image: grafana/loki:3.7.11
     container_name: apirat-shop-loki
     command: ["-config.file=/etc/loki/loki.yml"]
     ports:
