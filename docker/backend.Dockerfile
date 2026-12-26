@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 
 COPY mvnw pom.xml ./
@@ -17,7 +17,7 @@ RUN set -o pipefail; chmod +x mvnw; \
         echo "A download failed, trying again in $pause seconds"; sleep "$pause"; \
     done
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # Fixes that are newer than the base image
 RUN apk upgrade --no-cache
 WORKDIR /app
