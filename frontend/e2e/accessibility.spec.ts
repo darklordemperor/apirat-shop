@@ -124,8 +124,11 @@ for (const [account, paths] of Object.entries({
     '/seller/messages',
     '/seller/products/new',
     '/seller/products/csv',
+    '/seller/products/table',
+    '/seller/front',
   ],
   admin1: [
+    '/admin/overview',
     '/admin/seller-applications',
     '/admin/mall',
     '/admin/users',

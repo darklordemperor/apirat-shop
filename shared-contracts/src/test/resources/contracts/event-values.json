@@ -5,6 +5,15 @@
     "PAID",
     "CANCELLED"
   ],
+  "ExchangeChangedEvent.Status": [
+    "REQUESTED",
+    "ACCEPTED",
+    "SHIPPED",
+    "REFUSED",
+    "SOLD_OUT",
+    "EXPIRED",
+    "WITHDRAWN"
+  ],
   "OrderCancelledEvent.RefundOutcome": [
     "SUCCESS",
     "FAILURE",

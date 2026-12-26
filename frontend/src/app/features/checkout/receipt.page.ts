@@ -71,6 +71,10 @@ import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status'
               <h2 i18n class="font-semibold">ผู้รับสินค้า</h2>
               <p>{{ shipTo.recipientName }} · {{ phone(shipTo.phone) }}</p>
               <p class="break-words whitespace-pre-line text-ink-muted">{{ shipTo.address }}</p>
+              @if (detail.value().gift; as gift) {
+                <p i18n class="mt-1 font-medium" data-testid="gift">ส่งเป็นของขวัญ</p>
+                <p class="break-words whitespace-pre-line text-ink-muted">{{ gift.message }}</p>
+              }
             </section>
           </div>
           <table class="w-full">

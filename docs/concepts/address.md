@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[confirm-order.page.ts · L347–358](../../frontend/src/app/features/cart/confirm-order.page.ts#L347-L358)
+[confirm-order.page.ts · L352–364](../../frontend/src/app/features/cart/confirm-order.page.ts#L352-L364)
 
 ```typescript
 const request = {
@@ -20,6 +20,7 @@ const request = {
   couponCodes: quote.appliedCoupons.map((coupon) => coupon.code),
   expectedTotal: quote.grandTotal,
   usePoints: this.usePoints(),
+  gift: this.gift(),
   recipientName,
   phone,
   address,
@@ -31,7 +32,7 @@ const request = {
 
 The placement request includes recipient, postal code and carrier choices. After placement the optional save can fail silently and navigation still uses the returned checkout ID.
 
-[confirm-order.page.ts · L366–377](../../frontend/src/app/features/cart/confirm-order.page.ts#L366-L377)
+[confirm-order.page.ts · L372–383](../../frontend/src/app/features/cart/confirm-order.page.ts#L372-L383)
 
 ```typescript
 const placed = await this.api.placeCheckout(request, this.attempt.key);

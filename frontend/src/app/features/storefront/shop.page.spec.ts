@@ -68,10 +68,18 @@ describe('ShopPageComponent', () => {
 
   it('shows the shop with only its own products', async () => {
     http.expectOne('/api/v1/shops/s1').flush(SHOP);
+    const front = await vi.waitFor(() => http.expectOne('/api/v1/shops/s1/front'));
+    http.expectNone((r) => r.url === '/api/v1/products');
+    front.flush({
+      coverUrl: '/cover',
+      featured: [{ ...CARD, id: 'p9', name: 'Keyboard' }],
+      groups: [{ id: 'g1', name: 'For work', products: 3 }],
+    });
     const request = await vi.waitFor(() => http.expectOne((r) => r.url === '/api/v1/products'));
     expect(request.request.params.get('shopId')).toBe('s1');
     expect(request.request.params.get('sort')).toBe('PRICE_ASC');
     expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.has('group')).toBe(false);
     request.flush({ items: [CARD], page: 1, size: 20, totalItems: 21, totalPages: 2 });
     const stock = await vi.waitFor(() =>
       http.expectOne((r) => r.url === '/api/v1/inventory/in-stock'),
@@ -79,6 +87,12 @@ describe('ShopPageComponent', () => {
     stock.flush(['p1']);
     await fixture.whenStable();
 
+    expect(element().querySelector('[data-testid=shop-cover]')!.getAttribute('src')).toBe('/cover');
+    // Only on the first page
+    expect(element().querySelector('[data-testid=featured]')).toBeNull();
+    const groups = [...element().querySelectorAll('nav button[aria-pressed]')];
+    expect(groups.map((button) => button.textContent.trim())).toEqual(['ทั้งหมด', 'For work (3)']);
+    expect(groups.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     expect(element().querySelector('h1')?.textContent).toContain('Tech Hub');
     expect(element().textContent).toContain('ค่าจัดส่ง ฿40.00 · ซื้อครบ ฿500.00 ส่งฟรี');
     expect(element().querySelectorAll('[data-testid="mall-badge"]')).toHaveLength(1);

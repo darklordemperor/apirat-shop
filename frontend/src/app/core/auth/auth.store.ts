@@ -135,6 +135,11 @@ export class AuthStore {
     this.startLogin(`?action=remove-authenticator&credential=${id}`);
   }
 
+  /** Asks an admin for the password and the code again, and comes back to this admin page. */
+  confirmLogin(page: string): void {
+    this.startLogin(`?action=confirm&page=${encodeURIComponent(page)}`);
+  }
+
   /** The gateway reads the language for the login page, and server.ts for the page after it. */
   private startLogin(query: string): void {
     rememberLanguage(this.document);

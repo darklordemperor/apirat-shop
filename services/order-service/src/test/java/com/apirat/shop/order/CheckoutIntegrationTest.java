@@ -21,6 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
+import com.apirat.shop.contracts.events.ExchangeStockDecidedEvent;
 import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -34,6 +36,7 @@ import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.MoveParcelsUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
@@ -42,6 +45,7 @@ import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.SaleLimit;
 import com.apirat.shop.order.domain.model.ShippingOption;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
+import com.jayway.jsonpath.JsonPath;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.math.BigDecimal;
@@ -107,6 +111,9 @@ class CheckoutIntegrationTest {
 
     @Autowired
     private ReturnOrderUseCase returnOrders;
+
+    @Autowired
+    private ExchangeOrderUseCase exchangeOrders;
 
     @Autowired
     private MoveParcelsUseCase parcels;
@@ -1167,12 +1174,26 @@ class CheckoutIntegrationTest {
     void anAdminDecidesAboutAReturnThatTheSellerRefuses() throws Exception {
         VariantSnapshot shirt = variant(UUID.randomUUID(), "10.00", "5.00");
         String seller = shirt.sellerKeycloakSub();
+        String overview = "/api/v1/admin/overview/order-service";
+        // The other tests of this class leave orders in the same database
+        String before = mockMvc.perform(get(overview).param("days", "7").with(asAdmin()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        int disputed = JsonPath.read(before, "$.disputedReturns");
+        int ordered = JsonPath.read(before, "$.days[6].orders");
         UUID forCustomer = disputedReturn(shirt, "key-00001");
         UUID forSeller = disputedReturn(shirt, "key-00002");
         UUID withdrawn = disputedReturn(shirt, "key-00003");
         answerReturn(forCustomer, seller, "accept", "").andExpect(status().isConflict());
 
         mockMvc.perform(get("/api/v1/admin/returns").with(asSeller(seller))).andExpect(status().isForbidden());
+        mockMvc.perform(get(overview).with(asSeller(seller))).andExpect(status().isForbidden());
+        mockMvc.perform(get(overview).param("days", "7").with(asAdmin()))
+                .andExpect(jsonPath("$.disputedReturns").value(disputed + 3))
+                .andExpect(jsonPath("$.days.length()").value(7))
+                .andExpect(jsonPath("$.days[6].orders").value(ordered + 3))
+                .andExpect(jsonPath("$.bestShops[0].orders").isNumber());
         mockMvc.perform(get("/api/v1/admin/returns").with(asAdmin()))
                 .andExpect(jsonPath("$.items[0].id").value(forCustomer.toString()))
                 .andExpect(jsonPath("$.items[0].returnRequest.refusal").value("It was fine"));
@@ -1216,6 +1237,232 @@ class CheckoutIntegrationTest {
         assertThat(orderStatus(order)).isEqualTo("RETURNED");
         assertThat(returnedEvents(order)).hasSize(1);
         assertThat(news(order)).endsWith("RETURNED RETURN_NOT_ANSWERED");
+    }
+
+    @Test
+    void aCustomerGetsAnotherSizeInsteadOfTheirMoney() throws Exception {
+        VariantSnapshot medium = variant(UUID.randomUUID(), "10.00", "5.00");
+        VariantSnapshot large = sibling(medium, "10.00");
+        String seller = medium.sellerKeycloakSub();
+        UUID order = paidOrder(medium, "key-00001");
+        exchange(order, customer, medium, large).andExpect(status().isConflict());
+        sellerShips(order, seller).andExpect(status().isOk());
+        deliver(order, false);
+
+        exchange(order, "someone-else", medium, large).andExpect(status().isNotFound());
+        for (VariantSnapshot impossible :
+                List.of(medium, sibling(medium, "11.00"), variant(medium.shopId(), "10.00", "5.00"))) {
+            exchange(order, customer, medium, impossible)
+                    .andExpect(jsonPath("$.type").value(containsString("exchange-not-possible")));
+        }
+        downstream.stock.put(large.variantId(), 0);
+        exchange(order, customer, medium, large)
+                .andExpect(jsonPath("$.type").value(containsString("exchange-sold-out")));
+        downstream.stock.put(large.variantId(), 9);
+        for (int request = 0; request < 2; request++) {
+            exchange(order, customer, medium, large)
+                    .andExpect(jsonPath("$.status").value("EXCHANGE_REQUESTED"))
+                    .andExpect(jsonPath("$.exchange.replacementVariantId")
+                            .value(large.variantId().toString()));
+        }
+        orderLifecycle.completeUnconfirmed();
+        answerExchange(order, seller, "accept", "")
+                .andExpect(jsonPath("$.type").value(containsString("exchange-stock-pending")));
+        exchangeStockDecided(order, true);
+        awaitExchange(order, "REQUESTED true");
+        answerExchange(order, "another-seller", "accept", "").andExpect(status().isNotFound());
+        for (int request = 0; request < 2; request++) {
+            answerExchange(order, seller, "accept", "")
+                    .andExpect(jsonPath("$.order.status").value("EXCHANGE_ACCEPTED"))
+                    .andExpect(jsonPath("$.shipTo").isNotEmpty())
+                    .andExpect(jsonPath("$.deadline").isNotEmpty());
+        }
+        orderAction("complete", order, asCustomer(customer)).andExpect(status().isConflict());
+        expectPendingEarnings(seller, 14.5, 0.5);
+        mockMvc.perform(put("/api/v1/orders/{id}/exchange/shipment", order)
+                        .with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"carrier\":\"SPX\",\"trackingNumber\":\"spx-000222\"}"))
+                .andExpect(jsonPath("$.exchange.shipment.trackingNumber").value("SPX-000222"));
+
+        String replacement = "{\"shipment\":{\"carrier\":\"KEX\",\"trackingNumber\":\"KEX-000111\"},\"restock\":true}";
+        for (int request = 0; request < 2; request++) {
+            answerExchange(order, seller, "ship", replacement)
+                    .andExpect(jsonPath("$.order.status").value("SHIPPED"))
+                    .andExpect(jsonPath("$.order.exchange.status").value("SHIPPED"))
+                    .andExpect(jsonPath("$.order.shipment.trackingNumber").value("KEX-000111"))
+                    .andExpect(jsonPath("$.order.shipment.progress.length()").value(0));
+        }
+        assertThat(exchangeEvents(order)).containsExactly("REQUESTED false", "ACCEPTED false", "SHIPPED true");
+        exchange(order, customer, medium, large).andExpect(jsonPath("$.type").value(containsString("exchange-used")));
+
+        // The new one can go back for the money, and it is the new one that goes on sale again
+        requestReturn(order, customer, "Too large").andExpect(status().isOk());
+        answerReturn(order, seller, "accept", "").andExpect(status().isOk());
+        restock(order, seller, medium, 1).andExpect(status().isOk());
+        assertThat(jdbcClient
+                        .sql("""
+                                SELECT payload -> 'payload' -> 'items' -> 0 ->> 'variantId' FROM outbox_events
+                                WHERE aggregate_id = :id AND event_type = 'order.return-restocked.v1'
+                                """)
+                        .param("id", order.toString())
+                        .query(String.class)
+                        .single())
+                .isEqualTo(large.variantId().toString());
+    }
+
+    @Test
+    void anExchangeThatDoesNotHappenLeavesTheOrderAsItWas() throws Exception {
+        VariantSnapshot medium = variant(UUID.randomUUID(), "10.00", "5.00");
+        VariantSnapshot large = sibling(medium, "10.00");
+        String seller = medium.sellerKeycloakSub();
+        UUID soldOut = shippedOrder(medium, "key-00001");
+        exchange(soldOut, customer, medium, large).andExpect(status().isOk());
+        exchangeStockDecided(soldOut, false);
+        awaitExchange(soldOut, "SOLD_OUT false");
+        assertThat(orderStatus(soldOut)).isEqualTo("SHIPPED");
+        // They may try another one, and take that back by keeping what they have
+        exchange(soldOut, customer, medium, large)
+                .andExpect(jsonPath("$.exchange.status").value("REQUESTED"));
+        orderAction("complete", soldOut, asCustomer(customer))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        assertThat(exchangeEvents(soldOut))
+                .containsExactly("REQUESTED false", "SOLD_OUT false", "REQUESTED false", "WITHDRAWN false");
+
+        UUID refused = shippedOrder(medium, "key-00002");
+        exchange(refused, customer, medium, large).andExpect(status().isOk());
+        answerExchange(refused, seller, "refuse", "{\"reason\":\"Worn\"}")
+                .andExpect(jsonPath("$.order.status").value("SHIPPED"))
+                .andExpect(jsonPath("$.order.exchange.refusal").value("Worn"));
+        requestReturn(refused, customer, "Torn").andExpect(jsonPath("$.status").value("RETURN_REQUESTED"));
+
+        UUID ignored = shippedOrder(medium, "key-00003");
+        exchange(ignored, customer, medium, large).andExpect(status().isOk());
+        moveBack(ignored, "6 days 23 hours");
+        exchangeOrders.endOverdue();
+        assertThat(orderStatus(ignored)).isEqualTo("EXCHANGE_REQUESTED");
+        exchangeStockDecided(ignored, true);
+        awaitExchange(ignored, "REQUESTED true");
+        answerExchange(ignored, seller, "accept", "").andExpect(status().isOk());
+        moveBack(ignored, "14 days 1 second");
+        exchangeOrders.endOverdue();
+        awaitExchange(ignored, "EXPIRED true");
+        assertThat(orderStatus(ignored)).isEqualTo("SHIPPED");
+        assertThat(exchangeEvents(ignored)).containsExactly("REQUESTED false", "ACCEPTED false", "EXPIRED false");
+        orderLifecycle.completeUnconfirmed();
+        assertThat(orderStatus(ignored)).isEqualTo("SHIPPED");
+    }
+
+    private UUID shippedOrder(VariantSnapshot variant, String key) throws Exception {
+        UUID order = paidOrder(variant, key);
+        sellerShips(order, variant.sellerKeycloakSub()).andExpect(status().isOk());
+        return order;
+    }
+
+    /** Another variant of the same product. */
+    private VariantSnapshot sibling(VariantSnapshot of, String price) {
+        VariantSnapshot other = new VariantSnapshot(
+                UUID.randomUUID(),
+                of.productId(),
+                of.productSlug(),
+                of.productName(),
+                "Size: L",
+                "SKU-L",
+                new BigDecimal(price),
+                null,
+                of.shopId(),
+                of.shopName(),
+                of.weightGrams(),
+                of.shippingOptions(),
+                null,
+                of.sellerKeycloakSub(),
+                true,
+                false,
+                null,
+                null,
+                null,
+                null);
+        downstream.variants.put(other.variantId(), other);
+        downstream.stock.put(other.variantId(), 9);
+        return other;
+    }
+
+    private ResultActions exchange(UUID order, String sub, VariantSnapshot from, VariantSnapshot to) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/{id}/exchange", order)
+                .with(asCustomer(sub))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"variantId\":\"%s\",\"replacementVariantId\":\"%s\",\"reason\":\"Too small\"}"
+                        .formatted(from.variantId(), to.variantId())));
+    }
+
+    private ResultActions answerExchange(UUID order, String seller, String answer, String body) throws Exception {
+        return shipment(post("/api/v1/seller/orders/{id}/exchange/" + answer, order), seller, body);
+    }
+
+    private void exchangeStockDecided(UUID order, boolean reserved) {
+        UUID exchange = jdbcClient
+                .sql("SELECT id FROM order_exchanges WHERE order_id = :id ORDER BY requested_at DESC LIMIT 1")
+                .param("id", order)
+                .query(UUID.class)
+                .single();
+        send(
+                ExchangeStockDecidedEvent.TOPIC,
+                order,
+                new ExchangeStockDecidedEvent(exchange, order, reserved, Instant.now()));
+    }
+
+    private void awaitExchange(UUID order, String expected) {
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(jdbcClient
+                                .sql("""
+                                        SELECT status || ' ' || stock_reserved FROM order_exchanges
+                                        WHERE order_id = :id ORDER BY requested_at DESC LIMIT 1
+                                        """)
+                                .param("id", order)
+                                .query(String.class)
+                                .single())
+                        .isEqualTo(expected));
+    }
+
+    private List<String> exchangeEvents(UUID order) {
+        return jdbcClient
+                .sql("""
+                        SELECT concat_ws(' ', payload -> 'payload' ->> 'status', payload -> 'payload' ->> 'restocked')
+                        FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic ORDER BY created_at
+                        """)
+                .param("id", order.toString())
+                .param("topic", ExchangeChangedEvent.TOPIC)
+                .query(String.class)
+                .list();
+    }
+
+    @Test
+    void theShopReadsWhatToWriteOnAPresentUntilItIsDelivered() throws Exception {
+        VariantSnapshot mug = variant(UUID.randomUUID(), "10.00", "0.00");
+        addToCart(mug, 1);
+        String gift = body("10.00", mug)
+                .replaceFirst("\\{", "{\"gift\":{\"message\":\" Happy birthday \",\"hidePrices\":true},");
+        UUID checkout = placed(checkoutBody("key-00001", gift));
+        assertThat(placed(checkoutBody("key-00001", gift))).isEqualTo(checkout);
+        checkoutBody("key-00001", gift.replace("birthday", "new year")).andExpect(status().isConflict());
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PENDING_PAYMENT");
+        paymentDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        UUID order = orderId(checkout);
+        mockMvc.perform(get("/api/v1/seller/orders/to-ship").with(asSeller(mug.sellerKeycloakSub())))
+                .andExpect(jsonPath("$.items[0].gift.message").value("Happy birthday"))
+                .andExpect(jsonPath("$.items[0].gift.hidePrices").value(true));
+        mockMvc.perform(get("/api/v1/orders/{id}", order).with(asCustomer(customer)))
+                .andExpect(jsonPath("$.gift.message").value("Happy birthday"));
+        sellerShips(order, mug.sellerKeycloakSub()).andExpect(status().isOk());
+        orderAction("complete", order, asCustomer(customer)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(mug.sellerKeycloakSub())))
+                .andExpect(jsonPath("$.items[0].gift").isEmpty());
+
+        UUID plain = paidOrder(mug, "key-00002");
+        mockMvc.perform(get("/api/v1/orders/{id}", plain).with(asCustomer(customer)))
+                .andExpect(jsonPath("$.gift").isEmpty());
     }
 
     @Test

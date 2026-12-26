@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[OrderUseCaseConfiguration.java · L101–122](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/config/OrderUseCaseConfiguration.java#L101-L122)
+[OrderUseCaseConfiguration.java · L106–127](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/config/OrderUseCaseConfiguration.java#L106-L127)
 
 ```java
     ProcessedEvents processedEvents,

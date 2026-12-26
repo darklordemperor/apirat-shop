@@ -1,10 +1,19 @@
-import { CancelReason, Carrier, Order, OrderItem, OrderStatus } from '../../core/api/api.models';
+import {
+  CancelReason,
+  Carrier,
+  ExchangeStatus,
+  Order,
+  OrderItem,
+  OrderStatus,
+} from '../../core/api/api.models';
 
 export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
   PENDING_STOCK: $localize`กำลังจองสินค้า`,
   PENDING_PAYMENT: $localize`รอชำระเงิน`,
   PAID: $localize`ชำระเงินแล้ว`,
   SHIPPED: $localize`จัดส่งแล้ว`,
+  EXCHANGE_REQUESTED: $localize`ขอเปลี่ยนสินค้า`,
+  EXCHANGE_ACCEPTED: $localize`กำลังเปลี่ยนสินค้า`,
   RETURN_REQUESTED: $localize`ขอคืนสินค้า`,
   RETURN_DISPUTED: $localize`รอผู้ดูแลระบบตัดสิน`,
   RETURNED: $localize`คืนสินค้าแล้ว`,
@@ -23,6 +32,8 @@ export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
   PENDING_PAYMENT: WAITING,
   PAID: ACTIVE,
   SHIPPED: ACTIVE,
+  EXCHANGE_REQUESTED: WAITING,
+  EXCHANGE_ACCEPTED: ACTIVE,
   RETURN_REQUESTED: WAITING,
   RETURN_DISPUTED: WAITING,
   RETURNED: CLOSED,
@@ -33,9 +44,15 @@ export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
 /** Only an order that was paid at some point has a receipt. */
 export function wasPaid(order: Order): boolean {
   return (
-    ['PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED', 'COMPLETED'].includes(
-      order.status,
-    ) || order.refundStatus !== null
+    [
+      'PAID',
+      'SHIPPED',
+      'EXCHANGE_REQUESTED',
+      'EXCHANGE_ACCEPTED',
+      'RETURN_REQUESTED',
+      'RETURN_DISPUTED',
+      'COMPLETED',
+    ].includes(order.status) || order.refundStatus !== null
   );
 }
 
@@ -60,6 +77,21 @@ export function keptProducts(order: Order): readonly OrderItem[] {
       all.findIndex((other) => other.productSlug === item.productSlug) === index,
   );
 }
+
+/** After one of these the customer can still ask for another exchange. */
+export function canExchange(order: Order): boolean {
+  return order.exchange === null || order.exchange.status === 'SOLD_OUT';
+}
+
+export const EXCHANGE_STATUS_LABELS: Readonly<Record<ExchangeStatus, string>> = {
+  REQUESTED: $localize`รอร้านตอบ`,
+  ACCEPTED: $localize`ร้านรับเปลี่ยน`,
+  SHIPPED: $localize`ร้านส่งชิ้นใหม่แล้ว`,
+  REFUSED: $localize`ร้านไม่รับเปลี่ยน`,
+  SOLD_OUT: $localize`แบบที่ขอหมดแล้ว`,
+  EXPIRED: $localize`หมดเวลา`,
+  WITHDRAWN: $localize`ลูกค้าไม่เปลี่ยนแล้ว`,
+};
 
 export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   OUT_OF_STOCK: $localize`สินค้าไม่พอ`,

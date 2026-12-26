@@ -23,7 +23,7 @@ type Picked = Pick<ProductCard, 'id' | 'name' | 'imageUrl'>;
               i18n
               type="button"
               class="font-medium text-danger hover:underline"
-              ariaLabel="เอา {{ item.name }} ออก"
+              ariaLabel="เอาออก: {{ item.name }}"
               i18n-ariaLabel
               (click)="remove(item)"
             >

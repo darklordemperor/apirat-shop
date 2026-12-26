@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[OrderLifecycleUseCase.java · L270–289](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L270-L289)
+[OrderLifecycleUseCase.java · L289–308](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L289-L308)
 
 ```java
 if (!orders.cancelPaid(orderId, reason, now)) {

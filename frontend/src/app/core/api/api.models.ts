@@ -132,6 +132,13 @@ export interface Review {
   readonly helpfulCount: number;
 }
 
+/** The counts are about all reviews of the product, whatever is filtered. */
+export interface ReviewPage extends Page<Review> {
+  /** With 1 star, 2 stars, and so on. */
+  readonly starCounts: readonly number[];
+  readonly pictureCount: number;
+}
+
 export interface ShopReview {
   readonly review: Review;
   readonly productName: string;
@@ -189,9 +196,88 @@ export interface ManagedProduct {
   readonly onSale: boolean;
   readonly variantCount: number;
   readonly blocked: boolean;
-  /** By the seller, for a while. */
+  /** By the seller, for a while. Also true for a draft and until `publishAt`. */
   readonly hidden: boolean;
+  /** Not finished yet. */
+  readonly draft: boolean;
+  /** When it goes on sale by itself. Null without a plan. */
+  readonly publishAt: string | null;
   readonly sellerBlocked: boolean;
+}
+
+/** For the table where a shop changes many prices at once. */
+export interface PricedProduct {
+  readonly id: string;
+  readonly name: string;
+  readonly imageUrl: string | null;
+  readonly version: number;
+  readonly variants: readonly SellerVariant[];
+}
+
+export interface PriceChange {
+  readonly productId: string;
+  /** As it was last read. */
+  readonly version: number;
+  readonly variants: readonly { readonly id: string; readonly price: number }[];
+}
+
+/** `code` is null when it was saved, otherwise one of those in problem.ts. */
+export interface PriceChangeResult {
+  readonly productId: string;
+  readonly code: string | null;
+}
+
+export interface StockChange {
+  readonly variantId: string;
+  readonly onHand: number;
+  readonly expectedOnHand: number;
+}
+
+/** `code` as in {@link PriceChangeResult}. */
+export interface StockChangeResult {
+  readonly variantId: string;
+  readonly code: string | null;
+}
+
+/** How a shop arranged its page. */
+export interface ShopFront {
+  readonly coverUrl: string | null;
+  readonly featured: readonly ProductCard[];
+  /** Only groups with something on sale; `products` counts that. */
+  readonly groups: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly products: number;
+  }[];
+}
+
+/** A group without an id is new. */
+export interface ShopGroup {
+  readonly id?: string;
+  readonly name: string;
+  readonly productIds: readonly string[];
+}
+
+export interface ShopFrontRequest {
+  readonly featuredProductIds: readonly string[];
+  readonly groups: readonly ShopGroup[];
+}
+
+/** For the shop itself. `products` has the names of all products in it. */
+export interface EditedShopFront {
+  readonly coverUrl: string | null;
+  readonly featuredProductIds: readonly string[];
+  readonly groups: readonly (ShopGroup & { readonly id: string })[];
+  readonly products: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly imageUrl: string | null;
+  }[];
+}
+
+/** What a shop often answers in the chat. */
+export interface QuickReplies {
+  readonly texts: readonly string[];
 }
 
 /** Sellable units of all variants together. */
@@ -281,6 +367,8 @@ export interface SellerProduct {
   readonly categoryId: string;
   readonly blocked: boolean;
   readonly hidden: boolean;
+  readonly draft: boolean;
+  readonly publishAt: string | null;
   readonly version: number;
   readonly optionGroups: readonly OptionGroup[];
   readonly variants: readonly SellerVariant[];
@@ -709,6 +797,14 @@ export interface CheckoutRequest extends AddressRequest {
   readonly couponCodes: readonly string[];
   readonly expectedTotal: number;
   readonly usePoints: boolean;
+  readonly gift: Gift | null;
+}
+
+/** The goods are a present. `message` is for whoever gets it, and can be empty. */
+export interface Gift {
+  readonly message: string;
+  /** On what the shop puts into the parcel. */
+  readonly hidePrices: boolean;
 }
 
 export type OrderStatus =
@@ -716,11 +812,32 @@ export type OrderStatus =
   | 'PENDING_PAYMENT'
   | 'PAID'
   | 'SHIPPED'
+  | 'EXCHANGE_REQUESTED'
+  | 'EXCHANGE_ACCEPTED'
   | 'RETURN_REQUESTED'
   | 'RETURN_DISPUTED'
   | 'RETURNED'
   | 'COMPLETED'
   | 'CANCELLED';
+
+export type ExchangeStatus =
+  'REQUESTED' | 'ACCEPTED' | 'SHIPPED' | 'REFUSED' | 'SOLD_OUT' | 'EXPIRED' | 'WITHDRAWN';
+
+/** All units of one variant for as many of another one of the same product. */
+export interface Exchange {
+  readonly variantId: string;
+  readonly replacementVariantId: string;
+  readonly replacementOptionLabel: string;
+  readonly quantity: number;
+  readonly reason: string;
+  readonly status: ExchangeStatus;
+  /** False until the replacement is kept for the customer. */
+  readonly stockReserved: boolean;
+  /** Why the seller does not agree. */
+  readonly refusal: string | null;
+  /** How the customer sends the units back. */
+  readonly shipment: Shipment | null;
+}
 
 export interface ReturnRequest {
   readonly reason: string;
@@ -809,6 +926,7 @@ export interface Order {
   /** Null until it was shipped. */
   readonly shipment: Shipment | null;
   readonly returnRequest: ReturnRequest | null;
+  readonly exchange: Exchange | null;
   readonly subtotal: number;
   readonly shippingFee: number;
   readonly productDiscount: number;
@@ -823,6 +941,7 @@ export interface Order {
 export interface OrderDetail {
   readonly order: Order;
   readonly shipTo: DeliveryAddress;
+  readonly gift: Gift | null;
 }
 
 export interface PointsAccount {
@@ -884,7 +1003,9 @@ export interface SellerOrder {
     readonly phone: string;
     readonly address: string;
   } | null;
-  /** When the platform cancels an unshipped order or completes a shipped one. */
+  /** Null unless the goods are a present, and as long as `shipTo` is. */
+  readonly gift: Gift | null;
+  /** When the platform cancels an unshipped order, completes a shipped one or ends an exchange. */
   readonly deadline: string | null;
 }
 
@@ -932,6 +1053,11 @@ export type NotificationKind =
   | 'ORDER_RETURN_REFUSED'
   | 'ORDER_RETURN_ACCEPTED'
   | 'ORDER_RETURN_REJECTED'
+  | 'ORDER_EXCHANGE_ACCEPTED'
+  | 'ORDER_EXCHANGE_SHIPPED'
+  | 'ORDER_EXCHANGE_REFUSED'
+  | 'ORDER_EXCHANGE_SOLD_OUT'
+  | 'ORDER_EXCHANGE_EXPIRED'
   | 'SALE_NEW'
   | 'SALE_CANCELLED'
   | 'SALE_NOT_SHIPPED'
@@ -939,6 +1065,8 @@ export type NotificationKind =
   | 'SALE_RETURN_REQUESTED'
   | 'SALE_RETURNED'
   | 'SALE_RETURN_DELIVERED'
+  | 'SALE_EXCHANGE_REQUESTED'
+  | 'SALE_EXCHANGE_EXPIRED'
   | 'SHOP_APPROVED'
   | 'SHOP_REJECTED'
   | 'STAFF_INVITED'
@@ -1080,6 +1208,34 @@ export interface ShopInterest {
   readonly total: ProductInterest;
   /** Without those that nobody put into a cart or bought. */
   readonly products: readonly (ProductInterest & { readonly productId: string })[];
+}
+
+/** What each service counts for the overview of the platform. */
+export interface CatalogCounts {
+  readonly shops: number;
+  readonly newShops: number;
+  /** On sale. */
+  readonly products: number;
+  readonly mallApplications: number;
+  readonly contentReports: number;
+  readonly chatReports: number;
+}
+
+export interface UserCounts {
+  readonly users: number;
+  readonly newUsers: number;
+  readonly sellerApplications: number;
+}
+
+export interface PlatformSales {
+  readonly days: readonly SalesDay[];
+  readonly bestShops: readonly {
+    readonly shopId: string;
+    readonly name: string;
+    readonly orders: number;
+    readonly sales: number;
+  }[];
+  readonly disputedReturns: number;
 }
 
 export interface SalesSummary {

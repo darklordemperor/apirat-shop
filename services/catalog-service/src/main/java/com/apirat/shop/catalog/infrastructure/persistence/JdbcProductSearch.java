@@ -221,7 +221,7 @@ public class JdbcProductSearch implements ProductSearch {
                         SELECT p.*, variants.*
                         FROM (
                             SELECT p.id, p.slug, p.name, p.image_url, p.shop_id, s.name AS shop_name, s.is_mall,
-                                   p.blocked, p.hidden, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
+                                   p.blocked, p.hidden, p.draft, p.publish_at, s.seller_blocked, p.created_at, p.min_price, p.in_stock,
                                    p.sale_starts_at, p.sale_ends_at, p.sale_quantity, p.sale_per_customer, p.sale_claimed,
                                    p.rating_count, p.rating_sum, p.preorder_ships_on, p.buyer_count,
                                    %s AS rating_score, %s AS listed_at, %s AS relevance
@@ -260,6 +260,8 @@ public class JdbcProductSearch implements ProductSearch {
                         rs.getInt("variant_count"),
                         rs.getBoolean("blocked"),
                         rs.getBoolean("hidden"),
+                        rs.getBoolean("draft"),
+                        rs.getObject("publish_at") == null ? null : JdbcTimestamps.instant(rs, "publish_at"),
                         rs.getBoolean("seller_blocked"),
                         new Rating(rs.getInt("rating_count"), rs.getInt("rating_sum")),
                         Preorder.ahead(rs.getObject("preorder_ships_on", LocalDate.class)),
@@ -343,12 +345,17 @@ public class JdbcProductSearch implements ProductSearch {
             sql.append(" AND p.rating_count > 0 AND p.rating_sum >= :minStars * p.rating_count");
             params.put("minStars", filters.minStars());
         }
+        if (filters.groupId() != null) {
+            sql.append(" AND p.id IN (SELECT product_id FROM shop_group_products WHERE group_id = :groupId)");
+            params.put("groupId", filters.groupId());
+        }
         addPriceFilter(filters.price(), sql, params);
-        addOptionFilter(filters.options(), sql, params);
+        addOptionFilter(filters.options(), filters.ready(), sql, params);
     }
 
     /** Any of the values of a group, but all groups on the same variant. */
-    private static void addOptionFilter(List<OptionChoice> options, StringBuilder sql, Map<String, Object> params) {
+    private static void addOptionFilter(
+            List<OptionChoice> options, boolean inStock, StringBuilder sql, Map<String, Object> params) {
         if (options.isEmpty()) {
             return;
         }
@@ -375,7 +382,10 @@ public class JdbcProductSearch implements ProductSearch {
             number++;
         }
         // OFFSET 0 keeps it a check of each product, so that a page is found without looking at all of them
-        sql.append(sameVariant).append(" WHERE v.product_id = p.id AND v.active OFFSET 0)");
+        sql.append(sameVariant)
+                .append(" WHERE v.product_id = p.id AND v.active")
+                .append(inStock ? " AND v.in_stock" : "")
+                .append(" OFFSET 0)");
     }
 
     private void addWordFilter(List<String> words, StringBuilder sql, Map<String, Object> params) {

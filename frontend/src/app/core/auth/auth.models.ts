@@ -18,6 +18,8 @@ export interface SessionUser {
   readonly email: string | null;
   readonly displayName: string;
   readonly roles: readonly ShopRole[];
+  /** Only for admins: until when they may change something without logging in again. */
+  readonly confirmedUntil?: string | null;
 }
 
 export interface AuthSessionResponse {

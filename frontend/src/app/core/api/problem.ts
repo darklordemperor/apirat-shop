@@ -13,6 +13,11 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'downstream-unavailable': $localize`ระบบบางส่วนไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่`,
   'key-reused': $localize`รายการนี้ถูกส่งไปแล้วด้วยข้อมูลอื่น กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง`,
   // Shopping
+  'exchange-not-possible': $localize`เปลี่ยนได้เฉพาะแบบอื่นของสินค้าเดียวกันที่ราคาเท่ากันและยังขายอยู่`,
+  'exchange-sold-out': $localize`แบบที่เลือกมีไม่พอ กรุณาเลือกแบบอื่นหรือขอคืนสินค้าแทน`,
+  'exchange-used': $localize`คำสั่งซื้อหนึ่งเปลี่ยนสินค้าได้ครั้งเดียว ขอคืนสินค้าแทนได้`,
+  'exchange-stock-pending': $localize`ระบบกำลังจองสินค้าชิ้นใหม่ กรุณาลองใหม่ในอีกสักครู่`,
+  'exchange-not-accepted': $localize`ส่งของคืนได้หลังจากร้านรับเปลี่ยนแล้ว`,
   'price-changed': $localize`ราคาหรือส่วนลดเปลี่ยนไปแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง`,
   'cart-changed': $localize`สินค้าบางรายการไม่อยู่ในตะกร้าแล้ว กรุณาโหลดตะกร้าใหม่`,
   'items-unavailable': $localize`สินค้าบางรายการเลิกขายแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง`,
@@ -61,6 +66,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   // Shops
   'already-applied': $localize`มีใบสมัครที่รอตรวจหรืออนุมัติแล้ว`,
   'product-changed': $localize`มีคนแก้ไขสินค้านี้ไปก่อนแล้ว กรุณาโหลดหน้าใหม่แล้วแก้อีกครั้ง`,
+  'description-missing': $localize`กรุณากรอกรายละเอียดสินค้าก่อนเปิดขาย`,
+  'publish-time-invalid': $localize`เวลาเริ่มขายต้องอยู่หลังตอนนี้และไม่เกิน 180 วัน`,
+  'group-duplicate': $localize`ชื่อกลุ่มสินค้าต้องไม่ซ้ำกัน`,
   'mall-name-fixed': $localize`ร้านใน Apirat Mall เปลี่ยนชื่อไม่ได้`,
   'sku-taken': $localize`SKU นี้ใช้กับสินค้าอื่นในร้านแล้ว`,
   'sku-duplicate': $localize`SKU ของแต่ละตัวเลือกต้องไม่ซ้ำกัน`,
@@ -98,6 +106,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'coupon-code-taken': $localize`รหัสคูปองนี้มีคนใช้แล้ว`,
   'too-many-bundles': $localize`ร้านมีโปรโมชันที่ยังไม่หมดอายุครบ 20 รายการแล้ว`,
   // Administration
+  'second-factor-required': $localize`ผู้ดูแลระบบต้องเปิดการยืนยันสองขั้นด้วยแอปก่อน`,
+  'login-too-old': $localize`กรุณายืนยันตัวตนอีกครั้งก่อนทำรายการนี้`,
   'already-reviewed': $localize`ใบสมัครนี้ถูกตรวจไปแล้ว กรุณาโหลดหน้าใหม่`,
   'seller-is-blocked': $localize`เจ้าของร้านนี้ถูกระงับอยู่`,
   'applicant-blocked': $localize`บัญชีของผู้สมัครถูกระงับอยู่`,
@@ -127,6 +137,10 @@ const BY_STATUS: Readonly<Record<number, string>> = {
 const FIELDS: Readonly<Record<string, string>> = {
   shopName: $localize`ชื่อร้าน`,
   name: $localize`ชื่อ`,
+  texts: $localize`ข้อความ`,
+  message: $localize`ข้อความ`,
+  publishAt: $localize`เวลาเริ่มขาย`,
+  groups: $localize`กลุ่มสินค้า`,
   description: $localize`รายละเอียด`,
   phone: $localize`เบอร์โทร`,
   pickupAddress: $localize`ที่อยู่รับสินค้า`,

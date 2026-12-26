@@ -6,6 +6,7 @@ import com.apirat.shop.catalog.application.port.ContentReportRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
 import com.apirat.shop.catalog.application.port.MallApplicationRepository;
 import com.apirat.shop.catalog.application.port.PictureStorage;
+import com.apirat.shop.catalog.application.port.PlatformCounts;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
@@ -15,6 +16,7 @@ import com.apirat.shop.catalog.application.port.RecommendationReader;
 import com.apirat.shop.catalog.application.port.ReviewRepository;
 import com.apirat.shop.catalog.application.port.SearchTerms;
 import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
+import com.apirat.shop.catalog.application.port.ShopFrontRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.SitemapReader;
 import com.apirat.shop.catalog.application.port.WishlistRepository;
@@ -26,8 +28,10 @@ import com.apirat.shop.catalog.application.usecase.FollowShopsUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageCategoriesUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.application.usecase.ManageShopFrontUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageWishlistUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
+import com.apirat.shop.catalog.application.usecase.PlatformOverviewUseCase;
 import com.apirat.shop.catalog.application.usecase.PopularSearchesUseCase;
 import com.apirat.shop.catalog.application.usecase.ProductNews;
 import com.apirat.shop.catalog.application.usecase.ProductQuestionsUseCase;
@@ -160,6 +164,18 @@ public class CatalogUseCaseConfiguration {
     }
 
     @Bean
+    public ManageShopFrontUseCase manageShopFrontUseCase(
+            ShopFrontRepository fronts,
+            BrowseCatalogUseCase catalog,
+            ManageSellerCatalogUseCase sellerCatalog,
+            ProductSearch productSearch,
+            PictureStorage storage,
+            TransactionRunner transactions,
+            Clock clock) {
+        return new ManageShopFrontUseCase(fronts, catalog, sellerCatalog, productSearch, storage, transactions, clock);
+    }
+
+    @Bean
     public ModerateProductUseCase moderateProductUseCase(
             ProductRepository products,
             ProductSearch productSearch,
@@ -258,5 +274,10 @@ public class CatalogUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock) {
         return new ReplicateStockUseCase(products, news, processedEvents, transactions, clock);
+    }
+
+    @Bean
+    public PlatformOverviewUseCase platformOverviewUseCase(PlatformCounts counts, Clock clock) {
+        return new PlatformOverviewUseCase(counts, clock);
     }
 }

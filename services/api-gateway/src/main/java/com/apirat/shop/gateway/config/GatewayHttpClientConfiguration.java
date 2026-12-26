@@ -2,6 +2,7 @@ package com.apirat.shop.gateway.config;
 
 import io.netty.channel.ChannelOption;
 import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.config.HttpClientCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,6 +30,16 @@ public class GatewayHttpClientConfiguration {
      */
     @Bean
     public WebClient keycloakClient() {
+        return client().build();
+    }
+
+    /** For what the gateway asks itself, not for the requests of the website. */
+    @Bean
+    public WebClient userServiceClient(@Value("${USER_SERVICE_URI:http://localhost:8081}") String userServiceUri) {
+        return client().baseUrl(userServiceUri).build();
+    }
+
+    private static WebClient.Builder client() {
         HttpClient client = forgetAddressesSoon(HttpClient.create())
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 1_000)
                 .responseTimeout(Duration.ofSeconds(5));
@@ -38,8 +49,7 @@ public class GatewayHttpClientConfiguration {
                 .filter((request, next) -> next.exchange(request)
                         .retryWhen(Retry.max(1)
                                 .filter(WebClientRequestException.class::isInstance)
-                                .onRetryExhaustedThrow((spec, signal) -> signal.failure())))
-                .build();
+                                .onRetryExhaustedThrow((spec, signal) -> signal.failure())));
     }
 
     private static HttpClient forgetAddressesSoon(HttpClient client) {

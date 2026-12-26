@@ -342,6 +342,27 @@ export class ShopApi extends ApiWriter {
     );
   }
 
+  /** All units of `variantId` for as many of another variant of the same product. */
+  requestExchange(
+    orderId: string,
+    variantId: string,
+    replacementVariantId: string,
+    reason: string,
+  ): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/orders/${orderId}/exchange`, {
+        variantId,
+        replacementVariantId,
+        reason,
+      }),
+    );
+  }
+
+  /** Only after the exchange was accepted. */
+  sendBackForExchange(orderId: string, shipment: NewShipment): Promise<unknown> {
+    return this.send(() => this.http.put(`/api/v1/orders/${orderId}/exchange/shipment`, shipment));
+  }
+
   /** Only after the return was accepted. */
   sendBack(orderId: string, shipment: NewShipment): Promise<unknown> {
     return this.send(() => this.http.put(`/api/v1/orders/${orderId}/return/shipment`, shipment));

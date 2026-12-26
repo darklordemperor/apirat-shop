@@ -4,6 +4,7 @@ import com.apirat.shop.catalog.application.port.CategoryRepository;
 import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
+import com.apirat.shop.catalog.application.port.ProductRepository.Published;
 import com.apirat.shop.catalog.application.port.ProductSearch;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
@@ -25,6 +26,7 @@ import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -39,6 +41,8 @@ public class ManageSellerCatalogUseCase {
 
     /** Public address of an uploaded picture, followed by its id. */
     public static final String PICTURE_PATH = "/api/v1/products/pictures/";
+
+    private static final Duration LATEST_PUBLISHING = Duration.ofDays(180);
 
     private final ShopRepository shops;
     private final ProductRepository products;
@@ -135,6 +139,17 @@ public class ManageSellerCatalogUseCase {
         return requireOwnedProduct(getShop(sellerSub), productId);
     }
 
+    /** A page of whole products, to work on several of them at once. */
+    public ProductPage listWholeProducts(String sellerSub, String text, int page, int size) {
+        ProductSearch.Page found = listProducts(sellerSub, text, page, size);
+        List<Product> whole = found.items().stream()
+                .flatMap(item -> products.findById(item.id()).stream())
+                .toList();
+        return new ProductPage(whole, found.page(), found.size(), found.totalItems());
+    }
+
+    public record ProductPage(List<Product> items, int page, int size, long totalItems) {}
+
     public List<Product> listAllProducts(String sellerSub) {
         return products.findByShop(getShop(sellerSub).id());
     }
@@ -158,7 +173,7 @@ public class ManageSellerCatalogUseCase {
                     : products.findIdBySku(shopId, draft.variants().getFirst().sku())
                             .orElse(null);
             if (id == null) {
-                createProduct(sellerSub, draft, openingStock);
+                createProduct(sellerSub, draft, false, openingStock);
                 return Outcome.CREATED;
             }
             Product current = getProduct(sellerSub, id);
@@ -170,17 +185,19 @@ public class ManageSellerCatalogUseCase {
         });
     }
 
-    public Product createProduct(String sellerSub, ProductDraft draft) {
-        return createProduct(sellerSub, draft, Map.of());
+    /** {@code asDraft}: customers see it only after {@link #show} or {@link #hide} with a time. */
+    public Product createProduct(String sellerSub, ProductDraft draft, boolean asDraft) {
+        return createProduct(sellerSub, draft, asDraft, Map.of());
     }
 
-    private Product createProduct(String sellerSub, ProductDraft draft, Map<String, Integer> openingStock) {
+    private Product createProduct(
+            String sellerSub, ProductDraft draft, boolean asDraft, Map<String, Integer> openingStock) {
         return transactions.inTransaction(() -> {
             Shop shop = requireActiveShop(sellerSub);
             requireCategory(draft.categoryId());
             Preorder.check(draft.preorderShipsOn(), null, LocalDate.now(clock.withZone(Holiday.ZONE)));
             Instant now = Instant.now(clock);
-            Product product = Product.create(shop.id(), draft, now);
+            Product product = Product.create(shop.id(), draft, asDraft, now);
             products.insert(product);
             publishNewVariants(shop, product, product.variants(), openingStock, now);
             news.tellFollowers(product, Kind.NEW_PRODUCT, now);
@@ -207,8 +224,7 @@ public class ManageSellerCatalogUseCase {
             Instant now = Instant.now(clock);
             Product revised = current.revise(draft, now);
             if (current.version() != expectedVersion || !products.update(revised)) {
-                throw new BusinessConflictException(
-                        "product-changed", "Product was changed by someone else. Reload and try again.");
+                throw productChanged();
             }
             publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingStock, now);
             if (revised.lowestPriceAt(now).compareTo(current.lowestPriceAt(now)) < 0) {
@@ -221,10 +237,63 @@ public class ManageSellerCatalogUseCase {
         });
     }
 
-    /** Hidden products cannot be found or bought. Orders that exist already go on. */
-    public void setHidden(String sellerSub, UUID productId, boolean hidden) {
-        requireOwnedProduct(requireActiveShop(sellerSub), productId);
-        products.setHidden(productId, hidden, Instant.now(clock));
+    /** Changes only regular prices, by variant id. */
+    public Product changePrices(String sellerSub, UUID productId, long expectedVersion, Map<UUID, BigDecimal> prices) {
+        Product current = getProduct(sellerSub, productId);
+        if (!current.variants().stream().map(ProductVariant::id).toList().containsAll(prices.keySet())) {
+            throw productChanged();
+        }
+        return updateProduct(sellerSub, productId, expectedVersion, current.withPrices(prices));
+    }
+
+    private static BusinessConflictException productChanged() {
+        return new BusinessConflictException(
+                "product-changed", "Product was changed by someone else. Reload and try again.");
+    }
+
+    /**
+     * Hidden products cannot be found or bought. Orders that exist already go on. With {@code publishAt} it comes on sale
+     * by itself then; null forgets an earlier time.
+     */
+    public void hide(String sellerSub, UUID productId, Instant publishAt) {
+        Product product = requireOwnedProduct(requireActiveShop(sellerSub), productId);
+        Instant now = Instant.now(clock);
+        if (publishAt != null) {
+            if (!publishAt.isAfter(now) || publishAt.isAfter(now.plus(LATEST_PUBLISHING))) {
+                throw new InvalidProductException(
+                        "publish-time-invalid",
+                        "The time must be within the next %d days".formatted(LATEST_PUBLISHING.toDays()));
+            }
+            product.requireComplete();
+        }
+        products.hide(productId, publishAt, now);
+    }
+
+    public void show(String sellerSub, UUID productId) {
+        requireOwnedProduct(requireActiveShop(sellerSub), productId).requireComplete();
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (products.publish(productId, now)) {
+                tellOfNewProduct(productId, now);
+            }
+            return null;
+        });
+    }
+
+    /** Shows the products whose time has come. Returns how many. */
+    public int publishDue() {
+        return transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            List<Published> published = products.publishDue(now);
+            published.stream()
+                    .filter(Published::wasDraft)
+                    .forEach(product -> tellOfNewProduct(product.productId(), now));
+            return published.size();
+        });
+    }
+
+    private void tellOfNewProduct(UUID productId, Instant now) {
+        products.findById(productId).ifPresent(product -> news.tellFollowers(product, Kind.NEW_PRODUCT, now));
     }
 
     /** Returns the address of the new picture. */

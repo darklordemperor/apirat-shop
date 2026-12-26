@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcContentReportRepository implements ContentReportRepository {
 
-    private static final String OPEN = """
+    static final String OPEN = """
             FROM content_reports c
             JOIN products p ON p.id = c.product_id
             JOIN shops s ON s.id = p.shop_id

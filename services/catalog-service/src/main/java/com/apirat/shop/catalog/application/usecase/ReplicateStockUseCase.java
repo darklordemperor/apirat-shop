@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Remembers which products are sold out, to list them last and to tell who waits for them. inventory-service decides
+ * Remembers which products and variants are sold out, to list them last and to tell who waits for them. inventory-service decides
  * what can be bought.
  */
 public class ReplicateStockUseCase {
@@ -38,7 +38,8 @@ public class ReplicateStockUseCase {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
             if (processedEvents.markProcessed(eventId, ProductStockChangedEvent.TOPIC, now)
-                    && products.setInStock(event.productId(), event.inStock(), event.changedAt())) {
+                    && products.setInStock(
+                            event.productId(), event.inStock(), event.availableVariantIds(), event.changedAt())) {
                 news.tellWishlists(event.productId(), Kind.BACK_IN_STOCK, now);
             }
             return null;

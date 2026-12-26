@@ -127,8 +127,10 @@ public class SellerCatalogController {
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
     public SellerProductResponse createProduct(
-            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProductRequest request) {
-        return SellerProductResponse.from(sellerCatalog.createProduct(jwt.getSubject(), request.toDraft()));
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "false") boolean draft,
+            @Valid @RequestBody ProductRequest request) {
+        return SellerProductResponse.from(sellerCatalog.createProduct(jwt.getSubject(), request.toDraft(), draft));
     }
 
     @PutMapping("/products/{id}")
@@ -142,7 +144,11 @@ public class SellerCatalogController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setHidden(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody HiddenRequest request) {
-        sellerCatalog.setHidden(jwt.getSubject(), id, request.hidden());
+        if (Boolean.TRUE.equals(request.hidden())) {
+            sellerCatalog.hide(jwt.getSubject(), id, request.publishAt());
+        } else {
+            sellerCatalog.show(jwt.getSubject(), id);
+        }
     }
 
     /** The body is the file itself. Reads one byte more than allowed at most, so a huge body never fills the memory. */
@@ -206,7 +212,8 @@ public class SellerCatalogController {
 
     public record PictureResponse(String imageUrl) {}
 
-    public record HiddenRequest(@NotNull Boolean hidden) {}
+    /** {@code publishAt} only counts for hidden products: they come on sale by themselves then. */
+    public record HiddenRequest(@NotNull Boolean hidden, Instant publishAt) {}
 
     /**
      * Both together: without {@code freeShippingFrom} the shop never sends for free. The first option is the usual one,
@@ -271,10 +278,10 @@ public class SellerCatalogController {
     public record UpdateProductRequest(
             @NotNull Long version, @NotNull @Valid ProductRequest product) {}
 
-    /** {@code specs} and {@code sizeChart} are null to leave them as they are. */
+    /** {@code specs} and {@code sizeChart} are null to leave them as they are. Only a draft can be without a description. */
     public record ProductRequest(
             @NotBlank @Size(max = 150) String name,
-            @NotBlank @Size(max = 5000) String description,
+            @NotNull @Size(max = 5000) String description,
             @NotNull UUID categoryId,
 
             @NotNull @Size(max = ProductDraft.MAX_OPTION_GROUPS)

@@ -7,11 +7,13 @@ import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutMetrics;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CouponRepository;
+import com.apirat.shop.order.application.port.ExchangeRepository;
 import com.apirat.shop.order.application.port.InventoryClient;
 import com.apirat.shop.order.application.port.MembershipClient;
 import com.apirat.shop.order.application.port.OrderBooks;
 import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.application.port.ParcelRepository;
+import com.apirat.shop.order.application.port.PlatformReport;
 import com.apirat.shop.order.application.port.PointsRepository;
 import com.apirat.shop.order.application.port.ReturnRepository;
 import com.apirat.shop.order.application.port.SaleClaimRepository;
@@ -20,6 +22,8 @@ import com.apirat.shop.order.application.port.SellerEarnings;
 import com.apirat.shop.order.application.port.TaxInvoiceRepository;
 import com.apirat.shop.order.application.usecase.CheckoutPricing;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.ExchangeNews;
+import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.IssueTaxInvoiceUseCase;
 import com.apirat.shop.order.application.usecase.LoyaltyPoints;
 import com.apirat.shop.order.application.usecase.ManageBundlesUseCase;
@@ -27,6 +31,7 @@ import com.apirat.shop.order.application.usecase.ManageCartUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
 import com.apirat.shop.order.application.usecase.MoveParcelsUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
+import com.apirat.shop.order.application.usecase.PlatformOverviewUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SaleClaims;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
@@ -137,8 +142,9 @@ public class OrderUseCaseConfiguration {
     public OrderDeadlines orderDeadlines(
             @Value("${app.order.ship-within}") Duration shipWithin,
             @Value("${app.order.complete-after}") Duration completeAfter,
-            @Value("${app.order.answer-return-within}") Duration answerReturnWithin) {
-        return new OrderDeadlines(shipWithin, completeAfter, answerReturnWithin);
+            @Value("${app.order.answer-return-within}") Duration answerReturnWithin,
+            @Value("${app.order.exchange-within}") Duration exchangeWithin) {
+        return new OrderDeadlines(shipWithin, completeAfter, answerReturnWithin, exchangeWithin);
     }
 
     @Bean
@@ -172,6 +178,38 @@ public class OrderUseCaseConfiguration {
     }
 
     @Bean
+    public ExchangeNews exchangeNews(ExchangeRepository exchanges, EventOutbox outbox) {
+        return new ExchangeNews(exchanges, outbox);
+    }
+
+    @Bean
+    public ExchangeOrderUseCase exchangeOrderUseCase(
+            OrderRepository orders,
+            ExchangeRepository exchanges,
+            ExchangeNews news,
+            OrderLifecycleUseCase lifecycle,
+            ParcelRepository parcels,
+            CatalogClient catalog,
+            InventoryClient inventory,
+            ProcessedEvents processedEvents,
+            TransactionRunner transactions,
+            Clock clock,
+            OrderDeadlines deadlines) {
+        return new ExchangeOrderUseCase(
+                orders,
+                exchanges,
+                news,
+                lifecycle,
+                parcels,
+                catalog,
+                inventory,
+                processedEvents,
+                transactions,
+                clock,
+                deadlines);
+    }
+
+    @Bean
     public SendBooksUseCase sendBooksUseCase(
             OrderBooks books,
             EventOutbox outbox,
@@ -202,6 +240,7 @@ public class OrderUseCaseConfiguration {
             SaleClaims saleClaims,
             LoyaltyPoints points,
             ParcelRepository parcels,
+            ExchangeNews exchanges,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -216,6 +255,7 @@ public class OrderUseCaseConfiguration {
                 saleClaims,
                 points,
                 parcels,
+                exchanges,
                 processedEvents,
                 outbox,
                 transactions,
@@ -240,5 +280,10 @@ public class OrderUseCaseConfiguration {
     @Bean
     public SellerSalesUseCase sellerSalesUseCase(SalesReport report, Clock clock) {
         return new SellerSalesUseCase(report, clock);
+    }
+
+    @Bean
+    public PlatformOverviewUseCase platformOverviewUseCase(PlatformReport report, Clock clock) {
+        return new PlatformOverviewUseCase(report, clock);
     }
 }

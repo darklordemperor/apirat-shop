@@ -517,6 +517,21 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - Tested on 2026-12-26: catalog-service 81, website 262, lint and the build in both languages. In Chromium, wide and narrow: the shop, product and compare pages with the real catalog-service and demo data; the admin page and the product form with made-up answers. V40 was applied to a database with purchases.
 - **Not tested**: the browser tests with all services, and the demo script with all databases.
 
+### Ten additions for customers, sellers and admins (`2026-12-26`)
+- **Stock per size in the filter**: `inventory.product-stock-changed.v1` names the variants that can be bought, and catalog keeps `product_variants.in_stock`.
+- **Reviews by stars or with pictures**, with a bar for every number of stars.
+- **Exchange for another size**: new order states `EXCHANGE_REQUESTED` and `EXCHANGE_ACCEPTED`, two new events between order and inventory, see [returns](docs/concepts/returns.md).
+- **Gifts**: a message, and a slip for the parcel without prices.
+- **Drafts and planned sales**: a job in catalog-service puts products on sale at their time.
+- **Prices and stock in one table** at `/seller/products/table`.
+- **Saved answers** in the chat of a shop.
+- **Page of a shop**: cover picture, featured products and own groups, arranged at `/seller/front`.
+- **Overview for admins** at `/admin/overview`, the first page of the admins now.
+- **Admins need an authenticator app**, and a login of the last 30 minutes to change something. The gateway checks both. `admin1` of the realm has an app with a public secret (`README.md`); an existing Keycloak needs `node scripts/update-realm.mjs` and an app added at `/security`.
+- New migrations: catalog V41 to V43, inventory V11, order V36. The demo data has a gift, shop pages and saved answers, and tells catalog what is in stock, which it did not before.
+- Limits: an exchange covers all units of one variant, stays within the product and costs the same; a draft still needs a name, a category, a SKU and a price.
+- Tested on 2026-12-26: all backend modules (411 tests), mutation tests, website 275, lint, and the build in both languages. All browser tests ran against the full Docker stack with the demo data in Chromium, Safari on a phone and Firefox; the ones that failed first were corrected and passed when run again.
+
 ---
 
 ## Next Steps

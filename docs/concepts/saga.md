@@ -32,7 +32,7 @@ There is no saga framework. The state is the `status` column of `checkouts`.
 
 ### Orchestrated: one method changes the state
 
-[CheckoutUseCase.java · L346–358](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L346-L358)
+[CheckoutUseCase.java · L351–363](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L351-L363)
 
 ```java
 private Optional<Checkout> transition(UUID checkoutId, OrderStatus from, Transition to, Instant now) {
@@ -54,7 +54,7 @@ Every change after placement passes through here. The update only matches a chec
 
 ### Orchestrated: answers come back to order service
 
-[CheckoutUseCase.java · L272–287](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L272-L287)
+[CheckoutUseCase.java · L277–292](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L277-L292)
 
 ```java
 public void onStockDecided(UUID eventId, StockReservationDecidedEvent event) {
@@ -81,7 +81,7 @@ Inventory only says whether it reserved the goods. That this opens the payment i
 
 Both services read the same event. Inventory reacts to three of the four states:
 
-[ReserveStockUseCase.java · L60–67](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L60-L67)
+[ReserveStockUseCase.java · L63–70](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L63-L70)
 
 ```java
 switch (event.status()) {

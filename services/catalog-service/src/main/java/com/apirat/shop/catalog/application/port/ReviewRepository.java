@@ -16,8 +16,8 @@ public interface ReviewRepository {
 
     void removePurchase(String customerKeycloakSub, UUID productId);
 
-    /** Those that helped most customers first, then the newest. */
-    ReviewPage findByProduct(UUID productId, int page, int size);
+    /** Those that helped most customers first, then the newest. {@code stars} is null for any number of them. */
+    ReviewPage findByProduct(UUID productId, Integer stars, boolean withPictures, int page, int size);
 
     Optional<Review> findByCustomer(String customerKeycloakSub, UUID productId);
 
@@ -60,5 +60,9 @@ public interface ReviewRepository {
 
     record ShopReviewPage(List<ShopReview> items, int page, int size, long totalItems) {}
 
-    record ReviewPage(List<Review> items, int page, int size, long totalItems) {}
+    /** {@code totalItems} fits the filter, {@code counts} is about all reviews of the product. */
+    record ReviewPage(List<Review> items, int page, int size, long totalItems, ReviewCounts counts) {}
+
+    /** {@code byStars}: how many have 1 star, 2 stars, and so on. */
+    record ReviewCounts(List<Long> byStars, long withPictures) {}
 }

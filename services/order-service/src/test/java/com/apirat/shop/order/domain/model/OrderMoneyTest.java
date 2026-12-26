@@ -83,7 +83,8 @@ class OrderMoneyTest {
 
     @Test
     void theTimeToSendAPreorderBeginsOnItsDay() {
-        OrderDeadlines deadlines = new OrderDeadlines(Duration.ofDays(3), Duration.ofDays(7), Duration.ofDays(2));
+        OrderDeadlines deadlines =
+                new OrderDeadlines(Duration.ofDays(3), Duration.ofDays(7), Duration.ofDays(2), Duration.ofDays(14));
         assertThat(deadlines.of(order(OrderStatus.PAID, null))).isEqualTo("2026-12-27T05:00:00Z");
         assertThat(deadlines.of(order(OrderStatus.PAID, delivery(null)))).isEqualTo("2026-12-27T05:00:00Z");
         // Midnight in Thailand
@@ -93,6 +94,8 @@ class OrderMoneyTest {
                 .isEqualTo("2026-12-27T05:00:00Z");
         assertThat(deadlines.of(order(OrderStatus.SHIPPED, null))).isEqualTo("2026-12-31T05:00:00Z");
         assertThat(deadlines.of(order(OrderStatus.RETURN_REQUESTED, null))).isEqualTo("2026-12-26T05:00:00Z");
+        assertThat(deadlines.of(order(OrderStatus.EXCHANGE_REQUESTED, null))).isEqualTo("2026-12-26T05:00:00Z");
+        assertThat(deadlines.of(order(OrderStatus.EXCHANGE_ACCEPTED, null))).isEqualTo("2027-01-07T05:00:00Z");
         assertThat(deadlines.of(order(OrderStatus.COMPLETED, null))).isNull();
     }
 
@@ -141,6 +144,8 @@ class OrderMoneyTest {
                 delivery,
                 null,
                 request,
+                null,
+                null,
                 PAID_AT,
                 PAID_AT,
                 List.of(shirts, mug));

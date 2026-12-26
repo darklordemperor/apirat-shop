@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.domain.model;
 
+import com.apirat.shop.catalog.domain.exception.InvalidProductException;
 import com.apirat.shop.catalog.domain.model.ProductDraft.VariantDraft;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,7 +20,8 @@ import java.util.stream.Collectors;
  * Product aggregate: details, option groups and active variants. {@code version} guards concurrent edits.
  * {@code imageUrl} is null for a product without a picture. {@code optionImageUrls} has the pictures of the values
  * of the first option group that have their own; {@code moreImageUrls} are further pictures of the product.
- * The seller can take a product off the shop ({@code hidden}), an admin can block it. {@code sale} is null without one.
+ * The seller can take a product off the shop ({@code hidden}), an admin can block it. A {@code draft} is hidden and was
+ * never on sale; {@code publishAt} is null unless a hidden product comes on sale by itself then. {@code sale} is null without one.
  * {@code weightGrams} is that of one unit with its packaging. {@code preorderShipsOn} is null unless it is, or was, a
  * {@link Preorder}. {@code sizeChart} is null without one.
  */
@@ -35,6 +37,8 @@ public record Product(
         List<String> moreImageUrls,
         boolean blocked,
         boolean hidden,
+        boolean draft,
+        Instant publishAt,
         long version,
         Sale sale,
         int weightGrams,
@@ -59,7 +63,9 @@ public record Product(
         variants = List.copyOf(variants);
     }
 
-    public static Product create(UUID shopId, ProductDraft draft, Instant now) {
+    /** {@code asDraft}: customers do not see it yet, and it does not need a description. */
+    public static Product create(UUID shopId, ProductDraft draft, boolean asDraft, Instant now) {
+        requireDescription(draft.description(), asDraft);
         UUID id = UUID.randomUUID();
         return new Product(
                 id,
@@ -72,7 +78,9 @@ public record Product(
                 Map.of(),
                 List.of(),
                 false,
-                false,
+                asDraft,
+                asDraft,
+                null,
                 0,
                 draft.sale(),
                 draft.weightGrams() == null ? USUAL_WEIGHT_GRAMS : draft.weightGrams(),
@@ -90,6 +98,17 @@ public record Product(
     /** Whether customers see this product at all, as far as the product itself decides it. */
     public boolean offered() {
         return !blocked && !hidden;
+    }
+
+    /** Before it comes on sale, now or later. */
+    public void requireComplete() {
+        requireDescription(description, false);
+    }
+
+    private static void requireDescription(String description, boolean canBeMissing) {
+        if (description.isEmpty() && !canBeMissing) {
+            throw new InvalidProductException("description-missing", "A product on sale needs a description");
+        }
     }
 
     public boolean onSaleAt(Instant moment) {
@@ -113,6 +132,7 @@ public record Product(
      * and carts stay attached; the slug never changes, so shared links keep working.
      */
     public Product revise(ProductDraft draft, Instant now) {
+        requireDescription(draft.description(), this.draft && publishAt == null);
         Map<List<String>, UUID> existingIds =
                 variants.stream().collect(Collectors.toMap(ProductVariant::optionValues, ProductVariant::id));
         return new Product(
@@ -129,6 +149,8 @@ public record Product(
                 moreImageUrls,
                 blocked,
                 hidden,
+                this.draft,
+                publishAt,
                 version + 1,
                 draft.sale() == null ? null : draft.sale().continuing(sale),
                 draft.weightGrams() == null ? weightGrams : draft.weightGrams(),
@@ -144,6 +166,27 @@ public record Product(
                         .toList(),
                 createdAt,
                 now);
+    }
+
+    /** This product as it is, with other regular prices for some variants. */
+    public ProductDraft withPrices(Map<UUID, BigDecimal> prices) {
+        return new ProductDraft(
+                name,
+                description,
+                categoryId,
+                optionGroups,
+                variants.stream()
+                        .map(variant -> new VariantDraft(
+                                variant.sku(),
+                                prices.getOrDefault(variant.id(), variant.price()),
+                                variant.salePrice(),
+                                variant.optionValues()))
+                        .toList(),
+                sale,
+                weightGrams,
+                preorderShipsOn,
+                null,
+                null);
     }
 
     /** Whether the seller sees no difference between this and an earlier state of the product. */

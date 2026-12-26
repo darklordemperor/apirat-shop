@@ -12,7 +12,9 @@ import java.util.stream.Collectors;
 /**
  * The part of a checkout that one shop fulfils. {@code delivery} is null for orders from before customers could choose.
  * {@code shipment} is null until it is shipped, and for orders that were
- * shipped before sellers had to tell how. {@code returnRequest} is null unless the customer asked for a return.
+ * shipped before sellers had to tell how. {@code returnRequest} is null unless the customer asked for a return,
+ * {@code exchange} unless they asked for another variant, and {@code gift} unless the goods are a present. The items are
+ * always those that were bought, also after an exchange.
  */
 public record Order(
         UUID id,
@@ -34,6 +36,8 @@ public record Order(
         Delivery delivery,
         Shipment shipment,
         ReturnRequest returnRequest,
+        Exchange exchange,
+        Gift gift,
         Instant createdAt,
         Instant statusChangedAt,
         List<OrderItem> items) {
@@ -90,6 +94,14 @@ public record Order(
                 null);
     }
 
+    /** The variant that the customer has now instead of the one they bought. */
+    public UUID variantAtCustomer(UUID boughtVariantId) {
+        boolean exchanged = exchange != null
+                && exchange.status() == Exchange.Status.SHIPPED
+                && exchange.variantId().equals(boughtVariantId);
+        return exchanged ? exchange.replacementVariantId() : boughtVariantId;
+    }
+
     /** True from the moment the seller, an admin or the clock agreed to the return. */
     public boolean returnAccepted() {
         return returnRequest != null && refundStatus != null;
@@ -136,6 +148,8 @@ public record Order(
                 delivery,
                 shipment,
                 returnRequest == null ? null : returnRequest.withItems(returnedItems),
+                exchange,
+                gift,
                 createdAt,
                 statusChangedAt,
                 newItems);

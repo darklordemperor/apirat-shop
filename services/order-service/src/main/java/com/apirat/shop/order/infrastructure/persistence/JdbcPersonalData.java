@@ -26,7 +26,11 @@ public class JdbcPersonalData implements PersonalData {
                            o.shipping_discount, o.points_discount, o.total, o.refund_status, o.created_at, c.recipient_name, c.recipient_phone,
                            c.shipping_address, o.carrier, o.tracking_number, r.reason AS return_reason,
                            r.refund_amount AS return_refund, r.carrier AS return_carrier,
-                           r.tracking_number AS return_tracking_number,
+                           r.tracking_number AS return_tracking_number, c.gift_message,
+                           (SELECT json_agg(x) FROM (
+                               SELECT reason, status, replacement_option_label, carrier, tracking_number, requested_at
+                               FROM order_exchanges WHERE order_id = o.id ORDER BY requested_at
+                           ) x) AS exchanges,
                            (SELECT json_agg(i) FROM (
                                SELECT product_name, option_label, unit_price, quantity, discount
                                FROM order_items WHERE order_id = o.id ORDER BY position
@@ -54,7 +58,8 @@ public class JdbcPersonalData implements PersonalData {
             )::text
             """;
 
-    private static final List<String> ERASE = List.of("""
+    private static final List<String> ERASE =
+            List.of("""
             DELETE FROM cart_items WHERE customer_keycloak_sub = :sub
             """, """
             DELETE FROM saved_items WHERE customer_keycloak_sub = :sub
@@ -68,7 +73,9 @@ public class JdbcPersonalData implements PersonalData {
             """, """
             UPDATE order_returns r SET reason = '' FROM orders o
             WHERE o.id = r.order_id AND o.customer_keycloak_sub = :sub AND NOT """ + OPEN, """
-            UPDATE checkouts c SET recipient_name = '', recipient_phone = '', shipping_address = ''
+            UPDATE order_exchanges x SET reason = '' FROM orders o
+            WHERE o.id = x.order_id AND o.customer_keycloak_sub = :sub AND NOT """ + OPEN, """
+            UPDATE checkouts c SET recipient_name = '', recipient_phone = '', shipping_address = '', gift_message = NULL
             WHERE c.customer_keycloak_sub = :sub AND NOT EXISTS (
                 SELECT 1 FROM orders o WHERE o.checkout_id = c.id AND """ + OPEN + ")");
 

@@ -4,13 +4,20 @@ import { ShopPermission } from '../auth/auth.models';
 import {
   BundleRequest,
   CouponRequest,
+  EditedShopFront,
   ShippingOption,
   MallApplication,
+  PriceChange,
+  PriceChangeResult,
   ProductImport,
   ProductRequest,
+  QuickReplies,
   SellerProduct,
   NewShipment,
   Shop,
+  ShopFrontRequest,
+  StockChange,
+  StockChangeResult,
   StockItem,
   Units,
 } from './api.models';
@@ -66,8 +73,13 @@ export class SellerApi extends ApiWriter {
     return this.send(() => this.http.delete<Shop>('/api/v1/seller/shop/holiday'));
   }
 
-  createProduct(product: ProductRequest): Promise<SellerProduct> {
-    return this.send(() => this.http.post<SellerProduct>('/api/v1/seller/products', product));
+  /** A draft is not on sale and needs no description. */
+  createProduct(product: ProductRequest, draft = false): Promise<SellerProduct> {
+    return this.send(() =>
+      this.http.post<SellerProduct>('/api/v1/seller/products', product, {
+        params: draft ? { draft } : {},
+      }),
+    );
   }
 
   updateProduct(id: string, version: number, product: ProductRequest): Promise<SellerProduct> {
@@ -112,8 +124,46 @@ export class SellerApi extends ApiWriter {
     );
   }
 
-  setProductHidden(id: string, hidden: boolean): Promise<unknown> {
-    return this.send(() => this.http.put(`/api/v1/seller/products/${id}/hidden`, { hidden }));
+  /** A hidden one can go on sale by itself at `publishAt`. */
+  setProductHidden(id: string, hidden: boolean, publishAt: string | null = null): Promise<unknown> {
+    return this.send(() =>
+      this.http.put(`/api/v1/seller/products/${id}/hidden`, { hidden, publishAt }),
+    );
+  }
+
+  /** Every product is saved on its own; the answer has one entry for each. */
+  changePrices(changes: readonly PriceChange[]): Promise<readonly PriceChangeResult[]> {
+    return this.send(() =>
+      this.http.put<readonly PriceChangeResult[]>('/api/v1/seller/products/prices', changes),
+    );
+  }
+
+  /** As {@link changePrices}, by variant. */
+  changeStock(changes: readonly StockChange[]): Promise<readonly StockChangeResult[]> {
+    return this.send(() =>
+      this.http.put<readonly StockChangeResult[]>('/api/v1/seller/inventory', changes),
+    );
+  }
+
+  arrangeShop(front: ShopFrontRequest): Promise<EditedShopFront> {
+    return this.send(() => this.http.put<EditedShopFront>('/api/v1/seller/shop/front', front));
+  }
+
+  replaceShopCover(picture: Blob): Promise<{ readonly imageUrl: string }> {
+    return this.send(() =>
+      this.http.put<{ readonly imageUrl: string }>('/api/v1/seller/shop/front/cover', picture, {
+        headers: { 'Content-Type': picture.type },
+      }),
+    );
+  }
+
+  removeShopCover(): Promise<unknown> {
+    return this.send(() => this.http.delete('/api/v1/seller/shop/front/cover'));
+  }
+
+  /** All of them, in the order in which they are shown. */
+  saveQuickReplies(replies: QuickReplies): Promise<unknown> {
+    return this.send(() => this.http.put('/api/v1/seller/conversations/quick-replies', replies));
   }
 
   deleteProduct(id: string): Promise<unknown> {
@@ -171,6 +221,23 @@ export class SellerApi extends ApiWriter {
   refuseReturn(orderId: string, reason: string): Promise<unknown> {
     return this.send(() =>
       this.http.post(`/api/v1/seller/orders/${orderId}/return/refuse`, { reason }),
+    );
+  }
+
+  acceptExchange(orderId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/exchange/accept`, {}));
+  }
+
+  refuseExchange(orderId: string, reason: string): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/seller/orders/${orderId}/exchange/refuse`, { reason }),
+    );
+  }
+
+  /** `restock` puts the units that came back on sale again. */
+  shipReplacement(orderId: string, shipment: NewShipment, restock: boolean): Promise<unknown> {
+    return this.send(() =>
+      this.http.post(`/api/v1/seller/orders/${orderId}/exchange/ship`, { shipment, restock }),
     );
   }
 

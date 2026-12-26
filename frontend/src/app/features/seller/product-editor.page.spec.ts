@@ -203,4 +203,47 @@ describe('ProductEditorPageComponent', () => {
     expect(page.pictures.mainUrl()).toBeNull();
     expect(page.error()).toContain('JPEG');
   });
+
+  it('saves a draft and plans when it goes on sale', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const page = TestBed.createComponent(ProductEditorPageComponent).componentInstance;
+    const answer = async (method: string, url: string, body: object | null) => {
+      http.expectOne('/api/v1/auth/csrf').flush({});
+      const request = http.expectOne((r) => r.method === method && r.url === url);
+      request.flush(body);
+      await tick();
+      return request.request;
+    };
+    const url = '/api/v1/seller/products';
+    const draft = { id: 'p1', version: 0, hidden: true, draft: true, publishAt: null };
+
+    page.publishing.set({ from: 'OPEN', at: '' });
+    const first = page.save();
+    expect((await answer('POST', url, draft)).params.get('draft')).toBe('true');
+    await first;
+
+    page.publishing.set({ from: 'TIME', at: '2030-01-31T18:00' });
+    const second = page.save();
+    await answer('PUT', `${url}/p1`, draft);
+    const planned = await answer('PUT', `${url}/p1/hidden`, null);
+    const publishAt = new Date('2030-01-31T18:00').toISOString();
+    expect(planned.body).toEqual({ hidden: true, publishAt });
+    await second;
+
+    // Nothing to change about it any more
+    const third = page.save();
+    await answer('PUT', `${url}/p1`, { ...draft, publishAt });
+    await third;
+
+    page.publishing.set({ from: 'NOW', at: '' });
+    const fourth = page.save();
+    await answer('PUT', `${url}/p1`, { ...draft, publishAt });
+    const shown = await answer('PUT', `${url}/p1/hidden`, null);
+    expect(shown.body).toEqual({ hidden: false, publishAt: null });
+    await fourth;
+  });
 });

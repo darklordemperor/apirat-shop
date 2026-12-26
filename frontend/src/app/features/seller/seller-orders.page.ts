@@ -94,6 +94,17 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                 <p class="whitespace-pre-line text-ink-muted">{{ shipTo.address }}</p>
               </div>
             }
+            @if (row.gift; as gift) {
+              <div class="mt-2" data-testid="gift">
+                <p class="font-semibold">
+                  <ng-container i18n>ของขวัญ</ng-container>
+                  @if (gift.hidePrices) {
+                    <ng-container i18n>· ไม่แสดงราคาในใบแนบพัสดุ</ng-container>
+                  }
+                </p>
+                <p class="break-words whitespace-pre-line text-ink-muted">{{ gift.message }}</p>
+              </div>
+            }
             @if (row.order.status === 'PAID') {
               <div class="mt-3 space-y-2 border-t border-border-subtle pt-3">
                 <app-shipment-form
@@ -131,6 +142,74 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
               <p i18n class="mt-2 text-xs text-ink-muted">
                 ถ้าลูกค้าไม่ยืนยัน ระบบจะปิดคำสั่งซื้อเป็นสำเร็จเมื่อ {{ date(row.deadline) }}
               </p>
+            } @else if (row.order.status === 'EXCHANGE_REQUESTED') {
+              @if (refusingId() === row.order.id) {
+                <app-reason-form
+                  class="mt-3"
+                  warning="ลูกค้าจะเห็นข้อความนี้ และยังขอคืนเงินได้"
+                  i18n-warning
+                  confirmLabel="ไม่รับเปลี่ยน"
+                  i18n-confirmLabel
+                  placeholder="เหตุผลที่ไม่รับเปลี่ยน"
+                  i18n-placeholder
+                  [busy]="busy()"
+                  (confirmed)="refuseExchange(row, $event)"
+                  (cancelled)="refusingId.set('')"
+                />
+              } @else {
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <app-shop-button
+                    i18n
+                    [disabled]="busy() || !row.order.exchange?.stockReserved"
+                    (pressed)="acceptExchange(row)"
+                  >
+                    รับเปลี่ยนสินค้า
+                  </app-shop-button>
+                  <app-shop-button
+                    i18n
+                    variant="secondary"
+                    (pressed)="refusingId.set(row.order.id)"
+                  >
+                    ไม่รับเปลี่ยน
+                  </app-shop-button>
+                </div>
+              }
+              @if (!row.order.exchange?.stockReserved) {
+                <p i18n class="mt-2 text-xs text-ink-muted">
+                  กำลังจองชิ้นใหม่จากสต็อก
+                  <button
+                    type="button"
+                    class="font-medium text-brand-primary hover:underline"
+                    (click)="orders.reload()"
+                  >
+                    โหลดใหม่
+                  </button>
+                </p>
+              }
+              <p i18n class="mt-2 text-xs text-danger">
+                ถ้าไม่ตอบภายใน {{ date(row.deadline) }} คำขอจะหมดอายุและชิ้นใหม่กลับเข้าสต็อก
+              </p>
+            } @else if (row.order.status === 'EXCHANGE_ACCEPTED') {
+              <div class="mt-3 space-y-2 border-t border-border-subtle pt-3">
+                <p i18n class="font-semibold">ส่งชิ้นใหม่หลังจากได้ของคืนและตรวจสภาพแล้ว</p>
+                <label class="flex items-start gap-2">
+                  <input
+                    #restockReturned
+                    type="checkbox"
+                    checked
+                    class="mt-0.5 size-4 shrink-0 accent-brand-primary"
+                  />
+                  <span i18n>ชิ้นที่ลูกค้าส่งคืนยังขายได้ ใส่กลับเข้าสต็อก</span>
+                </label>
+                <app-shipment-form
+                  [chosen]="row.order.delivery?.carrier ?? null"
+                  [busy]="busy()"
+                  (confirmed)="shipReplacement(row, $event, restockReturned.checked)"
+                />
+                <p i18n class="text-xs text-danger">
+                  ถ้าไม่ส่งชิ้นใหม่ภายใน {{ date(row.deadline) }} การเปลี่ยนจะยกเลิก และลูกค้าขอคืนเงินได้
+                </p>
+              </div>
             } @else if (row.order.status === 'RETURN_REQUESTED') {
               @if (refusingId() === row.order.id) {
                 <app-reason-form
@@ -250,6 +329,8 @@ export class SellerOrdersPageComponent {
   readonly statuses: readonly { value: OrderStatus | ''; label: string }[] = [
     { value: 'PAID', label: $localize`ต้องจัดส่ง` },
     { value: 'SHIPPED', label: $localize`กำลังจัดส่ง` },
+    { value: 'EXCHANGE_REQUESTED', label: $localize`ลูกค้าขอเปลี่ยนสินค้า` },
+    { value: 'EXCHANGE_ACCEPTED', label: $localize`กำลังเปลี่ยนสินค้า` },
     { value: 'RETURN_REQUESTED', label: $localize`ลูกค้าขอคืนสินค้า` },
     { value: 'RETURN_DISPUTED', label: $localize`รอผู้ดูแลระบบตัดสิน` },
     { value: 'RETURNED', label: $localize`คืนสินค้าแล้ว` },
@@ -301,6 +382,23 @@ export class SellerOrdersPageComponent {
   async correct(row: SellerOrder, shipment: NewShipment): Promise<void> {
     await this.run(() => this.api.correctShipment(row.order.id, shipment));
     this.correctingId.set('');
+  }
+
+  async acceptExchange(row: SellerOrder): Promise<void> {
+    await this.run(() => this.api.acceptExchange(row.order.id));
+    if (!this.error()) {
+      this.filter('EXCHANGE_ACCEPTED');
+      this.notice.set($localize`รับเปลี่ยนแล้ว รอลูกค้าส่งของคืน แล้วค่อยส่งชิ้นใหม่`);
+    }
+  }
+
+  async refuseExchange(row: SellerOrder, reason: string): Promise<void> {
+    await this.run(() => this.api.refuseExchange(row.order.id, reason));
+    this.refusingId.set('');
+  }
+
+  shipReplacement(row: SellerOrder, shipment: NewShipment, restock: boolean): Promise<void> {
+    return this.run(() => this.api.shipReplacement(row.order.id, shipment, restock));
   }
 
   async acceptReturn(row: SellerOrder): Promise<void> {

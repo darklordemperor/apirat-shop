@@ -19,6 +19,7 @@ function order(id: string, extra: Partial<Order>): Order {
 
     shipment: null,
     returnRequest: null,
+    exchange: null,
     subtotal: 10,
     shippingFee: 0,
     productDiscount: 0,
@@ -292,5 +293,84 @@ describe('OrdersPageComponent', () => {
       ),
     ];
     expect(new Set(states.map((state) => state.className)).size).toBe(4);
+  });
+
+  it('asks for another variant that costs the same and is in stock', async () => {
+    const item = {
+      variantId: 'm',
+      productSlug: 'shirt',
+      productName: 'Shirt',
+      optionLabel: 'M',
+      unitPrice: 200,
+      quantity: 2,
+      imageUrl: null,
+      discount: 0,
+    };
+    await show(order('shipped', { status: 'SHIPPED', items: [item] }));
+    const http = TestBed.inject(HttpTestingController);
+    const card: HTMLElement = fixture.nativeElement.querySelector('[data-testid=order]');
+    [...card.querySelectorAll('button')]
+      .find((button) => button.textContent.includes('ขอเปลี่ยนไซซ์หรือแบบ'))!
+      .click();
+    const variant = (id: string, price: number) => ({ id, price, optionValues: [id] });
+    (await vi.waitFor(() => http.expectOne('/api/v1/products/shirt'))).flush({
+      preorderShipsOn: null,
+      variants: [variant('m', 250), variant('l', 250), variant('xl', 250), variant('xxl', 300)],
+    });
+    const stock = await vi.waitFor(() =>
+      http.expectOne((request) => request.url === '/api/v1/inventory/availability'),
+    );
+    expect(stock.request.params.getAll('variantIds')).toEqual(['l', 'xl']);
+    stock.flush([
+      { variantId: 'l', available: 2 },
+      { variantId: 'xl', available: 1 },
+    ]);
+    await fixture.whenStable();
+    const select = card.querySelector('select')!;
+    expect([...select.options].map((option) => option.value)).toEqual(['', 'l']);
+
+    select.value = 'l';
+    select.dispatchEvent(new Event('change'));
+    const reason = card.querySelector('textarea')!;
+    reason.value = ' Too tight ';
+    reason.dispatchEvent(new Event('input'));
+    card.querySelector('app-exchange-form form')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const request = http.expectOne('/api/v1/orders/shipped/exchange');
+    expect(request.request.body).toEqual({
+      variantId: 'm',
+      replacementVariantId: 'l',
+      reason: 'Too tight',
+    });
+    request.flush({});
+  });
+
+  it('shows how an exchange goes on, and lets the customer send the units back once', async () => {
+    const exchange = {
+      variantId: 'm',
+      replacementVariantId: 'l',
+      replacementOptionLabel: 'L',
+      quantity: 1,
+      reason: 'Too tight',
+      status: 'ACCEPTED',
+      stockReserved: true,
+      refusal: null,
+      shipment: null,
+    } as const;
+    await show(
+      order('accepted', { status: 'EXCHANGE_ACCEPTED', exchange }),
+      order('refused', {
+        status: 'SHIPPED',
+        exchange: { ...exchange, status: 'REFUSED', refusal: 'Worn already' },
+      }),
+    );
+    const [accepted, refused]: HTMLElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[data-testid=order]'),
+    ];
+    expect(accepted.querySelector('app-shipment-form')).not.toBeNull();
+    expect(refused.textContent).toContain('Worn already');
+    expect(refused.querySelector('app-shipment-form')).toBeNull();
+    expect(refused.textContent).not.toContain('ขอเปลี่ยนไซซ์หรือแบบ');
+    expect(refused.textContent).toContain('ขอคืนสินค้า');
   });
 });

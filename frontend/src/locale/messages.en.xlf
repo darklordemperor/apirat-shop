@@ -158,6 +158,10 @@
         <source>ข้อมูลร้าน</source>
         <target>Shop profile</target>
       </trans-unit>
+      <trans-unit id="6521675155891234422" datatype="html">
+        <source>ตกแต่งหน้าร้าน</source>
+        <target>Decorate the shop page</target>
+      </trans-unit>
       <trans-unit id="378325181406701587" datatype="html">
         <source>พนักงานร้าน</source>
         <target>Shop staff</target>
@@ -170,6 +174,10 @@
         <source>เพิ่มและแก้ไขสินค้าด้วยไฟล์</source>
         <target>Add and edit products with a file</target>
       </trans-unit>
+      <trans-unit id="1620925526153670937" datatype="html">
+        <source>แก้ราคาและสต็อกในตาราง</source>
+        <target>Prices and stock in a table</target>
+      </trans-unit>
       <trans-unit id="5643498679108741759" datatype="html">
         <source>แก้ไขสินค้า</source>
         <target>Edit product</target>
@@ -181,6 +189,10 @@
       <trans-unit id="8879057117115532329" datatype="html">
         <source>จัดการแพลตฟอร์ม</source>
         <target>Manage platform</target>
+      </trans-unit>
+      <trans-unit id="8432976349637947216" datatype="html">
+        <source>ภาพรวมแพลตฟอร์ม</source>
+        <target>Platform overview</target>
       </trans-unit>
       <trans-unit id="2122419678075100385" datatype="html">
         <source>ใบสมัครร้านค้า</source>
@@ -293,6 +305,26 @@
       <trans-unit id="5968750030856842244" datatype="html">
         <source>รายการนี้ถูกส่งไปแล้วด้วยข้อมูลอื่น กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง</source>
         <target>This was already sent with other details. Please reload the page and try again</target>
+      </trans-unit>
+      <trans-unit id="5346375951511688332" datatype="html">
+        <source>เปลี่ยนได้เฉพาะแบบอื่นของสินค้าเดียวกันที่ราคาเท่ากันและยังขายอยู่</source>
+        <target>Only another variant of the same product, with the same price and still on sale</target>
+      </trans-unit>
+      <trans-unit id="1540892037106361425" datatype="html">
+        <source>แบบที่เลือกมีไม่พอ กรุณาเลือกแบบอื่นหรือขอคืนสินค้าแทน</source>
+        <target>There are not enough units of that variant. Choose another one, or return the product instead</target>
+      </trans-unit>
+      <trans-unit id="3233185560600266245" datatype="html">
+        <source>คำสั่งซื้อหนึ่งเปลี่ยนสินค้าได้ครั้งเดียว ขอคืนสินค้าแทนได้</source>
+        <target>An order can be exchanged only once. You can still return the product</target>
+      </trans-unit>
+      <trans-unit id="1468693938749234718" datatype="html">
+        <source>ระบบกำลังจองสินค้าชิ้นใหม่ กรุณาลองใหม่ในอีกสักครู่</source>
+        <target>The new units are being reserved. Please try again in a moment</target>
+      </trans-unit>
+      <trans-unit id="8250749718071573277" datatype="html">
+        <source>ส่งของคืนได้หลังจากร้านรับเปลี่ยนแล้ว</source>
+        <target>You can send the units back once the shop accepts the exchange</target>
       </trans-unit>
       <trans-unit id="5344107957145641690" datatype="html">
         <source>ราคาหรือส่วนลดเปลี่ยนไปแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง</source>
@@ -482,6 +514,18 @@
         <source>มีคนแก้ไขสินค้านี้ไปก่อนแล้ว กรุณาโหลดหน้าใหม่แล้วแก้อีกครั้ง</source>
         <target>Somebody else has changed this product. Please reload the page and edit it again</target>
       </trans-unit>
+      <trans-unit id="4335112556200897986" datatype="html">
+        <source>กรุณากรอกรายละเอียดสินค้าก่อนเปิดขาย</source>
+        <target>Please describe the product before it goes on sale</target>
+      </trans-unit>
+      <trans-unit id="4006724079963530935" datatype="html">
+        <source>เวลาเริ่มขายต้องอยู่หลังตอนนี้และไม่เกิน 180 วัน</source>
+        <target>The time must be in the future and within 180 days</target>
+      </trans-unit>
+      <trans-unit id="2615498140077609865" datatype="html">
+        <source>ชื่อกลุ่มสินค้าต้องไม่ซ้ำกัน</source>
+        <target>The names of the groups must differ</target>
+      </trans-unit>
       <trans-unit id="1031390619192347180" datatype="html">
         <source>ร้านใน Apirat Mall เปลี่ยนชื่อไม่ได้</source>
         <target>Shops in Apirat Mall cannot change their name</target>
@@ -626,6 +670,14 @@
         <source>ร้านมีโปรโมชันที่ยังไม่หมดอายุครบ 20 รายการแล้ว</source>
         <target>The shop already has 20 promotions that have not ended</target>
       </trans-unit>
+      <trans-unit id="8372638425043015958" datatype="html">
+        <source>ผู้ดูแลระบบต้องเปิดการยืนยันสองขั้นด้วยแอปก่อน</source>
+        <target>Admins need two-step login with an app first</target>
+      </trans-unit>
+      <trans-unit id="4801075119941678998" datatype="html">
+        <source>กรุณายืนยันตัวตนอีกครั้งก่อนทำรายการนี้</source>
+        <target>Please confirm that it is you before you do this</target>
+      </trans-unit>
       <trans-unit id="7913046974479102371" datatype="html">
         <source>ใบสมัครนี้ถูกตรวจไปแล้ว กรุณาโหลดหน้าใหม่</source>
         <target>This application was already reviewed. Please reload the page</target>
@@ -709,6 +761,18 @@
       <trans-unit id="6001790011531379053" datatype="html">
         <source>ชื่อ</source>
         <target>Name</target>
+      </trans-unit>
+      <trans-unit id="5358077136266737376" datatype="html">
+        <source>ข้อความ</source>
+        <target>Message</target>
+      </trans-unit>
+      <trans-unit id="7447042025917366951" datatype="html">
+        <source>เวลาเริ่มขาย</source>
+        <target>Time it goes on sale</target>
+      </trans-unit>
+      <trans-unit id="7913100459830286575" datatype="html">
+        <source>กลุ่มสินค้า</source>
+        <target>Product groups</target>
       </trans-unit>
       <trans-unit id="7847247732250426541" datatype="html">
         <source>รายละเอียด</source>
@@ -821,10 +885,6 @@
       <trans-unit id="1819897180512377953" datatype="html">
         <source>จำนวน</source>
         <target>Quantity</target>
-      </trans-unit>
-      <trans-unit id="5358077136266737376" datatype="html">
-        <source>ข้อความ</source>
-        <target>Message</target>
       </trans-unit>
       <trans-unit id="2877934668083255042" datatype="html">
         <source>รหัสคูปอง</source>
@@ -1586,6 +1646,30 @@
         <source>เมนูผู้ดูแลระบบ</source>
         <target>Administrator menu</target>
       </trans-unit>
+      <trans-unit id="8227610834668396789" datatype="html">
+        <source>เปิดการยืนยันสองขั้นก่อน</source>
+        <target>Turn on two-step login first</target>
+      </trans-unit>
+      <trans-unit id="5407575920708746728" datatype="html">
+        <source> ผู้ดูแลระบบเห็นข้อมูลของทุกคน จึงต้องเข้าสู่ระบบด้วยรหัสผ่านและรหัสจากแอปยืนยันตัวตน เพิ่มแอปครั้งเดียวแล้วกลับมาที่หน้านี้ได้เลย </source>
+        <target> Admins see the data of everybody, so they log in with a password and a code from an authenticator app. Add an app once, then come back to this page </target>
+      </trans-unit>
+      <trans-unit id="7559552351888839707" datatype="html">
+        <source>ไปเพิ่มแอปยืนยันตัวตน</source>
+        <target>Add an authenticator app</target>
+      </trans-unit>
+      <trans-unit id="1321708536204583638" datatype="html">
+        <source> เข้าสู่ระบบมาเกิน 30 นาทีแล้ว ยังดูข้อมูลได้ แต่ต้องยืนยันตัวตนอีกครั้งก่อนอนุมัติหรือแก้ไข </source>
+        <target> You logged in more than 30 minutes ago. You can still look at everything, but have to confirm that it is you before you approve or change something </target>
+      </trans-unit>
+      <trans-unit id="3649282640192020339" datatype="html">
+        <source>ยืนยันตัวตน</source>
+        <target>Confirm it is me</target>
+      </trans-unit>
+      <trans-unit id="6926780177389699002" datatype="html">
+        <source>ภาพรวม</source>
+        <target>Overview</target>
+      </trans-unit>
       <trans-unit id="6124058415394956628" datatype="html">
         <source>ประวัติการจัดการ</source>
         <target>History</target>
@@ -1685,6 +1769,78 @@
       <trans-unit id="6436594922269234405" datatype="html">
         <source>ไม่พบคำสั่งซื้อ</source>
         <target>No orders found</target>
+      </trans-unit>
+      <trans-unit id="733756311640015337" datatype="html">
+        <source>รอผู้ดูแลระบบ</source>
+        <target>Waiting for an admin</target>
+      </trans-unit>
+      <trans-unit id="1637300353131644785" datatype="html">
+        <source>โหลดไม่ได้</source>
+        <target>Could not be loaded</target>
+      </trans-unit>
+      <trans-unit id="6671458129674700555" datatype="html">
+        <source>ยอดขายทั้งแพลตฟอร์ม</source>
+        <target>Sales of the whole platform</target>
+      </trans-unit>
+      <trans-unit id="526990041295747089" datatype="html">
+        <source>ช่วงเวลา</source>
+        <target>Period</target>
+      </trans-unit>
+      <trans-unit id="2664746772569203775" datatype="html">
+        <source> <x id="INTERPOLATION"/> วันล่าสุด </source>
+        <target> Last <x id="INTERPOLATION"/> days </target>
+      </trans-unit>
+      <trans-unit id="4742832926426592075" datatype="html">
+        <source>ร้านขายดี</source>
+        <target>Best-selling shops</target>
+      </trans-unit>
+      <trans-unit id="5966343327216538190" datatype="html">
+        <source> <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> คำสั่งซื้อ </source>
+        <target> <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> orders </target>
+      </trans-unit>
+      <trans-unit id="1416319627893813693" datatype="html">
+        <source>ยังไม่มียอดขายในช่วงนี้</source>
+        <target>No sales in this period yet</target>
+      </trans-unit>
+      <trans-unit id="2389626910244388235" datatype="html">
+        <source> นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง </source>
+        <target> By the day of the order. Only orders that were paid and not cancelled, after coupons of the shop, without shipping </target>
+      </trans-unit>
+      <trans-unit id="2941475149349321668" datatype="html">
+        <source>ลองใหม่</source>
+        <target>Try again</target>
+      </trans-unit>
+      <trans-unit id="8374806840899394822" datatype="html">
+        <source>ใบสมัคร Apirat Mall</source>
+        <target>Applications for Apirat Mall</target>
+      </trans-unit>
+      <trans-unit id="5290662139675125773" datatype="html">
+        <source>ยอดที่ไม่ตรงกัน</source>
+        <target>Differences in the books</target>
+      </trans-unit>
+      <trans-unit id="8623709562073869968" datatype="html">
+        <source>ยอดขายสินค้า</source>
+        <target>Product sales</target>
+      </trans-unit>
+      <trans-unit id="7983918672615813731" datatype="html">
+        <source>ร้านใหม่</source>
+        <target>New shops</target>
+      </trans-unit>
+      <trans-unit id="698377842659704100" datatype="html">
+        <source>ทั้งหมด <x id="PH"/> ร้าน</source>
+        <target><x id="PH"/> shops in total</target>
+      </trans-unit>
+      <trans-unit id="7389071629449668037" datatype="html">
+        <source>ผู้ใช้ใหม่</source>
+        <target>New users</target>
+      </trans-unit>
+      <trans-unit id="3205103380024282237" datatype="html">
+        <source>ทั้งหมด <x id="PH"/> คน</source>
+        <target><x id="PH"/> in total</target>
+      </trans-unit>
+      <trans-unit id="7744089764797785106" datatype="html">
+        <source>สินค้าที่ขายอยู่</source>
+        <target>Products on sale</target>
       </trans-unit>
       <trans-unit id="8779601452013995139" datatype="html">
         <source>ค้นหาสินค้าหรือร้านค้า</source>
@@ -1930,6 +2086,26 @@
         <source>เสร็จแล้ว</source>
         <target>Done</target>
       </trans-unit>
+      <trans-unit id="7751209708619468622" datatype="html">
+        <source>ส่งเป็นของขวัญ</source>
+        <target>Send as a gift</target>
+      </trans-unit>
+      <trans-unit id="6822660141356338440" datatype="html">
+        <source>ข้อความถึงผู้รับ </source>
+        <target>Message to the recipient </target>
+      </trans-unit>
+      <trans-unit id="2137170670882086605" datatype="html">
+        <source>เช่น สุขสันต์วันเกิดนะ</source>
+        <target>For example: Happy birthday</target>
+      </trans-unit>
+      <trans-unit id="2071136896050622542" datatype="html">
+        <source>ไม่แสดงราคาในใบแนบพัสดุ</source>
+        <target>Leave the prices out of the packing slip</target>
+      </trans-unit>
+      <trans-unit id="7868622815247602763" datatype="html">
+        <source> ใส่ที่อยู่ของผู้รับด้านบน ร้านจะพิมพ์ข้อความนี้ลงในใบแนบพัสดุ ใบเสร็จมีเฉพาะคุณที่เห็น </source>
+        <target> Enter the address of the recipient above. The shop prints this message on the packing slip. Only you see the receipt </target>
+      </trans-unit>
       <trans-unit id="4221335134182420298" datatype="html">
         <source>เลือก <x id="INTERPOLATION"/></source>
         <target>Select <x id="INTERPOLATION"/></target>
@@ -2033,10 +2209,6 @@
       <trans-unit id="1348728761257478349" datatype="html">
         <source>รวมทั้งหมด</source>
         <target>Total</target>
-      </trans-unit>
-      <trans-unit id="2941475149349321668" datatype="html">
-        <source>ลองใหม่</source>
-        <target>Try again</target>
       </trans-unit>
       <trans-unit id="1589666250600628145" datatype="html">
         <source>ยังไม่มีสินค้าในตะกร้า</source>
@@ -2190,6 +2362,14 @@
         <source> ไม่แนบสินค้า </source>
         <target> Do not attach the product </target>
       </trans-unit>
+      <trans-unit id="7816907866399371188" datatype="html">
+        <source>ปิดข้อความตอบด่วน</source>
+        <target>Close saved replies</target>
+      </trans-unit>
+      <trans-unit id="9075733532704462089" datatype="html">
+        <source>ข้อความตอบด่วน</source>
+        <target>Saved replies</target>
+      </trans-unit>
       <trans-unit id="2718639485973652402" datatype="html">
         <source>พิมพ์ข้อความ</source>
         <target>Type a message</target>
@@ -2261,6 +2441,30 @@
       <trans-unit id="8297644904100596645" datatype="html">
         <source> เลือกแชตเพื่ออ่านข้อความ </source>
         <target> Choose a chat to read its messages </target>
+      </trans-unit>
+      <trans-unit id="953670931757474211" datatype="html">
+        <source>ข้อความตอบด่วน <x id="INTERPOLATION"/></source>
+        <target>Saved reply <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="1305120749780757570" datatype="html">
+        <source>ลบข้อความตอบด่วน <x id="INTERPOLATION"/></source>
+        <target>Delete saved reply <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="7309786258020131987" datatype="html">
+        <source>เช่น เวลาส่งของ วิธีวัดไซซ์ หรือคำขอบคุณ</source>
+        <target>For example when you ship, how to measure a size, or a thank-you</target>
+      </trans-unit>
+      <trans-unit id="1252651640487236112" datatype="html">
+        <source>+ เพิ่มข้อความ</source>
+        <target>+ Add a reply</target>
+      </trans-unit>
+      <trans-unit id="8925253648815481007" datatype="html">
+        <source>ยังไม่มีข้อความตอบด่วน</source>
+        <target>There are no saved replies yet</target>
+      </trans-unit>
+      <trans-unit id="2949570510590924716" datatype="html">
+        <source> เพิ่มหรือแก้ไขข้อความ </source>
+        <target> Add or edit replies </target>
       </trans-unit>
       <trans-unit id="254055796283135103" datatype="html">
         <source>สินค้าบางรายการมีไม่พอ จึงยังไม่มีการเก็บเงิน สินค้ายังอยู่ในตะกร้า</source>
@@ -2334,6 +2538,46 @@
         <source>ยกเลิกคำสั่งซื้อทั้งหมดในรายการนี้ใช่หรือไม่?</source>
         <target>Cancel all orders of this purchase?</target>
       </trans-unit>
+      <trans-unit id="1941263202829340518" datatype="html">
+        <source>สินค้าที่ต้องการเปลี่ยน </source>
+        <target>Product to exchange </target>
+      </trans-unit>
+      <trans-unit id="1606013235179540845" datatype="html">
+        <source> โหลดแบบอื่นของสินค้านี้ไม่ได้ สินค้าอาจเลิกขายแล้ว ยังขอคืนสินค้าได้ </source>
+        <target> The other variants could not be loaded. The product may not be sold any more. You can still return it </target>
+      </trans-unit>
+      <trans-unit id="4008117932980802901" datatype="html">
+        <source>ไม่มีแบบอื่นที่ราคาเท่ากันและมีของพอ ขอคืนสินค้าแทนได้</source>
+        <target>No other variant has the same price and enough units. You can return the product instead</target>
+      </trans-unit>
+      <trans-unit id="2918123504194099701" datatype="html">
+        <source>เปลี่ยนเป็น </source>
+        <target>Exchange for </target>
+      </trans-unit>
+      <trans-unit id="1264529156015959108" datatype="html">
+        <source>เลือกแบบใหม่</source>
+        <target>Choose the new variant</target>
+      </trans-unit>
+      <trans-unit id="6254791668248894470" datatype="html">
+        <source>เหตุผลที่ขอเปลี่ยน </source>
+        <target>Reason for the exchange </target>
+      </trans-unit>
+      <trans-unit id="8780763877682102053" datatype="html">
+        <source>เช่น ใส่แล้วคับไป</source>
+        <target>For example: it is too tight</target>
+      </trans-unit>
+      <trans-unit id="3484904495780410045" datatype="html">
+        <source> เปลี่ยนครบทั้ง <x id="INTERPOLATION"/> ชิ้นเป็นแบบใหม่ที่ราคาเท่ากัน คำสั่งซื้อหนึ่งเปลี่ยนได้ครั้งเดียว เมื่อร้านรับเปลี่ยนแล้วจึงส่งของคืน </source>
+        <target> All <x id="INTERPOLATION"/> units are exchanged for the new variant at the same price. An order can be exchanged once. Send the units back only after the shop accepts </target>
+      </trans-unit>
+      <trans-unit id="1321184255768675991" datatype="html">
+        <source>ส่งคำขอเปลี่ยน</source>
+        <target>Ask for the exchange</target>
+      </trans-unit>
+      <trans-unit id="5465092196100462400" datatype="html">
+        <source>ไม่เปลี่ยน</source>
+        <target>Do not exchange</target>
+      </trans-unit>
       <trans-unit id="8414369323814230211" datatype="html">
         <source> เลขที่ <x id="START_TAG_SPAN"/><x id="INTERPOLATION"/><x id="CLOSE_TAG_SPAN"/></source>
         <target> No. <x id="START_TAG_SPAN"/><x id="INTERPOLATION"/><x id="CLOSE_TAG_SPAN"/></target>
@@ -2365,6 +2609,26 @@
       <trans-unit id="1604459317220213074" datatype="html">
         <source> สั่งจอง · ร้านเริ่มส่ง <x id="INTERPOLATION"/> </source>
         <target>Pre-order · The shop sends from <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="4630823221368787476" datatype="html">
+        <source>เปลี่ยนสินค้า:</source>
+        <target>Exchange:</target>
+      </trans-unit>
+      <trans-unit id="621610801454172606" datatype="html">
+        <source>สถานะการเปลี่ยน:</source>
+        <target>State of the exchange:</target>
+      </trans-unit>
+      <trans-unit id="2830435861408718305" datatype="html">
+        <source>เหตุผลที่ขอเปลี่ยน:</source>
+        <target>Reason for the exchange:</target>
+      </trans-unit>
+      <trans-unit id="2469475771122318433" datatype="html">
+        <source>ร้านไม่รับเปลี่ยน:</source>
+        <target>The shop refused the exchange:</target>
+      </trans-unit>
+      <trans-unit id="8883079490529751260" datatype="html">
+        <source>พัสดุที่ส่งคืนร้าน</source>
+        <target>Parcel back to the shop</target>
       </trans-unit>
       <trans-unit id="3749989409565277077" datatype="html">
         <source>คืนแล้ว:</source>
@@ -2442,6 +2706,14 @@
         <source>จัดส่งแล้ว</source>
         <target>Sent</target>
       </trans-unit>
+      <trans-unit id="5108609531473587510" datatype="html">
+        <source>ขอเปลี่ยนสินค้า</source>
+        <target>Exchange requested</target>
+      </trans-unit>
+      <trans-unit id="2711479791344450661" datatype="html">
+        <source>กำลังเปลี่ยนสินค้า</source>
+        <target>Being exchanged</target>
+      </trans-unit>
       <trans-unit id="7115219086380900919" datatype="html">
         <source>ขอคืนสินค้า</source>
         <target>Return requested</target>
@@ -2461,6 +2733,34 @@
       <trans-unit id="6770412469624787803" datatype="html">
         <source>ยกเลิกแล้ว</source>
         <target>Cancelled</target>
+      </trans-unit>
+      <trans-unit id="1229534279071137657" datatype="html">
+        <source>รอร้านตอบ</source>
+        <target>Waiting for the shop</target>
+      </trans-unit>
+      <trans-unit id="5453684243380611591" datatype="html">
+        <source>ร้านรับเปลี่ยน</source>
+        <target>Accepted by the shop</target>
+      </trans-unit>
+      <trans-unit id="4065621074823089701" datatype="html">
+        <source>ร้านส่งชิ้นใหม่แล้ว</source>
+        <target>The shop sent the new units</target>
+      </trans-unit>
+      <trans-unit id="1157410004848494068" datatype="html">
+        <source>ร้านไม่รับเปลี่ยน</source>
+        <target>Refused by the shop</target>
+      </trans-unit>
+      <trans-unit id="2338945399079307615" datatype="html">
+        <source>แบบที่ขอหมดแล้ว</source>
+        <target>The wanted variant is sold out</target>
+      </trans-unit>
+      <trans-unit id="2783492930149514173" datatype="html">
+        <source>หมดเวลา</source>
+        <target>Out of time</target>
+      </trans-unit>
+      <trans-unit id="7329905615385817618" datatype="html">
+        <source>ลูกค้าไม่เปลี่ยนแล้ว</source>
+        <target>The customer kept the product</target>
       </trans-unit>
       <trans-unit id="6917694044134221795" datatype="html">
         <source>สินค้าไม่พอ</source>
@@ -2534,9 +2834,9 @@
         <source>กำลังจัดส่ง</source>
         <target>On the way</target>
       </trans-unit>
-      <trans-unit id="8817790730086866147" datatype="html">
-        <source>คืนสินค้า</source>
-        <target>Returns</target>
+      <trans-unit id="3059924432831481997" datatype="html">
+        <source>คืนหรือเปลี่ยนสินค้า</source>
+        <target>Returns and exchanges</target>
       </trans-unit>
       <trans-unit id="1234570854260671677" datatype="html">
         <source>เลขที่คำสั่งซื้อ</source>
@@ -2586,9 +2886,25 @@
         <source>ไม่คืน</source>
         <target>Do not return</target>
       </trans-unit>
+      <trans-unit id="39694277766219955" datatype="html">
+        <source> ขอเปลี่ยนไซซ์หรือแบบ </source>
+        <target> Exchange for another size or variant </target>
+      </trans-unit>
       <trans-unit id="1607243119138075428" datatype="html">
         <source> ขอคืนสินค้า </source>
         <target> Return requested </target>
+      </trans-unit>
+      <trans-unit id="4228438422739219" datatype="html">
+        <source> ถ้าร้านไม่ตอบภายใน 7 วัน คำขอจะหมดอายุ แล้วคุณขอคืนสินค้าแทนได้ </source>
+        <target> If the shop does not answer within 7 days, the request ends and you can return the product instead </target>
+      </trans-unit>
+      <trans-unit id="827917046516748832" datatype="html">
+        <source> ไม่เปลี่ยนแล้ว ยืนยันรับสินค้า </source>
+        <target> Keep it and confirm the delivery </target>
+      </trans-unit>
+      <trans-unit id="3888969969285616695" datatype="html">
+        <source> ส่งสินค้าคืนร้านแล้วใส่เลขพัสดุไว้ เมื่อร้านได้รับและตรวจแล้วจะส่งชิ้นใหม่ให้ ถ้าร้านไม่ส่งภายใน 14 วัน คุณขอคืนสินค้าแทนได้ </source>
+        <target> Send the product back to the shop and enter the tracking number. The shop sends the new units after it received and checked them. If it does not within 14 days, you can return the product instead </target>
       </trans-unit>
       <trans-unit id="1752089589860900536" datatype="html">
         <source>ถ้าร้านไม่ตอบภายใน 7 วัน ระบบจะคืนเงินให้คุณเอง</source>
@@ -2849,10 +3165,6 @@
       <trans-unit id="8721722726868444738" datatype="html">
         <source> จาก <x id="INTERPOLATION"/> ชิ้น · <x id="INTERPOLATION_1"/> <x id="INTERPOLATION_2"/> </source>
         <target> of <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> <x id="INTERPOLATION_2"/> </target>
-      </trans-unit>
-      <trans-unit id="6540929391683155033" datatype="html">
-        <source>เอา <x id="INTERPOLATION"/> ออก</source>
-        <target>Remove <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="2423480588053750513" datatype="html">
         <source>ค้นหาสินค้าของร้านแล้วกดเลือก </source>
@@ -3382,6 +3694,46 @@
         <source>ผู้ดูแลระบบตัดสินไม่ให้คืน <x id="PH"/> จากร้าน <x id="PH_1"/> ดูเหตุผลได้ในคำสั่งซื้อ</source>
         <target>The administrator refused the return of <x id="PH"/> from <x id="PH_1"/>. You can read the reason in the order</target>
       </trans-unit>
+      <trans-unit id="2855521615379886288" datatype="html">
+        <source>ร้านรับเปลี่ยนสินค้าแล้ว</source>
+        <target>The shop accepted the exchange</target>
+      </trans-unit>
+      <trans-unit id="8170910422177627407" datatype="html">
+        <source>ส่ง <x id="PH"/> คืนร้าน <x id="PH_1"/> แล้วใส่เลขพัสดุไว้ในคำสั่งซื้อ</source>
+        <target>Send <x id="PH"/> back to <x id="PH_1"/> and enter the tracking number in the order</target>
+      </trans-unit>
+      <trans-unit id="7538146618393357275" datatype="html">
+        <source>ร้านส่งสินค้าชิ้นใหม่แล้ว</source>
+        <target>The shop sent the new units</target>
+      </trans-unit>
+      <trans-unit id="7322081508822235036" datatype="html">
+        <source>ร้าน <x id="PH"/> ส่ง <x id="PH_1"/> ที่เปลี่ยนให้แล้ว</source>
+        <target><x id="PH"/> sent <x id="PH_1"/> in exchange</target>
+      </trans-unit>
+      <trans-unit id="2198292149929700804" datatype="html">
+        <source>ร้านไม่รับเปลี่ยนสินค้า</source>
+        <target>The shop refused the exchange</target>
+      </trans-unit>
+      <trans-unit id="8534017292784213978" datatype="html">
+        <source>ดูเหตุผลของร้าน <x id="PH"/> เรื่อง <x id="PH_1"/> ได้ในคำสั่งซื้อ ยังขอคืนสินค้าได้</source>
+        <target>Read in the order why <x id="PH"/> refused to exchange <x id="PH_1"/>. You can still return it</target>
+      </trans-unit>
+      <trans-unit id="1291559411511258925" datatype="html">
+        <source>แบบที่ขอเปลี่ยนหมดแล้ว</source>
+        <target>The variant you wanted is sold out</target>
+      </trans-unit>
+      <trans-unit id="643854390705980230" datatype="html">
+        <source><x id="PH"/> จากร้าน <x id="PH_1"/> เหลือไม่พอ เลือกแบบอื่นหรือขอคืนสินค้าได้</source>
+        <target><x id="PH_1"/> does not have enough of <x id="PH"/>. Choose another variant or return the product</target>
+      </trans-unit>
+      <trans-unit id="6465039758819053861" datatype="html">
+        <source>คำขอเปลี่ยนสินค้าหมดเวลา</source>
+        <target>The exchange ran out of time</target>
+      </trans-unit>
+      <trans-unit id="6268347929039885587" datatype="html">
+        <source>การเปลี่ยน <x id="PH"/> กับร้าน <x id="PH_1"/> ไม่เสร็จในเวลาที่กำหนด ยังขอคืนสินค้าได้</source>
+        <target>The exchange of <x id="PH"/> with <x id="PH_1"/> was not finished in time. You can still return the product</target>
+      </trans-unit>
       <trans-unit id="3707591099569738810" datatype="html">
         <source>มีคำสั่งซื้อใหม่</source>
         <target>New order</target>
@@ -3433,6 +3785,18 @@
       <trans-unit id="2721838114481650559" datatype="html">
         <source>ตรวจสภาพ <x id="PH"/> แล้วใส่กลับเข้าสต็อกได้</source>
         <target>Check the condition of <x id="PH"/>, then you can put it back into stock</target>
+      </trans-unit>
+      <trans-unit id="4488227938406036218" datatype="html">
+        <source>ลูกค้าขอเปลี่ยนสินค้า</source>
+        <target>A customer wants an exchange</target>
+      </trans-unit>
+      <trans-unit id="490731257914283874" datatype="html">
+        <source>ตอบคำขอเปลี่ยน <x id="PH"/> ภายใน 7 วัน ไม่เช่นนั้นคำขอจะหมดอายุ</source>
+        <target>Answer the request to exchange <x id="PH"/> within 7 days, or it ends</target>
+      </trans-unit>
+      <trans-unit id="3067143909389719410" datatype="html">
+        <source>การเปลี่ยน <x id="PH"/> ไม่เสร็จในเวลาที่กำหนด ลูกค้ายังขอคืนเงินได้</source>
+        <target>The exchange of <x id="PH"/> was not finished in time. The customer can still ask for a refund</target>
       </trans-unit>
       <trans-unit id="2799391241243293662" datatype="html">
         <source>ร้านของคุณได้รับอนุมัติแล้ว</source>
@@ -4050,6 +4414,90 @@
         <source>บันทึกสต็อกแล้ว</source>
         <target>Stock saved</target>
       </trans-unit>
+      <trans-unit id="6220448308710981185" datatype="html">
+        <source>แก้ได้หลายช่องแล้วกดบันทึกครั้งเดียว ราคาที่แก้คือราคาปกติ ไม่ใช่ราคาลด</source>
+        <target>Change as many fields as you like and save once. These are the regular prices, not the sale prices</target>
+      </trans-unit>
+      <trans-unit id="2052228809017125544" datatype="html">
+        <source>ค้นหาสินค้าของร้าน</source>
+        <target>Search the products of the shop</target>
+      </trans-unit>
+      <trans-unit id="569378631548768324" datatype="html">
+        <source>ค้นหาชื่อสินค้า</source>
+        <target>Search by product name</target>
+      </trans-unit>
+      <trans-unit id="6096528137446845679" datatype="html">
+        <source>ราคา (บาท)</source>
+        <target>Price (baht)</target>
+      </trans-unit>
+      <trans-unit id="3812386263950159608" datatype="html">
+        <source>คงคลัง (ชิ้น)</source>
+        <target>In stock (units)</target>
+      </trans-unit>
+      <trans-unit id="9091111538467752703" datatype="html">
+        <source>ราคา <x id="INTERPOLATION"/> <x id="INTERPOLATION_1"/></source>
+        <target>Price of <x id="INTERPOLATION"/> <x id="INTERPOLATION_1"/></target>
+      </trans-unit>
+      <trans-unit id="8346609854143313800" datatype="html">
+        <source>คงคลัง <x id="INTERPOLATION"/> <x id="INTERPOLATION_1"/></source>
+        <target>Stock of <x id="INTERPOLATION"/> <x id="INTERPOLATION_1"/></target>
+      </trans-unit>
+      <trans-unit id="2262487290600254034" datatype="html">
+        <source> จองอยู่ <x id="INTERPOLATION"/> </source>
+        <target> <x id="INTERPOLATION"/> reserved </target>
+      </trans-unit>
+      <trans-unit id="4470425873716387305" datatype="html">
+        <source>ยังไม่พร้อม</source>
+        <target>Not ready yet</target>
+      </trans-unit>
+      <trans-unit id="214232535107246611" datatype="html">
+        <source>บันทึก (<x id="INTERPOLATION"/>)</source>
+        <target>Save (<x id="INTERPOLATION"/>)</target>
+      </trans-unit>
+      <trans-unit id="8435971839066732954" datatype="html">
+        <source> ทิ้งการแก้ไข </source>
+        <target> Discard the changes </target>
+      </trans-unit>
+      <trans-unit id="2515941557093996532" datatype="html">
+        <source>บางรายการยังไม่ได้บันทึก ดูเหตุผลในตาราง</source>
+        <target>Some changes were not saved. The table says why</target>
+      </trans-unit>
+      <trans-unit id="4936886071399261547" datatype="html">
+        <source>ยังไม่ได้บันทึกที่แก้ไว้ ทิ้งการแก้ไขใช่หรือไม่?</source>
+        <target>Your changes are not saved yet. Discard them?</target>
+      </trans-unit>
+      <trans-unit id="5875603237544618607" datatype="html">
+        <source>การเปิดขาย</source>
+        <target>When it goes on sale</target>
+      </trans-unit>
+      <trans-unit id="8449515359174947735" datatype="html">
+        <source>เริ่มขายเมื่อ </source>
+        <target>On sale from </target>
+      </trans-unit>
+      <trans-unit id="7470555569287700046" datatype="html">
+        <source>ขายทันที</source>
+        <target>On sale now</target>
+      </trans-unit>
+      <trans-unit id="1969836264388632928" datatype="html">
+        <source>ลูกค้าเห็นและซื้อได้เมื่อบันทึก</source>
+        <target>Customers can see and buy it once you save</target>
+      </trans-unit>
+      <trans-unit id="2493270817055556951" datatype="html">
+        <source>ตั้งเวลาขาย</source>
+        <target>At a certain time</target>
+      </trans-unit>
+      <trans-unit id="4018098320707602392" datatype="html">
+        <source>ระบบเปิดขายให้เองตามเวลา</source>
+        <target>It goes on sale by itself</target>
+      </trans-unit>
+      <trans-unit id="1817861564453685390" datatype="html">
+        <source>ยังไม่ขาย</source>
+        <target>Not on sale yet</target>
+      </trans-unit>
+      <trans-unit id="5890681631506947936" datatype="html">
+        <source>เก็บเป็นร่างไว้ก่อน ยังไม่ต้องกรอกครบ กลับมาแก้และเปิดขายภายหลังได้</source>
+        <target>Kept as a draft that need not be complete. Come back later to finish it and put it on sale</target>
+      </trans-unit>
       <trans-unit id="7199707976475963642" datatype="html">
         <source>ตั้งแต่วันที่ </source>
         <target>From </target>
@@ -4166,18 +4614,6 @@
         <source><x id="PH"/>: <x id="PH_1"/>, <x id="PH_2"/> คำสั่งซื้อ</source>
         <target><x id="PH"/>: <x id="PH_1"/>, <x id="PH_2"/> orders</target>
       </trans-unit>
-      <trans-unit id="526990041295747089" datatype="html">
-        <source>ช่วงเวลา</source>
-        <target>Period</target>
-      </trans-unit>
-      <trans-unit id="2664746772569203775" datatype="html">
-        <source> <x id="INTERPOLATION"/> วันล่าสุด </source>
-        <target> Last <x id="INTERPOLATION"/> days </target>
-      </trans-unit>
-      <trans-unit id="8623709562073869968" datatype="html">
-        <source>ยอดขายสินค้า</source>
-        <target>Product sales</target>
-      </trans-unit>
       <trans-unit id="7201638331528748109" datatype="html">
         <source>สินค้าขายดี</source>
         <target>Best sellers</target>
@@ -4185,10 +4621,6 @@
       <trans-unit id="7037586459241752334" datatype="html">
         <source> <x id="INTERPOLATION"/> ชิ้น </source>
         <target> <x id="INTERPOLATION"/> units </target>
-      </trans-unit>
-      <trans-unit id="1416319627893813693" datatype="html">
-        <source>ยังไม่มียอดขายในช่วงนี้</source>
-        <target>No sales in this period yet</target>
       </trans-unit>
       <trans-unit id="7729559363279818989" datatype="html">
         <source> นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง และยังไม่หักค่าธรรมเนียม </source>
@@ -4226,6 +4658,10 @@
         <source>สินค้าของฉัน</source>
         <target>My products</target>
       </trans-unit>
+      <trans-unit id="3478783763351126776" datatype="html">
+        <source> แก้ราคาและสต็อกในตาราง </source>
+        <target> Prices and stock in a table </target>
+      </trans-unit>
       <trans-unit id="8733780756984118319" datatype="html">
         <source> หลายรายการด้วยไฟล์ </source>
         <target> Many at once with a file </target>
@@ -4234,14 +4670,6 @@
         <source> + เพิ่มสินค้า </source>
         <target> + Add product </target>
       </trans-unit>
-      <trans-unit id="2052228809017125544" datatype="html">
-        <source>ค้นหาสินค้าของร้าน</source>
-        <target>Search the products of the shop</target>
-      </trans-unit>
-      <trans-unit id="569378631548768324" datatype="html">
-        <source>ค้นหาชื่อสินค้า</source>
-        <target>Search by product name</target>
-      </trans-unit>
       <trans-unit id="8264903694145300042" datatype="html">
         <source><x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> ตัวเลือก </source>
         <target><x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> variants </target>
@@ -4249,6 +4677,14 @@
       <trans-unit id="3483260082856996065" datatype="html">
         <source>· กำลังลดราคา</source>
         <target>· on sale</target>
+      </trans-unit>
+      <trans-unit id="8134255145656081930" datatype="html">
+        <source>· เริ่มขาย <x id="INTERPOLATION"/></source>
+        <target>· On sale from <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="5297937932975353491" datatype="html">
+        <source>· ร่าง ยังไม่เปิดขาย</source>
+        <target>· Draft, not on sale yet</target>
       </trans-unit>
       <trans-unit id="4516349469398110746" datatype="html">
         <source>· ซ่อนอยู่</source>
@@ -4261,6 +4697,10 @@
       <trans-unit id="183363582481542121" datatype="html">
         <source> สต็อก </source>
         <target> Stock </target>
+      </trans-unit>
+      <trans-unit id="1425076181952841837" datatype="html">
+        <source>เปิดขายเลย</source>
+        <target>Put on sale now</target>
       </trans-unit>
       <trans-unit id="6609404360412226619" datatype="html">
         <source>แสดง</source>
@@ -4281,6 +4721,10 @@
       <trans-unit id="8498189920946188980" datatype="html">
         <source>เหลือ <x id="PH"/> ชิ้น</source>
         <target><x id="PH"/> left</target>
+      </trans-unit>
+      <trans-unit id="1715494537499172890" datatype="html">
+        <source>เปิดขาย <x id="PH"/> เลย</source>
+        <target>Put <x id="PH"/> on sale now</target>
       </trans-unit>
       <trans-unit id="7385670327592838733" datatype="html">
         <source>แสดง <x id="PH"/></source>
@@ -4334,6 +4778,14 @@
         <source> จัดส่งถึง <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> </source>
         <target> Deliver to <x id="INTERPOLATION"/> · <x id="INTERPOLATION_1"/> </target>
       </trans-unit>
+      <trans-unit id="5727598923813903885" datatype="html">
+        <source>ของขวัญ</source>
+        <target>Gift</target>
+      </trans-unit>
+      <trans-unit id="5412364809748758126" datatype="html">
+        <source>· ไม่แสดงราคาในใบแนบพัสดุ</source>
+        <target>· No prices on the packing slip</target>
+      </trans-unit>
       <trans-unit id="8730143793122325438" datatype="html">
         <source> ถ้าไม่จัดส่งภายใน <x id="INTERPOLATION"/> ระบบจะยกเลิกและคืนเงินลูกค้า </source>
         <target> If it is not sent by <x id="INTERPOLATION"/>, it is cancelled and the customer is refunded </target>
@@ -4345,6 +4797,46 @@
       <trans-unit id="5678759462286861662" datatype="html">
         <source> ถ้าลูกค้าไม่ยืนยัน ระบบจะปิดคำสั่งซื้อเป็นสำเร็จเมื่อ <x id="INTERPOLATION"/> </source>
         <target> If the customer does not confirm, the order is completed on <x id="INTERPOLATION"/> </target>
+      </trans-unit>
+      <trans-unit id="7266526368541518104" datatype="html">
+        <source>ลูกค้าจะเห็นข้อความนี้ และยังขอคืนเงินได้</source>
+        <target>The customer sees this message and can still ask for a refund</target>
+      </trans-unit>
+      <trans-unit id="2253526550013065027" datatype="html">
+        <source>ไม่รับเปลี่ยน</source>
+        <target>Refuse the exchange</target>
+      </trans-unit>
+      <trans-unit id="279169551206929267" datatype="html">
+        <source>เหตุผลที่ไม่รับเปลี่ยน</source>
+        <target>Why you refuse the exchange</target>
+      </trans-unit>
+      <trans-unit id="4268153070558333004" datatype="html">
+        <source> รับเปลี่ยนสินค้า </source>
+        <target> Accept the exchange </target>
+      </trans-unit>
+      <trans-unit id="3582301397723598764" datatype="html">
+        <source> ไม่รับเปลี่ยน </source>
+        <target> Refuse the exchange </target>
+      </trans-unit>
+      <trans-unit id="7382236601579801497" datatype="html">
+        <source> กำลังจองชิ้นใหม่จากสต็อก <x id="START_TAG_BUTTON"/> โหลดใหม่ <x id="CLOSE_TAG_BUTTON"/></source>
+        <target> The new units are being reserved <x id="START_TAG_BUTTON"/>Load again<x id="CLOSE_TAG_BUTTON"/></target>
+      </trans-unit>
+      <trans-unit id="6256988289726521516" datatype="html">
+        <source> ถ้าไม่ตอบภายใน <x id="INTERPOLATION"/> คำขอจะหมดอายุและชิ้นใหม่กลับเข้าสต็อก </source>
+        <target> If you do not answer by <x id="INTERPOLATION"/>, the request ends and the new units go back into stock </target>
+      </trans-unit>
+      <trans-unit id="4192238476683195586" datatype="html">
+        <source>ส่งชิ้นใหม่หลังจากได้ของคืนและตรวจสภาพแล้ว</source>
+        <target>Send the new units after you received and checked the old ones</target>
+      </trans-unit>
+      <trans-unit id="8030570292250053921" datatype="html">
+        <source>ชิ้นที่ลูกค้าส่งคืนยังขายได้ ใส่กลับเข้าสต็อก</source>
+        <target>What the customer sent back can be sold again: put it back into stock</target>
+      </trans-unit>
+      <trans-unit id="6667047021041312427" datatype="html">
+        <source> ถ้าไม่ส่งชิ้นใหม่ภายใน <x id="INTERPOLATION"/> การเปลี่ยนจะยกเลิก และลูกค้าขอคืนเงินได้ </source>
+        <target> If you do not send the new units by <x id="INTERPOLATION"/>, the exchange ends and the customer can ask for a refund </target>
       </trans-unit>
       <trans-unit id="2683733898291838111" datatype="html">
         <source>ผู้ดูแลระบบจะอ่านเหตุผลของทั้งสองฝ่ายแล้วตัดสิน ลูกค้าจะเห็นข้อความนี้</source>
@@ -4401,6 +4893,10 @@
       <trans-unit id="3229946684454958379" datatype="html">
         <source>ต้องจัดส่ง</source>
         <target>To send</target>
+      </trans-unit>
+      <trans-unit id="4413628958658340089" datatype="html">
+        <source>รับเปลี่ยนแล้ว รอลูกค้าส่งของคืน แล้วค่อยส่งชิ้นใหม่</source>
+        <target>Accepted. Wait until the customer sent the units back, then send the new ones</target>
       </trans-unit>
       <trans-unit id="2846564538867083385" datatype="html">
         <source>รับคืนแล้ว เมื่อได้ของคืนและตรวจสภาพแล้ว ใส่กลับเข้าสต็อกได้จากคำสั่งซื้อนี้</source>
@@ -4554,9 +5050,17 @@
         <source> พิมพ์ใบปะหน้า (<x id="INTERPOLATION"/>) </source>
         <target>Print labels (<x id="INTERPOLATION"/>)</target>
       </trans-unit>
+      <trans-unit id="6590883975767504643" datatype="html">
+        <source> พิมพ์ใบแนบพัสดุ (<x id="INTERPOLATION"/>) </source>
+        <target> Print packing slips (<x id="INTERPOLATION"/>) </target>
+      </trans-unit>
       <trans-unit id="2406955594484267819" datatype="html">
         <source> จัดส่งที่เลือก (<x id="INTERPOLATION"/>) </source>
         <target>Ship selected (<x id="INTERPOLATION"/>)</target>
+      </trans-unit>
+      <trans-unit id="8612356072134611704" datatype="html">
+        <source> ของขวัญ · พิมพ์ใบแนบพัสดุใส่ในกล่องด้วย </source>
+        <target> Gift · print the packing slip and put it into the parcel </target>
       </trans-unit>
       <trans-unit id="9035248224630561684" datatype="html">
         <source> ต้องส่งภายใน <x id="INTERPOLATION"/> </source>
@@ -4569,6 +5073,14 @@
       <trans-unit id="2092086763754442493" datatype="html">
         <source>ไม่มีคำสั่งซื้อที่ต้องจัดส่ง</source>
         <target>No orders to ship</target>
+      </trans-unit>
+      <trans-unit id="5461551475268622301" datatype="html">
+        <source>ถึง <x id="INTERPOLATION"/></source>
+        <target>Until <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="7587699241227441640" datatype="html">
+        <source> ชำระแล้ว <x id="INTERPOLATION"/> (รวมค่าจัดส่งและส่วนลด) </source>
+        <target> Paid <x id="INTERPOLATION"/> (with shipping and discounts) </target>
       </trans-unit>
       <trans-unit id="8026481353234546307" datatype="html">
         <source>ผู้ส่ง</source>
@@ -4650,6 +5162,94 @@
         <source>บันทึกการจัดส่งแล้ว</source>
         <target>Shipping saved</target>
       </trans-unit>
+      <trans-unit id="4352238459595981060" datatype="html">
+        <source> ดูหน้าร้านที่ลูกค้าเห็น → </source>
+        <target> See your shop as customers do → </target>
+      </trans-unit>
+      <trans-unit id="3703035160918725468" datatype="html">
+        <source>รูปปก</source>
+        <target>Cover picture</target>
+      </trans-unit>
+      <trans-unit id="2396458634646507363" datatype="html">
+        <source> แสดงบนสุดของหน้าร้าน ระบบตัดเป็นภาพกว้าง 3 ต่อ 1 จากกลางภาพ และบันทึกทันที </source>
+        <target> On top of the shop page. The middle is cut to a picture three times as wide as high, and saved at once </target>
+      </trans-unit>
+      <trans-unit id="5491423796174381353" datatype="html">
+        <source>รูปปกของร้าน</source>
+        <target>Cover picture of the shop</target>
+      </trans-unit>
+      <trans-unit id="276139972837550957" datatype="html">
+        <source>เปลี่ยนรูปปก</source>
+        <target>Change the cover picture</target>
+      </trans-unit>
+      <trans-unit id="440084507650247526" datatype="html">
+        <source>เลือกรูปปก</source>
+        <target>Choose a cover picture</target>
+      </trans-unit>
+      <trans-unit id="901050573671488386" datatype="html">
+        <source> ลบรูปปก </source>
+        <target> Delete the cover picture </target>
+      </trans-unit>
+      <trans-unit id="9055336663385463263" datatype="html">
+        <source>สินค้าแนะนำ</source>
+        <target>Featured products</target>
+      </trans-unit>
+      <trans-unit id="6250576766828938322" datatype="html">
+        <source> แถวแรกของหน้าร้าน ตามลำดับที่เลือก สูงสุด <x id="INTERPOLATION"/> รายการ </source>
+        <target> The first row of the shop page, in the order you choose them. At most <x id="INTERPOLATION"/> </target>
+      </trans-unit>
+      <trans-unit id="3201152019855201115" datatype="html">
+        <source>กลุ่มสินค้าของร้าน</source>
+        <target>Product groups of the shop</target>
+      </trans-unit>
+      <trans-unit id="3761920512893777323" datatype="html">
+        <source> เช่น มาใหม่ หรือ ชุดทำงาน ลูกค้ากดดูทีละกลุ่มได้ กลุ่มที่ไม่มีสินค้าขายอยู่จะไม่แสดง </source>
+        <target> For example New or For work. Customers can look at one group at a time. A group with nothing on sale is not shown </target>
+      </trans-unit>
+      <trans-unit id="4542304598886171300" datatype="html">
+        <source>ชื่อกลุ่ม </source>
+        <target>Name of the group </target>
+      </trans-unit>
+      <trans-unit id="5751745026314459844" datatype="html">
+        <source>เลื่อนขึ้น: <x id="INTERPOLATION"/></source>
+        <target>Move up: <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="1180275927018664240" datatype="html">
+        <source> เลื่อนขึ้น </source>
+        <target> Move up </target>
+      </trans-unit>
+      <trans-unit id="1087294471757061424" datatype="html">
+        <source>ลบกลุ่ม <x id="INTERPOLATION"/></source>
+        <target>Delete group <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="4166939194171139576" datatype="html">
+        <source> ลบกลุ่ม </source>
+        <target> Delete the group </target>
+      </trans-unit>
+      <trans-unit id="3386324773725209556" datatype="html">
+        <source> สินค้าในกลุ่ม (<x id="INTERPOLATION"/>) </source>
+        <target> Products in the group (<x id="INTERPOLATION"/>) </target>
+      </trans-unit>
+      <trans-unit id="4710895680325508368" datatype="html">
+        <source>+ เพิ่มกลุ่ม</source>
+        <target>+ Add a group</target>
+      </trans-unit>
+      <trans-unit id="3855732823250204054" datatype="html">
+        <source>บันทึกหน้าร้าน</source>
+        <target>Save the shop page</target>
+      </trans-unit>
+      <trans-unit id="8815499264131912664" datatype="html">
+        <source>บันทึกหน้าร้านแล้ว</source>
+        <target>The shop page is saved</target>
+      </trans-unit>
+      <trans-unit id="433636846889791883" datatype="html">
+        <source>บันทึกรูปปกแล้ว</source>
+        <target>The cover picture is saved</target>
+      </trans-unit>
+      <trans-unit id="740959978531917082" datatype="html">
+        <source>ลบรูปปกแล้ว</source>
+        <target>The cover picture is deleted</target>
+      </trans-unit>
       <trans-unit id="9027255566318678586" datatype="html">
         <source>โหมดพักร้าน</source>
         <target>Holiday mode</target>
@@ -4717,10 +5317,6 @@
       <trans-unit id="6468227818904236142" datatype="html">
         <source>ลูกค้าเห็นข้อมูลใหม่ทันที ส่วนคำสั่งซื้อเดิมยังแสดงชื่อร้านตอนที่สั่ง</source>
         <target>Customers see the change at once. Existing orders keep the name that the shop had then</target>
-      </trans-unit>
-      <trans-unit id="4352238459595981060" datatype="html">
-        <source> ดูหน้าร้านที่ลูกค้าเห็น → </source>
-        <target> See your shop as customers do → </target>
       </trans-unit>
       <trans-unit id="7425214170012737009" datatype="html">
         <source>บันทึกข้อมูลร้านแล้ว</source>
@@ -4950,10 +5546,6 @@
         <source>SKU เช่น MUG-RED</source>
         <target>SKU, e.g. MUG-RED</target>
       </trans-unit>
-      <trans-unit id="6096528137446845679" datatype="html">
-        <source>ราคา (บาท)</source>
-        <target>Price (baht)</target>
-      </trans-unit>
       <trans-unit id="8247517064482616866" datatype="html">
         <source>ราคา <x id="INTERPOLATION"/></source>
         <target>Price of <x id="INTERPOLATION"/></target>
@@ -5085,10 +5677,6 @@
       <trans-unit id="2235003361249111710" datatype="html">
         <source>ลดราคา</source>
         <target>Sale</target>
-      </trans-unit>
-      <trans-unit id="5461551475268622301" datatype="html">
-        <source>ถึง <x id="INTERPOLATION"/></source>
-        <target>Until <x id="INTERPOLATION"/></target>
       </trans-unit>
       <trans-unit id="5868616210543050220" datatype="html">
         <source> ซื้อราคานี้ได้คนละไม่เกิน <x id="INTERPOLATION"/> ชิ้น </source>
@@ -5222,6 +5810,18 @@
         <source>เขียนรีวิวได้หลังจากซื้อสินค้านี้และกดยืนยันรับของแล้ว</source>
         <target>You can write a review after you bought this product and confirmed that you received it</target>
       </trans-unit>
+      <trans-unit id="2372869314167831774" datatype="html">
+        <source><x id="INTERPOLATION"/> ดาว <x id="INTERPOLATION_1"/> รีวิว</source>
+        <target><x id="INTERPOLATION"/> stars, <x id="INTERPOLATION_1"/> reviews</target>
+      </trans-unit>
+      <trans-unit id="4917856142238681426" datatype="html">
+        <source>มีรูป (<x id="INTERPOLATION"/>)</source>
+        <target>With pictures (<x id="INTERPOLATION"/>)</target>
+      </trans-unit>
+      <trans-unit id="8027404048567455473" datatype="html">
+        <source> ดูรีวิวทั้งหมด </source>
+        <target> Show all reviews </target>
+      </trans-unit>
       <trans-unit id="3997519077625418302" datatype="html">
         <source>(แก้ไขแล้ว)</source>
         <target>(edited)</target>
@@ -5237,6 +5837,10 @@
       <trans-unit id="1725629993733040519" datatype="html">
         <source> ลบรีวิวนี้ </source>
         <target> Delete this review </target>
+      </trans-unit>
+      <trans-unit id="7622351629546017796" datatype="html">
+        <source>ไม่มีรีวิวแบบที่เลือก</source>
+        <target>There are no such reviews</target>
       </trans-unit>
       <trans-unit id="1960612198270711349" datatype="html">
         <source>โหลดรีวิวไม่สำเร็จ</source>
@@ -5357,6 +5961,10 @@
       <trans-unit id="1541647007667244111" datatype="html">
         <source> ผู้ติดตาม <x id="INTERPOLATION"/> คน </source>
         <target> <x id="INTERPOLATION"/> followers </target>
+      </trans-unit>
+      <trans-unit id="1516264508951071433" datatype="html">
+        <source>สินค้าแนะนำของร้าน</source>
+        <target>Featured by the shop</target>
       </trans-unit>
       <trans-unit id="264660410111913091" datatype="html">
         <source>สินค้าของร้าน</source>

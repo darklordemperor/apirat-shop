@@ -90,6 +90,8 @@ function productionRealm() {
   };
   return {
     ...realm,
+    // Tests log in several times with one code; nobody else needs that
+    otpPolicyCodeReusable: false,
     smtpServer: {
       ...realm.smtpServer,
       host: '${SMTP_HOST}',

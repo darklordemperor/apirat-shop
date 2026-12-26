@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One purchase with one payment, split into one order per shop, or two where pre-orders are sent apart.
+ * One purchase with one payment, split into one order per shop, or two where pre-orders are sent apart. {@code gift} is
+ * null unless the goods are a present.
  */
 public record Checkout(
         UUID id,
@@ -20,12 +21,13 @@ public record Checkout(
         BigDecimal pointsDiscount,
         BigDecimal grandTotal,
         ShippingAddress shippingAddress,
+        Gift gift,
         Instant paymentExpiresAt,
         Instant createdAt,
         List<Order> orders) {
 
     public static Checkout place(
-            String customerKeycloakSub, Quote quote, ShippingAddress shippingAddress, Instant now) {
+            String customerKeycloakSub, Quote quote, ShippingAddress shippingAddress, Gift gift, Instant now) {
         UUID checkoutId = UUID.randomUUID();
         List<Order> orders = quote.shops().stream()
                 .flatMap(shop -> shop.parcels().stream())
@@ -52,6 +54,8 @@ public record Checkout(
                                 shop.lines().shipsOn()),
                         null,
                         null,
+                        null,
+                        gift,
                         now,
                         now,
                         shop.lines().lines().stream().map(OrderItem::snapshot).toList()))
@@ -68,6 +72,7 @@ public record Checkout(
                 quote.pointsDiscount(),
                 quote.grandTotal(),
                 shippingAddress,
+                gift,
                 null,
                 now,
                 orders);

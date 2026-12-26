@@ -1,6 +1,7 @@
 package com.apirat.shop.user.application.usecase;
 
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.contracts.security.ShopPermission;
@@ -80,6 +81,49 @@ public class NotificationUseCase {
             }
             return null;
         });
+    }
+
+    public void onExchangeChanged(UUID eventId, ExchangeChangedEvent event) {
+        NotificationKind forCustomer = switch (event.status()) {
+            case ACCEPTED -> NotificationKind.ORDER_EXCHANGE_ACCEPTED;
+            case SHIPPED -> NotificationKind.ORDER_EXCHANGE_SHIPPED;
+            case REFUSED -> NotificationKind.ORDER_EXCHANGE_REFUSED;
+            case SOLD_OUT -> NotificationKind.ORDER_EXCHANGE_SOLD_OUT;
+            case EXPIRED -> NotificationKind.ORDER_EXCHANGE_EXPIRED;
+            case REQUESTED, WITHDRAWN -> null;
+        };
+        NotificationKind forSeller = switch (event.status()) {
+            case REQUESTED -> NotificationKind.SALE_EXCHANGE_REQUESTED;
+            case EXPIRED -> NotificationKind.SALE_EXCHANGE_EXPIRED;
+            case ACCEPTED, SHIPPED, REFUSED, SOLD_OUT, WITHDRAWN -> null;
+        };
+        transactions.inTransaction(() -> {
+            if (processedEvents.markProcessed(eventId, ExchangeChangedEvent.TOPIC, Instant.now(clock))) {
+                if (forCustomer != null) {
+                    notifyOf(event, event.customerKeycloakSub(), forCustomer);
+                }
+                if (forSeller != null) {
+                    ownerAndStaff(event.sellerKeycloakSub(), ShopPermission.ORDERS)
+                            .forEach(recipient -> notifyOf(event, recipient, forSeller));
+                }
+            }
+            return null;
+        });
+    }
+
+    private void notifyOf(ExchangeChangedEvent event, String recipient, NotificationKind kind) {
+        notifications.insert(new Notification(
+                UUID.randomUUID(),
+                recipient,
+                kind,
+                event.orderId(),
+                event.shopName(),
+                event.productName(),
+                0,
+                null,
+                null,
+                event.changedAt(),
+                false));
     }
 
     public void onProductNews(UUID eventId, ProductNewsEvent event) {

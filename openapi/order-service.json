@@ -221,7 +221,7 @@
             "default" : [ ],
             "items" : {
               "type" : "string",
-              "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+              "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "EXCHANGE_REQUESTED", "EXCHANGE_ACCEPTED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
             },
             "uniqueItems" : true
           }
@@ -264,6 +264,34 @@
           }
         },
         "tags" : [ "admin-order-controller" ]
+      }
+    },
+    "/api/v1/admin/overview/order-service" : {
+      "get" : {
+        "operationId" : "summarize",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.application.usecase.PlatformOverviewUseCase.Overview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-overview-controller" ]
       }
     },
     "/api/v1/admin/returns" : {
@@ -742,7 +770,7 @@
             "default" : [ ],
             "items" : {
               "type" : "string",
-              "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+              "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "EXCHANGE_REQUESTED", "EXCHANGE_ACCEPTED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
             },
             "uniqueItems" : true
           }
@@ -862,6 +890,80 @@
             "format" : "uuid"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.OrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/v1/orders/{id}/exchange" : {
+      "post" : {
+        "operationId" : "requestExchange",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.OrderController.ExchangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.OrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/v1/orders/{id}/exchange/shipment" : {
+      "put" : {
+        "operationId" : "sendBackForExchange",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.OrderController.ReturnShipmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -1204,7 +1306,7 @@
             "default" : [ ],
             "items" : {
               "type" : "string",
-              "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+              "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "EXCHANGE_REQUESTED", "EXCHANGE_ACCEPTED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
             },
             "uniqueItems" : true
           }
@@ -1431,6 +1533,107 @@
         "tags" : [ "seller-order-controller" ]
       }
     },
+    "/api/v1/seller/orders/{id}/exchange/accept" : {
+      "post" : {
+        "operationId" : "acceptExchange",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.SellerOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-order-controller" ]
+      }
+    },
+    "/api/v1/seller/orders/{id}/exchange/refuse" : {
+      "post" : {
+        "operationId" : "refuseExchange",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.RefuseReturnRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.SellerOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-order-controller" ]
+      }
+    },
+    "/api/v1/seller/orders/{id}/exchange/ship" : {
+      "post" : {
+        "operationId" : "shipReplacement",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.ReplacementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.SellerOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-order-controller" ]
+      }
+    },
     "/api/v1/seller/orders/{id}/return/accept" : {
       "post" : {
         "operationId" : "acceptReturn",
@@ -1627,6 +1830,25 @@
   },
   "components" : {
     "schemas" : {
+      "com.apirat.shop.order.application.port.PlatformReport.ShopSales" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "orders" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sales" : {
+            "type" : "number"
+          },
+          "shopId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "com.apirat.shop.order.application.port.PointsRepository.Entry" : {
         "type" : "object",
         "properties" : {
@@ -1719,7 +1941,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+            "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "EXCHANGE_REQUESTED", "EXCHANGE_ACCEPTED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
           },
           "subtotal" : {
             "type" : "number"
@@ -1798,6 +2020,27 @@
           }
         }
       },
+      "com.apirat.shop.order.application.usecase.PlatformOverviewUseCase.Overview" : {
+        "type" : "object",
+        "properties" : {
+          "bestShops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.order.application.port.PlatformReport.ShopSales"
+            }
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.order.application.port.SalesReport.Day"
+            }
+          },
+          "disputedReturns" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "com.apirat.shop.order.application.usecase.SellerSalesUseCase.Interest" : {
         "type" : "object",
         "properties" : {
@@ -1855,6 +2098,64 @@
           "weightGrams" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "com.apirat.shop.order.domain.model.Exchange" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "refusal" : {
+            "type" : "string"
+          },
+          "replacementOptionLabel" : {
+            "type" : "string"
+          },
+          "replacementSku" : {
+            "type" : "string"
+          },
+          "replacementVariantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "shipment" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.Shipment"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "ACCEPTED", "SHIPPED", "REFUSED", "SOLD_OUT", "EXPIRED", "WITHDRAWN" ]
+          },
+          "stockReserved" : {
+            "type" : "boolean"
+          },
+          "variantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "com.apirat.shop.order.domain.model.Gift" : {
+        "type" : "object",
+        "properties" : {
+          "hidePrices" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
           }
         }
       },
@@ -2311,6 +2612,9 @@
             "type" : "number",
             "minimum" : 0
           },
+          "gift" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CheckoutController.GiftRequest"
+          },
           "phone" : {
             "type" : "string",
             "pattern" : "^0(?:[689][0-9]{8}|[2-57][0-9]{7})$"
@@ -2394,7 +2698,20 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+            "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "EXCHANGE_REQUESTED", "EXCHANGE_ACCEPTED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+          }
+        }
+      },
+      "com.apirat.shop.order.presentation.CheckoutController.GiftRequest" : {
+        "type" : "object",
+        "properties" : {
+          "hidePrices" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
           }
         }
       },
@@ -2788,6 +3105,25 @@
           }
         }
       },
+      "com.apirat.shop.order.presentation.OrderController.ExchangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "replacementVariantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "variantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "reason", "replacementVariantId", "variantId" ]
+      },
       "com.apirat.shop.order.presentation.OrderController.ReturnOrderRequest" : {
         "type" : "object",
         "properties" : {
@@ -2831,6 +3167,9 @@
       "com.apirat.shop.order.presentation.OrderDetailResponse" : {
         "type" : "object",
         "properties" : {
+          "gift" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.Gift"
+          },
           "order" : {
             "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.OrderResponse"
           },
@@ -2938,6 +3277,9 @@
           "delivery" : {
             "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.Delivery"
           },
+          "exchange" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.Exchange"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -2979,7 +3321,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
+            "enum" : [ "PENDING_STOCK", "PENDING_PAYMENT", "PAID", "SHIPPED", "EXCHANGE_REQUESTED", "EXCHANGE_ACCEPTED", "RETURN_REQUESTED", "RETURN_DISPUTED", "RETURNED", "COMPLETED", "CANCELLED" ]
           },
           "subtotal" : {
             "type" : "number"
@@ -3038,6 +3380,18 @@
         },
         "required" : [ "reason" ]
       },
+      "com.apirat.shop.order.presentation.SellerOrderController.ReplacementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "restock" : {
+            "type" : "boolean"
+          },
+          "shipment" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.ShipmentRequest"
+          }
+        },
+        "required" : [ "shipment" ]
+      },
       "com.apirat.shop.order.presentation.SellerOrderController.RestockRequest" : {
         "type" : "object",
         "properties" : {
@@ -3058,6 +3412,9 @@
           "deadline" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "gift" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.Gift"
           },
           "order" : {
             "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.OrderResponse"

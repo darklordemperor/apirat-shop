@@ -20,6 +20,16 @@ const REVIEW = {
   imageUrls: ['/api/v1/products/pictures/a', '/api/v1/products/pictures/b'],
 };
 
+const PAGE = {
+  items: [REVIEW],
+  page: 0,
+  size: 10,
+  totalItems: 1,
+  totalPages: 1,
+  starCounts: [0, 0, 0, 1, 3],
+  pictureCount: 1,
+};
+
 describe('ProductReviewsComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<ProductReviewsComponent>;
@@ -32,9 +42,7 @@ describe('ProductReviewsComponent', () => {
     fixture = TestBed.createComponent(ProductReviewsComponent);
     fixture.componentRef.setInput('productId', 'p1');
     fixture.detectChanges();
-    http
-      .expectOne('/api/v1/products/p1/reviews?page=0')
-      .flush({ items: [REVIEW], page: 0, size: 10, totalItems: 1, totalPages: 1 });
+    http.expectOne('/api/v1/products/p1/reviews?page=0').flush(PAGE);
     return fixture.nativeElement;
   };
 
@@ -76,6 +84,34 @@ describe('ProductReviewsComponent', () => {
     expect(changed).toHaveBeenCalledOnce();
     http.expectOne('/api/v1/products/p1/reviews?page=0');
     http.expectOne('/api/v1/products/p1/reviews/mine');
+  });
+
+  it('shows how many stars there are, and only the reviews with a chosen number', async () => {
+    const page = await open();
+    await fixture.whenStable();
+    const bars = () => [
+      ...page.querySelectorAll<HTMLButtonElement>('[data-testid="star-counts"] button'),
+    ];
+    expect(bars().map((bar) => bar.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      '5 ★3',
+      '4 ★1',
+      '3 ★0',
+      '2 ★0',
+      '1 ★0',
+    ]);
+
+    bars()[2].click();
+    fixture.detectChanges();
+    http
+      .expectOne('/api/v1/products/p1/reviews?page=0&stars=3')
+      .flush({ ...PAGE, items: [], totalItems: 0, totalPages: 0 });
+    await fixture.whenStable();
+    expect(page.textContent).toContain('ไม่มีรีวิวแบบที่เลือก');
+    expect(bars()[2].getAttribute('aria-pressed')).toBe('true');
+
+    page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+    http.expectOne('/api/v1/products/p1/reviews?page=0&stars=3&pictures=true');
   });
 
   it('tells customers who did not buy the product why there is no form', async () => {

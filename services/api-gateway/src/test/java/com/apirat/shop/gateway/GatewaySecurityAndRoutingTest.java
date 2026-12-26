@@ -81,6 +81,9 @@ class GatewaySecurityAndRoutingTest {
         assertThat(matchingRouteIds("/api/v1/cart")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/checkout")).containsExactly("order-service");
         assertThat(matchingRouteIds("/api/v1/admin/orders")).containsExactly("order-service");
+        for (String service : List.of("user-service", "catalog-service", "order-service")) {
+            assertThat(matchingRouteIds("/api/v1/admin/overview/" + service)).containsExactly(service);
+        }
         assertThat(matchingRouteIds("/api/v1/wallet")).containsExactly("mock-payment-service");
         assertThat(matchingRouteIds("/api/v1/seller/wallet/withdrawals")).containsExactly("mock-payment-service");
         for (String service : List.of(
@@ -160,6 +163,9 @@ class GatewaySecurityAndRoutingTest {
                 .contains("kc_action=CONFIGURE_TOTP", "max_age=300", "code_challenge=");
         assertThat(loginLocation("?action=add-passkey"))
                 .contains("kc_action=webauthn-register-passwordless", "max_age=300");
+        assertThat(loginLocation("?action=confirm&page=/admin/users"))
+                .contains("prompt=login")
+                .doesNotContain("kc_action");
         UUID credential = UUID.randomUUID();
         assertThat(loginLocation("?action=remove-authenticator&credential=" + credential))
                 .contains("kc_action=delete_credential:" + credential);

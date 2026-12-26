@@ -14,6 +14,8 @@ import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Item;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
+import com.apirat.shop.contracts.events.ExchangeStockDecidedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
@@ -99,6 +101,31 @@ class InventoryServiceIntegrationTest {
                         .param("productId", variant.productId().toString())
                         .with(asSeller("another-seller")))
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void theStockOfManyVariantsIsSetAtOnceButEachOnItsOwn() throws Exception {
+        Variant variant = stockedVariant(3);
+        Variant foreign = stockedVariant(3);
+        String change = "{\"variantId\":\"%s\",\"onHand\":%d,\"expectedOnHand\":%d}";
+        mockMvc.perform(put("/api/v1/seller/inventory")
+                        .with(asSeller(variant.sellerSub()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[" + change.formatted(variant.id(), 9, 3) + "," + change.formatted(variant.id(), 1, 3)
+                                + "," + change.formatted(foreign.id(), 1, 3) + "]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").isEmpty())
+                .andExpect(jsonPath("$[1].code").value("stock-changed"))
+                .andExpect(jsonPath("$[2].code").value("stock-changed"));
+        assertStock(variant, 9, 0);
+        assertStock(foreign, 3, 0);
+        mockMvc.perform(get("/api/v1/seller/inventory")
+                        .param(
+                                "productId",
+                                variant.productId().toString(),
+                                foreign.productId().toString())
+                        .with(asSeller(variant.sellerSub())))
+                .andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test
@@ -270,7 +297,73 @@ class InventoryServiceIntegrationTest {
     }
 
     @Test
-    void tellsOtherServicesOnlyWhenAProductSellsOutOrComesBack() {
+    void anExchangeKeepsTheReplacementUntilItIsSentOrGivenUp() {
+        Variant sent = stockedVariant(5);
+        Variant replacement = stockedVariant(3);
+        UUID exchange = UUID.randomUUID();
+        exchange(exchange, sent, replacement, 2, ExchangeChangedEvent.Status.REQUESTED, false);
+        awaitExchangeDecision(exchange, true);
+        assertStock(replacement, 3, 2);
+        exchange(exchange, sent, replacement, 2, ExchangeChangedEvent.Status.ACCEPTED, false);
+        exchange(exchange, sent, replacement, 2, ExchangeChangedEvent.Status.SHIPPED, true);
+        await().atMost(TIMEOUT).untilAsserted(() -> assertStock(sent, 7, 0));
+        assertStock(replacement, 1, 0);
+
+        UUID tooMany = UUID.randomUUID();
+        exchange(tooMany, sent, replacement, 2, ExchangeChangedEvent.Status.REQUESTED, false);
+        awaitExchangeDecision(tooMany, false);
+        exchange(tooMany, sent, replacement, 2, ExchangeChangedEvent.Status.SOLD_OUT, false);
+        UUID refused = UUID.randomUUID();
+        exchange(refused, sent, replacement, 1, ExchangeChangedEvent.Status.REQUESTED, false);
+        awaitExchangeDecision(refused, true);
+        assertStock(replacement, 1, 1);
+        exchange(refused, sent, replacement, 1, ExchangeChangedEvent.Status.REFUSED, false);
+        await().atMost(TIMEOUT).untilAsserted(() -> assertStock(replacement, 1, 0));
+        assertStock(sent, 7, 0);
+    }
+
+    private void exchange(
+            UUID id,
+            Variant sent,
+            Variant replacement,
+            int quantity,
+            ExchangeChangedEvent.Status status,
+            boolean restocked) {
+        send(
+                ExchangeChangedEvent.TOPIC,
+                id,
+                new ExchangeChangedEvent(
+                        id,
+                        id,
+                        "customer",
+                        sent.sellerSub(),
+                        "Shop",
+                        sent.productId(),
+                        "Shirt",
+                        sent.id(),
+                        replacement.id(),
+                        quantity,
+                        status,
+                        restocked,
+                        Instant.now()));
+    }
+
+    private void awaitExchangeDecision(UUID exchange, boolean expected) {
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(jdbcClient
+                                .sql("""
+                                        SELECT (payload -> 'payload' ->> 'reserved')::boolean FROM outbox_events
+                                        WHERE event_type = :topic AND payload -> 'payload' ->> 'exchangeId' = :id
+                                        """)
+                                .param("topic", ExchangeStockDecidedEvent.TOPIC)
+                                .param("id", exchange.toString())
+                                .query(Boolean.class)
+                                .list())
+                        .containsExactly(expected));
+    }
+
+    @Test
+    void tellsOtherServicesOnlyWhenAVariantSellsOutOrComesBack() {
         Variant variant = stockedVariant(2);
         UUID first = UUID.randomUUID();
         List<Item> oneUnit = List.of(new Item(variant.id(), 1, null));
@@ -307,7 +400,8 @@ class InventoryServiceIntegrationTest {
                     sale.get();
                 }
             }
-            assertThat(announcedStates(red)).containsExactly(true, false);
+            assertThat(announcedStates(red)).last().isEqualTo(false);
+            assertThat(announcedVariants(red)).last().isEqualTo(List.of());
         }
     }
 
@@ -338,6 +432,35 @@ class InventoryServiceIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].variantId").value(variant.id().toString()))
                 .andExpect(jsonPath("$[0].available").value(5));
+    }
+
+    @Test
+    void tellsWhichVariantsAreLeft() {
+        Variant red = stockedVariant(1);
+        Variant blue = new Variant(UUID.randomUUID(), red.productId(), red.sellerSub());
+        jdbcClient.sql("""
+                        INSERT INTO stock_items SELECT :blue, product_id, shop_id, seller_keycloak_sub, on_hand, 0,
+                               created_at, updated_at FROM stock_items WHERE variant_id = :red
+                        """).param("blue", blue.id()).param("red", red.id()).update();
+        reserveStock.onCheckoutStatusChanged(
+                UUID.randomUUID(),
+                event(UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(red.id(), 1, null))));
+
+        assertThat(announcedStates(red)).containsExactly(true, true);
+        assertThat(announcedVariants(red)).containsExactly(List.of(red.id()), List.of(blue.id()));
+    }
+
+    private List<List<UUID>> announcedVariants(Variant variant) {
+        return jdbcClient
+                .sql("""
+                        SELECT ARRAY(SELECT CAST(jsonb_array_elements_text(
+                                   payload -> 'payload' -> 'availableVariantIds') AS UUID)) AS variants
+                        FROM outbox_events WHERE event_type = :topic AND aggregate_id = :id ORDER BY created_at
+                        """)
+                .param("topic", ProductStockChangedEvent.TOPIC)
+                .param("id", variant.productId().toString())
+                .query((rs, rowNum) -> List.of((UUID[]) rs.getArray("variants").getArray()))
+                .list();
     }
 
     private List<Boolean> announcedStates(Variant variant) {

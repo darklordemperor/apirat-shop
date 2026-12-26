@@ -65,11 +65,11 @@ public class JdbcStockRepository implements StockRepository {
     }
 
     @Override
-    public List<StockItem> findOwnedByProduct(String sellerKeycloakSub, UUID productId) {
+    public List<StockItem> findOwnedByProducts(String sellerKeycloakSub, Collection<UUID> productIds) {
         return jdbcClient
-                .sql(SELECT + "WHERE seller_keycloak_sub = :sub AND product_id = :productId")
+                .sql(SELECT + "WHERE seller_keycloak_sub = :sub AND product_id IN (:productIds)")
                 .param("sub", sellerKeycloakSub)
-                .param("productId", productId)
+                .param("productIds", productIds)
                 .query(this::mapRow)
                 .list();
     }
@@ -134,10 +134,11 @@ public class JdbcStockRepository implements StockRepository {
     }
 
     @Override
-    public Optional<Boolean> refreshProductState(UUID productId) {
+    public Optional<List<UUID>> refreshProductState(UUID productId) {
         // Locked in its own statement: the next one then also sees what the transaction before us committed
         jdbcClient
-                .sql("INSERT INTO product_stock_states VALUES (:id, FALSE) ON CONFLICT DO NOTHING")
+                .sql(
+                        "INSERT INTO product_stock_states (product_id, in_stock) VALUES (:id, FALSE) ON CONFLICT DO NOTHING")
                 .param("id", productId)
                 .update();
         jdbcClient
@@ -145,12 +146,21 @@ public class JdbcStockRepository implements StockRepository {
                 .param("id", productId)
                 .query(Integer.class)
                 .single();
-        return jdbcClient.sql("""
-                        UPDATE product_stock_states SET in_stock = NOT in_stock
-                        WHERE product_id = :id AND in_stock <> EXISTS (
-                            SELECT 1 FROM stock_items WHERE product_id = :id AND on_hand > reserved)
-                        RETURNING in_stock
-                        """).param("id", productId).query(Boolean.class).optional();
+        return jdbcClient
+                .sql("""
+                        UPDATE product_stock_states
+                           SET available_variants = now.variants, in_stock = now.variants <> '{}'
+                          FROM (SELECT ARRAY(SELECT variant_id FROM stock_items
+                                             WHERE product_id = :id AND on_hand > reserved
+                                             ORDER BY variant_id) AS variants) now
+                         WHERE product_id = :id
+                           AND (available_variants <> now.variants OR in_stock <> (now.variants <> '{}'))
+                        RETURNING available_variants
+                        """)
+                .param("id", productId)
+                .query((rs, rowNum) ->
+                        List.of((UUID[]) rs.getArray("available_variants").getArray()))
+                .optional();
     }
 
     @Override

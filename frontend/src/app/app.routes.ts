@@ -257,6 +257,13 @@ export const routes: Routes = [
           import('./features/seller/shop-settings.page').then((m) => m.ShopSettingsPageComponent),
       },
       {
+        path: 'front',
+        canActivate: [requireShop()],
+        title: $localize`ตกแต่งหน้าร้าน`,
+        loadComponent: () =>
+          import('./features/seller/shop-front.page').then((m) => m.ShopFrontPageComponent),
+      },
+      {
         path: 'staff',
         title: $localize`พนักงานร้าน`,
         canActivate: [requireShop()],
@@ -276,6 +283,13 @@ export const routes: Routes = [
         title: $localize`เพิ่มและแก้ไขสินค้าด้วยไฟล์`,
         loadComponent: () =>
           import('./features/seller/product-csv.page').then((m) => m.ProductCsvPageComponent),
+      },
+      {
+        path: 'products/table',
+        canActivate: [requireShop('PRODUCTS')],
+        title: $localize`แก้ราคาและสต็อกในตาราง`,
+        loadComponent: () =>
+          import('./features/seller/product-table.page').then((m) => m.ProductTablePageComponent),
       },
       {
         path: 'products/:id',
@@ -300,7 +314,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPageComponent),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'seller-applications' },
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      {
+        path: 'overview',
+        title: $localize`ภาพรวมแพลตฟอร์ม`,
+        loadComponent: () =>
+          import('./features/admin/admin-overview.page').then((m) => m.AdminOverviewPageComponent),
+      },
       {
         path: 'seller-applications',
         title: $localize`ใบสมัครร้านค้า`,

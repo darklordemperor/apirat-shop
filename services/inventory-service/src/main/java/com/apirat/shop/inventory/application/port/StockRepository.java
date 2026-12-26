@@ -18,7 +18,7 @@ public interface StockRepository {
     /** Those of the given products that have a variant with sellable units. */
     List<UUID> findProductsInStock(Collection<UUID> productIds);
 
-    List<StockItem> findOwnedByProduct(String sellerKeycloakSub, UUID productId);
+    List<StockItem> findOwnedByProducts(String sellerKeycloakSub, Collection<UUID> productIds);
 
     /**
      * What this seller has at most {@code maxAvailable} units of, latest change first: deleted products, which this
@@ -34,8 +34,11 @@ public interface StockRepository {
     /** Locks the records in a fixed order, so checkouts sharing variants cannot deadlock. */
     List<StockItem> lockAll(Collection<UUID> variantIds);
 
-    /** Compares the stock of a product with what was last announced. Returns the new state when it changed. */
-    Optional<Boolean> refreshProductState(UUID productId);
+    /**
+     * Compares the stock of a product with what was last announced. Returns the variants with sellable units when these
+     * are others now.
+     */
+    Optional<List<UUID>> refreshProductState(UUID productId);
 
     /** Sellable units of each of the given products, as far as they belong to this seller. */
     Map<UUID, Integer> sumAvailable(String sellerKeycloakSub, Collection<UUID> productIds);

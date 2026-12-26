@@ -26,6 +26,7 @@ import { shrinkPicture } from '../../shared/shrink-picture';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { every } from './every';
+import { QuickRepliesComponent } from './quick-replies.component';
 
 const REFRESH_EVERY_MS = 4_000;
 /** As many as the backend sends at once. */
@@ -37,7 +38,13 @@ const LONGEST_SIDE = 1280;
 @Component({
   selector: 'app-chat-thread',
   host: { class: 'block' },
-  imports: [ReasonFormComponent, RouterLink, ShopButtonComponent, SkeletonComponent],
+  imports: [
+    QuickRepliesComponent,
+    ReasonFormComponent,
+    RouterLink,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel flex h-[calc(100dvh-20rem)] min-h-96 flex-col p-0 text-sm">
@@ -173,6 +180,23 @@ const LONGEST_SIDE = 1280;
               </button>
             </p>
           }
+          @if (isShop) {
+            @if (quick()) {
+              <app-quick-replies class="mb-2" (chosen)="useReply($event, text)" />
+            }
+            <button
+              type="button"
+              class="mb-2 py-1 text-xs font-medium text-brand-primary hover:underline"
+              [attr.aria-expanded]="quick()"
+              (click)="quick.set(!quick())"
+            >
+              @if (quick()) {
+                <ng-container i18n>ปิดข้อความตอบด่วน</ng-container>
+              } @else {
+                <ng-container i18n>ข้อความตอบด่วน</ng-container>
+              }
+            </button>
+          }
           <form class="flex items-end gap-2" (submit)="$event.preventDefault(); send(text)">
             <textarea
               #text
@@ -248,6 +272,8 @@ export class ChatThreadComponent {
   readonly reportWarning = $localize`ผู้ดูแลระบบจะอ่านข้อความและรูปทั้งหมดในแชตนี้จนถึงตอนนี้ อีกฝ่ายจะไม่รู้ว่าคุณรายงาน`;
   readonly reportLabel = $localize`ส่งรายงาน`;
   readonly reportPlaceholder = $localize`เกิดอะไรขึ้น`;
+  /** The saved answers of the shop are open. */
+  readonly quick = signal(false);
   readonly loaded = signal(false);
   readonly messages = signal<readonly ChatMessage[]>([]);
   readonly hasOlder = signal(false);
@@ -297,6 +323,13 @@ export class ChatThreadComponent {
       event.preventDefault();
       void this.send(text);
     }
+  }
+
+  /** Not sent yet, so that the shop can still change it. */
+  useReply(reply: string, input: HTMLTextAreaElement): void {
+    input.value = [input.value.trim(), reply].filter(Boolean).join('\n');
+    this.quick.set(false);
+    input.focus();
   }
 
   async send(input: HTMLTextAreaElement): Promise<void> {

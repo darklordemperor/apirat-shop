@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcOrderRepository.java · L201–210](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L201-L210)
+[JdbcOrderRepository.java · L202–211](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L202-L211)
 
 ```java
 return jdbcClient
@@ -29,7 +29,7 @@ return jdbcClient
 
 Cancellation requires PAID. Shipping starts parcel tracking and queues news only after a successful change. A paid cancellation compensates the selected order independently.
 
-[OrderLifecycleUseCase.java · L235–243](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L235-L243)
+[OrderLifecycleUseCase.java · L254–262](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L254-L262)
 
 ```java
 private boolean ship(UUID orderId, Shipment shipment) {

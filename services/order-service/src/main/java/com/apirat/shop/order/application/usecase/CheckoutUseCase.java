@@ -19,6 +19,7 @@ import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
 import com.apirat.shop.order.domain.model.Checkout;
 import com.apirat.shop.order.domain.model.CouponSelection;
+import com.apirat.shop.order.domain.model.Gift;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
@@ -113,14 +114,18 @@ public class CheckoutUseCase {
      */
     public record DeliveryWish(ShippingZone zone, Map<UUID, Carrier> carriers, Set<UUID> apart) {}
 
-    /** {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. */
+    /**
+     * {@code expectedTotal} is the amount the customer agreed to, so a price change never surprises them. {@code gift} is
+     * null unless the goods are a present.
+     */
     public record PlaceCommand(
             Set<UUID> variantIds,
             List<String> couponCodes,
             BigDecimal expectedTotal,
             boolean usePoints,
             ShippingAddress shippingAddress,
-            DeliveryWish delivery) {}
+            DeliveryWish delivery,
+            Gift gift) {}
 
     /**
      * {@code removed} are the requested coupons that do not apply, each with its reason. Of the {@code pointsBalance}
@@ -215,7 +220,7 @@ public class CheckoutUseCase {
         }
         Quote quote = Quote.of(shops, selection.applied())
                 .withPoints(command.usePoints() ? points.balance(customerKeycloakSub, now) : 0);
-        Checkout checkout = Checkout.place(customerKeycloakSub, quote, command.shippingAddress(), now);
+        Checkout checkout = Checkout.place(customerKeycloakSub, quote, command.shippingAddress(), command.gift(), now);
         if (checkout.grandTotal().compareTo(command.expectedTotal()) != 0) {
             throw new BusinessConflictException(
                     "price-changed", "Prices changed since the cart was loaded; please review the cart");
@@ -416,6 +421,9 @@ public class CheckoutUseCase {
                 new TreeMap<>(command.delivery().carriers())
                         + new TreeSet<>(command.delivery().apart()).toString(),
                 String.valueOf(command.usePoints()));
+        if (command.gift() != null) {
+            canonical += "\u0000" + command.gift();
+        }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

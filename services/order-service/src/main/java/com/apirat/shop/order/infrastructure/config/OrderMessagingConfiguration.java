@@ -2,6 +2,8 @@ package com.apirat.shop.order.infrastructure.config;
 
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
+import com.apirat.shop.contracts.events.ExchangeStockDecidedEvent;
 import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -42,6 +44,9 @@ public class OrderMessagingConfiguration {
                 topic(OrderCancelledEvent.TOPIC),
                 topic(OrderReturnedEvent.TOPIC),
                 topic(ReturnRestockedEvent.TOPIC),
+                topic(ExchangeChangedEvent.TOPIC),
+                topic(ExchangeStockDecidedEvent.TOPIC),
+                topic(ExchangeStockDecidedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderCompletedEvent.TOPIC),
                 topic(OrderChangedEvent.TOPIC),
                 topic(OrderBooksEvent.TOPIC),

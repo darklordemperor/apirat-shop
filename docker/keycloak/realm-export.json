@@ -30,6 +30,13 @@
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "webAuthnPolicyPasswordlessRpEntityName": "Apirat Shop",
   "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyDigits": 6,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyPeriod": 30,
+  "otpPolicyCodeReusable": true,
   "roles": {
     "realm": [
       {
@@ -170,6 +177,12 @@
           "type": "password",
           "value": "Admin123!",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Development",
+          "secretData": "{\"value\": \"apirat-development-1\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [

@@ -53,7 +53,8 @@ The option filter asks twice: once by group and value, which has indexes and tel
 
 ## Failure and limits
 
-A chosen size counts as ready to ship when any variant of the product is in stock, because catalog does not know the stock of each variant.
+Together with "ready to ship", a chosen size has to be in stock itself. Inventory names the variants that can be bought in `inventory.product-stock-changed.v1`, and catalog keeps that in `product_variants.in_stock`. It arrives a moment late, so the last unit can be gone although the filter still shows it. The product page asks inventory directly.
+
 A large public count can be cached for a minute. Offset pages can shift as prices and stock change. A stable tie breaker cannot freeze a live catalog.
 
 ## How to check

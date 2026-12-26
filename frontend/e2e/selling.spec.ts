@@ -258,6 +258,12 @@ test('many products with one file, and a chat about one of them', async ({ brows
     await expect(
       seller.getByTestId('chat-message').filter({ hasText: `How long is ${name}?` }),
     ).toBeVisible();
+    // A saved answer goes into the field, where it can still be changed
+    await seller.getByRole('button', { name: 'ข้อความตอบด่วน' }).click();
+    const saved = seller.getByTestId('quick-reply').first();
+    const text = await saved.innerText();
+    await saved.click();
+    await expect(seller.getByLabel('ข้อความถึงลูกค้า')).toHaveValue(text);
     await seller.getByLabel('ข้อความถึงลูกค้า').fill(`${name} is 70 cm`);
     await seller.getByRole('button', { name: 'ส่ง', exact: true }).click();
     await expect(
@@ -477,5 +483,113 @@ test('a customer follows a shop and helps in it', async ({ browser }, testInfo) 
     await expect(async () => {
       expect((await helper.request.get('/api/v1/seller/shop')).ok()).toBe(false);
     }).toPass({ timeout: 20_000 });
+  });
+});
+
+/** A shop for each browser: its page is saved as a whole. */
+const DECORATED: Record<string, string> = {
+  'chromium-desktop': 'seller4',
+  'mobile-safari': 'seller5',
+  'firefox-desktop': 'seller6',
+};
+
+test('a draft is finished in a table and shown on the page of the shop', async ({
+  browser,
+}, testInfo) => {
+  // It waits up to a minute and a quarter for the planned time
+  test.setTimeout(150_000);
+  const name = `Draft ${testInfo.project.name} ${Date.now()}`;
+  const seller = await signIn(browser, DECORATED[testInfo.project.name]);
+  const { id } = await (await seller.request.get('/api/v1/seller/shop')).json();
+  const visitor = await (await browser.newContext()).newPage();
+  seller.on('dialog', (dialog) => dialog.accept());
+
+  await test.step('nobody sees a draft', async () => {
+    await seller.goto('/seller/products/new');
+    await seller.getByLabel('ชื่อสินค้า').fill(name);
+    await seller.getByLabel('หมวดหมู่').selectOption({ index: 1 });
+    await seller.getByPlaceholder('SKU').fill(name.replaceAll(' ', '-'));
+    await seller.getByPlaceholder('ราคา (บาท)').fill('200');
+    await seller.getByRole('radio', { name: /ยังไม่ขาย/ }).check();
+    await seller.getByRole('button', { name: 'บันทึกสินค้า' }).click();
+    await expect(seller).toHaveURL('/seller');
+    const row = seller
+      .getByRole('listitem')
+      .filter({ hasText: name, has: seller.getByRole('link', { name: 'สต็อก' }) });
+    await expect(row).toContainText('ร่าง ยังไม่เปิดขาย');
+    await visitor.goto(`/shops/${id}?q=${encodeURIComponent(name)}`);
+    await expect(visitor.getByRole('link', { name })).toHaveCount(0);
+  });
+
+  await test.step('price and stock are changed in the table', async () => {
+    const stock = seller.getByLabel(`คงคลัง ${name}`);
+    // Inventory hears about new products through Kafka
+    await expect(async () => {
+      await seller.goto('/seller/products/table');
+      await seller.getByLabel('ค้นหาสินค้าของร้าน').fill(name);
+      await seller.getByRole('button', { name: 'ค้นหา' }).click();
+      await expect(stock).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await seller.getByLabel(`ราคา ${name}`).fill('180');
+    await stock.fill('7');
+    await stock.blur();
+    await seller.getByRole('button', { name: /บันทึก \(\d\)/ }).click();
+    await expect(seller.getByRole('status').filter({ hasText: 'บันทึก' })).toBeVisible();
+    await seller.reload();
+    await seller.getByLabel('ค้นหาสินค้าของร้าน').fill(name);
+    await seller.getByRole('button', { name: 'ค้นหา' }).click();
+    await expect(stock).toHaveValue('7');
+    await expect(seller.getByLabel(`ราคา ${name}`)).toHaveValue(/^180/);
+  });
+
+  await test.step('it goes on sale at the planned time', async () => {
+    await seller.goto('/seller');
+    const row = seller
+      .getByRole('listitem')
+      .filter({ hasText: name, has: seller.getByRole('link', { name: 'สต็อก' }) });
+    await row.getByRole('link', { name: 'แก้ไข' }).click();
+    await seller.getByLabel('รายละเอียด').fill('Created by the end-to-end test');
+    await seller.getByRole('radio', { name: /ตั้งเวลาขาย/ }).check();
+    await seller.getByLabel('เริ่มขายเมื่อ').fill(localTime(1));
+    await seller.getByRole('button', { name: 'บันทึกสินค้า' }).click();
+    await expect(seller).toHaveURL('/seller');
+    await expect(row).toContainText('เริ่มขาย');
+    // Not later than a minute from now, and the shop looks every 15 seconds
+    await expect(async () => {
+      await visitor.goto(`/shops/${id}?q=${encodeURIComponent(name)}`);
+      await expect(visitor.getByRole('link', { name }).first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 90_000 });
+  });
+
+  await test.step('the shop recommends it and puts it into a group', async () => {
+    await seller.goto('/seller/front');
+    await seller.getByLabel(/เลือกรูปปก|เปลี่ยนรูปปก/).setInputFiles(join(PICTURES, 'desk-lamp.webp'));
+    await expect(seller.getByText('บันทึกรูปปกแล้ว')).toBeVisible();
+    const featured = seller.getByRole('region', { name: 'สินค้าแนะนำ' });
+    const groups = seller.getByRole('region', { name: 'กลุ่มสินค้าของร้าน' });
+    const old = seller.getByRole('button', { name: /^(เอาออก: |ลบกลุ่ม )/ });
+    // One after the other: the page draws itself again after each
+    for (let left = await old.count(); left > 0; left--) {
+      await old.first().click();
+      await expect(old).toHaveCount(left - 1);
+    }
+    await featured.getByLabel('ค้นหาสินค้าของร้านแล้วกดเลือก').fill(name);
+    await featured.getByLabel('ค้นหาสินค้าของร้านแล้วกดเลือก').press('Enter');
+    await featured.getByRole('button', { name: `เลือก ${name}` }).click();
+    await groups.getByRole('button', { name: '+ เพิ่มกลุ่ม' }).click();
+    await groups.getByLabel('ชื่อกลุ่ม').fill('For the test');
+    await groups.getByLabel('ค้นหาสินค้าของร้านแล้วกดเลือก').fill(name);
+    await groups.getByLabel('ค้นหาสินค้าของร้านแล้วกดเลือก').press('Enter');
+    await groups.getByRole('button', { name: `เลือก ${name}` }).click();
+    await seller.getByRole('button', { name: 'บันทึกหน้าร้าน' }).click();
+    await expect(seller.getByText('บันทึกหน้าร้านแล้ว')).toBeVisible();
+
+    await visitor.goto(`/shops/${id}`);
+    await expect(visitor.getByTestId('shop-cover')).toHaveJSProperty('complete', true);
+    await expect(visitor.getByTestId('featured').getByRole('link', { name })).toBeVisible();
+    await visitor.getByRole('button', { name: 'For the test (1)' }).click();
+    await expect(visitor).toHaveURL(/group=/);
+    await expect(visitor.getByTestId('featured')).toHaveCount(0);
+    await expect(visitor.getByRole('link', { name }).first()).toBeVisible();
   });
 });

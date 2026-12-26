@@ -1,10 +1,16 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { TwoStepHintComponent } from '../account/two-step-hint.component';
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Authenticator } from '../../core/api/api.models';
+import { AuthStore } from '../../core/auth/auth.store';
+import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
+import { every } from '../chat/every';
 
+/** The gateway refuses admins without an authenticator app, and changes long after the login. This page says so first. */
 @Component({
   selector: 'app-admin-dashboard-page',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TwoStepHintComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ShopButtonComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-5">
@@ -25,13 +31,46 @@ import { TwoStepHintComponent } from '../account/two-step-hint.component';
           </a>
         }
       </nav>
-      <app-two-step-hint />
-      <router-outlet />
+      @if (authenticators.isLoading()) {
+        <app-skeleton shape="rows" [count]="4" />
+      } @else if (passwordIsEnough()) {
+        <div class="panel max-w-xl space-y-3 text-sm" data-testid="second-factor-required">
+          <h2 i18n class="font-bold">เปิดการยืนยันสองขั้นก่อน</h2>
+          <p i18n>
+            ผู้ดูแลระบบเห็นข้อมูลของทุกคน จึงต้องเข้าสู่ระบบด้วยรหัสผ่านและรหัสจากแอปยืนยันตัวตน
+            เพิ่มแอปครั้งเดียวแล้วกลับมาที่หน้านี้ได้เลย
+          </p>
+          <a
+            i18n
+            routerLink="/security"
+            class="inline-block rounded-xl bg-brand-fill px-4 py-2 font-semibold text-white"
+            >ไปเพิ่มแอปยืนยันตัวตน</a
+          >
+        </div>
+      } @else {
+        @if (loginTooOld()) {
+          <div
+            class="panel flex flex-wrap items-center justify-between gap-3 text-sm"
+            role="status"
+            data-testid="login-too-old"
+          >
+            <p i18n class="min-w-0 flex-1 basis-60">
+              เข้าสู่ระบบมาเกิน 30 นาทีแล้ว ยังดูข้อมูลได้ แต่ต้องยืนยันตัวตนอีกครั้งก่อนอนุมัติหรือแก้ไข
+            </p>
+            <app-shop-button i18n (pressed)="confirm()">ยืนยันตัวตน</app-shop-button>
+          </div>
+        }
+        <router-outlet />
+      }
     </section>
   `,
 })
 export class AdminDashboardPageComponent {
+  private readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
+
   readonly tabs = [
+    { path: '/admin/overview', label: $localize`ภาพรวม` },
     { path: '/admin/seller-applications', label: $localize`ใบสมัครร้านค้า` },
     { path: '/admin/mall', label: 'Apirat Mall' },
     { path: '/admin/users', label: $localize`ผู้ใช้` },
@@ -46,4 +85,26 @@ export class AdminDashboardPageComponent {
     { path: '/admin/books', label: $localize`ตรวจยอด` },
     { path: '/admin/dead-letters', label: $localize`เหตุการณ์ล้มเหลว` },
   ];
+
+  readonly authenticators = httpResource<readonly Authenticator[]>(
+    () => '/api/v1/users/me/authenticators',
+  );
+  /** A passkey does not count: the password alone still opens the account then. */
+  readonly passwordIsEnough = computed(
+    () =>
+      this.authenticators.hasValue() && this.authenticators.value().every((item) => item.passkey),
+  );
+  private readonly now = signal(Date.now());
+  readonly loginTooOld = computed(() => {
+    const until = this.auth.currentUser()?.confirmedUntil;
+    return !!until && Date.parse(until) <= this.now();
+  });
+
+  constructor() {
+    every(15_000, () => this.now.set(Date.now()));
+  }
+
+  confirm(): void {
+    this.auth.confirmLogin(this.router.url.split(/[?#]/)[0]);
+  }
 }

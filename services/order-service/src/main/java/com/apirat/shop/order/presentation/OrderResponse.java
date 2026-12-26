@@ -2,6 +2,7 @@ package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Delivery;
+import com.apirat.shop.order.domain.model.Exchange;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -25,6 +26,7 @@ public record OrderResponse(
         Delivery delivery,
         Shipment shipment,
         ReturnResponse returnRequest,
+        Exchange exchange,
         BigDecimal subtotal,
         BigDecimal shippingFee,
         BigDecimal productDiscount,
@@ -45,6 +47,7 @@ public record OrderResponse(
                 order.delivery(),
                 order.shipment(),
                 ReturnResponse.from(order.returnRequest()),
+                order.exchange(),
                 order.subtotal(),
                 order.shippingFee(),
                 order.productDiscount(),

@@ -32,7 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcProductRepository implements ProductRepository {
 
     private static final String SELECT_PRODUCT = """
-            SELECT id, shop_id, category_id, slug, name, description, image_url, blocked, hidden, version,
+            SELECT id, shop_id, category_id, slug, name, description, image_url, blocked, hidden, draft, publish_at,
+                   version,
                    sale_starts_at, sale_ends_at, sale_quantity, sale_per_customer, sale_claimed, weight_grams, preorder_ships_on,
                    specs, size_chart, created_at, updated_at
             FROM products
@@ -95,12 +96,12 @@ public class JdbcProductRepository implements ProductRepository {
         jdbcClient
                 .sql("""
                         INSERT INTO products
-                            (id, shop_id, category_id, slug, name, description, min_price, sale_starts_at, sale_ends_at,
-                             sale_quantity, sale_per_customer, sale_running, weight_grams, preorder_ships_on, specs,
+                            (id, shop_id, category_id, slug, name, description, hidden, draft, min_price, sale_starts_at,
+                             sale_ends_at, sale_quantity, sale_per_customer, sale_running, weight_grams, preorder_ships_on, specs,
                              size_chart, version, created_at, updated_at)
                         VALUES
-                            (:id, :shopId, :categoryId, :slug, :name, :description, :minPrice, :saleStartsAt, :saleEndsAt,
-                             :saleQuantity, :salePerCustomer, :saleRunning, :weightGrams,
+                            (:id, :shopId, :categoryId, :slug, :name, :description, :draft, :draft, :minPrice, :saleStartsAt,
+                             :saleEndsAt, :saleQuantity, :salePerCustomer, :saleRunning, :weightGrams,
                              CAST(:preorderShipsOn AS DATE), CAST(:specs AS JSONB), CAST(:sizeChart AS JSONB),
                              :version, :createdAt, :updatedAt)
                         """)
@@ -110,6 +111,7 @@ public class JdbcProductRepository implements ProductRepository {
                 .param("slug", product.slug())
                 .param("name", product.name())
                 .param("description", product.description())
+                .param("draft", product.draft())
                 .params(priceParams(product))
                 .param("weightGrams", product.weightGrams())
                 .param("preorderShipsOn", product.preorderShipsOn())
@@ -196,19 +198,46 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
-    public boolean setHidden(UUID id, boolean hidden, Instant updatedAt) {
+    public void hide(UUID id, Instant publishAt, Instant now) {
         // Does not change the version: an open product form stays valid
-        return jdbcClient
-                        .sql("""
+        jdbcClient
+                .sql("""
                         UPDATE products
-                           SET hidden = :hidden, updated_at = :updatedAt
+                           SET hidden = TRUE, publish_at = :publishAt, updated_at = :now
                          WHERE id = :id AND deleted_at IS NULL
                         """)
-                        .param("hidden", hidden)
-                        .param("updatedAt", JdbcTimestamps.toUtc(updatedAt))
-                        .param("id", id)
-                        .update()
-                == 1;
+                .param(
+                        "publishAt",
+                        publishAt == null ? null : JdbcTimestamps.toUtc(publishAt),
+                        Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public boolean publish(UUID id, Instant now) {
+        return publishWhere("id = :id", Map.of("id", id), now).stream().anyMatch(Published::wasDraft);
+    }
+
+    @Override
+    public List<Published> publishDue(Instant now) {
+        return publishWhere("publish_at <= :now", Map.of(), now);
+    }
+
+    /** A draft is new on the day it comes on sale, not when somebody started to write it. */
+    private List<Published> publishWhere(String condition, Map<String, ?> params, Instant now) {
+        return jdbcClient
+                .sql("""
+                        UPDATE products
+                           SET hidden = FALSE, draft = FALSE, publish_at = NULL, updated_at = :now,
+                               created_at = CASE WHEN draft THEN :now ELSE created_at END
+                         WHERE hidden AND deleted_at IS NULL AND
+                        """ + condition + " RETURNING id AS product_id, old.draft AS was_draft")
+                .params(params)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .query(Published.class)
+                .list();
     }
 
     @Override
@@ -245,14 +274,28 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
-    public boolean setInStock(UUID id, boolean inStock, Instant changedAt) {
+    public boolean setInStock(UUID id, boolean inStock, List<UUID> availableVariants, Instant changedAt) {
         return jdbcClient
                 .sql("""
-                        UPDATE products SET in_stock = :inStock, stock_changed_at = :changedAt
-                         WHERE id = :id AND (stock_changed_at IS NULL OR stock_changed_at < :changedAt)
-                        RETURNING new.in_stock AND NOT old.in_stock
+                        WITH changed AS (
+                            UPDATE products SET in_stock = :inStock, stock_changed_at = :changedAt
+                             WHERE id = :id AND (stock_changed_at IS NULL OR stock_changed_at < :changedAt)
+                            RETURNING id, new.in_stock AND NOT old.in_stock AS back
+                        ), variants AS (
+                            UPDATE product_variants v
+                               SET in_stock = :inStock
+                                   AND (NOT :variantsKnown OR v.id = ANY (CAST(:available AS UUID[])))
+                              FROM changed WHERE v.product_id = changed.id
+                        )
+                        SELECT back FROM changed
                         """)
                 .param("inStock", inStock)
+                .param("variantsKnown", availableVariants != null)
+                .param(
+                        "available",
+                        availableVariants == null
+                                ? new String[0]
+                                : availableVariants.stream().map(UUID::toString).toArray(String[]::new))
                 .param("changedAt", JdbcTimestamps.toUtc(changedAt))
                 .param("id", id)
                 .query(Boolean.class)
@@ -412,6 +455,8 @@ public class JdbcProductRepository implements ProductRepository {
                 moreImageUrls,
                 row.blocked(),
                 row.hidden(),
+                row.draft(),
+                row.publishAt(),
                 row.version(),
                 row.sale(),
                 row.weightGrams(),
@@ -438,6 +483,8 @@ public class JdbcProductRepository implements ProductRepository {
             String imageUrl,
             boolean blocked,
             boolean hidden,
+            boolean draft,
+            Instant publishAt,
             long version,
             Sale sale,
             int weightGrams,
@@ -465,6 +512,8 @@ public class JdbcProductRepository implements ProductRepository {
                     rs.getString("image_url"),
                     rs.getBoolean("blocked"),
                     rs.getBoolean("hidden"),
+                    rs.getBoolean("draft"),
+                    rs.getObject("publish_at") == null ? null : JdbcTimestamps.instant(rs, "publish_at"),
                     rs.getLong("version"),
                     sale,
                     rs.getInt("weight_grams"),

@@ -148,7 +148,8 @@ public class ReturnOrderUseCase {
                     new ReturnRestockedEvent(
                             orderId,
                             quantities.entrySet().stream()
-                                    .map(entry -> new ReturnRestockedEvent.Item(entry.getKey(), entry.getValue()))
+                                    .map(entry -> new ReturnRestockedEvent.Item(
+                                            order.variantAtCustomer(entry.getKey()), entry.getValue()))
                                     .toList(),
                             now));
             return true;

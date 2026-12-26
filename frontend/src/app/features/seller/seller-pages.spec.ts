@@ -170,7 +170,7 @@ describe('seller pages', () => {
       const saving = page.setHidden({ id: 'p1' } as ManagedProduct, hidden);
       http.expectOne('/api/v1/auth/csrf').flush({});
       const request = http.expectOne('/api/v1/seller/products/p1/hidden');
-      expect(request.request.body).toEqual({ hidden });
+      expect(request.request.body).toEqual({ hidden, publishAt: null });
       request.flush(null);
       await saving;
       expect(page.notice()).toContain(hidden ? 'ซ่อนสินค้าแล้ว' : 'แสดงสินค้าแล้ว');

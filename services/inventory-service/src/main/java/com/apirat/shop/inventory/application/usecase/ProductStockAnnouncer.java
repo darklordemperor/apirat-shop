@@ -8,7 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 
-/** Tells other services when a product sells out or is back. Runs inside the transaction that changed the stock. */
+/** Tells other services when a variant sells out or is back. Runs inside the transaction that changed the stock. */
 public class ProductStockAnnouncer {
 
     private final StockRepository stock;
@@ -27,7 +27,7 @@ public class ProductStockAnnouncer {
                 .map(StockItem::productId)
                 .distinct()
                 .sorted()
-                .forEach(productId -> stock.refreshProductState(productId).ifPresent(inStock -> {
+                .forEach(productId -> stock.refreshProductState(productId).ifPresent(available -> {
                     // Read after the lock was taken, so the events of one product are in the right order
                     Instant now = Instant.now(clock);
                     outbox.append(
@@ -35,7 +35,7 @@ public class ProductStockAnnouncer {
                             "product",
                             productId.toString(),
                             now,
-                            new ProductStockChangedEvent(productId, inStock, now));
+                            new ProductStockChangedEvent(productId, !available.isEmpty(), available, now));
                 }));
     }
 }

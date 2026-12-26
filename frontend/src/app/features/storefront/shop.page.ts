@@ -12,7 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { Page, ProductCard, Shop } from '../../core/api/api.models';
+import { Page, ProductCard, Shop, ShopFront } from '../../core/api/api.models';
 import { FollowingStore } from '../../core/following.store';
 import { PageMeta } from '../../core/page-meta';
 import { formatShipping } from '../../shared/format-price';
@@ -21,6 +21,7 @@ import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
 import { ProductGridComponent } from './product-grid.component';
+import { ProductStripComponent } from './product-strip.component';
 import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
 import { LOCALE } from '../../core/language';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -31,6 +32,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     FollowButtonComponent,
     MallBadgeComponent,
     ProductGridComponent,
+    ProductStripComponent,
     RouterLink,
     ShopButtonComponent,
     ShopHolidayComponent,
@@ -42,10 +44,20 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
       ← กลับหน้าร้าน
     </a>
 
-    @if (shop.hasValue()) {
+    @if (shop.hasValue() && !front.isLoading()) {
       @let current = shop.value();
       <section class="mt-3 space-y-6">
         <header class="panel">
+          @if (arranged().coverUrl; as cover) {
+            <img
+              class="mb-4 aspect-3/1 w-full rounded-xl bg-surface-canvas object-cover"
+              width="1500"
+              height="500"
+              alt=""
+              data-testid="shop-cover"
+              [src]="cover"
+            />
+          }
           <h1 class="text-xl font-bold text-ink-primary">
             {{ current.name }}
             @if (current.mall) {
@@ -73,6 +85,13 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
           }
         </header>
 
+        @if (arranged().featured.length > 0 && !group() && page() === 0) {
+          <section class="space-y-2" aria-labelledby="featured">
+            <h2 i18n id="featured" class="font-bold text-ink-primary">สินค้าแนะนำของร้าน</h2>
+            <app-product-strip data-testid="featured" [products]="arranged().featured" />
+          </section>
+        }
+
         <div class="flex items-center justify-between gap-2">
           <h2 i18n class="font-bold text-ink-primary">สินค้าของร้าน</h2>
           <select
@@ -89,6 +108,29 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
             }
           </select>
         </div>
+        @if (arranged().groups.length > 0) {
+          <nav
+            aria-label="กลุ่มสินค้าของร้าน"
+            i18n-aria-label
+            class="-mx-4 flex gap-2 scroll-row px-4 text-sm sm:mx-0 sm:flex-wrap sm:px-0"
+          >
+            @for (choice of choices(); track choice.id) {
+              <button
+                type="button"
+                class="shrink-0 rounded-full border px-3 py-1.5 font-medium"
+                [class]="
+                  choice.id === group()
+                    ? 'border-brand-primary text-brand-primary'
+                    : 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary'
+                "
+                [attr.aria-pressed]="choice.id === group()"
+                (click)="navigate({ group: choice.id, page: null })"
+              >
+                {{ choice.label }}
+              </button>
+            }
+          </nav>
+        }
 
         @if (products.error()) {
           <div class="panel text-center text-sm text-ink-muted" role="alert">
@@ -149,6 +191,24 @@ export class ShopPageComponent {
   readonly shipping = formatShipping;
 
   readonly shop = httpResource<Shop>(() => `/api/v1/shops/${encodeURIComponent(this.shopId())}`);
+  /** Without it the page still shows everything on sale. */
+  readonly front = httpResource<ShopFront>(() =>
+    this.shop.hasValue() ? `/api/v1/shops/${this.shop.value().id}/front` : undefined,
+  );
+  readonly arranged = computed<ShopFront>(() =>
+    this.front.hasValue() ? this.front.value() : { coverUrl: null, featured: [], groups: [] },
+  );
+  /** Null for all products, also when the group in the address is gone. */
+  readonly group = computed(
+    () => this.arranged().groups.find(({ id }) => id === this.query().get('group'))?.id ?? null,
+  );
+  readonly choices = computed(() => [
+    { id: null, label: $localize`ทั้งหมด` },
+    ...this.arranged().groups.map(({ id, name, products }) => ({
+      id,
+      label: `${name} (${products.toLocaleString(LOCALE)})`,
+    })),
+  ]);
   /** 400 is an address that is not a shop id at all. */
   readonly notFound = computed(() => {
     const error = this.shop.error();
@@ -174,9 +234,10 @@ export class ShopPageComponent {
       : followers + Number(this.following.follows(id)) - Number(counted);
   });
   readonly products = httpResource<Page<ProductCard>>(() => {
-    if (!this.shop.hasValue()) {
+    if (!this.shop.hasValue() || this.front.isLoading()) {
       return undefined;
     }
+    const group = this.group();
     const sort = knownSort(this.query().get('sort'));
     return {
       url: '/api/v1/products',
@@ -185,6 +246,7 @@ export class ShopPageComponent {
         page: this.page(),
         size: PRODUCT_PAGE_SIZE,
         ...(sort ? { sort } : {}),
+        ...(group ? { group } : {}),
       },
     };
   });

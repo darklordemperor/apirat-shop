@@ -128,13 +128,14 @@ public class PublicCatalogController {
     }
 
     /**
-     * {@code category} is a slug. {@code option} is the name of a group and a value, such as "Size:M", as often as
+     * {@code category} is a slug, {@code group} the id of a group on the page of a shop. {@code option} is the name of a group and a value, such as "Size:M", as often as
      * needed: any of the values of a group, but all of the groups.
      */
     public record SearchRequest(
             String q,
             String category,
             UUID shopId,
+            UUID group,
 
             @PositiveOrZero @Digits(integer = 10, fraction = 2)
             BigDecimal minPrice,
@@ -170,6 +171,7 @@ public class PublicCatalogController {
                             Boolean.TRUE.equals(flash),
                             Boolean.TRUE.equals(ready),
                             minStars,
+                            group,
                             options),
                     sort,
                     page,

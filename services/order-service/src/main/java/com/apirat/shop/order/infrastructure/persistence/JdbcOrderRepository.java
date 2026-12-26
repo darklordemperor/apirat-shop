@@ -25,7 +25,8 @@ public class JdbcOrderRepository implements OrderRepository {
     /** Sellers never see checkouts that were abandoned before payment. */
     private static final String FOR_SELLER = """
             WHERE o.seller_keycloak_sub = :sub
-              AND (o.status IN ('PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED', 'COMPLETED')
+              AND (o.status IN ('PAID', 'SHIPPED', 'EXCHANGE_REQUESTED', 'EXCHANGE_ACCEPTED', 'RETURN_REQUESTED',
+                                'RETURN_DISPUTED', 'COMPLETED')
                   OR o.refund_status IS NOT NULL)
             """;
 

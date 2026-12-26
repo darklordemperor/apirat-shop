@@ -88,6 +88,7 @@ export type CheckedAnswers = [
   >,
   Answers<Differences<m.ProductCard, CatalogService['CatalogResponses.ProductCardResponse']>>,
   Answers<Differences<m.Review, CatalogService['ReviewController.ReviewResponse']>>,
+  Answers<Differences<m.ReviewPage, CatalogService['ReviewController.ReviewPageResponse']>>,
   Answers<Differences<m.ShopReview, CatalogService['SellerReviewController.ShopReviewResponse']>>,
   Answers<Differences<m.Question, CatalogService['QuestionController.QuestionResponse']>>,
   Answers<Differences<m.ShopQuestion, CatalogService['QuestionController.ShopQuestionResponse']>>,
@@ -95,6 +96,18 @@ export type CheckedAnswers = [
   Answers<Differences<m.ProductImport, CatalogService['ProductCsvController.ImportResponse']>>,
   Answers<Differences<m.ManagedProduct, CatalogService['CatalogResponses.ManagedProductResponse']>>,
   Answers<Differences<m.ProductDetail, CatalogService['CatalogResponses.ProductDetailResponse']>>,
+  Answers<
+    Differences<m.PricedProduct, CatalogService['ProductPriceController.PricedProductResponse']>
+  >,
+  Answers<
+    Differences<m.PriceChangeResult, CatalogService['ProductPriceController.PriceChangeResponse']>
+  >,
+  Answers<Differences<m.ShopFront, CatalogService['ShopFrontController.ShopFrontResponse']>>,
+  Answers<
+    Differences<m.EditedShopFront, CatalogService['ShopFrontController.EditedFrontResponse']>
+  >,
+  Answers<Differences<m.QuickReplies, CatalogService['ShopFrontController.QuickReplies']>>,
+  Answers<Differences<m.CatalogCounts, CatalogService['PlatformCounts.Counts']>>,
   Answers<Differences<m.SellerProduct, CatalogService['CatalogResponses.SellerProductResponse']>>,
   Answers<
     Differences<
@@ -118,6 +131,9 @@ export type CheckedAnswers = [
     Differences<m.VariantAvailability, InventoryService['InventoryController.AvailabilityResponse']>
   >,
   Answers<Differences<m.StockItem, InventoryService['InventoryController.StockResponse']>>,
+  Answers<
+    Differences<m.StockChangeResult, InventoryService['InventoryController.StockChangeResponse']>
+  >,
   Answers<Differences<m.StockMovement, InventoryService['StockMovement']>>,
   Answers<Differences<m.BookDifference, InventoryService['JdbcBookDifferences.StoredDifference']>>,
   Answers<Differences<m.DeadLetter, InventoryService['DeadLetterInbox.DeadLetter']>>,
@@ -135,6 +151,7 @@ export type CheckedAnswers = [
   Answers<Differences<m.TaxInvoice, OrderService['TaxInvoiceController.TaxInvoiceResponse']>>,
   Answers<Differences<m.IssuedInvoice, OrderService['SellerTaxInvoiceController.IssuedInvoice']>>,
   Answers<Differences<m.SalesSummary, OrderService['SellerSalesUseCase.Summary']>>,
+  Answers<Differences<m.PlatformSales, OrderService['PlatformOverviewUseCase.Overview']>>,
   Answers<Differences<m.ShopInterest, OrderService['SellerSalesUseCase.Interest']>>,
   Answers<Differences<m.OrderReportRow, OrderService['SalesReport.OrderRow']>>,
   Answers<Differences<m.PendingEarnings, OrderService['SellerEarnings.Earnings']>>,
@@ -160,6 +177,7 @@ export type CheckedAnswers = [
     >
   >,
   Answers<Differences<m.UserProfile, UserService['UserProfileDto']>>,
+  Answers<Differences<m.UserCounts, UserService['PlatformCounts.Counts']>>,
   Answers<Differences<m.Authenticator, UserService['IdentityProvider.Authenticator']>>,
   Answers<
     Differences<m.SubscriptionOverview, UserService['SubscriptionController.OverviewResponse']>
@@ -188,6 +206,22 @@ export type CheckedRequests = [
   Requests<
     | Differences<m.ProductRequest, CatalogService['SellerCatalogController.ProductRequest']>
     | Missing<m.ProductRequest, CatalogService['SellerCatalogController.ProductRequest']>
+  >,
+  Requests<
+    | Differences<m.PriceChange, CatalogService['ProductPriceController.PriceChangeRequest']>
+    | Missing<m.PriceChange, CatalogService['ProductPriceController.PriceChangeRequest']>
+  >,
+  Requests<
+    | Differences<m.ShopFrontRequest, CatalogService['ShopFrontController.ArrangeRequest']>
+    | Missing<m.ShopFrontRequest, CatalogService['ShopFrontController.ArrangeRequest']>
+  >,
+  Requests<
+    | Differences<m.QuickReplies, CatalogService['ShopFrontController.QuickReplies']>
+    | Missing<m.QuickReplies, CatalogService['ShopFrontController.QuickReplies']>
+  >,
+  Requests<
+    | Differences<m.StockChange, InventoryService['InventoryController.StockChangeRequest']>
+    | Missing<m.StockChange, InventoryService['InventoryController.StockChangeRequest']>
   >,
   Requests<
     | Differences<m.ShippingOption, CatalogService['SellerCatalogController.ShippingOptionRequest']>

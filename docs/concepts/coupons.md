@@ -32,7 +32,7 @@ return new CouponSelection(List.copyOf(applied), List.copyOf(removed));
 
 Selection records removal reasons and looks for replacements. Placement passes an empty replacement list and refuses a removal. A product and shipping coupon must share an issuer.
 
-[CheckoutUseCase.java · L207–215](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L207-L215)
+[CheckoutUseCase.java · L212–220](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L212-L220)
 
 ```java
 }

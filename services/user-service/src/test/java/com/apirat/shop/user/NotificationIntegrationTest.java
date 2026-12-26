@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.apirat.shop.contracts.events.ChatChangedEvent;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Reason;
@@ -101,6 +102,47 @@ class NotificationIntegrationTest {
                 .andExpect(jsonPath("$.items[0].productName").value("Mug"))
                 .andExpect(jsonPath("$.items[0].otherProducts").value(1));
         list(seller).andExpect(jsonPath("$.items[*].kind", contains("SALE_COMPLETED", "SALE_NEW")));
+    }
+
+    @Test
+    void customerAndSellerHearHowAnExchangeGoesOn() throws Exception {
+        for (ExchangeChangedEvent.Status status : ExchangeChangedEvent.Status.values()) {
+            ExchangeChangedEvent event = new ExchangeChangedEvent(
+                    UUID.randomUUID(),
+                    order,
+                    customer,
+                    seller,
+                    "Shop",
+                    UUID.randomUUID(),
+                    "Tee",
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    1,
+                    status,
+                    false,
+                    START.plusSeconds(status.ordinal()));
+            kafkaTemplate
+                    .send(
+                            ExchangeChangedEvent.TOPIC,
+                            order.toString(),
+                            jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                    UUID.randomUUID(), ExchangeChangedEvent.TOPIC, 1, Instant.now(), null, event)))
+                    .join();
+        }
+        awaitUnread(customer, 5);
+        list(customer)
+                .andExpect(jsonPath(
+                        "$.items[*].kind",
+                        contains(
+                                "ORDER_EXCHANGE_EXPIRED",
+                                "ORDER_EXCHANGE_SOLD_OUT",
+                                "ORDER_EXCHANGE_REFUSED",
+                                "ORDER_EXCHANGE_SHIPPED",
+                                "ORDER_EXCHANGE_ACCEPTED")))
+                .andExpect(jsonPath("$.items[0].productName").value("Tee"));
+        awaitUnread(seller, 2);
+        list(seller)
+                .andExpect(jsonPath("$.items[*].kind", contains("SALE_EXCHANGE_EXPIRED", "SALE_EXCHANGE_REQUESTED")));
     }
 
     @Test

@@ -71,9 +71,9 @@ public class ReviewProductUseCase {
         });
     }
 
-    public ReviewPage list(UUID productId, int page, int size) {
+    public ReviewPage list(UUID productId, Integer stars, boolean withPictures, int page, int size) {
         catalog.getProduct(productId.toString());
-        return reviews.findByProduct(productId, Math.max(0, page), Math.clamp(size, 1, 50));
+        return reviews.findByProduct(productId, stars, withPictures, Math.max(0, page), Math.clamp(size, 1, 50));
     }
 
     public OwnReview findOwn(String customerKeycloakSub, UUID productId) {

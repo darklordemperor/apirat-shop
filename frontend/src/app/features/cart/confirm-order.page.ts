@@ -14,6 +14,7 @@ import {
   Carrier,
   Cart,
   ChosenCarriers,
+  Gift,
   MAX_ADDRESSES,
   PreviewRequest,
   SavedAddress,
@@ -27,6 +28,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { addressForm, THAI_POSTAL_CODE } from '../account/address-fields.component';
 import { CartAddressComponent } from './cart-address.component';
 import { CartCouponsComponent } from './cart-coupons.component';
+import { CartGiftComponent } from './cart-gift.component';
 import { CartPointsComponent } from './cart-points.component';
 import { buyableIds, EMPTY_CART, missingForFree, selectedMerchandise } from './cart-selection';
 import { CartShippingComponent } from './cart-shipping.component';
@@ -42,6 +44,7 @@ const NOTHING: ReadonlySet<string> = new Set();
   imports: [
     CartAddressComponent,
     CartCouponsComponent,
+    CartGiftComponent,
     CartPointsComponent,
     CartShippingComponent,
     CartTotalsComponent,
@@ -155,6 +158,7 @@ const NOTHING: ReadonlySet<string> = new Set();
               }
             </div>
           }
+          <app-cart-gift class="mt-3 border-t border-border-subtle pt-3" [(gift)]="gift" />
         </section>
       </div>
 
@@ -246,6 +250,7 @@ export class ConfirmOrderPageComponent {
 
   readonly couponCodes = signal(listOf(this.parameters.get('coupons')));
   readonly usePoints = signal(false);
+  readonly gift = signal<Gift | null>(null);
   readonly backToCart = computed(() => ({
     only: [...this.wanted].join() || undefined,
     coupons: this.couponCodes().join() || undefined,
@@ -349,6 +354,7 @@ export class ConfirmOrderPageComponent {
       couponCodes: quote.appliedCoupons.map((coupon) => coupon.code),
       expectedTotal: quote.grandTotal,
       usePoints: this.usePoints(),
+      gift: this.gift(),
       recipientName,
       phone,
       address,

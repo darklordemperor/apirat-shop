@@ -29,7 +29,7 @@ public boolean markProcessed(UUID eventId, String eventType, Instant processedAt
 
 Insert on conflict returns whether this consumer recorded a new ID. The checkout handler wraps the marker and change together. Inventory uses the same pattern.
 
-[CheckoutUseCase.java · L388–396](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L388-L396)
+[CheckoutUseCase.java · L393–401](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L393-L401)
 
 ```java
 private void applyOnce(UUID eventId, String eventType, Consumer<Instant> change) {

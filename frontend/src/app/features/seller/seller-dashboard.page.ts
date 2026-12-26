@@ -13,6 +13,7 @@ import { ManagedProduct, Page, ProductStockTotal, Shop } from '../../core/api/ap
 import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { AuthStore } from '../../core/auth/auth.store';
+import { formatDateTime } from '../../shared/format-date-time';
 import { formatPriceRange, formatShipping } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
@@ -118,7 +119,14 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 i18n class="font-bold">สินค้าของฉัน</h2>
           @if (shop.hasValue()) {
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
+              <a
+                i18n
+                routerLink="/seller/products/table"
+                class="text-sm font-semibold text-brand-primary hover:underline"
+              >
+                แก้ราคาและสต็อกในตาราง
+              </a>
               <a
                 i18n
                 routerLink="/seller/products/csv"
@@ -182,7 +190,13 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                     @if (item.onSale) {
                       <ng-container i18n>· กำลังลดราคา</ng-container>
                     }
-                    @if (item.hidden) {
+                    @if (item.publishAt; as time) {
+                      <span i18n class="font-semibold text-brand-primary"
+                        >· เริ่มขาย {{ dateTime(time) }}</span
+                      >
+                    } @else if (item.draft) {
+                      <span i18n class="font-semibold text-ink-primary">· ร่าง ยังไม่เปิดขาย</span>
+                    } @else if (item.hidden) {
                       <span i18n class="font-semibold text-ink-primary">· ซ่อนอยู่</span>
                     }
                     @if (item.blocked) {
@@ -211,7 +225,9 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                     [attr.aria-label]="hideLabel(item)"
                     (click)="setHidden(item, !item.hidden)"
                   >
-                    @if (item.hidden) {
+                    @if (item.draft || item.publishAt) {
+                      <ng-container i18n>เปิดขายเลย</ng-container>
+                    } @else if (item.hidden) {
                       <ng-container i18n>แสดง</ng-container>
                     } @else {
                       <ng-container i18n>ซ่อน</ng-container>
@@ -314,6 +330,7 @@ export class SellerDashboardPageComponent {
   readonly message = problemMessage;
   readonly labels = permissionLabels;
   readonly shipping = formatShipping;
+  readonly dateTime = formatDateTime;
 
   priceRange(item: ManagedProduct): string {
     return formatPriceRange(item.minPrice, item.maxPrice);
@@ -335,7 +352,10 @@ export class SellerDashboardPageComponent {
     this.page.set(0);
   }
 
-  hideLabel({ hidden, name }: ManagedProduct): string {
+  hideLabel({ hidden, draft, publishAt, name }: ManagedProduct): string {
+    if (draft || publishAt) {
+      return $localize`เปิดขาย ${name} เลย`;
+    }
     return hidden ? $localize`แสดง ${name}` : $localize`ซ่อน ${name}`;
   }
 

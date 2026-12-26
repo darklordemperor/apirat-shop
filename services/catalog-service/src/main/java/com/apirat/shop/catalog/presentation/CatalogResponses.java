@@ -169,6 +169,8 @@ final class CatalogResponses {
             int variantCount,
             boolean blocked,
             boolean hidden,
+            boolean draft,
+            Instant publishAt,
             boolean sellerBlocked,
             Instant createdAt) {
         static ManagedProductResponse from(ProductSearch.Summary summary) {
@@ -185,6 +187,8 @@ final class CatalogResponses {
                     summary.variantCount(),
                     summary.blocked(),
                     summary.hidden(),
+                    summary.draft(),
+                    summary.publishAt(),
                     summary.sellerBlocked(),
                     summary.createdAt());
         }
@@ -283,6 +287,8 @@ final class CatalogResponses {
             UUID categoryId,
             boolean blocked,
             boolean hidden,
+            boolean draft,
+            Instant publishAt,
             long version,
             List<OptionGroupResponse> optionGroups,
             List<SellerVariantResponse> variants,
@@ -303,6 +309,8 @@ final class CatalogResponses {
                     product.categoryId(),
                     product.blocked(),
                     product.hidden(),
+                    product.draft(),
+                    product.publishAt(),
                     product.version(),
                     product.optionGroups().stream()
                             .map(OptionGroupResponse::from)

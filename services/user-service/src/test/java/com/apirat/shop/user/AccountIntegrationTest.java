@@ -2,6 +2,7 @@ package com.apirat.shop.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,6 +61,17 @@ class AccountIntegrationTest {
         openBusiness.openOrders = 0;
         openBusiness.balance = BigDecimal.ZERO;
         identityProvider.unavailable = false;
+    }
+
+    @Test
+    void adminsSeeHowManyAccountsThereAre() throws Exception {
+        String overview = "/api/v1/admin/overview/user-service";
+        mockMvc.perform(get(overview).with(me())).andExpect(status().isForbidden());
+        userId();
+        mockMvc.perform(get(overview).with(admin()))
+                .andExpect(jsonPath("$.users").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.newUsers").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.sellerApplications").isNumber());
     }
 
     @Test

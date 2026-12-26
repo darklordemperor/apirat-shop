@@ -28,6 +28,11 @@ public class JdbcReviewRepository implements ReviewRepository {
 
     private static final String SELECT = "SELECT " + COLUMNS + " FROM reviews r ";
 
+    private static final String HAS_PICTURES = "EXISTS (SELECT 1 FROM review_pictures i WHERE i.review_id = r.id)";
+    private static final String OF_PRODUCT = """
+            WHERE r.product_id = :productId AND (CAST(:stars AS INT) IS NULL OR r.stars = :stars)
+              AND (NOT :withPictures OR %s)
+            """.formatted(HAS_PICTURES);
     private static final String OF_SHOP = """
             FROM reviews r JOIN products p ON p.id = r.product_id
             WHERE p.shop_id = :shopId AND p.deleted_at IS NULL AND (NOT :unansweredOnly OR r.seller_reply IS NULL)
@@ -82,22 +87,45 @@ public class JdbcReviewRepository implements ReviewRepository {
     }
 
     @Override
-    public ReviewPage findByProduct(UUID productId, int page, int size) {
+    public ReviewPage findByProduct(UUID productId, Integer stars, boolean withPictures, int page, int size) {
+        long total = jdbcClient
+                .sql("SELECT count(*) FROM reviews r " + OF_PRODUCT)
+                .param("productId", productId)
+                .param("stars", stars, Types.INTEGER)
+                .param("withPictures", withPictures)
+                .query(Long.class)
+                .single();
         return new ReviewPage(
                 jdbcClient
-                        .sql(SELECT + """
-                                WHERE product_id = :productId
+                        .sql(SELECT + OF_PRODUCT + """
                                 ORDER BY helpful_count DESC, created_at DESC, id
                                 LIMIT :limit OFFSET :offset
                                 """)
                         .param("productId", productId)
+                        .param("stars", stars, Types.INTEGER)
+                        .param("withPictures", withPictures)
                         .param("limit", size)
                         .param("offset", (long) page * size)
                         .query(JdbcReviewRepository::mapRow)
                         .list(),
                 page,
                 size,
-                findRating(productId).count());
+                total,
+                countReviews(productId));
+    }
+
+    private ReviewCounts countReviews(UUID productId) {
+        return jdbcClient
+                .sql("""
+                        SELECT ARRAY(SELECT count(r.id) FROM generate_series(1, 5) s
+                                     LEFT JOIN reviews r ON r.product_id = :productId AND r.stars = s
+                                     GROUP BY s ORDER BY s) AS by_stars,
+                               (SELECT count(*) FROM reviews r WHERE r.product_id = :productId AND %s) AS with_pictures
+                        """.formatted(HAS_PICTURES))
+                .param("productId", productId)
+                .query((rs, rowNum) -> new ReviewCounts(
+                        List.of((Long[]) rs.getArray("by_stars").getArray()), rs.getLong("with_pictures")))
+                .single();
     }
 
     @Override

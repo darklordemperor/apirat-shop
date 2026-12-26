@@ -17,6 +17,7 @@ const ORDER: Order = {
   delivery: null,
 
   shipment: null,
+  exchange: null,
   returnRequest: {
     reason: 'Torn',
     refusal: 'It was fine',

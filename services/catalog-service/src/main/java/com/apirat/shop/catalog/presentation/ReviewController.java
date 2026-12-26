@@ -49,9 +49,11 @@ public class ReviewController {
     @GetMapping(OF_PRODUCT)
     public ReviewPageResponse list(
             @PathVariable UUID productId,
+            @RequestParam(required = false) @Min(1) @Max(5) Integer stars,
+            @RequestParam(defaultValue = "false") boolean pictures,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ReviewPageResponse.from(reviews.list(productId, page, size));
+        return ReviewPageResponse.from(reviews.list(productId, stars, pictures, page, size));
     }
 
     @GetMapping(OF_PRODUCT + "/mine")
@@ -163,7 +165,18 @@ public class ReviewController {
         }
     }
 
-    public record ReviewPageResponse(List<ReviewResponse> items, int page, int size, long totalItems, long totalPages) {
+    /**
+     * {@code totalItems} fits the filter; {@code starCounts} (with 1 star, 2 stars, and so on) and {@code pictureCount}
+     * are about all reviews of the product.
+     */
+    public record ReviewPageResponse(
+            List<ReviewResponse> items,
+            int page,
+            int size,
+            long totalItems,
+            long totalPages,
+            List<Long> starCounts,
+            long pictureCount) {
 
         static ReviewPageResponse from(ReviewPage page) {
             return new ReviewPageResponse(
@@ -171,7 +184,9 @@ public class ReviewController {
                     page.page(),
                     page.size(),
                     page.totalItems(),
-                    Math.ceilDiv(page.totalItems(), page.size()));
+                    Math.ceilDiv(page.totalItems(), page.size()),
+                    page.counts().byStars(),
+                    page.counts().withPictures());
         }
     }
 }

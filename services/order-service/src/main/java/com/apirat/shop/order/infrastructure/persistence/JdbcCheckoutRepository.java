@@ -3,6 +3,7 @@ package com.apirat.shop.order.infrastructure.persistence;
 import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Checkout;
+import com.apirat.shop.order.domain.model.Gift;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -32,14 +33,17 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
 
     @Override
     public boolean insert(Checkout checkout, String idempotencyKey, String requestFingerprint) {
+        Gift gift = checkout.gift();
         boolean inserted = jdbcClient
                         .sql("""
                         INSERT INTO checkouts
                             (id, customer_keycloak_sub, idempotency_key, request_fingerprint, status,
                              merchandise_total, shipping_total, product_discount, shipping_discount, points_discount,
-                             grand_total, recipient_name, recipient_phone, shipping_address, created_at, updated_at)
+                             grand_total, recipient_name, recipient_phone, shipping_address, gift_message,
+                             gift_hides_prices, created_at, updated_at)
                         VALUES (:id, :sub, :key, :fingerprint, :status, :merchandise, :shipping, :productDiscount,
-                                :shippingDiscount, :pointsDiscount, :grand, :recipientName, :phone, :address, :now, :now)
+                                :shippingDiscount, :pointsDiscount, :grand, :recipientName, :phone, :address,
+                                :giftMessage, :hidePrices, :now, :now)
                         ON CONFLICT (customer_keycloak_sub, idempotency_key) DO NOTHING
                         """)
                         .param("id", checkout.id())
@@ -56,6 +60,8 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                         .param("recipientName", checkout.shippingAddress().recipientName())
                         .param("phone", checkout.shippingAddress().phone())
                         .param("address", checkout.shippingAddress().address())
+                        .param("giftMessage", gift == null ? null : gift.message())
+                        .param("hidePrices", gift != null && gift.hidePrices())
                         .param("now", JdbcTimestamps.toUtc(checkout.createdAt()))
                         .update()
                 == 1;
@@ -142,7 +148,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .sql("""
                         SELECT id, customer_keycloak_sub, status, cancel_reason, merchandise_total, shipping_total,
                                product_discount, shipping_discount, points_discount, grand_total, recipient_name,
-                               recipient_phone, shipping_address, payment_expires_at,
+                               recipient_phone, shipping_address, gift_message, gift_hides_prices, payment_expires_at,
                                created_at
                         FROM checkouts WHERE id = :id
                         """)
@@ -225,6 +231,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
 
     private static Checkout mapCheckout(ResultSet rs, List<Order> orders) throws SQLException {
         String cancelReason = rs.getString("cancel_reason");
+        String giftMessage = rs.getString("gift_message");
         OffsetDateTime expiresAt = rs.getObject("payment_expires_at", OffsetDateTime.class);
         return new Checkout(
                 rs.getObject("id", UUID.class),
@@ -241,6 +248,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                         rs.getString("recipient_name"),
                         rs.getString("recipient_phone"),
                         rs.getString("shipping_address")),
+                giftMessage == null ? null : new Gift(giftMessage, rs.getBoolean("gift_hides_prices")),
                 expiresAt == null ? null : expiresAt.toInstant(),
                 JdbcTimestamps.instant(rs, "created_at"),
                 orders);

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ReturnOrderUseCase.java · L199–219](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L199-L219)
+[ReturnOrderUseCase.java · L200–220](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L200-L220)
 
 ```java
 private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
@@ -58,6 +58,24 @@ public Order restock(String sellerKeycloakSub, UUID orderId, Map<UUID, Integer> 
     }
     return lifecycle.change(orderId, current -> false, () -> {
 ```
+
+### Another size instead of the money
+
+The customer can also ask for another variant of the same product. It must cost the same, and all units of the bought variant are exchanged.
+
+```mermaid
+flowchart TD
+    A["Customer asks"] --> B["Inventory reserves the new units"]
+    B -->|"sold out"| C["Order is SHIPPED again"]
+    B -->|"reserved"| D["Seller accepts within 7 days"]
+    D --> E["Customer sends the old units back"]
+    E --> F["Seller sends the new units within 14 days"]
+    F --> G["Order is SHIPPED again"]
+```
+
+The order waits in `EXCHANGE_REQUESTED` and then `EXCHANGE_ACCEPTED`. `order.exchange-changed.v1` tells inventory to reserve, to let go or to take the units, and `inventory.exchange-stock-decided.v1` is its answer. A seller can accept only after the answer. When the seller refuses, or either time runs out, the reserved units go back and the customer can still ask for a refund. No money moves, so nothing has to be compensated in payment.
+
+An order can be exchanged once. Only when the wanted variant was sold out may the customer try another one. See [ExchangeOrderUseCase](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ExchangeOrderUseCase.java).
 
 ## Failure and limits
 

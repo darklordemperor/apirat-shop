@@ -1,0 +1,15 @@
+{
+  "exchangeId": "00000000-0000-0000-0000-000000000009",
+  "orderId": "00000000-0000-0000-0000-000000000006",
+  "customerKeycloakSub": "customer-sub",
+  "sellerKeycloakSub": "seller-sub",
+  "shopName": "ร้านตัวอย่าง",
+  "productId": "00000000-0000-0000-0000-000000000007",
+  "productName": "เสื้อยืด",
+  "variantId": "00000000-0000-0000-0000-000000000008",
+  "replacementVariantId": "00000000-0000-0000-0000-000000000010",
+  "quantity": 2,
+  "status": "SHIPPED",
+  "restocked": true,
+  "changedAt": "2026-12-24T03:00:00.123456Z"
+}

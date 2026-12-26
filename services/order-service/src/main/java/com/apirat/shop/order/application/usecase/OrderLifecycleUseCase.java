@@ -19,6 +19,7 @@ import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
+import com.apirat.shop.order.domain.model.Exchange;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -50,8 +51,11 @@ public class OrderLifecycleUseCase {
     private static final Logger log = LoggerFactory.getLogger(OrderLifecycleUseCase.class);
 
     private static final int BATCH_SIZE = 100;
-    private static final Set<OrderStatus> UNCONFIRMED =
-            Set.of(OrderStatus.SHIPPED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURN_DISPUTED);
+    private static final Set<OrderStatus> UNCONFIRMED = Set.of(
+            OrderStatus.SHIPPED,
+            OrderStatus.EXCHANGE_REQUESTED,
+            OrderStatus.RETURN_REQUESTED,
+            OrderStatus.RETURN_DISPUTED);
 
     private final OrderRepository orders;
     private final SellerEarnings earnings;
@@ -60,6 +64,7 @@ public class OrderLifecycleUseCase {
     private final SaleClaims saleClaims;
     private final LoyaltyPoints points;
     private final ParcelRepository parcels;
+    private final ExchangeNews exchanges;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
@@ -75,6 +80,7 @@ public class OrderLifecycleUseCase {
             SaleClaims saleClaims,
             LoyaltyPoints points,
             ParcelRepository parcels,
+            ExchangeNews exchanges,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
@@ -88,6 +94,7 @@ public class OrderLifecycleUseCase {
         this.saleClaims = saleClaims;
         this.points = points;
         this.parcels = parcels;
+        this.exchanges = exchanges;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
         this.transactions = transactions;
@@ -137,7 +144,7 @@ public class OrderLifecycleUseCase {
     }
 
     /** Nobody tells where a parcel is that the shop brings itself. */
-    private void follow(UUID orderId, Shipment shipment, Instant now) {
+    void follow(UUID orderId, Shipment shipment, Instant now) {
         if (shipment.carrier() == Carrier.SHOP) {
             parcels.stop(orderId, false);
         } else {
@@ -146,16 +153,28 @@ public class OrderLifecycleUseCase {
     }
 
     /** The customer paid for the carrier they chose. */
-    private static void requireChosenCarrier(Order order, Shipment shipment) {
+    static void requireChosenCarrier(Order order, Shipment shipment) {
         if (order.delivery() != null && !order.delivery().allows(shipment.carrier())) {
             throw new BusinessConflictException("carrier-differs", "The customer chose another carrier");
         }
     }
 
-    /** Also takes back a return request that is not decided yet. */
+    /** Also takes back a request for a return or an exchange that is not decided yet. */
     public Order confirmReceived(String customerKeycloakSub, UUID orderId) {
         requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
-        return change(orderId, OrderStatus.COMPLETED, () -> complete(orderId, UNCONFIRMED, null));
+        return change(orderId, OrderStatus.COMPLETED, () -> {
+            boolean completed = complete(orderId, UNCONFIRMED, null);
+            if (completed) {
+                withdrawExchange(orders.findById(orderId).orElseThrow());
+            }
+            return completed;
+        });
+    }
+
+    private void withdrawExchange(Order order) {
+        if (order.exchange() != null && order.exchange().status() == Exchange.Status.REQUESTED) {
+            exchanges.change(order, Exchange.Status.WITHDRAWN, null, false, Instant.now(clock));
+        }
     }
 
     /** What the seller will get when the paid orders are completed. */

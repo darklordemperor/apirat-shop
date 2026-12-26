@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[confirm-order.page.ts · L373–377](../../frontend/src/app/features/cart/confirm-order.page.ts#L373-L377)
+[confirm-order.page.ts · L379–383](../../frontend/src/app/features/cart/confirm-order.page.ts#L379-L383)
 
 ```typescript
 // Not in the address of the page: a link must never be able to pay

@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -67,6 +68,11 @@ class MallApplicationIntegrationTest {
                 .andExpect(jsonPath("$.statement").value("Official"));
         submit("Again").andExpect(status().isConflict());
         expectMall(false);
+        mockMvc.perform(get("/api/v1/admin/overview/catalog-service").with(admin()))
+                .andExpect(jsonPath("$.mallApplications").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.newShops").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.contentReports").isNumber())
+                .andExpect(jsonPath("$.chatReports").isNumber());
         decide(id, "revoke", REASON).andExpect(status().isConflict());
         mockMvc.perform(get("/api/v1/admin/mall-applications")
                         .param("limit", "100")

@@ -89,6 +89,7 @@ export class App implements OnInit {
     { path: '/seller/bundles', label: $localize`โปรโมชัน`, exact: false, needs: 'COUPONS' },
     { path: '/seller/shipping', label: $localize`การจัดส่ง`, exact: false, needs: 'OWNER' },
     { path: '/seller/staff', label: $localize`พนักงาน`, exact: false, needs: 'OWNER' },
+    { path: '/seller/front', label: $localize`ตกแต่งหน้าร้าน`, exact: false, needs: 'OWNER' },
     { path: '/seller/shop', label: $localize`ข้อมูลร้าน`, exact: false, needs: 'OWNER' },
   ];
   /** Only what this user may open. */

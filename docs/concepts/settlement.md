@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[OrderLifecycleUseCase.java · L253–264](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L253-L264)
+[OrderLifecycleUseCase.java · L272–283](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L272-L283)
 
 ```java
 Order order = orders.findById(orderId).orElseThrow();
@@ -31,13 +31,14 @@ return true;
 
 The order service calculates earnings and publishes the amount and commission. The default rate is five percent on eligible products after shop-funded discounts, with shipping added separately.
 
-[application.yml · L49–55](../../services/order-service/src/main/resources/application.yml#L49-L55)
+[application.yml · L49–56](../../services/order-service/src/main/resources/application.yml#L49-L56)
 
 ```yaml
 order:
   ship-within: 7d
   complete-after: 7d
   answer-return-within: 7d
+  exchange-within: 14d
   # Share of the product price that the platform keeps
   commission-rate: 0.05
   timeout-poll-interval-ms: 60000

@@ -31,7 +31,7 @@ The money in the shop stays simulated. Nobody can really pay, and customers shou
    ```sh
    node scripts/production.mjs make-admin <username>
    ```
-   Switch the second step on for it at `/security`.
+   Then add an authenticator app for it at `/security`: the pages of admins stay closed without one.
 8. Send yourself a test alert. The email comes within a minute:
    ```sh
    docker compose exec alertmanager amtool --alertmanager.url=http://localhost:9093 alert add alertname=Test --annotation='summary="The alerts arrive"'

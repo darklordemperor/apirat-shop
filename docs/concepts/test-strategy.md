@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[InventoryServiceIntegrationTest.java · L211–223](../../services/inventory-service/src/test/java/com/apirat/shop/inventory/InventoryServiceIntegrationTest.java#L211-L223)
+[InventoryServiceIntegrationTest.java · L238–250](../../services/inventory-service/src/test/java/com/apirat/shop/inventory/InventoryServiceIntegrationTest.java#L238-L250)
 
 ```java
 void concurrentCheckoutsNeverOversellOrDeadlock() throws Exception {

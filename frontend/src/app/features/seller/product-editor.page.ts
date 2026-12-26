@@ -28,6 +28,7 @@ import { PicturePickerComponent } from './picture-picker.component';
 import { PreorderFieldsComponent } from './preorder-fields.component';
 import { ProductOptionsComponent } from './product-options.component';
 import { ProductPictures } from './product-pictures';
+import { PublishFieldsComponent, Publishing, publishingOf } from './publish-fields.component';
 import { saleDraft, SaleFieldsComponent, saleRequest } from './sale-fields.component';
 import { SizeChartFieldsComponent } from './size-chart-fields.component';
 import { SpecFieldsComponent } from './spec-fields.component';
@@ -53,6 +54,7 @@ import { VariantRowsComponent } from './variant-rows.component';
     PicturePickerComponent,
     PreorderFieldsComponent,
     ProductOptionsComponent,
+    PublishFieldsComponent,
     RouterLink,
     SaleFieldsComponent,
     ShopButtonComponent,
@@ -118,7 +120,7 @@ import { VariantRowsComponent } from './variant-rows.component';
               class="field-input mt-1"
               name="description"
               rows="5"
-              required
+              [required]="publishing().from !== 'OPEN'"
               maxlength="5000"
               placeholder="วัสดุ ขนาด วิธีใช้ และสิ่งที่อยู่ในกล่อง"
               i18n-placeholder
@@ -226,6 +228,8 @@ import { VariantRowsComponent } from './variant-rows.component';
           }
         </div>
 
+        <app-publish-fields class="panel" [(publishing)]="publishing" />
+
         @if (error()) {
           <p class="text-sm text-danger" role="alert">{{ error() }}</p>
         }
@@ -267,8 +271,9 @@ export class ProductEditorPageComponent {
   readonly preorderShipsOn = signal<string | null>(null);
   readonly specs = signal<readonly Spec[]>([]);
   readonly sizeChart = signal<SizeChart | null>(null);
+  readonly publishing = signal<Publishing>({ from: 'NOW', at: '' });
   /** Also set after creating a product, so a failed picture upload does not create it again. */
-  private saved: { readonly id: string; readonly version: number } | null = null;
+  private saved: SellerProduct | null = null;
   readonly saving = signal(false);
   readonly error = signal('');
   readonly pictures = new ProductPictures((message) => this.error.set(message));
@@ -336,8 +341,9 @@ export class ProductEditorPageComponent {
     try {
       this.saved = this.saved
         ? await this.api.updateProduct(this.saved.id, this.saved.version, request)
-        : await this.api.createProduct(request);
+        : await this.api.createProduct(request, this.publishing().from !== 'NOW');
       await this.pictures.save(this.api, this.saved.id, this.picturedValues());
+      await this.publish(this.saved);
       await this.router.navigateByUrl('/seller');
     } catch (error) {
       this.error.set(problemMessage(error));
@@ -346,8 +352,19 @@ export class ProductEditorPageComponent {
     }
   }
 
+  /** After the pictures: nobody should see the product without them. */
+  private async publish(saved: SellerProduct): Promise<void> {
+    const { from, at } = this.publishing();
+    const before = publishingOf(saved);
+    if (from !== before.from || (from === 'TIME' && at !== before.at)) {
+      const publishAt = from === 'TIME' ? new Date(at).toISOString() : null;
+      await this.api.setProductHidden(saved.id, from !== 'NOW', publishAt);
+    }
+  }
+
   private load(product: SellerProduct): void {
     this.saved = product;
+    this.publishing.set(publishingOf(product));
     this.pictures.load(product);
     this.sale.set(saleDraft(product.sale));
     this.preorderShipsOn.set(product.preorderShipsOn);

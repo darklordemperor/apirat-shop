@@ -12,21 +12,22 @@ flowchart TD
 
 ## How it works
 
-[OrderDeadlines.java · L17–23](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/OrderDeadlines.java#L17-L23)
+[OrderDeadlines.java · L18–25](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/OrderDeadlines.java#L18-L25)
 
 ```java
 public Instant of(Order order) {
     return switch (order.status()) {
         case PAID -> canShipFrom(order).plus(shipWithin);
         case SHIPPED -> order.statusChangedAt().plus(completeAfter);
-        case RETURN_REQUESTED -> order.statusChangedAt().plus(answerReturnWithin);
+        case RETURN_REQUESTED, EXCHANGE_REQUESTED -> order.statusChangedAt().plus(answerReturnWithin);
+        case EXCHANGE_ACCEPTED -> order.statusChangedAt().plus(exchangeWithin);
         case PENDING_STOCK, PENDING_PAYMENT, RETURN_DISPUTED, RETURNED, COMPLETED, CANCELLED -> null;
     };
 ```
 
 PAID uses the shipping allowance. SHIPPED starts the confirmation period. RETURN_REQUESTED starts the seller response period. Each defaults to seven days.
 
-[OrderDeadlines.java · L27–32](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/OrderDeadlines.java#L27-L32)
+[OrderDeadlines.java · L29–34](../../services/order-service/src/main/java/com/apirat/shop/order/domain/model/OrderDeadlines.java#L29-L34)
 
 ```java
 private static Instant canShipFrom(Order order) {

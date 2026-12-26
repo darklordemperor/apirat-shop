@@ -1,5 +1,6 @@
 package com.apirat.shop.order.infrastructure.scheduling;
 
+import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import org.slf4j.Logger;
@@ -14,10 +15,12 @@ public class OrderTimeoutJob {
 
     private final OrderLifecycleUseCase orders;
     private final ReturnOrderUseCase returns;
+    private final ExchangeOrderUseCase exchanges;
 
-    public OrderTimeoutJob(OrderLifecycleUseCase orders, ReturnOrderUseCase returns) {
+    public OrderTimeoutJob(OrderLifecycleUseCase orders, ReturnOrderUseCase returns, ExchangeOrderUseCase exchanges) {
         this.orders = orders;
         this.returns = returns;
+        this.exchanges = exchanges;
     }
 
     @Scheduled(fixedDelayString = "${app.order.timeout-poll-interval-ms:60000}")
@@ -25,8 +28,14 @@ public class OrderTimeoutJob {
         int cancelled = orders.cancelUnshipped();
         int completed = orders.completeUnconfirmed();
         int returned = returns.acceptUnanswered();
-        if (cancelled + completed + returned > 0) {
-            log.info("Closed overdue orders: {} cancelled, {} completed, {} returned", cancelled, completed, returned);
+        int exchangesEnded = exchanges.endOverdue();
+        if (cancelled + completed + returned + exchangesEnded > 0) {
+            log.info(
+                    "Closed overdue orders: {} cancelled, {} completed, {} returned, {} exchanges ended",
+                    cancelled,
+                    completed,
+                    returned,
+                    exchangesEnded);
         }
     }
 }

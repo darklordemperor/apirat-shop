@@ -47,6 +47,10 @@ public void removeAuthenticators(String keycloakSub) {
 }
 ```
 
+### Admins cannot do without it
+
+`AdminLoginFilter` in the gateway stands in front of `/api/v1/admin/**`. It asks user-service whether the admin has an authenticator app; a passkey alone is not enough. Everything that changes something also needs a login of the last 30 minutes, so a computer that was left open cannot approve or block. The website then offers to log in again and returns to the same page.
+
 ## Failure and limits
 
 Removing a single lost device through this reset can affect other devices. Remote deletes do not roll back with a local database transaction.

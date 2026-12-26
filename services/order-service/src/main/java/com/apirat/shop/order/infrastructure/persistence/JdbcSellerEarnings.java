@@ -75,7 +75,8 @@ public class JdbcSellerEarnings implements SellerEarnings {
         return jdbcClient
                 .sql(EARNINGS.formatted("""
                         o.seller_keycloak_sub = :sub
-                          AND o.status IN ('PAID', 'SHIPPED', 'RETURN_REQUESTED', 'RETURN_DISPUTED')
+                          AND o.status IN ('PAID', 'SHIPPED', 'EXCHANGE_REQUESTED', 'EXCHANGE_ACCEPTED',
+                                           'RETURN_REQUESTED', 'RETURN_DISPUTED')
                         """))
                 .param("sub", sellerKeycloakSub)
                 .param("rate", commissionRate)

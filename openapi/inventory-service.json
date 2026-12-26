@@ -218,8 +218,13 @@
           "name" : "productId",
           "required" : true,
           "schema" : {
-            "type" : "string",
-            "format" : "uuid"
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
           }
         } ],
         "responses" : {
@@ -230,6 +235,38 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/com.apirat.shop.inventory.presentation.InventoryController.StockResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inventory-controller" ]
+      },
+      "put" : {
+        "operationId" : "setStocks",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.inventory.presentation.InventoryController.StockChangeRequest"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.inventory.presentation.InventoryController.StockChangeResponse"
                   }
                 }
               }
@@ -482,6 +519,39 @@
           }
         },
         "required" : [ "expectedOnHand", "onHand" ]
+      },
+      "com.apirat.shop.inventory.presentation.InventoryController.StockChangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedOnHand" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0
+          },
+          "variantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "expectedOnHand", "onHand", "variantId" ]
+      },
+      "com.apirat.shop.inventory.presentation.InventoryController.StockChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "variantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
       },
       "com.apirat.shop.inventory.presentation.InventoryController.StockResponse" : {
         "type" : "object",

@@ -11,7 +11,7 @@ import {
   PLATFORM_ID,
   signal,
 } from '@angular/core';
-import { OwnReview, Page, Review } from '../../core/api/api.models';
+import { OwnReview, Review, ReviewPage } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi, ownReviewUrl } from '../../core/api/shop-api';
 import { AdminApi } from '../../core/api/admin-api';
@@ -62,6 +62,62 @@ import { ReviewFormComponent } from './review-form.component';
     }
     @if (error()) {
       <p class="mt-2 text-sm text-danger" role="alert">{{ error() }}</p>
+    }
+
+    @if (bars().length > 0) {
+      <div class="mt-4 border-b border-border-subtle pb-4 text-sm">
+        <ul class="max-w-sm" data-testid="star-counts">
+          @for (bar of bars(); track bar.stars) {
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface-canvas"
+                [class.bg-surface-canvas]="stars() === bar.stars"
+                [attr.aria-pressed]="stars() === bar.stars"
+                ariaLabel="{{ bar.stars }} ดาว {{ bar.count }} รีวิว"
+                i18n-ariaLabel
+                (click)="stars.set(stars() === bar.stars ? 0 : bar.stars)"
+              >
+                <span
+                  class="w-8 shrink-0"
+                  [class]="stars() === bar.stars ? 'font-bold text-brand-primary' : ''"
+                  >{{ bar.stars }} ★</span
+                >
+                <span class="h-2 flex-1 overflow-hidden rounded-full bg-border-subtle">
+                  <span
+                    class="block h-full rounded-full bg-brand-fill"
+                    [style.width.%]="bar.percent"
+                  ></span>
+                </span>
+                <span class="w-10 shrink-0 text-right text-ink-muted">{{ bar.count }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          @if (pictureCount() > 0) {
+            <label class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                class="size-4 accent-brand-primary"
+                [checked]="withPictures()"
+                (change)="withPictures.set(!withPictures())"
+              />
+              <span i18n>มีรูป ({{ pictureCount() }})</span>
+            </label>
+          }
+          @if (filtered()) {
+            <button
+              i18n
+              type="button"
+              class="font-medium text-brand-primary hover:underline"
+              (click)="stars.set(0); withPictures.set(false)"
+            >
+              ดูรีวิวทั้งหมด
+            </button>
+          }
+        </div>
+      </div>
     }
 
     @if (reviews.hasValue()) {
@@ -140,7 +196,11 @@ import { ReviewFormComponent } from './review-form.component';
             }
           </li>
         } @empty {
-          <li i18n class="py-3 text-ink-muted">ยังไม่มีรีวิว</li>
+          @if (filtered()) {
+            <li i18n class="py-3 text-ink-muted">ไม่มีรีวิวแบบที่เลือก</li>
+          } @else {
+            <li i18n class="py-3 text-ink-muted">ยังไม่มีรีวิว</li>
+          }
         }
       </ul>
       @if (reviews.value().totalPages > 1) {
@@ -181,11 +241,42 @@ export class ProductReviewsComponent {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   protected readonly auth = inject(AuthStore);
 
-  readonly page = linkedSignal({ source: this.productId, computation: () => 0 });
-  readonly reviews = httpResource<Page<Review>>(() => ({
+  /** 0 for all. */
+  readonly stars = linkedSignal({ source: this.productId, computation: () => 0 });
+  readonly withPictures = linkedSignal({ source: this.productId, computation: () => false });
+  readonly page = linkedSignal({
+    source: () => [this.productId(), this.stars(), this.withPictures()],
+    computation: () => 0,
+  });
+  readonly reviews = httpResource<ReviewPage>(() => ({
     url: `/api/v1/products/${this.productId()}/reviews`,
-    params: { page: this.page() },
+    params: {
+      page: this.page(),
+      ...(this.stars() ? { stars: this.stars() } : {}),
+      ...(this.withPictures() ? { pictures: true } : {}),
+    },
   }));
+  /** Stays while another page or filter loads. */
+  private readonly counts = linkedSignal<ReviewPage | undefined, ReviewPage | undefined>({
+    source: () => (this.reviews.hasValue() ? this.reviews.value() : undefined),
+    computation: (page, previous) => page ?? previous?.value,
+  });
+  /** From 5 stars down to 1. */
+  protected readonly bars = computed(() => {
+    const counts = this.counts()?.starCounts ?? [];
+    const all = counts.reduce((sum, count) => sum + count, 0);
+    return all === 0
+      ? []
+      : counts
+          .map((count, index) => ({
+            stars: index + 1,
+            count,
+            percent: Math.round((count / all) * 100),
+          }))
+          .reverse();
+  });
+  protected readonly pictureCount = computed(() => this.counts()?.pictureCount ?? 0);
+  protected readonly filtered = computed(() => this.stars() > 0 || this.withPictures());
   readonly own = httpResource<OwnReview>(() =>
     this.isBrowser && this.auth.isCustomer() ? ownReviewUrl(this.productId()) : undefined,
   );
@@ -245,6 +336,8 @@ export class ProductReviewsComponent {
 
   protected refresh(): void {
     this.page.set(0);
+    this.stars.set(0);
+    this.withPictures.set(false);
     this.reviews.reload();
     this.own.reload();
     this.changed.emit();

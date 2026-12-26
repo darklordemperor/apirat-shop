@@ -3,10 +3,12 @@ package com.apirat.shop.order.presentation;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
 import com.apirat.shop.order.application.port.SalesReport.OrderRow;
 import com.apirat.shop.order.application.port.SellerEarnings.Earnings;
+import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
 import com.apirat.shop.order.domain.model.Carrier;
+import com.apirat.shop.order.domain.model.Gift;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -42,18 +44,24 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAuthority('SHOP_ORDERS')")
 public class SellerOrderController {
 
+    private static final Set<OrderStatus> IN_DELIVERY =
+            Set.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.EXCHANGE_ACCEPTED);
+
     private final OrderLifecycleUseCase orders;
     private final ReturnOrderUseCase returns;
+    private final ExchangeOrderUseCase exchanges;
     private final SellerSalesUseCase sales;
     private final OrderDeadlines deadlines;
 
     public SellerOrderController(
             OrderLifecycleUseCase orders,
             ReturnOrderUseCase returns,
+            ExchangeOrderUseCase exchanges,
             SellerSalesUseCase sales,
             OrderDeadlines deadlines) {
         this.orders = orders;
         this.returns = returns;
+        this.exchanges = exchanges;
         this.sales = sales;
         this.deadlines = deadlines;
     }
@@ -137,13 +145,39 @@ public class SellerOrderController {
         return toResponse(returns.refuse(jwt.getSubject(), id, request.reason().strip()));
     }
 
+    @PostMapping("/{id}/exchange/accept")
+    public SellerOrderResponse acceptExchange(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return toResponse(exchanges.accept(jwt.getSubject(), id));
+    }
+
+    /** The customer can still ask for their money. */
+    @PostMapping("/{id}/exchange/refuse")
+    public SellerOrderResponse refuseExchange(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody RefuseReturnRequest request) {
+        return toResponse(
+                exchanges.refuse(jwt.getSubject(), id, request.reason().strip()));
+    }
+
+    @PostMapping("/{id}/exchange/ship")
+    public SellerOrderResponse shipReplacement(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ReplacementRequest request) {
+        return toResponse(exchanges.shipReplacement(
+                jwt.getSubject(), id, request.shipment().toShipment(), Boolean.TRUE.equals(request.restock())));
+    }
+
     private SellerOrderResponse toResponse(Order order) {
-        boolean inDelivery = order.status() == OrderStatus.PAID || order.status() == OrderStatus.SHIPPED;
+        boolean inDelivery = IN_DELIVERY.contains(order.status());
         return new SellerOrderResponse(
-                OrderResponse.from(order), inDelivery ? order.shippingAddress() : null, deadlines.of(order));
+                OrderResponse.from(order),
+                inDelivery ? order.shippingAddress() : null,
+                inDelivery ? order.gift() : null,
+                deadlines.of(order));
     }
 
     public record RestockRequest(@NotEmpty @Size(max = 100) List<@Valid @NotNull UnitsRequest> items) {}
+
+    /** {@code restock}: the units that came back go on sale again. */
+    public record ReplacementRequest(@NotNull @Valid ShipmentRequest shipment, Boolean restock) {}
 
     public record RefuseReturnRequest(
             @NotBlank @Size(max = 500) String reason) {}
@@ -168,7 +202,9 @@ public class SellerOrderController {
 
     /**
      * {@code shipTo} is the customer's personal data, so sellers get it only while they need it to deliver.
-     * {@code deadline} is when the platform cancels an unshipped order, completes a shipped one or accepts a return.
+     * The same goes for the {@code gift}, which is null unless the goods are a present.
+     * {@code deadline} is when the platform cancels an unshipped order, completes a shipped one, accepts a return or
+     * ends an exchange.
      */
-    public record SellerOrderResponse(OrderResponse order, ShippingAddress shipTo, Instant deadline) {}
+    public record SellerOrderResponse(OrderResponse order, ShippingAddress shipTo, Gift gift, Instant deadline) {}
 }

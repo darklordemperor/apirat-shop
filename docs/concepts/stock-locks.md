@@ -26,7 +26,7 @@ public List<StockItem> lockAll(Collection<UUID> variantIds) {
 
 The query takes row locks in variant ID order. The use case checks every requested quantity and records one reservation decision per checkout before adjusting reserved stock.
 
-[ReserveStockUseCase.java · L98–112](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L98-L112)
+[ReserveStockUseCase.java · L154–168](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L154-L168)
 
 ```java
 Map<UUID, StockItem> locked = stock.lockAll(wanted.keySet()).stream()
@@ -37,8 +37,8 @@ boolean enough = wanted.entrySet().stream().allMatch(line -> {
 });
 
 ReservationStatus status = enough ? ReservationStatus.RESERVED : ReservationStatus.REJECTED;
-if (!reservations.insert(event.checkoutId(), status, wanted, now)) {
-    return;
+if (!reservations.insert(id, status, wanted, now)) {
+    return Optional.empty();
 }
 if (enough) {
     stock.adjust(wanted, 0, 1, now);

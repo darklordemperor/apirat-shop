@@ -8,7 +8,8 @@ import java.time.ZoneId;
 /**
  * How long an order may stay in a state before the platform moves it on by itself.
  */
-public record OrderDeadlines(Duration shipWithin, Duration completeAfter, Duration answerReturnWithin) {
+public record OrderDeadlines(
+        Duration shipWithin, Duration completeAfter, Duration answerReturnWithin, Duration exchangeWithin) {
 
     /** A day begins for everybody when it begins in Thailand. */
     private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
@@ -18,7 +19,8 @@ public record OrderDeadlines(Duration shipWithin, Duration completeAfter, Durati
         return switch (order.status()) {
             case PAID -> canShipFrom(order).plus(shipWithin);
             case SHIPPED -> order.statusChangedAt().plus(completeAfter);
-            case RETURN_REQUESTED -> order.statusChangedAt().plus(answerReturnWithin);
+            case RETURN_REQUESTED, EXCHANGE_REQUESTED -> order.statusChangedAt().plus(answerReturnWithin);
+            case EXCHANGE_ACCEPTED -> order.statusChangedAt().plus(exchangeWithin);
             case PENDING_STOCK, PENDING_PAYMENT, RETURN_DISPUTED, RETURNED, COMPLETED, CANCELLED -> null;
         };
     }

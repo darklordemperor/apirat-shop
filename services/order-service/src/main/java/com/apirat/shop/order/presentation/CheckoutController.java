@@ -15,6 +15,7 @@ import com.apirat.shop.order.domain.model.Checkout;
 import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponSelection;
 import com.apirat.shop.order.domain.model.CouponType;
+import com.apirat.shop.order.domain.model.Gift;
 import com.apirat.shop.order.domain.model.OrderStatus;
 import com.apirat.shop.order.domain.model.PricedLine;
 import com.apirat.shop.order.domain.model.Quote;
@@ -111,6 +112,10 @@ public class CheckoutController {
         return CheckoutResponse.from(checkouts.cancel(jwt.getSubject(), id));
     }
 
+    /** The seller puts the message into the parcel, and leaves the prices out if the customer wants that. */
+    public record GiftRequest(@Size(max = 300) String message, Boolean hidePrices) {}
+
+    /** {@code gift} is null unless the goods are a present. */
     public record CheckoutRequest(
             @NotEmpty @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> variantIds,
             @Size(max = MAX_COUPONS) List<@NotBlank @Size(max = 20) String> couponCodes,
@@ -127,7 +132,8 @@ public class CheckoutController {
             String postalCode,
 
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
-            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart) {
+            @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart,
+            @Valid GiftRequest gift) {
         PlaceCommand toCommand() {
             return new PlaceCommand(
                     variantIds,
@@ -135,7 +141,8 @@ public class CheckoutController {
                     expectedTotal,
                     Boolean.TRUE.equals(usePoints),
                     ShippingAddress.of(recipientName, phone, address, postalCode),
-                    wish(postalCode, carriers, apart));
+                    wish(postalCode, carriers, apart),
+                    gift == null ? null : new Gift(gift.message(), Boolean.TRUE.equals(gift.hidePrices())));
         }
     }
 

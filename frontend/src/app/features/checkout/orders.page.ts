@@ -15,9 +15,10 @@ import { ShopApi } from '../../core/api/shop-api';
 import { LiveUpdates } from '../../core/live-updates';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ShipmentFormComponent } from '../seller/shipment-form.component';
+import { ExchangeChoice, ExchangeFormComponent } from './exchange-form.component';
 import { OrderCardComponent } from './order-card.component';
 import { orderNumber } from './order-number';
-import { returnAccepted, wasPaid } from './order-status';
+import { canExchange, returnAccepted, wasPaid } from './order-status';
 import { RefundChoice, RefundFormComponent } from './refund-form.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 
@@ -43,13 +44,23 @@ const TABS: readonly OrderTab[] = [
   { label: $localize`รอจัดส่ง`, statuses: ['PAID'] },
   { label: $localize`กำลังจัดส่ง`, statuses: ['SHIPPED'] },
   { label: $localize`สำเร็จ`, statuses: ['COMPLETED'] },
-  { label: $localize`คืนสินค้า`, statuses: ['RETURN_REQUESTED', 'RETURN_DISPUTED', 'RETURNED'] },
+  {
+    label: $localize`คืนหรือเปลี่ยนสินค้า`,
+    statuses: [
+      'EXCHANGE_REQUESTED',
+      'EXCHANGE_ACCEPTED',
+      'RETURN_REQUESTED',
+      'RETURN_DISPUTED',
+      'RETURNED',
+    ],
+  },
   { label: $localize`ยกเลิก`, statuses: ['CANCELLED'] },
 ];
 
 @Component({
   selector: 'app-orders-page',
   imports: [
+    ExchangeFormComponent,
     NgTemplateOutlet,
     OrderCardComponent,
     RefundFormComponent,
@@ -162,16 +173,65 @@ const TABS: readonly OrderTab[] = [
                     (confirmed)="requestReturn(order, $event)"
                     (dismissed)="refundingId.set('')"
                   />
+                } @else if (exchangingId() === order.id) {
+                  <app-exchange-form
+                    [order]="order"
+                    [busy]="busy()"
+                    (confirmed)="requestExchange(order, $event)"
+                    (dismissed)="exchangingId.set('')"
+                  />
                 } @else {
-                  <button
-                    i18n
-                    type="button"
-                    class="mt-2 font-medium text-danger hover:underline"
-                    (click)="refundingId.set(order.id)"
-                  >
-                    ขอคืนสินค้า
-                  </button>
+                  <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                    @if (exchangeable(order)) {
+                      <button
+                        i18n
+                        type="button"
+                        class="font-medium text-brand-primary hover:underline"
+                        (click)="exchangingId.set(order.id)"
+                      >
+                        ขอเปลี่ยนไซซ์หรือแบบ
+                      </button>
+                    }
+                    <button
+                      i18n
+                      type="button"
+                      class="font-medium text-danger hover:underline"
+                      (click)="refundingId.set(order.id)"
+                    >
+                      ขอคืนสินค้า
+                    </button>
+                  </div>
                 }
+              }
+              @case ('EXCHANGE_REQUESTED') {
+                <p i18n class="mt-2 text-xs text-ink-muted">
+                  ถ้าร้านไม่ตอบภายใน 7 วัน คำขอจะหมดอายุ แล้วคุณขอคืนสินค้าแทนได้
+                </p>
+                <div class="mt-3">
+                  <app-shop-button
+                    i18n
+                    variant="secondary"
+                    [disabled]="busy()"
+                    (pressed)="confirmReceived(order)"
+                  >
+                    ไม่เปลี่ยนแล้ว ยืนยันรับสินค้า
+                  </app-shop-button>
+                </div>
+              }
+              @case ('EXCHANGE_ACCEPTED') {
+                <div class="mt-3 space-y-2 border-t border-border-subtle pt-3">
+                  <p i18n class="text-xs text-ink-muted">
+                    ส่งสินค้าคืนร้านแล้วใส่เลขพัสดุไว้ เมื่อร้านได้รับและตรวจแล้วจะส่งชิ้นใหม่ให้ ถ้าร้านไม่ส่งภายใน 14 วัน
+                    คุณขอคืนสินค้าแทนได้
+                  </p>
+                  @if (!order.exchange?.shipment) {
+                    <app-shipment-form
+                      [returning]="true"
+                      [busy]="busy()"
+                      (confirmed)="sendBackForExchange(order, $event)"
+                    />
+                  }
+                </div>
               }
               @case ('RETURN_REQUESTED')
               @case ('RETURN_DISPUTED') {
@@ -338,6 +398,8 @@ export class OrdersPageComponent {
   readonly idleTab = 'border-border-subtle bg-surface-card text-ink-muted hover:text-ink-primary';
   /** The order whose cancellation or return is being filled in. */
   readonly refundingId = signal('');
+  /** The order for which the customer chooses another variant. */
+  readonly exchangingId = signal('');
   readonly paid = wasPaid;
   readonly accepted = returnAccepted;
   readonly reordered = signal<Reordered | null>(null);
@@ -404,6 +466,29 @@ export class OrdersPageComponent {
       ),
     );
     this.refundingId.set('');
+  }
+
+  /** Only between variants of a product. */
+  exchangeable(order: Order): boolean {
+    return canExchange(order) && order.items.some((item) => item.optionLabel);
+  }
+
+  async requestExchange(order: Order, choice: ExchangeChoice): Promise<void> {
+    await this.run(() =>
+      this.api.requestExchange(
+        order.id,
+        choice.variantId,
+        choice.replacementVariantId,
+        choice.reason,
+      ),
+    );
+    if (!this.error()) {
+      this.exchangingId.set('');
+    }
+  }
+
+  async sendBackForExchange(order: Order, shipment: NewShipment): Promise<void> {
+    await this.run(() => this.api.sendBackForExchange(order.id, shipment));
   }
 
   async sendBack(order: Order, shipment: NewShipment): Promise<void> {

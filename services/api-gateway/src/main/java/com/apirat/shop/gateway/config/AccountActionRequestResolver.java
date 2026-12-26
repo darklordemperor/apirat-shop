@@ -1,6 +1,8 @@
 package com.apirat.shop.gateway.config;
 
+import com.apirat.shop.gateway.filter.AdminLoginFilter;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -16,16 +18,19 @@ import reactor.core.publisher.Mono;
 
 /**
  * Lets users change how they log in on the pages of Keycloak: {@code /oauth2/authorization/keycloak?action=...} is a
- * login after which Keycloak asks for one thing more. The user then comes back to the page about security.
+ * login after which Keycloak asks for one thing more. The user then comes back to the page about security. With
+ * {@code confirm} it is only the login, for an admin who logged in too long ago to change something.
  */
 class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestResolver {
 
     static final String ADD_AUTHENTICATOR = "add-authenticator";
     static final String ADD_PASSKEY = "add-passkey";
     static final String REMOVE_AUTHENTICATOR = "remove-authenticator";
+    static final String CONFIRM = "confirm";
 
     private static final String RETURN_PATH = AccountActionRequestResolver.class.getName() + ".returnPath";
     private static final String SECURITY_PAGE = "/security";
+    private static final Pattern ADMIN_PAGE = Pattern.compile("/admin(/[a-z-]{1,40})?");
     /** Seconds. After an older login Keycloak asks for the password again: the browser may be open to others. */
     private static final int MAX_LOGIN_AGE = 300;
 
@@ -47,21 +52,29 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
 
     /** The user goes on to the shop after a login, or back to where the action was started. */
     static ServerAuthenticationSuccessHandler returnTo(String frontendOrigin) {
-        ServerAuthenticationSuccessHandler home = new RedirectServerAuthenticationSuccessHandler(frontendOrigin);
-        ServerAuthenticationSuccessHandler security =
-                new RedirectServerAuthenticationSuccessHandler(frontendOrigin + SECURITY_PAGE);
         return (WebFilterExchange exchange, Authentication authentication) -> exchange.getExchange()
                 .getSession()
-                .flatMap(session -> (session.getAttributes().remove(RETURN_PATH) == null ? home : security)
-                        .onAuthenticationSuccess(exchange, authentication));
+                .flatMap(session -> {
+                    AdminLoginFilter.forget(session);
+                    Object path = session.getAttributes().remove(RETURN_PATH);
+                    return new RedirectServerAuthenticationSuccessHandler(
+                                    path == null ? frontendOrigin : frontendOrigin + path)
+                            .onAuthenticationSuccess(exchange, authentication);
+                });
     }
 
     private static Mono<OAuth2AuthorizationRequest> withAction(
             OAuth2AuthorizationRequest login, ServerWebExchange exchange) {
-        String action = keycloakAction(exchange.getRequest());
+        boolean confirm = CONFIRM.equals(exchange.getRequest().getQueryParams().getFirst("action"));
+        String action = confirm ? null : keycloakAction(exchange.getRequest());
         OAuth2AuthorizationRequest.Builder builder = OAuth2AuthorizationRequest.from(login)
                 .additionalParameters(parameters -> parameters.put("ui_locales", language(exchange.getRequest())));
         return exchange.getSession().map(session -> {
+            if (confirm) {
+                session.getAttributes().put(RETURN_PATH, adminPage(exchange.getRequest()));
+                return builder.additionalParameters(parameters -> parameters.put("prompt", "login"))
+                        .build();
+            }
             if (action == null) {
                 // A login that somebody gave up must not decide where the next one leads
                 session.getAttributes().remove(RETURN_PATH);
@@ -74,6 +87,12 @@ class AccountActionRequestResolver implements ServerOAuth2AuthorizationRequestRe
                     })
                     .build();
         });
+    }
+
+    /** Nothing but a page of the admins, so that a link cannot lead somewhere else after the login. */
+    private static String adminPage(ServerHttpRequest request) {
+        String page = request.getQueryParams().getFirst("page");
+        return page != null && ADMIN_PAGE.matcher(page).matches() ? page : "/admin";
     }
 
     /** The website stores what the user chose. */

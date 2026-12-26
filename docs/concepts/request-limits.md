@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[application.yml · L16–22](../../services/api-gateway/src/main/resources/application.yml#L16-L22)
+[application.yml · L18–24](../../services/api-gateway/src/main/resources/application.yml#L18-L24)
 
 ```yaml
 rate-limit:

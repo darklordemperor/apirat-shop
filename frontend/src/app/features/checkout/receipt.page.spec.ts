@@ -25,6 +25,7 @@ const ORDER: Order = {
 
   shipment: null,
   returnRequest: null,
+  exchange: null,
   items: [
     {
       variantId: 'v1',

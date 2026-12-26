@@ -78,10 +78,17 @@ describe('ConfirmOrderPageComponent', () => {
     expect(text('[data-testid=cart-total]')).toBe('฿125.00');
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const gift: HTMLElement = fixture.nativeElement.querySelector('app-cart-gift');
+    gift.querySelector('input')!.click();
+    fixture.detectChanges();
+    const wish = gift.querySelector('textarea')!;
+    wish.value = 'Happy birthday';
+    wish.dispatchEvent(new Event('input'));
     const placing = page.placeOrder();
     http.expectOne('/api/v1/auth/csrf').flush({});
     const placed = http.expectOne('/api/v1/checkout');
     expect(placed.request.body).toMatchObject({
+      gift: { message: 'Happy birthday', hidePrices: true },
       couponCodes: ['BEST15'],
       expectedTotal: 125,
       postalCode: '50200',

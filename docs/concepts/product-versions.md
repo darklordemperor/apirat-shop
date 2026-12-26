@@ -14,7 +14,7 @@ flowchart TD
 
 ## How it works
 
-[ManageSellerCatalogUseCase.java · L202–213](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageSellerCatalogUseCase.java#L202-L213)
+[ManageSellerCatalogUseCase.java · L219–229](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ManageSellerCatalogUseCase.java#L219-L229)
 
 ```java
 Shop shop = requireActiveShop(sellerSub);
@@ -25,15 +25,14 @@ Preorder.check(
 Instant now = Instant.now(clock);
 Product revised = current.revise(draft, now);
 if (current.version() != expectedVersion || !products.update(revised)) {
-    throw new BusinessConflictException(
-            "product-changed", "Product was changed by someone else. Reload and try again.");
+    throw productChanged();
 }
 publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingStock, now);
 ```
 
 The service confirms ownership and category before comparing versions. A concurrent save can still land between reading the row and updating it. The database therefore repeats the condition at write time.
 
-[JdbcProductRepository.java · L136–142](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L136-L142)
+[JdbcProductRepository.java · L138–144](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L138-L144)
 
 ```java
       sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,

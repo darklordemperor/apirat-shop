@@ -23,6 +23,7 @@ class ProductTest {
         Product original = Product.create(
                 UUID.randomUUID(),
                 draft("Keyboard", List.of(COLOR), variant("K-B", "100", "Black"), variant("K-W", "100", "White")),
+                false,
                 NOW);
 
         OptionGroup moreColors = new OptionGroup("Color", List.of("White", "Red"));
@@ -42,7 +43,8 @@ class ProductTest {
 
     @Test
     void thaiNameGetsReadableFallbackSlug() {
-        Product product = Product.create(UUID.randomUUID(), draft("เสื้อผ้าลินิน", List.of(), variant("S", "1")), NOW);
+        Product product =
+                Product.create(UUID.randomUUID(), draft("เสื้อผ้าลินิน", List.of(), variant("S", "1")), false, NOW);
         assertThat(product.slug()).matches("product-[0-9a-f]{8}");
     }
 
@@ -66,6 +68,7 @@ class ProductTest {
         Product product = Product.create(
                 UUID.randomUUID(),
                 saleDraft(sale, reduced("B", "100", "79.5", "Black"), variant("W", "90", "White")),
+                false,
                 NOW);
         ProductVariant black = product.variants().getFirst();
 
@@ -92,8 +95,8 @@ class ProductTest {
     @Test
     void specsAndSizeChartStayUnlessTheSellerSaysSomethingElse() {
         SizeChart chart = new SizeChart(List.of(" Chest (cm) "), List.of(new SizeChart.Row(" M ", List.of(" 96 "))));
-        Product product =
-                Product.create(UUID.randomUUID(), factsDraft(List.of(new Spec(" Material ", " Cotton ")), chart), NOW);
+        Product product = Product.create(
+                UUID.randomUUID(), factsDraft(List.of(new Spec(" Material ", " Cotton ")), chart), false, NOW);
         assertThat(product.specs()).containsExactly(new Spec("Material", "Cotton"));
         assertThat(product.sizeChart())
                 .isEqualTo(new SizeChart(List.of("Chest (cm)"), List.of(new SizeChart.Row("M", List.of("96")))));

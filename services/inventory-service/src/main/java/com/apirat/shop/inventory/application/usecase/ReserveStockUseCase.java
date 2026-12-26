@@ -1,6 +1,8 @@
 package com.apirat.shop.inventory.application.usecase;
 
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
+import com.apirat.shop.contracts.events.ExchangeStockDecidedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.inventory.application.port.ReservationRepository;
@@ -15,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -91,10 +94,63 @@ public class ReserveStockUseCase {
         });
     }
 
+    /** An exchange has a reservation of its own, under its own id. */
+    public void onExchangeChanged(UUID eventId, ExchangeChangedEvent event) {
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, ExchangeChangedEvent.TOPIC, now)) {
+                switch (event.status()) {
+                    case REQUESTED ->
+                        reserve(event.exchangeId(), Map.of(event.replacementVariantId(), event.quantity()), now)
+                                .ifPresent(enough -> outbox.append(
+                                        ExchangeStockDecidedEvent.TOPIC,
+                                        "exchange",
+                                        event.orderId().toString(),
+                                        now,
+                                        new ExchangeStockDecidedEvent(
+                                                event.exchangeId(), event.orderId(), enough, now)));
+                    case ACCEPTED -> {
+                        // Stays reserved until the shop sends it
+                    }
+                    case SHIPPED -> exchange(event, now);
+                    case REFUSED, SOLD_OUT, EXPIRED, WITHDRAWN -> release(event.exchangeId(), now);
+                }
+            }
+            return null;
+        });
+    }
+
+    private void exchange(ExchangeChangedEvent event, Instant now) {
+        if (reservations.close(event.exchangeId(), ReservationStatus.COMMITTED, now)) {
+            mover.takeReserved(
+                    reservations.findQuantities(event.exchangeId()),
+                    Map.of(event.replacementVariantId(), event.orderId()),
+                    now);
+        }
+        if (event.restocked()) {
+            mover.add(
+                    Map.of(event.variantId(), event.quantity()),
+                    MovementReason.RETURNED,
+                    Map.of(event.variantId(), event.orderId()),
+                    now);
+        }
+    }
+
     private void reserve(CheckoutStatusChangedEvent event, Instant now) {
         Map<UUID, Integer> wanted = event.items().stream()
                 .collect(Collectors.toMap(
                         CheckoutStatusChangedEvent.Item::variantId, CheckoutStatusChangedEvent.Item::quantity));
+        reserve(event.checkoutId(), wanted, now)
+                .ifPresent(enough -> outbox.append(
+                        StockReservationDecidedEvent.TOPIC,
+                        "checkout",
+                        event.checkoutId().toString(),
+                        now,
+                        new StockReservationDecidedEvent(event.checkoutId(), enough, now)));
+    }
+
+    /** All or nothing. Empty when there was a decision for this id before. */
+    private Optional<Boolean> reserve(UUID id, Map<UUID, Integer> wanted, Instant now) {
         Map<UUID, StockItem> locked = stock.lockAll(wanted.keySet()).stream()
                 .collect(Collectors.toMap(StockItem::variantId, Function.identity()));
         boolean enough = wanted.entrySet().stream().allMatch(line -> {
@@ -103,19 +159,14 @@ public class ReserveStockUseCase {
         });
 
         ReservationStatus status = enough ? ReservationStatus.RESERVED : ReservationStatus.REJECTED;
-        if (!reservations.insert(event.checkoutId(), status, wanted, now)) {
-            return;
+        if (!reservations.insert(id, status, wanted, now)) {
+            return Optional.empty();
         }
         if (enough) {
             stock.adjust(wanted, 0, 1, now);
             announcer.announceChanges(locked.values());
         }
-        outbox.append(
-                StockReservationDecidedEvent.TOPIC,
-                "checkout",
-                event.checkoutId().toString(),
-                now,
-                new StockReservationDecidedEvent(event.checkoutId(), enough, now));
+        return Optional.of(enough);
     }
 
     private void take(CheckoutStatusChangedEvent event, Instant now) {

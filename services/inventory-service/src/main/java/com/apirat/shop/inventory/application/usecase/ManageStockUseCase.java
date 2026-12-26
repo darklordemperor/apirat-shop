@@ -100,8 +100,8 @@ public class ManageStockUseCase {
         return stock.findProductsInStock(productIds);
     }
 
-    public List<StockItem> listForSeller(String sellerKeycloakSub, UUID productId) {
-        return stock.findOwnedByProduct(sellerKeycloakSub, productId);
+    public List<StockItem> listForSeller(String sellerKeycloakSub, Collection<UUID> productIds) {
+        return stock.findOwnedByProducts(sellerKeycloakSub, productIds);
     }
 
     /** Can contain deleted products; catalog-service knows which ones are still for sale. */

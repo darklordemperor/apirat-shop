@@ -2,6 +2,7 @@ package com.apirat.shop.user.infrastructure.messaging;
 
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
@@ -17,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class NewsEventsListener {
 
     private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<ExchangeChangedEvent>> EXCHANGE_CHANGED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<ProductNewsEvent>> PRODUCT_NEWS = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<ChatMessageSentEvent>> CHAT_MESSAGE = new TypeReference<>() {};
 
@@ -31,6 +33,11 @@ public class NewsEventsListener {
     @KafkaListener(topics = OrderChangedEvent.TOPIC)
     public void onOrderChanged(String message) {
         handle(message, ORDER_CHANGED, notifications::onOrderChanged);
+    }
+
+    @KafkaListener(topics = ExchangeChangedEvent.TOPIC)
+    public void onExchangeChanged(String message) {
+        handle(message, EXCHANGE_CHANGED, notifications::onExchangeChanged);
     }
 
     @KafkaListener(topics = ProductNewsEvent.TOPIC)

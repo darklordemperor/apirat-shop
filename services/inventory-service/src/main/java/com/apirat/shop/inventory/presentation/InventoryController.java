@@ -3,6 +3,8 @@ package com.apirat.shop.inventory.presentation;
 import com.apirat.shop.inventory.application.port.StockHistory.MovementPage;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase;
 import com.apirat.shop.inventory.application.usecase.ManageStockUseCase.Actor;
+import com.apirat.shop.inventory.domain.exception.BusinessConflictException;
+import com.apirat.shop.inventory.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.inventory.domain.model.StockItem;
 import com.apirat.shop.inventory.domain.model.StockMovement;
 import com.apirat.shop.support.staff.ShopStaffFilter;
@@ -49,7 +51,8 @@ public class InventoryController {
 
     @GetMapping("/api/v1/seller/inventory")
     @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
-    public List<StockResponse> listStock(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID productId) {
+    public List<StockResponse> listStock(
+            @AuthenticationPrincipal Jwt jwt, @RequestParam @NotEmpty @Size(max = 20) List<UUID> productId) {
         return manageStock.listForSeller(jwt.getSubject(), productId).stream()
                 .map(StockResponse::from)
                 .toList();
@@ -82,6 +85,29 @@ public class InventoryController {
             @Valid @RequestBody SetStockRequest request) {
         return StockResponse.from(manageStock.setOnHand(
                 jwt.getSubject(), actorOf(jwt), variantId, request.onHand(), request.expectedOnHand()));
+    }
+
+    /** Every variant is saved on its own: the answer says which ones were not, and why. */
+    @PutMapping("/api/v1/seller/inventory")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
+    public List<StockChangeResponse> setStocks(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody @NotEmpty @Size(max = 500) List<@NotNull @Valid StockChangeRequest> changes) {
+        return changes.stream()
+                .map(change -> new StockChangeResponse(change.variantId(), problemOf(jwt, change)))
+                .toList();
+    }
+
+    private String problemOf(Jwt jwt, StockChangeRequest change) {
+        try {
+            manageStock.setOnHand(
+                    jwt.getSubject(), actorOf(jwt), change.variantId(), change.onHand(), change.expectedOnHand());
+            return null;
+        } catch (BusinessConflictException ex) {
+            return ex.code();
+        } catch (ResourceNotFoundException ex) {
+            return "stock-changed";
+        }
     }
 
     /** When and why the stock of a product changed. */
@@ -119,6 +145,15 @@ public class InventoryController {
     public record SetStockRequest(
             @NotNull @PositiveOrZero @Max(1_000_000) Integer onHand,
             @NotNull @PositiveOrZero Integer expectedOnHand) {}
+
+    /** The same for one of many variants. */
+    public record StockChangeRequest(
+            @NotNull UUID variantId,
+            @NotNull @PositiveOrZero @Max(1_000_000) Integer onHand,
+            @NotNull @PositiveOrZero Integer expectedOnHand) {}
+
+    /** {@code code} is null when it was saved, otherwise one of those in problem.ts. */
+    public record StockChangeResponse(UUID variantId, String code) {}
 
     public record AvailabilityResponse(UUID variantId, int available) {}
 

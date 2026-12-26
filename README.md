@@ -72,9 +72,11 @@ node scripts/update-realm.mjs
 
 New customers confirm their email address and then choose a password of at least 8 characters. Five wrong passwords lock an account for a minute, and longer each time after that, up to 15 minutes.
 
-Everybody can switch on a second step with an authenticator app at `/security`. Somebody who loses the phone asks an admin, who switches it off at `/admin/users`. For an admin it has to be done in the Keycloak console (http://localhost:8180): **Users → the admin → Credentials**, and delete the entry of the type `otp`.
+Everybody can switch on a second step with an authenticator app at `/security`. Admins need one: without it the pages under `/admin` stay closed, and changes there need a login of the last 30 minutes. Somebody who loses the phone asks an admin, who switches it off at `/admin/users`. For an admin it has to be done in the Keycloak console (http://localhost:8180): **Users → the admin → Credentials**, and delete the entry of the type `otp`.
 
 On the same page they can add a passkey: the fingerprint, the face or the PIN of the device then works instead of the password and the code. The password stays. Passkeys belong to the host name of Keycloak, so they stop working when that changes. A Keycloak that was started before 2026-12-24 gets them with `node scripts/update-realm.mjs`.
+
+`admin1` has an authenticator app already. For the code, add the key `MFYGS4TBOQWWIZLWMVWG64DNMVXHILJR` to your own app by hand (6 digits, every 30 seconds). It is public, so it is only for local use. A Keycloak that was started before 2026-12-26 does not know it: run `node scripts/update-realm.mjs`, log in as `admin1` with the password alone and add an app of your own at `/security`.
 
 Seeded local accounts are defined in the [development realm](docker/keycloak/realm-export.json). The customer, seller and administrator fixtures are for disposable demos. A seller role alone does not create a shop. Apply at `/sell` and obtain approval or use the demo data.
 
@@ -92,9 +94,9 @@ It adds 12 accounts (15 in total), 6 shops, 48 products with 92 variants, 12 cou
 | `customer5`, `customer6` | Seller application: pending, rejected |
 | `customer7`, `customer8` | Two return requests; blocked, cannot log in |
 | `seller5`, `seller6` | A return to answer; one that waits for the admin |
-| `seller1`, `seller2` | Shops in Apirat Mall |
+| `seller1`, `seller2` | Shops in Apirat Mall, with featured products, groups and saved answers for the chat; `customer1` bought a gift from both |
 | `seller3`, `seller4`, `seller5`, `seller6` | Mall application: pending, none, rejected, revoked |
-| `admin1` | One seller application, one Mall application and one return to decide |
+| `admin1` | The overview; one seller application, one Mall application and one return to decide |
 
 Product pictures: [scripts/product-images.md](scripts/product-images.md) lists the 48 files to create. The script connects those it finds in `frontend/public/product-images`; the frontend must be built again to serve them.
 

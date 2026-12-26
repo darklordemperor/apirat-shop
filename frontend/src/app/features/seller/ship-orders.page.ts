@@ -1,10 +1,12 @@
 import { httpResource } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
 } from '@angular/core';
@@ -13,6 +15,7 @@ import { Carrier, Page, SellerOrder } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { SellerApi } from '../../core/api/seller-api';
 import { formatDate, formatDateTime, inThailand } from '../../shared/format-date-time';
+import { formatPrice } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -80,9 +83,17 @@ interface Parcel {
                 i18n
                 variant="secondary"
                 [disabled]="chosen().length === 0"
-                (pressed)="print()"
+                (pressed)="print('LABELS')"
               >
                 พิมพ์ใบปะหน้า ({{ chosen().length }})
+              </app-shop-button>
+              <app-shop-button
+                i18n
+                variant="secondary"
+                [disabled]="chosen().length === 0"
+                (pressed)="print('SLIPS')"
+              >
+                พิมพ์ใบแนบพัสดุ ({{ chosen().length }})
               </app-shop-button>
               <app-shop-button i18n type="submit" [disabled]="busy() || chosen().length === 0">
                 จัดส่งที่เลือก ({{ chosen().length }})
@@ -104,6 +115,11 @@ interface Parcel {
                     <span class="font-mono font-semibold">{{ number(parcel) }}</span>
                     · {{ parcel.row.shipTo?.recipientName }}
                     <span class="block break-words text-ink-muted">{{ contents(parcel) }}</span>
+                    @if (parcel.row.gift) {
+                      <span i18n class="block text-xs font-medium text-brand-primary">
+                        ของขวัญ · พิมพ์ใบแนบพัสดุใส่ในกล่องด้วย
+                      </span>
+                    }
                     @if (order.delivery?.shipsOn; as day) {
                       <span i18n class="block text-xs font-medium text-brand-primary">
                         สั่งจอง · ร้านเริ่มส่ง {{ date(day) }}
@@ -174,7 +190,41 @@ interface Parcel {
     <!-- Four on a sheet of A4 -->
     <div class="hidden grid-cols-2 gap-4 text-sm print:grid">
       @for (parcel of chosen(); track parcel.row.order.id) {
-        @if (parcel.row.shipTo; as shipTo) {
+        @if (printing() === 'SLIPS') {
+          <article
+            class="flex min-h-[12.5cm] break-inside-avoid flex-col gap-3 border-2 border-black p-4"
+            data-testid="slip"
+          >
+            <header class="flex justify-between gap-2 border-b border-black pb-2">
+              <p class="font-bold">{{ parcel.row.order.shopName }}</p>
+              <p class="font-mono">{{ number(parcel) }}</p>
+            </header>
+            <p i18n>ถึง {{ parcel.row.shipTo?.recipientName }}</p>
+            @if (parcel.row.gift?.message; as text) {
+              <p class="text-base break-words whitespace-pre-line">{{ text }}</p>
+            }
+            <table class="w-full">
+              <tbody>
+                @for (item of parcel.row.order.items; track item.variantId) {
+                  <tr class="border-t border-black align-top">
+                    <td class="py-1 break-words">{{ item.productName }} {{ item.optionLabel }}</td>
+                    <td class="py-1 pl-2 text-right whitespace-nowrap">× {{ item.quantity }}</td>
+                    @if (!parcel.row.gift?.hidePrices) {
+                      <td class="py-1 pl-2 text-right whitespace-nowrap">
+                        {{ price(item.unitPrice * item.quantity - item.discount) }}
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (!parcel.row.gift?.hidePrices) {
+              <p i18n class="mt-auto border-t border-black pt-2 text-right font-bold">
+                ชำระแล้ว {{ price(parcel.row.order.total) }} (รวมค่าจัดส่งและส่วนลด)
+              </p>
+            }
+          </article>
+        } @else if (parcel.row.shipTo; as shipTo) {
           <article
             class="flex min-h-[12.5cm] break-inside-avoid flex-col gap-3 border-2 border-black p-4"
             data-testid="label"
@@ -197,7 +247,12 @@ interface Parcel {
               @if (parcel.carrier !== 'SHOP' && parcel.trackingNumber) {
                 <p class="font-mono text-base font-bold uppercase">{{ parcel.trackingNumber }}</p>
               }
-              <p class="break-words">{{ contents(parcel) }}</p>
+              @if (parcel.row.gift) {
+                <!-- Whoever gets it should not read on the outside what it is -->
+                <p i18n>ของขวัญ</p>
+              } @else {
+                <p class="break-words">{{ contents(parcel) }}</p>
+              }
             </footer>
           </article>
         }
@@ -207,6 +262,7 @@ interface Parcel {
 })
 export class ShipOrdersPageComponent {
   private readonly api = inject(SellerApi);
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly orders = httpResource<Page<SellerOrder>>(() => '/api/v1/seller/orders/to-ship');
@@ -226,10 +282,12 @@ export class ShipOrdersPageComponent {
   );
   readonly busy = signal(false);
   readonly notice = signal('');
+  readonly printing = signal<'LABELS' | 'SLIPS'>('LABELS');
   readonly carriers = Object.keys(CARRIER_LABELS) as Carrier[];
   readonly labels = CARRIER_LABELS;
   readonly message = problemMessage;
   readonly date = formatDate;
+  readonly price = formatPrice;
   readonly dateTime = formatDateTime;
 
   number({ row }: Parcel): string {
@@ -284,8 +342,9 @@ export class ShipOrdersPageComponent {
     fields[fields.indexOf(event.target as HTMLInputElement) + 1]?.focus();
   }
 
-  print(): void {
-    window.print();
+  print(what: 'LABELS' | 'SLIPS'): void {
+    this.printing.set(what);
+    afterNextRender(() => window.print(), { injector: this.injector });
   }
 
   /** One after the other. One that fails does not stop the rest, and stays in the list with the reason. */

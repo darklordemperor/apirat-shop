@@ -2,12 +2,14 @@ package com.apirat.shop.order.infrastructure.messaging;
 
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
+import com.apirat.shop.contracts.events.ExchangeStockDecidedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.RefundStatusChangedEvent;
 import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.support.messaging.PersonalDataEraser;
 import com.apirat.shop.support.staff.ShopStaffDirectory;
@@ -26,6 +28,8 @@ public class CheckoutSagaListener {
             new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<StockReservationDecidedEvent>> STOCK_DECIDED =
             new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<ExchangeStockDecidedEvent>> EXCHANGE_STOCK_DECIDED =
+            new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<PaymentDecidedEvent>> PAYMENT_DECIDED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<RefundStatusChangedEvent>> REFUND_CHANGED =
             new TypeReference<>() {};
@@ -34,6 +38,7 @@ public class CheckoutSagaListener {
 
     private final CheckoutUseCase checkouts;
     private final OrderLifecycleUseCase orders;
+    private final ExchangeOrderUseCase exchanges;
     private final PersonalDataEraser eraser;
     private final ShopStaffDirectory shopStaff;
     private final JsonMapper jsonMapper;
@@ -41,11 +46,13 @@ public class CheckoutSagaListener {
     public CheckoutSagaListener(
             CheckoutUseCase checkouts,
             OrderLifecycleUseCase orders,
+            ExchangeOrderUseCase exchanges,
             PersonalDataEraser eraser,
             ShopStaffDirectory shopStaff,
             JsonMapper jsonMapper) {
         this.checkouts = checkouts;
         this.orders = orders;
+        this.exchanges = exchanges;
         this.eraser = eraser;
         this.shopStaff = shopStaff;
         this.jsonMapper = jsonMapper;
@@ -54,6 +61,11 @@ public class CheckoutSagaListener {
     @KafkaListener(topics = StockReservationDecidedEvent.TOPIC)
     public void onStockDecided(String message) {
         handle(message, STOCK_DECIDED, checkouts::onStockDecided);
+    }
+
+    @KafkaListener(topics = ExchangeStockDecidedEvent.TOPIC)
+    public void onExchangeStockDecided(String message) {
+        handle(message, EXCHANGE_STOCK_DECIDED, exchanges::onStockDecided);
     }
 
     @KafkaListener(topics = PaymentDecidedEvent.TOPIC)

@@ -18,6 +18,37 @@ const toShip = (id: string, carrier: Carrier | null, shipsOn: string | null = nu
 });
 
 describe('ShipOrdersPageComponent', () => {
+  it('prints what goes into the parcel, for a gift without prices', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const print = vi.spyOn(window, 'print').mockReturnValue();
+    const fixture = TestBed.createComponent(ShipOrdersPageComponent);
+    fixture.detectChanges();
+    const plain = toShip('aaaaaaaa', 'KEX');
+    const items = [{ ...plain.order.items[0], unitPrice: 50, discount: 10 }];
+    const priced = { ...plain, order: { ...plain.order, items, total: 130 } };
+    const gift = { message: 'Happy birthday', hidePrices: true };
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/seller/orders/to-ship')
+      .flush({ items: [priced, { ...priced, gift }], totalItems: 2 });
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const [, outside] = page.querySelectorAll('[data-testid="label"]');
+    expect(outside.textContent).not.toContain('Mug');
+
+    fixture.componentInstance.print('SLIPS');
+    await fixture.whenStable();
+    expect(print).toHaveBeenCalledOnce();
+    const [bought, given] = page.querySelectorAll('[data-testid="slip"]');
+    expect(bought.textContent).toContain('฿90.00');
+    expect(bought.textContent).toContain('฿130.00');
+    expect(given.textContent).toContain('Happy birthday');
+    expect(given.textContent).toContain('Mug');
+    expect(given.textContent).not.toContain('฿');
+    print.mockRestore();
+  });
+
   it('fills in pasted numbers, sends what is chosen and keeps what failed', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],

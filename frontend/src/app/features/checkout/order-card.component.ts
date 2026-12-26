@@ -7,6 +7,7 @@ import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import {
   CANCEL_REASON_LABELS,
   deliveryName,
+  EXCHANGE_STATUS_LABELS,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
   REFUND_STATUS_COLORS,
@@ -90,6 +91,32 @@ import { ParcelProgressComponent } from './parcel-progress.component';
       @if (order().cancelReason; as reason) {
         <p i18n class="mt-2 text-xs text-ink-muted">เหตุผล: {{ cancelReasons[reason] }}</p>
       }
+      @if (order().exchange; as exchange) {
+        <div
+          class="mt-2 space-y-1 border-t border-border-subtle pt-2 break-words whitespace-pre-line"
+          data-testid="exchange"
+        >
+          <p>
+            <span i18n class="font-semibold">เปลี่ยนสินค้า:</span>
+            {{ exchanged() }} → {{ exchange.replacementOptionLabel }} × {{ exchange.quantity }}
+          </p>
+          <p>
+            <span i18n class="font-semibold">สถานะการเปลี่ยน:</span>
+            {{ exchangeLabels[exchange.status] }}
+          </p>
+          <!-- Empty after the customer deleted the account -->
+          @if (exchange.reason) {
+            <p><span i18n class="font-semibold">เหตุผลที่ขอเปลี่ยน:</span> {{ exchange.reason }}</p>
+          }
+          @if (exchange.refusal) {
+            <p><span i18n class="font-semibold">ร้านไม่รับเปลี่ยน:</span> {{ exchange.refusal }}</p>
+          }
+          @if (exchange.shipment; as shipment) {
+            <p i18n class="font-semibold">พัสดุที่ส่งคืนร้าน</p>
+            <app-parcel-progress [shipment]="shipment" [open]="exchange.status === 'ACCEPTED'" />
+          }
+        </div>
+      }
       @if (order().returnRequest; as request) {
         <div
           class="mt-2 space-y-1 border-t border-border-subtle pt-2 break-words whitespace-pre-line"
@@ -142,6 +169,12 @@ export class OrderCardComponent {
   readonly order = input.required<Order>();
   readonly discount = computed(() => this.order().productDiscount + this.order().shippingDiscount);
   readonly accepted = computed(() => returnAccepted(this.order()));
+  /** What the customer got first. */
+  readonly exchanged = computed(() => {
+    const { items, exchange } = this.order();
+    const item = items.find((bought) => bought.variantId === exchange?.variantId);
+    return `${item?.productName} ${item?.optionLabel}`;
+  });
   /** What the customer wants to return, or returned. */
   readonly returned = computed(() => {
     const { items, returnRequest } = this.order();
@@ -156,6 +189,7 @@ export class OrderCardComponent {
   readonly number = computed(() => this.order().id.slice(0, 8).toUpperCase());
   readonly labels = ORDER_STATUS_LABELS;
   readonly colors = ORDER_STATUS_COLORS;
+  readonly exchangeLabels = EXCHANGE_STATUS_LABELS;
   readonly cancelReasons = CANCEL_REASON_LABELS;
   readonly deliveryName = deliveryName;
   readonly weight = formatWeight;

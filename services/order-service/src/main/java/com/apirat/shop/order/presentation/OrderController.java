@@ -2,6 +2,7 @@ package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.order.application.port.OrderRepository.OrderFilter;
+import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.OrderLifecycleUseCase;
 import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.domain.model.Carrier;
@@ -38,10 +39,12 @@ public class OrderController {
 
     private final OrderLifecycleUseCase orders;
     private final ReturnOrderUseCase returns;
+    private final ExchangeOrderUseCase exchanges;
 
-    public OrderController(OrderLifecycleUseCase orders, ReturnOrderUseCase returns) {
+    public OrderController(OrderLifecycleUseCase orders, ReturnOrderUseCase returns, ExchangeOrderUseCase exchanges) {
         this.orders = orders;
         this.returns = returns;
+        this.exchanges = exchanges;
     }
 
     @GetMapping
@@ -93,17 +96,41 @@ public class OrderController {
                 Boolean.TRUE.equals(request.refundToWallet())));
     }
 
+    /** Another variant of the same product instead. Only for a shipped order that is not confirmed yet. */
+    @PostMapping("/{id}/exchange")
+    public OrderResponse requestExchange(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ExchangeRequest request) {
+        return OrderResponse.from(exchanges.request(
+                jwt.getSubject(),
+                id,
+                request.variantId(),
+                request.replacementVariantId(),
+                request.reason().strip()));
+    }
+
+    /** After the exchange was accepted. */
+    @PutMapping("/{id}/exchange/shipment")
+    public OrderResponse sendBackForExchange(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody ReturnShipmentRequest request) {
+        return OrderResponse.from(exchanges.sendBack(jwt.getSubject(), id, request.toShipment()));
+    }
+
     /** After the return was accepted, so the seller can follow the parcel. */
     @PutMapping("/{id}/return/shipment")
     public OrderResponse sendBack(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
             @Valid @RequestBody ReturnShipmentRequest request) {
-        return OrderResponse.from(returns.sendBack(
-                jwt.getSubject(),
-                id,
-                new Shipment(request.carrier(), request.trackingNumber().toUpperCase(Locale.ROOT))));
+        return OrderResponse.from(returns.sendBack(jwt.getSubject(), id, request.toShipment()));
     }
+
+    /** All units of {@code variantId} are exchanged. */
+    public record ExchangeRequest(
+            @NotNull UUID variantId,
+            @NotNull UUID replacementVariantId,
+            @NotBlank @Size(max = 500) String reason) {}
 
     public record ReturnShipmentRequest(
             @NotNull Carrier carrier,
@@ -114,6 +141,10 @@ public class OrderController {
         @AssertTrue(message = "must be a carrier")
         boolean isSentByACarrier() {
             return carrier != Carrier.SHOP;
+        }
+
+        Shipment toShipment() {
+            return new Shipment(carrier, trackingNumber.toUpperCase(Locale.ROOT));
         }
     }
 

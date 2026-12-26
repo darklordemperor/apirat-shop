@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[application.yml · L60–65](../../services/order-service/src/main/resources/application.yml#L60-L65)
+[application.yml · L61–66](../../services/order-service/src/main/resources/application.yml#L61-L66)
 
 ```yaml
 books:

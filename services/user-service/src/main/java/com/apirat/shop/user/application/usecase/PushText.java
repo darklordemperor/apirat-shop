@@ -55,6 +55,16 @@ final class PushText {
             case ORDER_RETURN_REFUSED -> new Text("ร้านไม่รับคืนสินค้า", "The shop refused your return", "/orders");
             case ORDER_RETURN_ACCEPTED -> new Text("คำขอคืนสินค้าผ่านแล้ว", "Your return was accepted", "/orders");
             case ORDER_RETURN_REJECTED -> new Text("คำขอคืนสินค้าไม่ผ่าน", "Your return was rejected", "/orders");
+            case ORDER_EXCHANGE_ACCEPTED ->
+                new Text("ร้านรับเปลี่ยนสินค้าแล้ว", "The shop accepted your exchange", "/orders");
+            case ORDER_EXCHANGE_SHIPPED ->
+                new Text("ร้านส่งสินค้าที่เปลี่ยนให้แล้ว", "The shop sent the replacement", "/orders");
+            case ORDER_EXCHANGE_REFUSED ->
+                new Text("ร้านไม่รับเปลี่ยนสินค้า", "The shop refused your exchange", "/orders");
+            case ORDER_EXCHANGE_SOLD_OUT ->
+                new Text("แบบที่ขอเปลี่ยนหมดแล้ว", "What you wanted instead is sold out", "/orders");
+            case ORDER_EXCHANGE_EXPIRED ->
+                new Text("ร้านไม่ได้เปลี่ยนสินค้าในเวลาที่กำหนด", "The shop did not exchange it in time", "/orders");
             case SALE_NEW -> new Text("มีคำสั่งซื้อใหม่", "New order", "/seller/orders");
             case SALE_CANCELLED -> new Text("คำสั่งซื้อถูกยกเลิก", "Order cancelled", "/seller/orders");
             case SALE_NOT_SHIPPED ->
@@ -68,6 +78,10 @@ final class PushText {
             case SALE_RETURNED ->
                 new Text("คำสั่งซื้อถูกคืนเงินให้ลูกค้า", "An order was refunded to the customer", "/seller/orders");
             case SALE_RETURN_DELIVERED -> new Text("สินค้าที่คืนถึงร้านแล้ว", "A return has arrived", "/seller/orders");
+            case SALE_EXCHANGE_REQUESTED ->
+                new Text("ลูกค้าขอเปลี่ยนสินค้า", "A customer wants to exchange something", "/seller/orders");
+            case SALE_EXCHANGE_EXPIRED ->
+                new Text("หมดเวลาเปลี่ยนสินค้าให้ลูกค้า", "The time for an exchange is over", "/seller/orders");
             case SHOP_APPROVED -> new Text("ร้านของคุณได้รับอนุมัติแล้ว", "Your shop was approved", "/sell");
             case SHOP_REJECTED -> new Text("ใบสมัครเปิดร้านไม่ผ่าน", "Your shop application was rejected", "/sell");
             case STAFF_INVITED ->

@@ -13,6 +13,7 @@ import com.apirat.shop.user.application.port.Mailer;
 import com.apirat.shop.user.application.port.NotificationRepository;
 import com.apirat.shop.user.application.port.OpenBusiness;
 import com.apirat.shop.user.application.port.OrderEmailQueue;
+import com.apirat.shop.user.application.port.PlatformCounts;
 import com.apirat.shop.user.application.port.PushSender;
 import com.apirat.shop.user.application.port.PushSubscriptionRepository;
 import com.apirat.shop.user.application.port.SellerApplicationRepository;
@@ -26,6 +27,7 @@ import com.apirat.shop.user.application.usecase.ModerateUserUseCase;
 import com.apirat.shop.user.application.usecase.NotificationUseCase;
 import com.apirat.shop.user.application.usecase.OrderEmailText;
 import com.apirat.shop.user.application.usecase.OrderEmailUseCase;
+import com.apirat.shop.user.application.usecase.PlatformOverviewUseCase;
 import com.apirat.shop.user.application.usecase.PushUseCase;
 import com.apirat.shop.user.application.usecase.RenewSubscriptionUseCase;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
@@ -207,5 +209,10 @@ public class UserUseCaseConfiguration {
             SubscriptionProperties properties) {
         return new RenewSubscriptionUseCase(
                 subscriptions, renewals, users, notifications, purchases, transactions, clock, properties.toSettings());
+    }
+
+    @Bean
+    public PlatformOverviewUseCase platformOverviewUseCase(PlatformCounts counts, Clock clock) {
+        return new PlatformOverviewUseCase(counts, clock);
     }
 }

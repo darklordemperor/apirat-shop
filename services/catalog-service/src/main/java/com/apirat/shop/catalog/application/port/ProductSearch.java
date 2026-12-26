@@ -118,8 +118,8 @@ public interface ProductSearch {
      * What a customer narrows a list with. The price finds products with at least one variant in that range,
      * {@code flashSale} what is on a sale with a limited number of units now, and {@code ready} what a shop can send now:
      * in stock, no pre-order and the shop not on holiday. {@code minStars} is null for any rating, also none.
-     * One variant has to have a chosen value of every group in {@code options}. Whether just this one is sold out is
-     * only known to inventory-service.
+     * One variant has to have a chosen value of every group in {@code options}, and with {@code ready} just this one has to
+     * be in stock. {@code groupId} is a group that a shop made of its products, or null.
      */
     record Filters(
             PriceRange price,
@@ -127,16 +127,17 @@ public interface ProductSearch {
             boolean flashSale,
             boolean ready,
             Integer minStars,
+            UUID groupId,
             List<OptionChoice> options) {
 
-        public static final Filters NONE = new Filters(PriceRange.ANY, false, false, false, null, List.of());
+        public static final Filters NONE = new Filters(PriceRange.ANY, false, false, false, null, null, List.of());
 
         public Filters {
             options = List.copyOf(options);
         }
 
         private Filters withoutOptions() {
-            return new Filters(price, mallOnly, flashSale, ready, minStars, List.of());
+            return new Filters(price, mallOnly, flashSale, ready, minStars, groupId, List.of());
         }
     }
 
@@ -152,7 +153,8 @@ public interface ProductSearch {
     /**
      * The prices are what customers pay now. {@code regularMinPrice} is the lowest price without the sale; during a sale
      * it can be the same, when only dearer variants take part. {@code sale} is null unless one runs now,
-     * and {@code preorderShipsOn} unless that day is still to come.
+     * {@code preorderShipsOn} unless that day is still to come, and {@code publishAt} unless a hidden product comes on
+     * sale by itself.
      */
     record Summary(
             UUID id,
@@ -170,6 +172,8 @@ public interface ProductSearch {
             int variantCount,
             boolean blocked,
             boolean hidden,
+            boolean draft,
+            Instant publishAt,
             boolean sellerBlocked,
             Rating rating,
             LocalDate preorderShipsOn,

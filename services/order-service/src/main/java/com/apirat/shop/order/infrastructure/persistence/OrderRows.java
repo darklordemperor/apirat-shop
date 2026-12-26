@@ -3,6 +3,8 @@ package com.apirat.shop.order.infrastructure.persistence;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.Delivery;
+import com.apirat.shop.order.domain.model.Exchange;
+import com.apirat.shop.order.domain.model.Gift;
 import com.apirat.shop.order.domain.model.Order;
 import com.apirat.shop.order.domain.model.OrderItem;
 import com.apirat.shop.order.domain.model.OrderStatus;
@@ -41,8 +43,17 @@ class OrderRows {
                    r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.points_back,
                    r.restocked_at,
                    r.carrier AS return_carrier, r.tracking_number AS return_tracking_number,
+                   c.gift_message, c.gift_hides_prices,
+                   x.id AS exchange_id, x.variant_id AS exchanged_variant_id, x.replacement_variant_id,
+                   x.replacement_option_label, x.replacement_sku, x.quantity AS exchanged_quantity,
+                   x.reason AS exchange_reason, x.status AS exchange_status, x.stock_reserved,
+                   x.refusal AS exchange_refusal, x.requested_at AS exchange_requested_at,
+                   x.carrier AS exchange_carrier, x.tracking_number AS exchange_tracking_number,
                    sent.reached_at AS sent_progress, returned.reached_at AS return_progress
             FROM orders o JOIN checkouts c ON c.id = o.checkout_id LEFT JOIN order_returns r ON r.order_id = o.id
+            LEFT JOIN LATERAL (
+                SELECT * FROM order_exchanges WHERE order_id = o.id ORDER BY requested_at DESC LIMIT 1
+            ) x ON TRUE
             LEFT JOIN parcels sent ON sent.order_id = o.id AND NOT sent.is_return
             LEFT JOIN parcels returned ON returned.order_id = o.id AND returned.is_return
             """;
@@ -112,7 +123,7 @@ class OrderRows {
         if (name == null) {
             return null;
         }
-        Array reachedAt = rs.getArray(progress);
+        Array reachedAt = progress == null ? null : rs.getArray(progress);
         List<Shipment.Reached> reached = null;
         if (reachedAt != null) {
             Timestamp[] times = (Timestamp[]) reachedAt.getArray();
@@ -123,11 +134,32 @@ class OrderRows {
         return new Shipment(Carrier.valueOf(name), rs.getString(trackingNumber), reached);
     }
 
+    private static Exchange mapExchange(ResultSet rs) throws SQLException {
+        UUID id = rs.getObject("exchange_id", UUID.class);
+        if (id == null) {
+            return null;
+        }
+        return new Exchange(
+                id,
+                rs.getObject("exchanged_variant_id", UUID.class),
+                rs.getObject("replacement_variant_id", UUID.class),
+                rs.getString("replacement_option_label"),
+                rs.getString("replacement_sku"),
+                rs.getInt("exchanged_quantity"),
+                rs.getString("exchange_reason"),
+                Exchange.Status.valueOf(rs.getString("exchange_status")),
+                rs.getBoolean("stock_reserved"),
+                rs.getString("exchange_refusal"),
+                JdbcTimestamps.instant(rs, "exchange_requested_at"),
+                mapShipment(rs, "exchange_carrier", "exchange_tracking_number", null));
+    }
+
     Order mapOrder(ResultSet rs, int rowNum) throws SQLException {
         String cancelReason = rs.getString("cancel_reason");
         String refundStatus = rs.getString("refund_status");
         String chosenCarrier = rs.getString("chosen_carrier");
         String returnReason = rs.getString("return_reason");
+        String giftMessage = rs.getString("gift_message");
         return new Order(
                 rs.getObject("id", UUID.class),
                 rs.getObject("checkout_id", UUID.class),
@@ -172,6 +204,8 @@ class OrderRows {
                                         ? null
                                         : JdbcTimestamps.instant(rs, "restocked_at"),
                                 mapShipment(rs, "return_carrier", "return_tracking_number", "return_progress")),
+                mapExchange(rs),
+                giftMessage == null ? null : new Gift(giftMessage, rs.getBoolean("gift_hides_prices")),
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "status_changed_at"),
                 List.of());

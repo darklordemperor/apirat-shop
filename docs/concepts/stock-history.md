@@ -12,23 +12,18 @@ flowchart TD
 
 ## How it works
 
-[ReserveStockUseCase.java · L105–118](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L105-L118)
+[ReserveStockUseCase.java · L161–169](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L161-L169)
 
 ```java
 ReservationStatus status = enough ? ReservationStatus.RESERVED : ReservationStatus.REJECTED;
-if (!reservations.insert(event.checkoutId(), status, wanted, now)) {
-    return;
+if (!reservations.insert(id, status, wanted, now)) {
+    return Optional.empty();
 }
 if (enough) {
     stock.adjust(wanted, 0, 1, now);
     announcer.announceChanges(locked.values());
 }
-outbox.append(
-        StockReservationDecidedEvent.TOPIC,
-        "checkout",
-        event.checkoutId().toString(),
-        now,
-        new StockReservationDecidedEvent(event.checkoutId(), enough, now));
+return Optional.of(enough);
 ```
 
 Reservation adjusts the reserved count without taking physical units. A stock movement locks rows, adjusts counters and records the reason, delta and resulting on-hand amount.

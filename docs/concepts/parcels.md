@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[application.yml · L56–59](../../services/order-service/src/main/resources/application.yml#L56-L59)
+[application.yml · L57–60](../../services/order-service/src/main/resources/application.yml#L57-L60)
 
 ```yaml
 # The simulated carrier brings a parcel one step further after this time

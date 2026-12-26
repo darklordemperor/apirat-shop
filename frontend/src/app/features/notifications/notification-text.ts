@@ -58,6 +58,33 @@ const TEXTS: Record<NotificationKind, Text> = {
       $localize`ผู้ดูแลระบบตัดสินไม่ให้คืน ${products} จากร้าน ${shop} ดูเหตุผลได้ในคำสั่งซื้อ`,
     link: '/orders',
   },
+  ORDER_EXCHANGE_ACCEPTED: {
+    title: $localize`ร้านรับเปลี่ยนสินค้าแล้ว`,
+    body: (shop, products) => $localize`ส่ง ${products} คืนร้าน ${shop} แล้วใส่เลขพัสดุไว้ในคำสั่งซื้อ`,
+    link: '/orders',
+  },
+  ORDER_EXCHANGE_SHIPPED: {
+    title: $localize`ร้านส่งสินค้าชิ้นใหม่แล้ว`,
+    body: (shop, products) => $localize`ร้าน ${shop} ส่ง ${products} ที่เปลี่ยนให้แล้ว`,
+    link: '/orders',
+  },
+  ORDER_EXCHANGE_REFUSED: {
+    title: $localize`ร้านไม่รับเปลี่ยนสินค้า`,
+    body: (shop, products) =>
+      $localize`ดูเหตุผลของร้าน ${shop} เรื่อง ${products} ได้ในคำสั่งซื้อ ยังขอคืนสินค้าได้`,
+    link: '/orders',
+  },
+  ORDER_EXCHANGE_SOLD_OUT: {
+    title: $localize`แบบที่ขอเปลี่ยนหมดแล้ว`,
+    body: (shop, products) => $localize`${products} จากร้าน ${shop} เหลือไม่พอ เลือกแบบอื่นหรือขอคืนสินค้าได้`,
+    link: '/orders',
+  },
+  ORDER_EXCHANGE_EXPIRED: {
+    title: $localize`คำขอเปลี่ยนสินค้าหมดเวลา`,
+    body: (shop, products) =>
+      $localize`การเปลี่ยน ${products} กับร้าน ${shop} ไม่เสร็จในเวลาที่กำหนด ยังขอคืนสินค้าได้`,
+    link: '/orders',
+  },
   SALE_NEW: {
     title: $localize`มีคำสั่งซื้อใหม่`,
     body: (_, products) => $localize`ลูกค้าชำระเงินค่า ${products} แล้ว รอจัดส่ง`,
@@ -91,6 +118,16 @@ const TEXTS: Record<NotificationKind, Text> = {
   SALE_RETURN_DELIVERED: {
     title: $localize`สินค้าที่คืนถึงร้านแล้ว`,
     body: (_, products) => $localize`ตรวจสภาพ ${products} แล้วใส่กลับเข้าสต็อกได้`,
+    link: '/seller/orders',
+  },
+  SALE_EXCHANGE_REQUESTED: {
+    title: $localize`ลูกค้าขอเปลี่ยนสินค้า`,
+    body: (_, products) => $localize`ตอบคำขอเปลี่ยน ${products} ภายใน 7 วัน ไม่เช่นนั้นคำขอจะหมดอายุ`,
+    link: '/seller/orders',
+  },
+  SALE_EXCHANGE_EXPIRED: {
+    title: $localize`คำขอเปลี่ยนสินค้าหมดเวลา`,
+    body: (_, products) => $localize`การเปลี่ยน ${products} ไม่เสร็จในเวลาที่กำหนด ลูกค้ายังขอคืนเงินได้`,
     link: '/seller/orders',
   },
   SHOP_APPROVED: {
