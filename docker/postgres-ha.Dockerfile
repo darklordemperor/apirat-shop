@@ -1,5 +1,5 @@
 # PostgreSQL that Patroni looks after, and etcd, where Patroni notes which one is the main one: see compose.ha.yaml
-FROM postgres:18-alpine
+FROM postgres:19-alpine
 # gosu changes the user, which is not needed here, and has known vulnerabilities
 RUN rm /usr/local/bin/gosu
 RUN apk upgrade --no-cache && apk add --no-cache etcd etcd-ctl python3 \
