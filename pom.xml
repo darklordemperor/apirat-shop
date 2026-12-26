@@ -44,7 +44,7 @@
         <!-- JaCoCo adds its agent here -->
         <argLine/>
         <!-- Newer than what kafka-clients asks for, because of known vulnerabilities -->
-        <lz4.version>1.11.4</lz4.version>
+        <lz4.version>1.16.0</lz4.version>
         <awssdk.version>2.61.6</awssdk.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <snappy.version>1.1.10.9</snappy.version>
