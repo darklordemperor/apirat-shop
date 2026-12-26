@@ -551,7 +551,7 @@ services:
   # The health of the system: http://localhost:3300/d/health, and one order across all services: http://localhost:3300/d/order
   grafana:
     profiles: ["monitoring"]
-    image: grafana/grafana:11.5.2
+    image: grafana/grafana:13.4.1
     container_name: apirat-shop-grafana
     depends_on: [prometheus, jaeger, loki]
     ports:
