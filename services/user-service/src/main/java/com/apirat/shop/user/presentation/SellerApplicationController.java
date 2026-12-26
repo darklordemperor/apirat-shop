@@ -1,5 +1,8 @@
 package com.apirat.shop.user.presentation;
 
+import static com.apirat.shop.support.web.AdminActionController.adminOf;
+
+import com.apirat.shop.contracts.validation.ThaiPhoneNumber;
 import com.apirat.shop.user.application.port.SellerApplicationRepository.ApplicationWithApplicant;
 import com.apirat.shop.user.application.usecase.SellerApplicationUseCase;
 import com.apirat.shop.user.domain.model.SellerApplication;
@@ -32,9 +35,7 @@ public class SellerApplicationController {
     private final CurrentUserResolver currentUserResolver;
 
     public SellerApplicationController(
-            SellerApplicationUseCase sellerApplications,
-            CurrentUserResolver currentUserResolver
-    ) {
+            SellerApplicationUseCase sellerApplications, CurrentUserResolver currentUserResolver) {
         this.sellerApplications = sellerApplications;
         this.currentUserResolver = currentUserResolver;
     }
@@ -43,23 +44,18 @@ public class SellerApplicationController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
     public SellerApplicationResponse submit(
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody SubmitSellerApplicationRequest request
-    ) {
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SubmitSellerApplicationRequest request) {
         UserAccount applicant = currentUserResolver.requireActive(jwt);
         return SellerApplicationResponse.from(sellerApplications.submit(
-                applicant.id(),
-                request.shopName(),
-                request.description(),
-                request.phone(),
-                request.pickupAddress()));
+                applicant.id(), request.shopName(), request.description(), request.phone(), request.pickupAddress()));
     }
 
     /** Latest application of the caller, or 204 when the caller never applied. */
     @GetMapping("/api/v1/seller-applications/me")
     public ResponseEntity<SellerApplicationResponse> getMine(@AuthenticationPrincipal Jwt jwt) {
         UserAccount applicant = currentUserResolver.requireActive(jwt);
-        return sellerApplications.findLatest(applicant.id())
+        return sellerApplications
+                .findLatest(applicant.id())
                 .map(SellerApplicationResponse::from)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
@@ -70,8 +66,7 @@ public class SellerApplicationController {
     public List<AdminSellerApplicationResponse> list(
             @RequestParam(required = false) SellerApplicationStatus status,
             @RequestParam(defaultValue = "20") int limit,
-            @RequestParam(defaultValue = "0") int offset
-    ) {
+            @RequestParam(defaultValue = "0") int offset) {
         return sellerApplications.list(status, limit, offset).stream()
                 .map(AdminSellerApplicationResponse::from)
                 .toList();
@@ -80,7 +75,7 @@ public class SellerApplicationController {
     @PostMapping("/api/v1/admin/seller-applications/{id}/approve")
     @PreAuthorize("hasRole('ADMIN')")
     public SellerApplicationResponse approve(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return SellerApplicationResponse.from(sellerApplications.approve(id, jwt.getSubject()));
+        return SellerApplicationResponse.from(sellerApplications.approve(id, adminOf(jwt)));
     }
 
     @PostMapping("/api/v1/admin/seller-applications/{id}/reject")
@@ -88,22 +83,22 @@ public class SellerApplicationController {
     public SellerApplicationResponse reject(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody RejectSellerApplicationRequest request
-    ) {
+            @Valid @RequestBody RejectSellerApplicationRequest request) {
         return SellerApplicationResponse.from(
-                sellerApplications.reject(id, jwt.getSubject(), request.reason().strip()));
+                sellerApplications.reject(id, adminOf(jwt), request.reason().strip()));
     }
 
     public record SubmitSellerApplicationRequest(
             @NotBlank @Size(max = 100) String shopName,
             @NotBlank @Size(max = 1000) String description,
-            @NotBlank @Pattern(regexp = "^\\+?[0-9][0-9 -]{7,18}$", message = "must be a valid phone number") String phone,
-            @NotBlank @Size(max = 500) String pickupAddress
-    ) {
-    }
 
-    public record RejectSellerApplicationRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+            @NotBlank @Pattern(regexp = ThaiPhoneNumber.PATTERN, message = ThaiPhoneNumber.MESSAGE)
+            String phone,
+
+            @NotBlank @Size(max = 500) String pickupAddress) {}
+
+    public record RejectSellerApplicationRequest(
+            @NotBlank @Size(max = 500) String reason) {}
 
     public record SellerApplicationResponse(
             UUID id,
@@ -114,8 +109,7 @@ public class SellerApplicationController {
             SellerApplicationStatus status,
             String rejectionReason,
             Instant reviewedAt,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
         static SellerApplicationResponse from(SellerApplication application) {
             return new SellerApplicationResponse(
                     application.id(),
@@ -131,11 +125,7 @@ public class SellerApplicationController {
     }
 
     public record AdminSellerApplicationResponse(
-            UUID userId,
-            String username,
-            String email,
-            SellerApplicationResponse application
-    ) {
+            UUID userId, String username, String email, SellerApplicationResponse application) {
         static AdminSellerApplicationResponse from(ApplicationWithApplicant row) {
             return new AdminSellerApplicationResponse(
                     row.application().userId(),

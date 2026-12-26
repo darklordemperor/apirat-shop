@@ -1,0 +1,69 @@
+# See alerts.test.yml
+rule_files:
+  - slo.yml
+
+evaluation_interval: 1m
+
+tests:
+  # One of 100 requests fails from the 60th minute on: ten times what is allowed, too little for the fast alert
+  - interval: 1m
+    input_series:
+      - series: 'spring_cloud_gateway_requests_seconds_count{routeId="order-service", httpStatusCode="200"}'
+        values: 0+99x600
+      - series: 'spring_cloud_gateway_requests_seconds_count{routeId="order-service", httpStatusCode="503"}'
+        values: 0x60 0+1x540
+      - series: 'spring_cloud_gateway_requests_seconds_bucket{routeId="order-service", le="0.5"}'
+        values: 0+99x600
+      # An open connection of the live updates that ends with the service is no failed request
+      - series: 'spring_cloud_gateway_requests_seconds_count{routeId="user-service-live", httpStatusCode="503"}'
+        values: 0+50x600
+    promql_expr_test:
+      - expr: slo:burn:rate1h{slo="requests"}
+        eval_time: 50m
+        exp_samples:
+          - labels: 'slo:burn:rate1h{slo="requests"}'
+            value: 0
+    alert_rule_test:
+      - alertname: GoalAtRisk
+        eval_time: 50m
+        exp_alerts: []
+      - alertname: GoalAtRisk
+        eval_time: 540m
+        exp_alerts:
+          - exp_labels: { slo: requests }
+            exp_annotations:
+              summary: "requests: at this speed the share of errors for 30 days is used up in 5 days; see /d/goals"
+      - alertname: GoalAtRiskNow
+        eval_time: 540m
+        exp_alerts: []
+
+  # Every tenth checkout waits for inventory-service in vain, and sold out products change nothing
+  - interval: 1m
+    input_series:
+      - series: 'apirat_checkout_seconds_count{status="PENDING_PAYMENT", reason="NONE"}'
+        values: 0+9x120
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", reason="NONE", le="5.0"}'
+        values: 0+9x120
+      - series: 'apirat_checkout_seconds_count{status="CANCELLED", reason="STOCK_TIMEOUT"}'
+        values: 0+1x120
+      - series: 'apirat_checkout_seconds_count{status="CANCELLED", reason="OUT_OF_STOCK"}'
+        values: 0+20x120
+    alert_rule_test:
+      - alertname: GoalAtRiskNow
+        eval_time: 90m
+        exp_alerts:
+          - exp_labels: { slo: checkouts }
+            exp_annotations:
+              summary: "checkouts: at this speed the share of errors for 30 days is used up in 2 days; see /d/goals"
+
+  # A single failure among a few requests is no disaster
+  - interval: 1m
+    input_series:
+      - series: 'apirat_checkout_seconds_count{status="PENDING_PAYMENT", reason="NONE"}'
+        values: 0x10 1x100
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", reason="NONE", le="5.0"}'
+        values: 0x110
+    alert_rule_test:
+      - alertname: GoalAtRiskNow
+        eval_time: 14m
+        exp_alerts: []

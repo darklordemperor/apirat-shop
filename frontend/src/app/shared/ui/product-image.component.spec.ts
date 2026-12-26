@@ -16,4 +16,19 @@ describe('ProductImageComponent', () => {
     expect(element.querySelector('img')).toBeNull();
     expect(element.textContent?.trim()).toBe('ก');
   });
+
+  it('asks for the small copy of uploaded pictures in lists only', async () => {
+    const fixture = TestBed.createComponent(ProductImageComponent);
+    const source = async (url: string, lazy: boolean) => {
+      fixture.componentRef.setInput('url', url);
+      fixture.componentRef.setInput('lazy', lazy);
+      await fixture.whenStable();
+      return fixture.nativeElement.querySelector('img').getAttribute('src');
+    };
+    fixture.componentRef.setInput('name', 'Mug');
+    const uploaded = '/api/v1/products/pictures/1';
+    expect(await source(uploaded, false)).toBe(uploaded);
+    expect(await source(uploaded, true)).toBe(`${uploaded}?size=small`);
+    expect(await source('/product-images/mug.webp', true)).toBe('/product-images/mug.webp');
+  });
 });

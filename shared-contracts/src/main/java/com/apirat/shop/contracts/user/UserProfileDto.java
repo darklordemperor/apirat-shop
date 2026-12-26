@@ -15,6 +15,4 @@ public record UserProfileDto(
         String displayName,
         boolean blocked,
         Set<String> roles,
-        Instant createdAt
-) {
-}
+        Instant createdAt) {}

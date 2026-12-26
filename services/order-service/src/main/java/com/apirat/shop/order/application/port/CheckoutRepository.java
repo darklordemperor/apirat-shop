@@ -23,11 +23,13 @@ public interface CheckoutRepository {
      */
     boolean transition(UUID id, OrderStatus from, Transition to, Instant now);
 
+    /** Checkouts placed until then that still wait for inventory-service. */
+    List<UUID> findStockUndecided(Instant placedUntil, int limit);
+
     /** Checkouts whose payment deadline has passed. */
     List<UUID> findPaymentExpired(Instant now, int limit);
 
-    record PlacedRequest(UUID checkoutId, String requestFingerprint) {
-    }
+    record PlacedRequest(UUID checkoutId, String requestFingerprint) {}
 
     record Transition(OrderStatus status, CancelReason cancelReason, Instant paymentExpiresAt) {
 
@@ -35,6 +37,7 @@ public interface CheckoutRepository {
             return new Transition(OrderStatus.PENDING_PAYMENT, null, expiresAt);
         }
 
+        /** Also when the customer pays on delivery: the seller can send it. */
         public static Transition paid() {
             return new Transition(OrderStatus.PAID, null, null);
         }

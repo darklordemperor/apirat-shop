@@ -20,6 +20,8 @@
 
     <modules>
         <module>shared-contracts</module>
+        <module>log-export</module>
+        <module>service-support</module>
         <module>services/api-gateway</module>
         <module>services/user-service</module>
         <module>services/catalog-service</module>
@@ -34,6 +36,18 @@
         <spring-cloud.version>2026.0.1</spring-cloud.version>
         <springdoc.version>3.3.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
+        <spotless.version>3.12.0</spotless.version>
+        <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <pitest.version>1.31.1</pitest.version>
+        <pitest-junit5.version>1.2.3</pitest-junit5.version>
+        <!-- JaCoCo adds its agent here -->
+        <argLine/>
+        <!-- Newer than what kafka-clients asks for, because of known vulnerabilities -->
+        <lz4.version>1.11.4</lz4.version>
+        <awssdk.version>2.61.6</awssdk.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
+        <snappy.version>1.1.10.9</snappy.version>
     </properties>
 
     <dependencyManagement>
@@ -46,8 +60,52 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>${lz4.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>${snappy.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.apirat.shop</groupId>
                 <artifactId>shared-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.apirat.shop</groupId>
+                <artifactId>shared-contracts</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.apirat.shop</groupId>
+                <artifactId>log-export</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-circuitbreaker</artifactId>
+                <version>${resilience4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-reactor</artifactId>
+                <version>${resilience4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.apirat.shop</groupId>
+                <artifactId>service-support</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -77,10 +135,111 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <configuration>
                         <!-- Cap JVM heap per service/test process per Handoff spec -->
-                        <argLine>-Xmx512m</argLine>
+                        <argLine>@{argLine} -Xmx512m</argLine>
                     </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
+        <plugins>
+            <!-- Not part of the build, so that an image never fails because of a space. CI runs both, see README.md:
+                 ./mvnw spotless:apply repairs the format, ./mvnw checkstyle:check only reports -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <java>
+                        <palantirJavaFormat/>
+                        <removeUnusedImports/>
+                    </java>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle-plugin.version}</version>
+                <configuration>
+                    <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                    <consoleOutput>true</consoleOutput>
+                </configuration>
+            </plugin>
+            <!-- target/site/jacoco/jacoco.xml of every module; CI sends them to SonarQube Cloud -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>measure</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Changes the code that calculates money, one small thing at a time, and looks whether a test notices:
+            ./mvnw -Pmutation -pl services/order-service,services/user-service -am test-compile
+            The report is in target/pit-reports.
+        -->
+        <profile>
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>${pitest.version}</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest-junit5.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>mutation</id>
+                                <phase>test-compile</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <!-- Without Spring and Docker, so each test takes a moment only -->
+                            <targetClasses>
+                                <param>com.apirat.shop.order.domain.model.*</param>
+                                <param>com.apirat.shop.user.domain.model.Subscription*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.apirat.shop.*.domain.model.*</param>
+                            </targetTests>
+                            <threads>4</threads>
+                            <timestampedReports>false</timestampedReports>
+                            <parseSurefireArgLine>false</parseSurefireArgLine>
+                            <failWhenNoMutations>false</failWhenNoMutations>
+                            <mutationThreshold>90</mutationThreshold>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>CSV</param>
+                            </outputFormats>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

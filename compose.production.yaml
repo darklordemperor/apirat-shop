@@ -1,0 +1,221 @@
+# What a public server changes in compose.yaml, see DEPLOY.md. `.env` on the server names both files, so every
+# command there is a plain `docker compose ...`. Nothing starts with a password of the development setup.
+x-lasting: &lasting
+  restart: unless-stopped
+  # Without a limit the logs would fill the disk. At most 100 MB for each container
+  logging:
+    driver: local
+    options: { max-size: 20m, max-file: "5" }
+
+x-private: &private
+  <<: *lasting
+  # During an update a service has two containers (scripts/update.mjs)
+  container_name: !reset null
+  # Only Caddy can be reached from outside
+  ports: !reset []
+
+services:
+  caddy:
+    <<: *lasting
+    image: caddy:2.11-alpine
+    depends_on: [frontend, keycloak]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SHOP_HOST: ${SHOP_HOST:?run scripts/production.mjs}
+      LOGIN_HOST: ${LOGIN_HOST:?run scripts/production.mjs}
+      ACME_EMAIL: ${ACME_EMAIL:?run scripts/production.mjs}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  postgres:
+    <<: *private
+    # Its log of changes goes to backups/pitr as well. With that and a nightly copy of the whole server, the data can be
+    # brought back as it was at any moment (docker/backup/backup.sh)
+    entrypoint:
+      - sh
+      - -c
+      - 'install -d -o postgres -g postgres -m 700 /archive /archive/wal && exec docker-entrypoint.sh "$$@"'
+      - sh
+    command:
+      - postgres
+      # As in compose.yaml
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - max_connections=200
+      - -c
+      - synchronous_standby_names=
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - archive_mode=on
+      # A file has its final name only when it is complete. When this fails, PostgreSQL keeps the file and tries again:
+      # see the alert ChangesNotArchived
+      - -c
+      - archive_command=gzip < %p > /archive/wal/%f.gz.new && sync /archive/wal/%f.gz.new && mv /archive/wal/%f.gz.new /archive/wal/%f.gz
+      # At the latest after a minute, so no more than that is missing
+      - -c
+      - archive_timeout=60s
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/production.mjs}
+    volumes:
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./backups/pitr:/archive
+
+  redis:
+    <<: *private
+
+  storage:
+    <<: *private
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run scripts/production.mjs}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run scripts/production.mjs}
+
+  backup:
+    <<: *lasting
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/production.mjs}
+      RCLONE_CONFIG_SHOP_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run scripts/production.mjs}
+      RCLONE_CONFIG_SHOP_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run scripts/production.mjs}
+
+  kafka:
+    <<: *private
+    environment:
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9094,INTERNAL://kafka:29092
+    # Events that wait must survive an update
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  keycloak:
+    <<: *private
+    command: ["start", "--import-realm", "--health-enabled=true", "--cache=local"]
+    # For the administrator, through a tunnel
+    ports: !override
+      - "127.0.0.1:8180:8080"
+    environment:
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run scripts/production.mjs}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/production.mjs}
+      KC_HOSTNAME: https://${LOGIN_HOST:?run scripts/production.mjs}
+      KC_HOSTNAME_ADMIN: http://localhost:8180
+      KC_PROXY_HEADERS: xforwarded
+      # The realm file has these names in place of the values
+      SHOP_HOST: ${SHOP_HOST:?run scripts/production.mjs}
+      OAUTH_KEYCLOAK_CLIENT_SECRET: ${OAUTH_KEYCLOAK_CLIENT_SECRET:?run scripts/production.mjs}
+      KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:?run scripts/production.mjs}
+      SMTP_HOST: ${SMTP_HOST:?run scripts/production.mjs}
+      SMTP_PORT: ${SMTP_PORT:?run scripts/production.mjs}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?run scripts/production.mjs}
+    volumes:
+      - ./production/realm.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  user-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${USER_DB_PASSWORD:?run scripts/production.mjs}
+      PUBLIC_BASE_URL: https://${SHOP_HOST:?run scripts/production.mjs}
+      SMTP_HOST: ${SMTP_HOST:?run scripts/production.mjs}
+      SMTP_PORT: ${SMTP_PORT:?run scripts/production.mjs}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURE: "true"
+      MAIL_FROM: ${MAIL_FROM:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+      KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:?run scripts/production.mjs}
+
+  catalog-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run scripts/production.mjs}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run scripts/production.mjs}
+
+  inventory-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+
+  order-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+
+  mock-payment-service:
+    <<: *private
+    environment:
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_ISSUER_URI: https://${LOGIN_HOST:?run scripts/production.mjs}/realms/apirat-shop
+
+  api-gateway:
+    <<: *private
+    environment:
+      # Without "local", which allows cookies over plain HTTP
+      SPRING_PROFILES_ACTIVE: docker
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/production.mjs}
+      KEYCLOAK_PUBLIC_BASE_URL: https://${LOGIN_HOST:?run scripts/production.mjs}
+      OAUTH_KEYCLOAK_CLIENT_SECRET: ${OAUTH_KEYCLOAK_CLIENT_SECRET:?run scripts/production.mjs}
+      FRONTEND_ORIGIN: https://${SHOP_HOST:?run scripts/production.mjs}
+
+  frontend:
+    <<: *private
+    environment:
+      KEYCLOAK_PUBLIC_BASE_URL: https://${LOGIN_HOST:?run scripts/production.mjs}
+      PUBLIC_BASE_URL: https://${SHOP_HOST:?run scripts/production.mjs}
+      NG_ALLOWED_HOSTS: ${SHOP_HOST:?run scripts/production.mjs}
+      TRUSTED_PROXY_HOPS: 1
+
+  # The profile "alerts": problems arrive at ALERT_EMAIL. Prometheus and Alertmanager keep their ports of compose.yaml,
+  # which only a tunnel reaches
+  prometheus:
+    <<: *lasting
+
+  alertmanager:
+    <<: *lasting
+    entrypoint: ["sh", "/alertmanager.sh"]
+    environment:
+      ALERT_EMAIL: ${ALERT_EMAIL:-${ACME_EMAIL:?run scripts/production.mjs}}
+      SMTP_HOST: ${SMTP_HOST:?run scripts/production.mjs}
+      SMTP_PORT: ${SMTP_PORT:?run scripts/production.mjs}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?run scripts/production.mjs}
+    volumes:
+      - ./docker/prometheus/alertmanager.sh:/alertmanager.sh:ro
+
+  postgres-metrics:
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run scripts/production.mjs}
+      METRICS_DB_PASSWORD: ${METRICS_DB_PASSWORD:?missing in .env, see DEPLOY.md}
+
+  postgres-exporter:
+    <<: *lasting
+    environment:
+      DATA_SOURCE_PASS: ${METRICS_DB_PASSWORD:?missing in .env, see DEPLOY.md}
+
+  kafka-exporter:
+    <<: *lasting
+
+  blackbox-exporter:
+    <<: *lasting
+
+  redis-exporter:
+    <<: *lasting
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/production.mjs}
+
+  # Emails really leave the server here
+  mailpit:
+    profiles: ["development"]
+
+volumes:
+  caddy_data:
+  kafka_data:

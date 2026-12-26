@@ -1,0 +1,29 @@
+# In front of several web servers and Keycloaks, see compose.ha.yaml
+{
+	admin off
+	auto_https off
+}
+
+(twice) {
+	reverse_proxy {
+		dynamic a {
+			name {args[0]}
+			port {args[1]}
+			refresh 2s
+		}
+		# One that is gone is left out for a moment, and its requests go to the other one
+		lb_try_duration 5s
+		fail_duration 5s
+		transport http {
+			dial_timeout 1s
+		}
+	}
+}
+
+:4200 {
+	import twice frontend {$FRONTEND_PORT:4200}
+}
+
+:8180 {
+	import twice keycloak 8080
+}

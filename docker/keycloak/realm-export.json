@@ -2,11 +2,41 @@
   "realm": "apirat-shop",
   "enabled": true,
   "displayName": "Apirat Shop",
+  "loginTheme": "apirat",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "th",
+    "en"
+  ],
+  "defaultLocale": "th",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "verifyEmail": true,
+  "passwordPolicy": "length(8) and maxLength(64) and notUsername(undefined) and notEmail(undefined)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@apirat-shop.local",
+    "fromDisplayName": "Apirat Shop"
+  },
   "sslRequired": "external",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
+  "webAuthnPolicyPasswordlessRpEntityName": "Apirat Shop",
+  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyDigits": 6,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyPeriod": 30,
+  "otpPolicyCodeReusable": true,
   "roles": {
     "realm": [
       {
@@ -147,6 +177,12 @@
           "type": "password",
           "value": "Admin123!",
           "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Development",
+          "secretData": "{\"value\": \"apirat-development-1\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
       ],
       "realmRoles": [

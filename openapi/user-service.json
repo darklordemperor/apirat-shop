@@ -1,0 +1,1793 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "paths" : {
+    "/api/v1/admin/actions/user-service" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.support.web.AdminActionController.EntryPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-action-controller" ]
+      }
+    },
+    "/api/v1/admin/dead-letters/user-service" : {
+      "get" : {
+        "operationId" : "listPending",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.support.messaging.DeadLetterInbox.DeadLetter"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dead-letter-controller" ]
+      }
+    },
+    "/api/v1/admin/dead-letters/user-service/{id}/discard" : {
+      "post" : {
+        "operationId" : "discard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "dead-letter-controller" ]
+      }
+    },
+    "/api/v1/admin/dead-letters/user-service/{id}/replay" : {
+      "post" : {
+        "operationId" : "replay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "dead-letter-controller" ]
+      }
+    },
+    "/api/v1/admin/overview/user-service" : {
+      "get" : {
+        "operationId" : "summarize",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.application.port.PlatformCounts.Counts"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-overview-controller" ]
+      }
+    },
+    "/api/v1/admin/seller-applications" : {
+      "get" : {
+        "operationId" : "list_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "in" : "query",
+          "name" : "offset",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.AdminSellerApplicationResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-application-controller" ]
+      }
+    },
+    "/api/v1/admin/seller-applications/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.SellerApplicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-application-controller" ]
+      }
+    },
+    "/api/v1/admin/seller-applications/{id}/reject" : {
+      "post" : {
+        "operationId" : "reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.RejectSellerApplicationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.SellerApplicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-application-controller" ]
+      }
+    },
+    "/api/v1/admin/users" : {
+      "get" : {
+        "operationId" : "listUsers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "blocked",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.UserController.UserPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "user-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/authenticators" : {
+      "delete" : {
+        "operationId" : "removeAuthenticators",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "user-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/block" : {
+      "patch" : {
+        "operationId" : "setUserBlocked",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.UserController.BlockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.contracts.user.UserProfileDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "user-controller" ]
+      }
+    },
+    "/api/v1/live" : {
+      "get" : {
+        "operationId" : "connect",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/org.springframework.web.servlet.mvc.method.annotation.SseEmitter"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "live-controller" ]
+      }
+    },
+    "/api/v1/my-data/user-service" : {
+      "get" : {
+        "operationId" : "export",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "personal-data-controller" ]
+      }
+    },
+    "/api/v1/notifications" : {
+      "get" : {
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.NotificationController.NotificationPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notification-controller" ]
+      }
+    },
+    "/api/v1/notifications/read" : {
+      "post" : {
+        "operationId" : "markRead",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.NotificationController.ReadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notification-controller" ]
+      }
+    },
+    "/api/v1/notifications/unread-count" : {
+      "get" : {
+        "operationId" : "countUnread",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.NotificationController.UnreadCount"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notification-controller" ]
+      }
+    },
+    "/api/v1/seller-applications" : {
+      "post" : {
+        "operationId" : "submit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.SubmitSellerApplicationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.SellerApplicationResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "seller-application-controller" ]
+      }
+    },
+    "/api/v1/seller-applications/me" : {
+      "get" : {
+        "operationId" : "getMine_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.SellerApplicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-application-controller" ]
+      }
+    },
+    "/api/v1/seller/staff" : {
+      "get" : {
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.ShopStaffController.StaffResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      },
+      "post" : {
+        "operationId" : "invite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.ShopStaffController.InviteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      }
+    },
+    "/api/v1/seller/staff/{id}" : {
+      "delete" : {
+        "operationId" : "remove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      },
+      "put" : {
+        "operationId" : "changePermissions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.ShopStaffController.PermissionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      }
+    },
+    "/api/v1/staff-memberships" : {
+      "get" : {
+        "operationId" : "listMemberships",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.ShopStaffController.MembershipResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      }
+    },
+    "/api/v1/staff-memberships/{id}" : {
+      "delete" : {
+        "operationId" : "leave",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      }
+    },
+    "/api/v1/staff-memberships/{id}/accept" : {
+      "post" : {
+        "operationId" : "accept",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "shop-staff-controller" ]
+      }
+    },
+    "/api/v1/subscriptions/me" : {
+      "get" : {
+        "operationId" : "getMine",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.OverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "subscription-controller" ]
+      }
+    },
+    "/api/v1/subscriptions/purchases" : {
+      "post" : {
+        "operationId" : "startPurchase",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.PurchaseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.PurchaseResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "subscription-controller" ]
+      }
+    },
+    "/api/v1/subscriptions/renewal" : {
+      "put" : {
+        "operationId" : "setRenewal",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.RenewalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "subscription-controller" ]
+      }
+    },
+    "/api/v1/users/me" : {
+      "get" : {
+        "operationId" : "getCurrentUser",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.contracts.user.UserProfileDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "user-controller" ]
+      }
+    },
+    "/api/v1/users/me/addresses" : {
+      "get" : {
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.AddressController.AddressResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "address-controller" ]
+      },
+      "post" : {
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.AddressController.AddressRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.AddressController.AddressResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "address-controller" ]
+      }
+    },
+    "/api/v1/users/me/addresses/{id}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "address-controller" ]
+      },
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.AddressController.AddressRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.AddressController.AddressResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "address-controller" ]
+      }
+    },
+    "/api/v1/users/me/addresses/{id}/default" : {
+      "put" : {
+        "operationId" : "setDefault",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "address-controller" ]
+      }
+    },
+    "/api/v1/users/me/authenticators" : {
+      "get" : {
+        "operationId" : "listAuthenticators",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.user.application.port.IdentityProvider.Authenticator"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/users/me/deletion" : {
+      "post" : {
+        "operationId" : "delete_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.AccountController.DeletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/users/me/message-settings" : {
+      "get" : {
+        "operationId" : "get",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.MessageSettingsController.MessageSettingsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "message-settings-controller" ]
+      },
+      "put" : {
+        "operationId" : "change",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.MessageSettingsController.MessageSettingsDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "message-settings-controller" ]
+      }
+    },
+    "/api/v1/users/me/push-subscriptions" : {
+      "get" : {
+        "operationId" : "get_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.PushSubscriptionController.PushSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-subscription-controller" ]
+      },
+      "post" : {
+        "operationId" : "subscribe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.PushSubscriptionController.SubscribeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "push-subscription-controller" ]
+      }
+    },
+    "/internal/v1/memberships/me" : {
+      "get" : {
+        "operationId" : "getMembership",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.MembershipResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "subscription-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "com.apirat.shop.contracts.user.UserProfileDto" : {
+        "type" : "object",
+        "properties" : {
+          "blocked" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "keycloakSub" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.support.messaging.DeadLetterInbox.DeadLetter" : {
+        "type" : "object",
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          },
+          "failedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "messageKey" : {
+            "type" : "string"
+          },
+          "topic" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.support.persistence.JdbcAdminActionLog.Entry" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "adminName" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "targetId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "targetName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.support.web.AdminActionController.EntryPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.support.persistence.JdbcAdminActionLog.Entry"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "com.apirat.shop.user.application.port.IdentityProvider.Authenticator" : {
+        "type" : "object",
+        "properties" : {
+          "addedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "passkey" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "com.apirat.shop.user.application.port.PlatformCounts.Counts" : {
+        "type" : "object",
+        "properties" : {
+          "newUsers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sellerApplications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "users" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "com.apirat.shop.user.application.usecase.RenewSubscriptionUseCase.NextCharge" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "chargesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "failed" : {
+            "type" : "boolean"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "MONTHLY", "ANNUAL" ]
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.domain.model.Subscription.Offer" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fullPrice" : {
+            "type" : "number"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "START", "UPGRADE", "NEXT_TERM" ]
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "MONTHLY", "ANNUAL" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.domain.model.SubscriptionPlan" : {
+        "type" : "object",
+        "properties" : {
+          "annualPrice" : {
+            "type" : "number"
+          },
+          "monthlyCouponQuota" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "monthlyPrice" : {
+            "type" : "number"
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.AccountController.DeletionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "giveUpBalance" : {
+            "type" : "boolean"
+          },
+          "username" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "username" ]
+      },
+      "com.apirat.shop.user.presentation.AddressController.AddressRequest" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "pattern" : "^0(?:[689][0-9]{8}|[2-57][0-9]{7})$"
+          },
+          "postalCode" : {
+            "type" : "string",
+            "pattern" : "^[1-9][0-9]{4}$"
+          },
+          "recipientName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "address", "phone", "postalCode", "recipientName" ]
+      },
+      "com.apirat.shop.user.presentation.AddressController.AddressResponse" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "isDefault" : {
+            "type" : "boolean"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "postalCode" : {
+            "type" : "string"
+          },
+          "recipientName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.MessageSettingsController.MessageSettingsDto" : {
+        "type" : "object",
+        "properties" : {
+          "language" : {
+            "type" : "string",
+            "pattern" : "th|en"
+          },
+          "orderEmails" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "language", "orderEmails" ]
+      },
+      "com.apirat.shop.user.presentation.NotificationController.NotificationPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.NotificationController.NotificationResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.NotificationController.NotificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "ORDER_SHIPPED", "ORDER_DELIVERED", "ORDER_NOT_SHIPPED", "ORDER_NOT_ACCEPTED", "ORDER_SELLER_BLOCKED", "ORDER_AUTO_COMPLETED", "ORDER_REFUNDED", "ORDER_RETURN_REFUSED", "ORDER_RETURN_ACCEPTED", "ORDER_RETURN_REJECTED", "ORDER_EXCHANGE_ACCEPTED", "ORDER_EXCHANGE_SHIPPED", "ORDER_EXCHANGE_REFUSED", "ORDER_EXCHANGE_SOLD_OUT", "ORDER_EXCHANGE_EXPIRED", "SALE_NEW", "SALE_CANCELLED", "SALE_NOT_SHIPPED", "SALE_COMPLETED", "SALE_RETURN_REQUESTED", "SALE_RETURNED", "SALE_RETURN_DELIVERED", "SALE_EXCHANGE_REQUESTED", "SALE_EXCHANGE_EXPIRED", "SHOP_APPROVED", "SHOP_REJECTED", "COUPON_EXPIRES", "STAFF_INVITED", "PRODUCT_REVIEWED", "REVIEW_REPLIED", "REVIEW_REMINDER", "PRODUCT_LOW_STOCK", "PRODUCT_QUESTION", "QUESTION_ANSWERED", "WISH_BACK_IN_STOCK", "WISH_PRICE_DROPPED", "FOLLOWED_NEW_PRODUCT", "FOLLOWED_SALE_STARTED", "ADMIN_RETURN_DISPUTED", "CHAT_FROM_SHOP", "CHAT_FROM_CUSTOMER", "MEMBERSHIP_RENEWS_SOON", "MEMBERSHIP_RENEWED", "MEMBERSHIP_NOT_PAID", "MEMBERSHIP_ENDED" ]
+          },
+          "orderId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "otherProducts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "productSlug" : {
+            "type" : "string"
+          },
+          "read" : {
+            "type" : "boolean"
+          },
+          "shopName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.NotificationController.ReadRequest" : {
+        "type" : "object",
+        "properties" : {
+          "until" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "until" ]
+      },
+      "com.apirat.shop.user.presentation.NotificationController.UnreadCount" : {
+        "type" : "object",
+        "properties" : {
+          "unread" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.PushSubscriptionController.PushSettings" : {
+        "type" : "object",
+        "properties" : {
+          "endpoints" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "publicKey" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.PushSubscriptionController.SubscribeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "endpoint" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "keys" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.PushSubscriptionController.SubscribeRequest.Keys"
+          },
+          "language" : {
+            "type" : "string",
+            "pattern" : "th|en"
+          }
+        },
+        "required" : [ "endpoint", "keys", "language" ]
+      },
+      "com.apirat.shop.user.presentation.PushSubscriptionController.SubscribeRequest.Keys" : {
+        "type" : "object",
+        "properties" : {
+          "auth" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "p256dh" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "auth", "p256dh" ]
+      },
+      "com.apirat.shop.user.presentation.SellerApplicationController.AdminSellerApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "application" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SellerApplicationController.SellerApplicationResponse"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.SellerApplicationController.RejectSellerApplicationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "com.apirat.shop.user.presentation.SellerApplicationController.SellerApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "pickupAddress" : {
+            "type" : "string"
+          },
+          "rejectionReason" : {
+            "type" : "string"
+          },
+          "reviewedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "shopName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.SellerApplicationController.SubmitSellerApplicationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^0(?:[689][0-9]{8}|[2-57][0-9]{7})$"
+          },
+          "pickupAddress" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "shopName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "description", "phone", "pickupAddress", "shopName" ]
+      },
+      "com.apirat.shop.user.presentation.ShopStaffController.InviteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PRODUCTS", "ORDERS", "CHAT", "COUPONS", "REPORTS" ]
+            },
+            "minItems" : 1,
+            "uniqueItems" : true
+          },
+          "username" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "permissions", "username" ]
+      },
+      "com.apirat.shop.user.presentation.ShopStaffController.MembershipResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accepted" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ownerName" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PRODUCTS", "ORDERS", "CHAT", "COUPONS", "REPORTS" ]
+            },
+            "uniqueItems" : true
+          },
+          "shopName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.ShopStaffController.PermissionsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PRODUCTS", "ORDERS", "CHAT", "COUPONS", "REPORTS" ]
+            },
+            "minItems" : 1,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "permissions" ]
+      },
+      "com.apirat.shop.user.presentation.ShopStaffController.StaffResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accepted" : {
+            "type" : "boolean"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PRODUCTS", "ORDERS", "CHAT", "COUPONS", "REPORTS" ]
+            },
+            "uniqueItems" : true
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.MembershipResponse" : {
+        "type" : "object",
+        "properties" : {
+          "monthlyQuota" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "periodEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.OverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "current" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.TermResponse"
+          },
+          "next" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.TermResponse"
+          },
+          "offers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.user.domain.model.Subscription.Offer"
+            }
+          },
+          "pendingPurchase" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.presentation.SubscriptionController.PurchaseResponse"
+          },
+          "plans" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.user.domain.model.SubscriptionPlan"
+            }
+          },
+          "renewal" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.user.application.usecase.RenewSubscriptionUseCase.NextCharge"
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.PurchaseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "period" : {
+            "type" : "string",
+            "enum" : [ "MONTHLY", "ANNUAL" ]
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        },
+        "required" : [ "period", "tier" ]
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.PurchaseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "START", "UPGRADE", "NEXT_TERM" ]
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "MONTHLY", "ANNUAL" ]
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.RenewalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active" ]
+      },
+      "com.apirat.shop.user.presentation.SubscriptionController.TermResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "MONTHLY", "ANNUAL" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BRONZE", "SILVER", "GOLD" ]
+          }
+        }
+      },
+      "com.apirat.shop.user.presentation.UserController.BlockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "blocked" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "blocked" ]
+      },
+      "com.apirat.shop.user.presentation.UserController.UserPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/com.apirat.shop.contracts.user.UserProfileDto"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "org.springframework.web.servlet.mvc.method.annotation.SseEmitter" : {
+        "type" : "object",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      }
+    }
+  }
+}

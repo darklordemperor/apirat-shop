@@ -1,5 +1,5 @@
 import { Cart, CartItem } from '../../core/api/api.models';
-import { buyableIds, selectedTotals } from './cart-selection';
+import { buyableIds, missingForFree, selectedMerchandise } from './cart-selection';
 
 function item(variantId: string, lineTotal: number, extra: Partial<CartItem> = {}): CartItem {
   return {
@@ -8,10 +8,13 @@ function item(variantId: string, lineTotal: number, extra: Partial<CartItem> = {
     productName: variantId,
     optionLabel: '',
     unitPrice: lineTotal,
+    regularPrice: null,
     quantity: 1,
     lineTotal,
     sellable: true,
+    imageUrl: null,
     available: 5,
+    preorderShipsOn: null,
     ...extra,
   };
 }
@@ -22,14 +25,16 @@ const CART: Cart = {
       shopId: 's1',
       shopName: 'A',
       mall: false,
-      shippingFee: 40,
+      freeShippingFrom: null,
+      opensOn: null,
       items: [item('a', 0.1), item('b', 0.2)],
     },
     {
       shopId: 's2',
       shopName: 'B',
       mall: false,
-      shippingFee: 15.5,
+      freeShippingFrom: null,
+      opensOn: null,
       items: [
         item('c', 10),
         item('gone', 5, { sellable: false }),
@@ -45,13 +50,26 @@ describe('cart selection', () => {
     expect(buyableIds(CART, new Set(['b']))).toEqual(['a', 'c']);
   });
 
-  it('counts each selected shop fee once and avoids floating point drift', () => {
-    expect(selectedTotals(CART, new Set(['a', 'b']))).toEqual({
-      merchandise: 0.3,
-      shipping: 40,
-      grand: 40.3,
-    });
-    expect(selectedTotals(CART, new Set(['a', 'c'])).shipping).toBe(55.5);
-    expect(selectedTotals(CART, new Set()).grand).toBe(0);
+  it('starts with only the items that were asked for, and lets the customer change that', () => {
+    expect(buyableIds(CART, new Set(), new Set(['b', 'gone']))).toEqual(['b']);
+    expect(buyableIds(CART, new Set(['a', 'b']), new Set(['b']))).toEqual(['a']);
+  });
+
+  it('leaves out shops that are closed', () => {
+    const [first, second] = CART.shops;
+    const cart = { shops: [{ ...first, opensOn: '2099-01-05' }, second] };
+    expect(buyableIds(cart, new Set())).toEqual(['c']);
+  });
+
+  it('tells how much is missing for free shipping', () => {
+    expect(missingForFree(0.3, 0.1)).toBe(0.2);
+    expect(missingForFree(0.3, 0.3)).toBeNull();
+    expect(missingForFree(null, 0.1)).toBeNull();
+  });
+
+  it('avoids floating point drift', () => {
+    expect(selectedMerchandise(CART, new Set(['a', 'b']))).toBe(0.3);
+    expect(selectedMerchandise(CART, new Set(['a', 'c']))).toBe(10.1);
+    expect(selectedMerchandise(CART, new Set())).toBe(0);
   });
 });

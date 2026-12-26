@@ -1,0 +1,16 @@
+# How long the domain services wait for PostgreSQL, imported by their application.yml. Without this a request would
+# wait for minutes, or for ever when the network falls silent, and keep one of the 10 connections of its service.
+# The gateway answers customers after 5 seconds, so what they wait for has to end before that.
+# Migrations are not affected (DatabaseConfiguration).
+spring:
+  datasource:
+    hikari:
+      # For a free connection, in milliseconds
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        # PostgreSQL ends a statement after 30 seconds (jobs need longer than requests), and one that waits for a row
+        # that somebody else holds after 4
+        options: -c statement_timeout=30s -c lock_timeout=4s
+        # Seconds without a sign of life from PostgreSQL. More than a statement may take, so that this one comes last
+        socketTimeout: ${DB_SOCKET_TIMEOUT_SECONDS:35}

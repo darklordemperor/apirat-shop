@@ -1,0 +1,162 @@
+groups:
+  - name: apirat-shop
+    rules:
+      # 1 for each container that answers: the services, and what blackbox-exporter asks
+      - record: shop:answers
+        expr: up{job="apirat-services"} or probe_success
+      - alert: ServiceDown
+        # A container that stopped has no address any more, and then Prometheus forgets it
+        expr: >-
+          max by (service) (max_over_time(shop:answers[7d]))
+          unless max by (service) (shop:answers) == 1
+        for: 1m
+        annotations:
+          summary: "{{ $labels.service }} does not answer"
+      - alert: InstanceLost
+        expr: >-
+          count by (service) (shop:answers == 1)
+          < quantile_over_time(0.5, count by (service) (shop:answers == 1)[1h:1m])
+        for: 2m
+        annotations:
+          summary: "{{ $labels.service }} runs with only {{ $value }} instances"
+      - alert: DeadLettersWaiting
+        expr: apirat_dead_letters_pending > 0
+        annotations:
+          summary: "{{ $labels.service }} could not process {{ $value }} events; decide in the Admin Console"
+      - alert: OutboxStuck
+        expr: apirat_outbox_oldest_age_seconds > 60
+        for: 1m
+        annotations:
+          summary: "{{ $labels.service }} has not published an event for {{ $value }} seconds; check Kafka"
+      - alert: RefundsGivenUp
+        expr: apirat_refunds_given_up > 0
+        annotations:
+          summary: "{{ $value }} refunds are still owed after the last automatic retry; the customers can retry them"
+      - alert: WalletsMismatched
+        expr: apirat_wallets_mismatched > 0
+        annotations:
+          summary: "{{ $value }} wallets have a balance that is not the sum of their entries"
+      - alert: StockMismatched
+        expr: apirat_stock_mismatched > 0
+        annotations:
+          summary: "{{ $value }} variants have a stock that does not fit their reservations or their history"
+      - alert: BooksDiffer
+        expr: max by (service) (apirat_books_differences) > 0
+        annotations:
+          summary: "{{ $labels.service }} recorded {{ $value }} things otherwise than the orders say; see Admin Console, books"
+      - alert: BooksNotCompared
+        expr: max by (service) (apirat_books_last_check_age_seconds) > 2 * 24 * 3600
+        annotations:
+          summary: "{{ $labels.service }} was last compared with the orders {{ $value | humanizeDuration }} ago"
+      - alert: ServerErrors
+        expr: sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.1
+        for: 2m
+        annotations:
+          summary: "{{ $labels.service }} answers with server errors"
+      # Some browsers always have a problem of their own, so it takes several and a share of all visits
+      - alert: BrowserErrors
+        expr: >-
+          sum(increase(apirat_browser_errors_total{page!~"server/.*"}[15m])) > 10
+          and sum(increase(apirat_browser_errors_total{page!~"server/.*"}[15m]))
+          > 0.05 * sum(increase(apirat_browser_vital_seconds_count{name="TTFB"}[15m]))
+        for: 2m
+        annotations:
+          summary: "Scripts of the website failed {{ $value | humanize }} times in 15 minutes; see the log of api-gateway"
+      # The web server has no problems of its own as browsers do. The page may still work, as the browser tries again
+      - alert: PagesFailOnServer
+        expr: sum by (page) (increase(apirat_browser_errors_total{page=~"server/.*"}[15m])) > 2
+        # Later than the alert about a service that is down, which holds this one back (alertmanager.yml)
+        for: 2m
+        annotations:
+          summary: "Rendering {{ $labels.page }} failed {{ $value | humanize }} times in 15 minutes; see the log of api-gateway"
+      - alert: SlowAnswers
+        expr: >-
+          histogram_quantile(0.95, sum by (le, service)
+          (rate(http_server_requests_seconds_bucket{uri!="/api/v1/live", service!="api-gateway"}[5m]))) > 1
+        for: 5m
+        annotations:
+          summary: "{{ $labels.service }} is slow: 5 of 100 requests take longer than {{ $value | humanizeDuration }}"
+      - alert: SlowCheckouts
+        expr: histogram_quantile(0.95, sum by (le) (rate(apirat_checkout_seconds_bucket{status="PENDING_PAYMENT"}[10m]))) > 10
+        for: 5m
+        annotations:
+          summary: "Customers wait {{ $value | humanizeDuration }} before they can pay"
+      - alert: EventsWaitInKafka
+        expr: sum by (consumergroup) (kafka_consumergroup_lag{consumergroup!~"user-service-live-.*"}) > 500
+        for: 5m
+        annotations:
+          summary: "{{ $labels.consumergroup }} is {{ $value }} events behind"
+      - alert: JobFailing
+        expr: sum by (service, code_function) (increase(tasks_scheduled_execution_seconds_count{outcome="ERROR"}[15m])) > 2
+        for: 2m
+        annotations:
+          summary: "The job {{ $labels.code_function }} of {{ $labels.service }} fails again and again"
+      - alert: DatabaseConnectionsUsedUp
+        expr: hikaricp_connections_pending > 0
+        for: 2m
+        annotations:
+          summary: "{{ $labels.service }} waits for database connections; look for slow queries on the dashboard"
+      - alert: MemoryAlmostFull
+        # What is left right after cleaning up. Before that, a full memory is normal
+        expr: jvm_memory_usage_after_gc > 0.85
+        for: 5m
+        annotations:
+          summary: "{{ $labels.service }} uses {{ $value | humanizePercentage }} of its memory"
+
+  - name: infrastructure
+    rules:
+      - alert: InfrastructureDown
+        expr: >-
+          up{job="infrastructure"} == 0 or label_replace(pg_up == 0, "service", "postgres", "", "")
+          or label_replace(redis_up == 0, "service", "redis", "", "") or label_replace(absent(kafka_brokers > 0), "service", "kafka", "", "")
+        for: 1m
+        annotations:
+          summary: "{{ $labels.service }} does not answer"
+      # Says nothing about a Kafka that is meant to be alone
+      - alert: KafkaCopiesMissing
+        expr: sum(kafka_topic_partition_under_replicated_partition) > 0
+        for: 5m
+        annotations:
+          summary: "{{ $value }} parts of Kafka have too few copies; look which of the three does not run"
+      # Says nothing where there never was one
+      - alert: DatabaseStandbyMissing
+        expr: sum(patroni_primary) == 1 unless sum(patroni_postgres_streaming) >= 1
+        for: 3m
+        annotations:
+          summary: "PostgreSQL runs without a standby; see: docker compose exec postgres patronictl list"
+      - alert: PostgresConnectionsUsedUp
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 5m
+        annotations:
+          summary: "PostgreSQL has {{ $value | humanizePercentage }} of its connections in use; soon it refuses new ones"
+      - alert: RedisMemoryAlmostFull
+        expr: redis_memory_used_bytes / (redis_memory_max_bytes > 0) > 0.8
+        for: 5m
+        annotations:
+          summary: "Redis uses {{ $value | humanizePercentage }} of its memory; when it is full, nobody can log in"
+      # What the services see is the disk of the server, which the data and the backups are on too
+      - alert: DiskAlmostFull
+        expr: max(1 - disk_free_bytes / disk_total_bytes) > 0.85
+        for: 10m
+        annotations:
+          summary: "The disk of the server is {{ $value | humanizePercentage }} full; when it is full, the database stops. See: docker system df"
+
+  - name: backup
+    rules:
+      # Also when the container ended: nothing is said where it never ran
+      - alert: BackupMissing
+        expr: time() - max_over_time(apirat_backup_last_success_timestamp_seconds[7d]) > 36 * 3600
+        for: 10m
+        annotations:
+          summary: "The last backup is {{ $value | humanizeDuration }} old"
+      # PostgreSQL keeps what it cannot archive, until the disk is full
+      - alert: ChangesNotArchived
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        for: 10m
+        annotations:
+          summary: "PostgreSQL cannot archive its changes to backups/pitr; see: docker compose logs postgres"
+      - alert: BackupFailing
+        expr: apirat_backup_failed > 0
+        for: 2h
+        annotations:
+          summary: "The nightly backup fails; see: docker compose logs backup"

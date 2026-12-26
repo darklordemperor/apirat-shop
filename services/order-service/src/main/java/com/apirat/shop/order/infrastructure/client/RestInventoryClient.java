@@ -14,8 +14,7 @@ import org.springframework.web.client.RestClientException;
 public class RestInventoryClient implements InventoryClient {
 
     private static final ParameterizedTypeReference<List<Availability>> AVAILABILITY =
-            new ParameterizedTypeReference<>() {
-            };
+            new ParameterizedTypeReference<>() {};
 
     private final RestClient restClient;
 
@@ -26,8 +25,11 @@ public class RestInventoryClient implements InventoryClient {
     @Override
     public Map<UUID, Integer> findAvailability(Collection<UUID> variantIds) {
         try {
-            return restClient.get()
-                    .uri(uri -> uri.path("/api/v1/inventory/availability").queryParam("variantIds", variantIds).build())
+            return restClient
+                    .get()
+                    .uri(uri -> uri.path("/api/v1/inventory/availability")
+                            .queryParam("variantIds", variantIds)
+                            .build())
                     .retrieve()
                     .body(AVAILABILITY)
                     .stream()
@@ -37,6 +39,5 @@ public class RestInventoryClient implements InventoryClient {
         }
     }
 
-    record Availability(UUID variantId, int available) {
-    }
+    record Availability(UUID variantId, int available) {}
 }

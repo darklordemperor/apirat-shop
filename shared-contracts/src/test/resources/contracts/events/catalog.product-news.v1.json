@@ -1,0 +1,12 @@
+{
+  "recipientKeycloakSubs": [
+    "customer-sub"
+  ],
+  "kind": "PRICE_DROPPED",
+  "productId": "00000000-0000-0000-0000-000000000007",
+  "productSlug": "t-shirt",
+  "productName": "เสื้อยืด",
+  "shopName": "ร้านตัวอย่าง",
+  "lowestPrice": 199.5,
+  "happenedAt": "2026-12-24T03:00:00.123456Z"
+}

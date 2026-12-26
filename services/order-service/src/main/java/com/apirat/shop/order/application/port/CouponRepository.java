@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface CouponRepository {
@@ -19,8 +20,11 @@ public interface CouponRepository {
     /** Unknown codes are left out. */
     List<Coupon> findByCodes(Collection<String> codes);
 
-    /** Active, unexpired and not used up: every platform coupon and those of the given shops. */
+    /** Active, started, unexpired and not used up: every platform coupon and those of the given shops. */
     List<Coupon> findUsable(Collection<UUID> shopIds, Instant now);
+
+    /** Coupons with a limit per customer that this customer reached. */
+    Set<UUID> findUsedUpBy(String customerKeycloakSub);
 
     /** Newest first. */
     List<Coupon> findPlatformCoupons();
@@ -40,8 +44,8 @@ public interface CouponRepository {
     boolean takeMemberQuota(String customerKeycloakSub, Membership membership, int uses);
 
     /**
-     * Takes one use for the checkout. Returns false when the coupon was used up, stopped or expired in the
-     * meantime; the caller must then roll back. {@code quotaPeriodStart} is null unless the coupon was counted
+     * Takes one use for the checkout. Returns false when the coupon was used up, by everyone or by this customer,
+     * stopped or expired in the meantime; the caller must then roll back. {@code quotaPeriodStart} is null unless the coupon was counted
      * by {@link #takeMemberQuota}.
      */
     boolean redeem(UUID checkoutId, CouponSelection.Applied applied, Instant quotaPeriodStart, Instant now);

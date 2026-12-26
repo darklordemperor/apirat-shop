@@ -1,10 +1,14 @@
 server:
   port: 8084
+  # Other machines have no business here: metrics need no login. Containers set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
 
 spring:
   application:
     name: order-service
+  config:
+    import: classpath:observability.yml, classpath:database.yml
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5440/order_db}
     username: ${DB_USERNAME:order_svc}
@@ -16,6 +20,10 @@ spring:
     consumer:
       group-id: order-service
       auto-offset-reset: earliest
+      properties:
+        # How long events wait for an instance that is gone before another one gets them; 45 seconds without this
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
     producer:
       acks: all
       properties:
@@ -35,11 +43,32 @@ app:
     poll-interval-ms: 1000
   checkout:
     payment-window: 15m
+    # Longer than the Kafka retries of inventory-service, which give up after about a minute
+    stock-window: 5m
     expiry-poll-interval-ms: 15000
+    # Paying on delivery: up to this total, and not for customers who sent this many parcels back unpaid
+    cash:
+      limit: 20000
+      max-not-accepted: 2
+      within: 90d
   order:
     ship-within: 7d
     complete-after: 7d
+    answer-return-within: 7d
+    exchange-within: 14d
+    # Share of the product price that the platform keeps
+    commission-rate: 0.05
     timeout-poll-interval-ms: 60000
+    # The simulated carrier brings a parcel one step further after this time
+    parcel-step: ${PARCEL_STEP:1m}
+    parcel-poll-interval-ms: 5000
+    blocked-seller-poll-interval-ms: 5000
+  books:
+    # When the other services compare their records with ours, in Bangkok, and how far back
+    cron: ${BOOKS_CRON:0 30 3 * * *}
+    look-back: 35d
+    # What changed later than this is left for the next night: its events may still be on their way
+    settle-within: ${BOOKS_SETTLE_WITHIN:1h}
   downstream:
     catalog-base-url: ${CATALOG_SERVICE_URI:http://localhost:8082}
     inventory-base-url: ${INVENTORY_SERVICE_URI:http://localhost:8083}
@@ -49,7 +78,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
 
 springdoc:
   api-docs:

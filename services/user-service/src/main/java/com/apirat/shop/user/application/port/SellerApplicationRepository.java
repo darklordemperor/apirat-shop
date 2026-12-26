@@ -25,13 +25,7 @@ public interface SellerApplicationRepository {
      * Conditional update: succeeds only while the application is still PENDING.
      */
     Optional<SellerApplication> review(
-            UUID id,
-            SellerApplicationStatus decision,
-            String rejectionReason,
-            String reviewedBy,
-            Instant reviewedAt
-    );
+            UUID id, SellerApplicationStatus decision, String rejectionReason, String reviewedBy, Instant reviewedAt);
 
-    record ApplicationWithApplicant(SellerApplication application, String username, String email) {
-    }
+    record ApplicationWithApplicant(SellerApplication application, String username, String email) {}
 }

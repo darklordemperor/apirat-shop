@@ -18,8 +18,7 @@ public record SellerApplication(
         String rejectionReason,
         String reviewedBy,
         Instant reviewedAt,
-        Instant createdAt
-) {
+        Instant createdAt) {
     public SellerApplication {
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(userId, "userId must not be null");
@@ -32,13 +31,7 @@ public record SellerApplication(
     }
 
     public static SellerApplication submit(
-            UUID userId,
-            String shopName,
-            String description,
-            String phone,
-            String pickupAddress,
-            Instant now
-    ) {
+            UUID userId, String shopName, String description, String phone, String pickupAddress, Instant now) {
         return new SellerApplication(
                 UUID.randomUUID(),
                 userId,
@@ -50,7 +43,6 @@ public record SellerApplication(
                 null,
                 null,
                 null,
-                now
-        );
+                now);
     }
 }

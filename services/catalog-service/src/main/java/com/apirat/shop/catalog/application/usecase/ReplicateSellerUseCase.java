@@ -1,10 +1,10 @@
 package com.apirat.shop.catalog.application.usecase;
 
-import com.apirat.shop.catalog.application.port.ProcessedEvents;
 import com.apirat.shop.catalog.application.port.ShopRepository;
-import com.apirat.shop.catalog.application.port.TransactionRunner;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
+import com.apirat.shop.support.port.ProcessedEvents;
+import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
@@ -20,11 +20,7 @@ public class ReplicateSellerUseCase {
     private final Clock clock;
 
     public ReplicateSellerUseCase(
-            ShopRepository shops,
-            ProcessedEvents processedEvents,
-            TransactionRunner transactions,
-            Clock clock
-    ) {
+            ShopRepository shops, ProcessedEvents processedEvents, TransactionRunner transactions, Clock clock) {
         this.shops = shops;
         this.processedEvents = processedEvents;
         this.transactions = transactions;
@@ -32,18 +28,25 @@ public class ReplicateSellerUseCase {
     }
 
     public void onSellerApproved(UUID eventId, SellerApprovedEvent event) {
-        applyOnce(eventId, SellerApprovedEvent.TOPIC, event.userId(), () -> shops.insertApproved(
-                event.shopId(),
+        applyOnce(
+                eventId,
+                SellerApprovedEvent.TOPIC,
                 event.userId(),
-                event.keycloakSub(),
-                event.shopName(),
-                event.description(),
-                event.approvedAt()));
+                () -> shops.insertApproved(
+                        event.shopId(),
+                        event.userId(),
+                        event.keycloakSub(),
+                        event.shopName(),
+                        event.description(),
+                        event.approvedAt()));
     }
 
     public void onUserBlocked(UUID eventId, UserBlockedEvent event) {
-        applyOnce(eventId, UserBlockedEvent.TOPIC, event.userId(), () -> shops.applyOwnerBlockState(
-                event.userId(), event.blocked(), event.updatedAt()));
+        applyOnce(
+                eventId,
+                UserBlockedEvent.TOPIC,
+                event.userId(),
+                () -> shops.applyOwnerBlockState(event.userId(), event.blocked(), event.updatedAt()));
     }
 
     private void applyOnce(UUID eventId, String eventType, UUID userId, Runnable change) {

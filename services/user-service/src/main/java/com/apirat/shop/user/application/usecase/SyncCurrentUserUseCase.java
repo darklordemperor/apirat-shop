@@ -1,11 +1,12 @@
 package com.apirat.shop.user.application.usecase;
 
 import com.apirat.shop.user.application.port.UserAccountRepository;
+import com.apirat.shop.user.application.port.UserAccountRepository.UserFilter;
+import com.apirat.shop.user.application.port.UserAccountRepository.UserPage;
 import com.apirat.shop.user.domain.exception.UserBlockedException;
 import com.apirat.shop.user.domain.model.UserAccount;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Synchronizes authenticated OIDC user identity into user_db and enforces block status.
@@ -21,23 +22,19 @@ public class SyncCurrentUserUseCase {
     }
 
     public UserAccount syncAndVerifyActive(
-            String keycloakSub,
-            String username,
-            String email,
-            String displayName
-    ) {
+            String keycloakSub, String username, String email, String displayName, boolean admin) {
         Instant now = Instant.now(clock);
         UserAccount candidate = UserAccount.createNew(keycloakSub, username, email, displayName, now);
-        UserAccount persisted = repository.upsertFromIdentity(candidate);
+        UserAccount persisted = repository
+                .upsertFromIdentity(candidate, admin)
+                .orElseThrow(() -> new UserBlockedException(keycloakSub));
         if (persisted.blocked()) {
             throw new UserBlockedException(keycloakSub);
         }
         return persisted;
     }
 
-    public List<UserAccount> listUsers(int limit, int offset) {
-        int boundedLimit = Math.clamp(limit, 1, 100);
-        int safeOffset = Math.max(0, offset);
-        return repository.findAll(boundedLimit, safeOffset);
+    public UserPage searchUsers(UserFilter filter, int page, int size) {
+        return repository.search(filter, Math.max(0, page), Math.clamp(size, 1, 100));
     }
 }

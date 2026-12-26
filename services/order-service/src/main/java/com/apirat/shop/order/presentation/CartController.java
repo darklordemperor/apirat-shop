@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -53,8 +54,7 @@ public class CartController {
     public void setQuantity(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID variantId,
-            @Valid @RequestBody SetQuantityRequest request
-    ) {
+            @Valid @RequestBody SetQuantityRequest request) {
         cart.setQuantity(jwt.getSubject(), new CartLine(variantId, request.quantity()));
     }
 
@@ -64,14 +64,36 @@ public class CartController {
         cart.removeItem(jwt.getSubject(), variantId);
     }
 
-    public record AddItemRequest(
-            @NotNull UUID variantId,
-            @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity
-    ) {
+    @GetMapping("/saved")
+    public CartResponse getSaved(@AuthenticationPrincipal Jwt jwt) {
+        return CartResponse.from(cart.getSaved(jwt.getSubject()));
     }
 
-    public record SetQuantityRequest(@NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity) {
+    /** Takes the item out of the cart, with its quantity. */
+    @PostMapping("/items/{variantId}/save")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void saveForLater(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId) {
+        cart.saveForLater(jwt.getSubject(), variantId);
     }
+
+    @PostMapping("/saved/{variantId}/put-back")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void putBack(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId) {
+        cart.putBack(jwt.getSubject(), variantId);
+    }
+
+    @DeleteMapping("/saved/{variantId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeSaved(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId) {
+        cart.removeSaved(jwt.getSubject(), variantId);
+    }
+
+    public record AddItemRequest(
+            @NotNull UUID variantId,
+            @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity) {}
+
+    public record SetQuantityRequest(
+            @NotNull @Min(1) @Max(CartLine.MAX_QUANTITY) Integer quantity) {}
 
     public record CartResponse(List<CartShopResponse> shops) {
 
@@ -82,45 +104,59 @@ public class CartController {
         }
     }
 
+    /**
+     * {@code freeShippingFrom} is null when the shop never sends for free. Customers can buy a part of the cart, so the
+     * preview of the checkout tells the shipping fee. {@code opensOn} is null unless the shop is closed today.
+     */
     public record CartShopResponse(
             UUID shopId,
             String shopName,
             boolean mall,
-            BigDecimal shippingFee,
-            List<CartItemResponse> items
-    ) {
+            BigDecimal freeShippingFrom,
+            LocalDate opensOn,
+            List<CartItemResponse> items) {
         static CartShopResponse from(ShopLines shop, CartView view) {
             return new CartShopResponse(
-                    shop.shopId(), shop.shopName(), shop.mall(), shop.shippingFee(), shop.lines().stream()
+                    shop.shopId(),
+                    shop.shopName(),
+                    shop.mall(),
+                    shop.freeShippingFrom(),
+                    shop.lines().getFirst().variant().shopOpensOn(),
+                    shop.lines().stream()
                             .map(line -> CartItemResponse.from(
-                                    line, view.availability().getOrDefault(line.variant().variantId(), 0)))
+                                    line, view.availableOf(line.variant().variantId())))
                             .toList());
         }
     }
 
-    /** {@code sellable} is false when the product was removed or blocked; {@code available} is current stock. */
+    /** {@code sellable} is false when the product was removed, hidden or blocked; {@code available} is current stock, or null when it is unknown. */
     public record CartItemResponse(
             UUID variantId,
             String productSlug,
             String productName,
             String optionLabel,
             BigDecimal unitPrice,
+            BigDecimal regularPrice,
             int quantity,
             BigDecimal lineTotal,
             boolean sellable,
-            int available
-    ) {
-        static CartItemResponse from(PricedLine line, int available) {
+            Integer available,
+            String imageUrl,
+            LocalDate preorderShipsOn) {
+        static CartItemResponse from(PricedLine line, Integer available) {
             return new CartItemResponse(
                     line.variant().variantId(),
                     line.variant().productSlug(),
                     line.variant().productName(),
                     line.variant().optionLabel(),
                     line.variant().price(),
+                    line.variant().regularPrice(),
                     line.quantity(),
                     line.total(),
                     line.variant().sellable(),
-                    available);
+                    available,
+                    line.variant().imageUrl(),
+                    line.variant().preorderShipsOn());
         }
     }
 }

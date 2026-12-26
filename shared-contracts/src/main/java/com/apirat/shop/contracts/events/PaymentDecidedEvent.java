@@ -8,11 +8,6 @@ import java.util.UUID;
  * {@code checkoutId} names what was paid for: a checkout, or a subscription purchase of user-service. Consumers
  * ignore ids they do not know.
  */
-public record PaymentDecidedEvent(
-        UUID checkoutId,
-        UUID paymentId,
-        boolean succeeded,
-        Instant decidedAt
-) {
+public record PaymentDecidedEvent(UUID checkoutId, UUID paymentId, boolean succeeded, Instant decidedAt) {
     public static final String TOPIC = "payment.decided.v1";
 }

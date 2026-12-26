@@ -1,13 +1,36 @@
+x-service-health: &service-health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 90s
+  start_interval: 2s
+
+# Off by default, because it needs the profile "monitoring"
+x-observability: &observability
+  OBSERVABILITY_ENABLED: ${OBSERVABILITY_ENABLED:-false}
+  OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  OTLP_LOGS_ENDPOINT: http://loki:3100/otlp/v1/logs
+
 services:
   postgres:
     image: postgres:18-alpine
     container_name: apirat-shop-postgres
+    # Remembers which queries take the most time
+    # Each container of a service takes 10 connections. Everything twice, and one more during an update, needs over 100.
+    # Waits for no standby, also after compose.ha.yaml had one
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "max_connections=200", "-c", "synchronous_standby_names="]
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_svc_dev}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:-user_svc_dev}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_svc_dev}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory_svc_dev}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_svc_dev}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_svc_dev}
     ports:
-      - "${POSTGRES_HOST_PORT:-5440}:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5440}:5432"
     volumes:
       - apirat_postgres_data:/var/lib/postgresql
       - ./docker/postgres/init-multi-db.sh:/docker-entrypoint-initdb.d/01-init-multi-db.sh:ro
@@ -17,11 +40,52 @@ services:
       timeout: 5s
       retries: 12
 
+  # Sessions of the gateway. They are not written to disk: a restart of Redis only means logging in again
+  redis:
+    image: redis:8-alpine
+    container_name: apirat-shop-redis
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:-apirat_redis_dev}
+      - --save
+      - ""
+      - --maxmemory
+      - 128mb
+      # Rather end the longest unused sessions than refuse new logins
+      - --maxmemory-policy
+      - volatile-lru
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6390}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Uploaded pictures. Speaks the protocol of Amazon S3, so another storage can take its place (S3_* of catalog-service)
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    container_name: apirat-shop-storage
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=1024", "-volume.max=0", "-s3"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-apirat_s3}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-apirat_s3_dev}
+    ports:
+      - "127.0.0.1:${S3_HOST_PORT:-8333}:8333"
+    volumes:
+      - apirat_storage_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/healthz > /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   kafka:
     image: apache/kafka:3.9.2
     container_name: apirat-shop-kafka
     ports:
-      - "${KAFKA_HOST_PORT:-9094}:9094"
+      - "127.0.0.1:${KAFKA_HOST_PORT:-9094}:9094"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -50,13 +114,15 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${KEYCLOAK_HOST_PORT:-8180}:8080"
+      - "127.0.0.1:${KEYCLOAK_HOST_PORT:-8180}:8080"
     environment:
       JAVA_OPTS_APPEND: "-Xmx512m"
       KC_DB: postgres
+      # Otherwise logins fail for minutes after PostgreSQL has started again
+      QUARKUS_DATASOURCE_JDBC_VALIDATE_ON_BORROW: "true"
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
       KC_DB_USERNAME: keycloak_svc
-      KC_DB_PASSWORD: keycloak_svc_dev
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_svc_dev}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_dev_pass}
       KC_HTTP_ENABLED: "true"
@@ -65,6 +131,7 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     volumes:
       - ./docker/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./docker/keycloak/themes/apirat:/opt/keycloak/themes/apirat:ro
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
       interval: 10s
@@ -73,6 +140,7 @@ services:
 
   user-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}user-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -87,21 +155,31 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health > /dev/null"]
     environment:
+      <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/user_db
       DB_USERNAME: user_svc
-      DB_PASSWORD: user_svc_dev
+      DB_PASSWORD: ${USER_DB_PASSWORD:-user_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      PUBLIC_BASE_URL: http://localhost:4200
       KEYCLOAK_INTERNAL_BASE_URL: http://keycloak:8080
       KEYCLOAK_USER_ADMIN_CLIENT_SECRET: ${KEYCLOAK_USER_ADMIN_CLIENT_SECRET:-apirat-user-admin-dev-secret}
+      ORDER_SERVICE_URI: http://order-service:8084
+      PAYMENT_SERVICE_URI: http://mock-payment-service:8085
 
   catalog-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}catalog-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -109,6 +187,8 @@ services:
         SERVICE_MODULE: services/catalog-service
     container_name: apirat-shop-catalog-service
     depends_on:
+      storage:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       kafka:
@@ -116,19 +196,27 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health > /dev/null"]
     environment:
+      <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       DB_USERNAME: catalog_svc
-      DB_PASSWORD: catalog_svc_dev
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_svc_dev}
+      S3_ENDPOINT: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-apirat_s3}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-apirat_s3_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
 
   inventory-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}inventory-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -143,19 +231,24 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health > /dev/null"]
     environment:
+      <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/inventory_db
       DB_USERNAME: inventory_svc
-      DB_PASSWORD: inventory_svc_dev
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
 
   order-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}order-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -170,13 +263,17 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health > /dev/null"]
     environment:
+      <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/order_db
       DB_USERNAME: order_svc
-      DB_PASSWORD: order_svc_dev
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
@@ -186,6 +283,7 @@ services:
 
   mock-payment-service:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}mock-payment-service:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -200,19 +298,24 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/actuator/health > /dev/null"]
     environment:
+      <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/payment_db
       DB_USERNAME: payment_svc
-      DB_PASSWORD: payment_svc_dev
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_svc_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8180}/realms/apirat-shop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/apirat-shop/protocol/openid-connect/certs
 
   api-gateway:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}api-gateway:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -220,23 +323,32 @@ services:
         SERVICE_MODULE: services/api-gateway
     container_name: apirat-shop-api-gateway
     depends_on:
+      redis:
+        condition: service_healthy
       keycloak:
         condition: service_healthy
       user-service:
-        condition: service_started
+        condition: service_healthy
       catalog-service:
-        condition: service_started
+        condition: service_healthy
       inventory-service:
-        condition: service_started
+        condition: service_healthy
       order-service:
-        condition: service_started
+        condition: service_healthy
       mock-payment-service:
-        condition: service_started
+        condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/actuator/health > /dev/null"]
     environment:
+      <<: *observability
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       SPRING_PROFILES_ACTIVE: local,docker
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-apirat_redis_dev}
       KEYCLOAK_PUBLIC_BASE_URL: http://localhost:${KEYCLOAK_HOST_PORT:-8180}
       KEYCLOAK_INTERNAL_BASE_URL: http://keycloak:8080
       OAUTH_KEYCLOAK_CLIENT_SECRET: ${OAUTH_KEYCLOAK_CLIENT_SECRET:-apirat-gateway-dev-secret}
@@ -249,18 +361,218 @@ services:
 
   frontend:
     profiles: ["app"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}frontend:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: docker/frontend.Dockerfile
     container_name: apirat-shop-frontend
     depends_on:
-      - api-gateway
+      api-gateway:
+        condition: service_healthy
     ports:
-      - "4200:4200"
+      - "127.0.0.1:4200:4200"
+    healthcheck:
+      <<: *service-health
+      # A static file: a page would also depend on the gateway
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4200/favicon.ico > /dev/null"]
     environment:
       API_GATEWAY_INTERNAL_URL: http://api-gateway:8080
+      KEYCLOAK_PUBLIC_BASE_URL: http://localhost:${KEYCLOAK_HOST_PORT:-8180}
+      PUBLIC_BASE_URL: http://localhost:4200
       # Angular SSR rejects requests for any host not listed here
       NG_ALLOWED_HOSTS: localhost
+      # Each uses up to one core and 150 to 500 MB
+      WEB_PROCESSES: ${WEB_PROCESSES:-2}
+
+  # Docker creates the folder for root, and the backup does not run as root
+  backup-folder:
+    profiles: ["backup"]
+    image: postgres:18-alpine
+    network_mode: none
+    entrypoint: ["sh", "-c", "mkdir -p /backups/auto && chown postgres:postgres /backups /backups/auto"]
+    volumes:
+      - ./backups:/backups
+
+  # Every night, while the shop is running. To make one now: node scripts/database.mjs backup
+  backup:
+    profiles: ["backup"]
+    image: ${IMAGE_PREFIX:-${COMPOSE_PROJECT_NAME:-apirat-shop}-}backup:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+      backup-folder:
+        condition: service_completed_successfully
+    command: ["daily"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+      S3_BUCKET: apirat-shop
+      RCLONE_CONFIG_SHOP_ENDPOINT: http://storage:8333
+      RCLONE_CONFIG_SHOP_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-apirat_s3}
+      RCLONE_CONFIG_SHOP_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-apirat_s3_dev}
+      TZ: Asia/Bangkok
+      BACKUP_AT: ${BACKUP_AT:-03:00}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      # Only where PostgreSQL archives its changes (compose.production.yaml): how many days one can go back
+      PITR_KEEP: ${PITR_KEEP:-7}
+    volumes:
+      - ./backups:/backups
+
+  # The profile "alerts" is the part of "monitoring" that sends emails, without the dashboards, traces and logs
+  prometheus:
+    profiles: ["monitoring", "alerts"]
+    image: prom/prometheus:v3.2.1
+    container_name: apirat-shop-prometheus
+    depends_on: [postgres-exporter, redis-exporter, kafka-exporter, blackbox-exporter]
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
+    # The goals look back 30 days (docker/prometheus/slo.yml)
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=35d
+      - --storage.tsdb.retention.size=5GB
+      # An update brings new rules, but no new container
+      - --enable-feature=auto-reload-config
+    volumes:
+      - ./docker/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+
+  postgres-metrics:
+    profiles: ["monitoring", "alerts"]
+    image: postgres:18-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "/metrics.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-apirat_pg_admin_dev}
+      METRICS_DB_PASSWORD: ${METRICS_DB_PASSWORD:-metrics_dev}
+    volumes:
+      - ./docker/postgres/metrics.sh:/metrics.sh:ro
+
+  postgres-exporter:
+    profiles: ["monitoring", "alerts"]
+    image: prometheuscommunity/postgres-exporter:v0.18.1
+    depends_on:
+      postgres-metrics:
+        condition: service_completed_successfully
+    command:
+      - --collector.stat_statements
+      - --collector.stat_statements.include_query
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: metrics
+      DATA_SOURCE_PASS: ${METRICS_DB_PASSWORD:-metrics_dev}
+
+  redis-exporter:
+    profiles: ["monitoring", "alerts"]
+    image: oliver006/redis_exporter:v1.80.1
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-apirat_redis_dev}
+
+  # Knows how far each service is behind, also when the service itself does not answer
+  kafka-exporter:
+    profiles: ["monitoring", "alerts"]
+    image: danielqsj/kafka-exporter:v1.9.0
+    # It ends when Kafka does not answer yet
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: ["--kafka.server=kafka:29092"]
+
+  # Asks the website, the login and the storage whether they answer (docker/prometheus/prometheus.yml says what)
+  blackbox-exporter:
+    profiles: ["monitoring", "alerts"]
+    image: prom/blackbox-exporter:v0.30.0
+
+  alertmanager:
+    profiles: ["monitoring", "alerts"]
+    image: prom/alertmanager:v0.28.1
+    container_name: apirat-shop-alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_HOST_PORT:-9093}:9093"
+    volumes:
+      - ./docker/prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  # The mailbox of everybody: Keycloak, the shop and the alerts send here, and nothing leaves this computer
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: apirat-shop-mailpit
+    ports:
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
+      # For services that run outside of Docker
+      - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
+
+  # Traces and logs are for development. Traces are gone when the container is removed. The ports of Jaeger and Loki
+  # let services that run outside of Docker send theirs too.
+  jaeger:
+    profiles: ["monitoring"]
+    # Newer versions no longer answer at /api/traces, where Grafana 11 asks for them
+    image: jaegertracing/jaeger:2.20.0
+    container_name: apirat-shop-jaeger
+    ports:
+      - "127.0.0.1:${JAEGER_OTLP_HOST_PORT:-4318}:4318"
+
+  loki:
+    profiles: ["monitoring"]
+    image: grafana/loki:3.5.8
+    container_name: apirat-shop-loki
+    command: ["-config.file=/etc/loki/loki.yml"]
+    ports:
+      - "127.0.0.1:${LOKI_HOST_PORT:-3100}:3100"
+    volumes:
+      - ./docker/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+
+  # Brings the lines of everything that is not written in Java. Whoever can use the socket of Docker can do everything
+  # on this computer, so this is only for development, and nobody can reach its port
+  alloy:
+    profiles: ["monitoring"]
+    image: grafana/alloy:v1.23.0
+    depends_on: [loki]
+    command: ["run", "--disable-reporting", "--storage.path=/tmp/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME:-apirat-shop}
+    volumes:
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # The health of the system: http://localhost:3300/d/health, and one order across all services: http://localhost:3300/d/order
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:11.5.2
+    container_name: apirat-shop-grafana
+    depends_on: [prometheus, jaeger, loki]
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3300}:3000"
+    environment:
+      # Only this machine can reach it, and nobody can save a change
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Opens "Explore", where the links between logs and traces lead
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/health.json
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
+  loki_data:
   apirat_postgres_data:
+  apirat_storage_data:
+  prometheus_data:

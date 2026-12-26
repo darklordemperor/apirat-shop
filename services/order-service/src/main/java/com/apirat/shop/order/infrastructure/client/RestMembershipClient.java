@@ -19,8 +19,11 @@ public class RestMembershipClient implements MembershipClient {
     public Optional<Membership> findOwnMembership() {
         try {
             // 204 without a membership has no body
-            return Optional.ofNullable(
-                    restClient.get().uri("/internal/v1/memberships/me").retrieve().body(Membership.class));
+            return Optional.ofNullable(restClient
+                    .get()
+                    .uri("/internal/v1/memberships/me")
+                    .retrieve()
+                    .body(Membership.class));
         } catch (RestClientException ex) {
             throw new DownstreamUnavailableException("Membership is temporarily unavailable", ex);
         }

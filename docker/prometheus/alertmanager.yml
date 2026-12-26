@@ -1,0 +1,45 @@
+# Alerts arrive as emails in Mailpit, a mailbox on this computer: http://localhost:8025. On a public server
+# alertmanager.sh puts the settings of .env in place of `global` and of the address, and the emails really go out.
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@apirat.local
+  smtp_require_tls: false
+
+route:
+  receiver: admins
+  group_by: [alertname]
+  # Long enough for the cause to arrive too, see inhibit_rules
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+# The cause is enough: no emails about what only follows from it. Alertmanager still shows them
+inhibit_rules:
+  - source_matchers: ['alertname="InfrastructureDown"', 'service="postgres"']
+    target_matchers:
+      - alertname=~"ServerErrors|SlowAnswers|SlowCheckouts|PagesFailOnServer|GoalAtRisk.*|OutboxStuck|EventsWaitInKafka|JobFailing|DatabaseConnectionsUsedUp|BackupFailing"
+  # Without their database Keycloak is not ready, and some services cannot count for their metrics
+  - source_matchers: ['alertname="InfrastructureDown"', 'service="postgres"']
+    target_matchers: ['alertname="ServiceDown"', 'service=~"keycloak|.+-service"']
+  - source_matchers: ['alertname="InfrastructureDown"', 'service="kafka"']
+    target_matchers: ['alertname=~"OutboxStuck|EventsWaitInKafka|SlowCheckouts|GoalAtRisk.*|KafkaCopiesMissing"']
+  - source_matchers: ['alertname="InfrastructureDown"', 'service="redis"']
+    target_matchers: ['alertname=~"ServerErrors|PagesFailOnServer|GoalAtRisk.*"']
+  # Without it nobody knows whether these answer
+  - source_matchers: ['alertname="InfrastructureDown"', 'service="blackbox-exporter"']
+    target_matchers: ['alertname=~"ServiceDown|InstanceLost"', 'service=~"frontend|keycloak|storage|caddy|balancer"']
+  - source_matchers: ['alertname="ServiceDown"']
+    target_matchers: ['alertname=~"PagesFailOnServer|GoalAtRisk.*"']
+
+receivers:
+  - name: admins
+    email_configs:
+      - to: admins@apirat.local
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        html: ''
+        text: |-
+          {{ range .Alerts }}{{ .Status | toUpper }}: {{ .Annotations.summary }}
+          {{ end }}
+          What to do: docs/runbook.md, {{ .CommonLabels.alertname }}

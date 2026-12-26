@@ -1,10 +1,14 @@
 server:
   port: 8085
+  # Other machines have no business here: metrics need no login. Containers set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
 
 spring:
   application:
     name: mock-payment-service
+  config:
+    import: classpath:observability.yml, classpath:database.yml
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5440/payment_db}
     username: ${DB_USERNAME:payment_svc}
@@ -16,6 +20,10 @@ spring:
     consumer:
       group-id: mock-payment-service
       auto-offset-reset: earliest
+      properties:
+        # How long events wait for an instance that is gone before another one gets them; 45 seconds without this
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
     producer:
       acks: all
       properties:
@@ -33,12 +41,15 @@ spring:
 app:
   outbox:
     poll-interval-ms: 1000
+  refund:
+    # What the simulated provider answers when a refund is tried again by itself: SUCCESS, FAILURE or TIMEOUT
+    retry-outcome: ${REFUND_RETRY_OUTCOME:SUCCESS}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
 
 springdoc:
   api-docs:

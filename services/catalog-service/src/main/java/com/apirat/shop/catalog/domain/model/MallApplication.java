@@ -13,8 +13,7 @@ public record MallApplication(
         MallApplicationStatus status,
         String decisionReason,
         Instant decidedAt,
-        Instant createdAt
-) {
+        Instant createdAt) {
 
     public static MallApplication submit(UUID shopId, String statement, Instant now) {
         return new MallApplication(

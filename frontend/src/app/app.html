@@ -1,47 +1,73 @@
 <div class="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
-  <!-- Permitted gradient element #1: Top Header (always shown for customers; compact on mobile for workspaces) -->
+  <!-- Brand fill #1: Top Header (always shown for customers; compact on mobile for workspaces) -->
   <header
     data-testid="top-header"
     [class]="
       isWorkspaceSidebarMode()
-        ? 'sticky top-0 z-30 bg-linear-to-r from-brand-violet to-brand-pink text-white shadow-xs md:hidden'
-        : 'sticky top-0 z-30 bg-linear-to-r from-brand-violet to-brand-pink text-white shadow-xs'
+        ? 'sticky top-0 z-30 bg-brand-fill text-white shadow-xs md:hidden print:hidden'
+        : 'sticky top-0 z-30 bg-brand-fill text-white shadow-xs print:hidden'
     "
   >
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-      <a routerLink="/" class="flex items-center gap-2 text-lg font-bold tracking-tight">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 md:gap-4">
+      <a
+        routerLink="/"
+        class="flex items-center gap-2 font-bold tracking-tight whitespace-nowrap sm:text-lg"
+      >
         <span>Apirat Shop</span>
       </a>
 
       <nav class="hidden items-center gap-5 text-sm font-medium md:flex">
-        <a routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
+        <a i18n routerLink="/" class="text-white/90 hover:text-white">หน้าร้าน</a>
         @if (auth.isCustomer()) {
-          <a routerLink="/orders" class="text-white/90 hover:text-white">คำสั่งซื้อ</a>
+          <a i18n routerLink="/orders" class="text-white/90 hover:text-white">คำสั่งซื้อ</a>
         }
-        @if (auth.isSeller()) {
+        @if (auth.worksForShop()) {
           <a routerLink="/seller" class="text-white/90 hover:text-white">Seller Center</a>
         } @else {
-          <a routerLink="/sell" class="text-white/90 hover:text-white">เปิดร้านกับเรา</a>
+          <a i18n routerLink="/sell" class="text-white/90 hover:text-white">เปิดร้านกับเรา</a>
         }
         @if (auth.isAdmin()) {
           <a routerLink="/admin" class="text-white/90 hover:text-white">Admin Console</a>
         }
       </nav>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2 whitespace-nowrap sm:gap-2.5">
+        <app-theme-button class="text-white/90" />
+        <a
+          [href]="otherLanguageUrl()"
+          [attr.hreflang]="otherLanguage"
+          [attr.lang]="otherLanguage"
+          [title]="otherLanguage === 'en' ? 'English' : 'ภาษาไทย'"
+          class="text-sm font-medium text-white/90 hover:text-white"
+          >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a
+        >
+        @if (auth.isAuthenticated()) {
+          <app-notification-bell />
+        }
         @if (auth.isCustomer()) {
-          <a routerLink="/membership" class="text-sm font-medium text-white/90 hover:text-white">สมาชิก</a>
-          <a routerLink="/cart" class="text-sm font-medium text-white/90 hover:text-white">ตะกร้า</a>
+          <a
+            i18n
+            routerLink="/membership"
+            class="text-sm font-medium text-white/90 hover:text-white"
+            >บัญชี</a
+          >
+          <!-- Phones have it in the bottom navigation -->
+          <a
+            i18n
+            routerLink="/cart"
+            class="hidden text-sm font-medium text-white/90 hover:text-white md:inline"
+            >ตะกร้า</a
+          >
         }
         @if (auth.isAuthenticated()) {
           <span class="hidden text-xs text-white/90 sm:inline">
             {{ auth.currentUser()?.displayName }}
           </span>
-          <app-shop-button variant="headerGhost" (pressed)="auth.logout()">
+          <app-shop-button i18n variant="headerGhost" (pressed)="auth.logout()">
             ออกจากระบบ
           </app-shop-button>
         } @else {
-          <app-shop-button variant="headerGhost" (pressed)="auth.loginWithKeycloak()">
+          <app-shop-button i18n variant="headerGhost" (pressed)="auth.loginWithKeycloak()">
             เข้าสู่ระบบ
           </app-shop-button>
         }
@@ -50,53 +76,43 @@
   </header>
 
   <div class="flex flex-1">
-    <!-- Desktop Sidebar exclusively for Seller and Admin workspaces (no gradient per Handoff spec) -->
+    <!-- Desktop Sidebar exclusively for Seller and Admin workspaces (no brand fill per Handoff spec) -->
     @if (isWorkspaceSidebarMode()) {
       <aside
         data-testid="workspace-sidebar"
-        class="hidden w-64 shrink-0 flex-col justify-between border-r border-border-subtle bg-surface-card p-5 md:flex"
+        class="hidden w-64 shrink-0 flex-col justify-between border-r border-border-subtle bg-surface-card p-5 md:flex print:hidden"
       >
         <div class="space-y-6">
           <div>
-            <a routerLink="/" class="text-base font-bold text-brand-violet">Apirat Shop</a>
+            <a routerLink="/" class="text-base font-bold text-brand-primary">Apirat Shop</a>
             <p class="mt-0.5 text-xs font-medium text-ink-muted">{{ workspaceTitle() }}</p>
           </div>
 
           <nav class="flex flex-col gap-1.5 text-sm font-medium">
-            @if (auth.isSeller()) {
-              <a
-                routerLink="/seller"
-                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
-                [routerLinkActiveOptions]="{ exact: true }"
-                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
-              >
-                ภาพรวมร้านค้า
-              </a>
-              <a
-                routerLink="/seller/orders"
-                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
-                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
-              >
-                คำสั่งซื้อของร้าน
-              </a>
-              <a
-                routerLink="/seller/coupons"
-                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
-                class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
-              >
-                คูปองของร้าน
-              </a>
+            @if (auth.worksForShop()) {
+              @for (link of sellerLinks(); track link.path) {
+                <a
+                  [routerLink]="link.path"
+                  routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
+                  [routerLinkActiveOptions]="{ exact: link.exact }"
+                  class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
+                >
+                  {{ link.label }}
+                </a>
+              }
             }
             @if (auth.isAdmin()) {
               <a
+                i18n
                 routerLink="/admin"
-                routerLinkActive="bg-surface-canvas text-brand-violet font-semibold"
+                routerLinkActive="bg-surface-canvas text-brand-primary font-semibold"
                 class="rounded-xl px-3 py-2 text-ink-primary hover:bg-surface-canvas"
               >
                 จัดการแพลตฟอร์ม
               </a>
             }
             <a
+              i18n
               routerLink="/"
               class="rounded-xl px-3 py-2 text-ink-muted hover:bg-surface-canvas hover:text-ink-primary"
             >
@@ -106,11 +122,26 @@
         </div>
 
         <div class="border-t border-border-subtle pt-4 text-xs text-ink-muted">
-          <p class="truncate font-semibold text-ink-primary">{{ auth.currentUser()?.displayName }}</p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="min-w-0 flex-1 truncate font-semibold text-ink-primary">
+              {{ auth.currentUser()?.displayName }}
+            </p>
+            <app-theme-button class="text-brand-primary" />
+            <app-notification-bell class="text-brand-primary" />
+          </div>
+          <a
+            [href]="otherLanguageUrl()"
+            [attr.hreflang]="otherLanguage"
+            [attr.lang]="otherLanguage"
+            [title]="otherLanguage === 'en' ? 'English' : 'ภาษาไทย'"
+            class="mt-2 mr-4 inline-block font-medium text-brand-primary hover:underline"
+            >{{ otherLanguage === 'en' ? 'EN' : 'ไทย' }}</a
+          >
           <button
+            i18n
             type="button"
             (click)="auth.logout()"
-            class="mt-2 font-medium text-brand-pink hover:underline"
+            class="mt-2 font-medium text-brand-primary hover:underline"
           >
             ออกจากระบบ
           </button>
@@ -119,7 +150,28 @@
     }
 
     <!-- Main content area with bottom padding on mobile so fixed bottom nav never overlaps content -->
-    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 md:pb-8">
+    <main class="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-6 pb-24 md:pb-8">
+      <!-- The sidebar is hidden on phones; the admin pages have their own tabs -->
+      @if (isSellerWorkspace()) {
+        <nav
+          data-testid="seller-tabs"
+          aria-label="เมนูร้านค้า"
+          i18n-aria-label
+          class="mb-5 flex gap-5 scroll-row border-b border-border-subtle text-sm whitespace-nowrap md:hidden print:hidden"
+        >
+          @for (link of sellerLinks(); track link.path) {
+            <a
+              [routerLink]="link.path"
+              routerLinkActive="font-semibold"
+              [routerLinkActiveOptions]="{ exact: link.exact }"
+              ariaCurrentWhenActive="page"
+              class="border-b-2 border-transparent pb-2 text-ink-muted aria-[current=page]:border-brand-primary aria-[current=page]:text-brand-primary"
+            >
+              {{ link.label }}
+            </a>
+          }
+        </nav>
+      }
       <router-outlet />
     </main>
   </div>
@@ -128,39 +180,26 @@
   <nav
     data-testid="mobile-bottom-nav"
     aria-label="Mobile navigation"
-    class="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
   >
-    <div class="grid grid-cols-4 text-center text-xs font-medium text-ink-muted">
-      <a
-        routerLink="/"
-        routerLinkActive="text-brand-violet font-semibold"
-        [routerLinkActiveOptions]="{ exact: true }"
-        class="flex flex-col items-center py-2.5"
-      >
-        <span>หน้าแรก</span>
-      </a>
-      <a [routerLink]="auth.isSeller() ? '/seller' : '/sell'" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
-        <span>ร้านค้า</span>
-      </a>
-      <a [routerLink]="auth.isAdmin() ? '/admin' : '/orders'" routerLinkActive="text-brand-violet font-semibold" class="flex flex-col items-center py-2.5">
-        <span>{{ auth.isAdmin() ? 'แอดมิน' : 'คำสั่งซื้อ' }}</span>
-      </a>
-      @if (auth.isAuthenticated()) {
-        <button
-          type="button"
-          (click)="auth.logout()"
-          class="flex flex-col items-center py-2.5 text-brand-pink"
+    <div class="grid auto-cols-fr grid-flow-col text-center text-xs font-medium text-ink-muted">
+      @for (link of mobileLinks(); track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="text-brand-primary font-semibold"
+          [routerLinkActiveOptions]="{ exact: link.path === '/' }"
+          ariaCurrentWhenActive="page"
+          class="flex flex-col items-center gap-0.5 py-2"
         >
-          <span>ออกระบบ</span>
-        </button>
-      } @else {
-        <button
-          type="button"
-          (click)="auth.loginWithKeycloak()"
-          class="flex flex-col items-center py-2.5 text-brand-violet"
-        >
-          <span>บัญชี</span>
-        </button>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            class="size-6 fill-none stroke-current stroke-[1.75] [stroke-linecap:round] [stroke-linejoin:round]"
+          >
+            <path [attr.d]="link.icon" />
+          </svg>
+          <span>{{ link.label }}</span>
+        </a>
       }
     </div>
   </nav>

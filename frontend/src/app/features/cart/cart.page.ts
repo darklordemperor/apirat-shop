@@ -1,298 +1,162 @@
 import { httpResource } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  resource,
-  signal,
-} from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { Cart, CartItem, Coupon, MemberQuota } from '../../core/api/api.models';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Cart, CartItem, CartShop, PreviewRequest } from '../../core/api/api.models';
 import { problemMessage } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
+import { formatDate } from '../../shared/format-date-time';
 import { formatPrice } from '../../shared/format-price';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
-import { COUPON_REJECTION_LABELS, describeCoupon } from '../coupons/coupon-text';
-import { TIER_NAMES } from '../membership/membership-text';
-import { buyableIds, isBuyable, selectedTotals } from './cart-selection';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
+import { CartCouponsComponent } from './cart-coupons.component';
+import { CartItemComponent } from './cart-item.component';
+import { buyableIds, EMPTY_CART, isBuyable, selectedMerchandise } from './cart-selection';
+import { checkoutQuote, idsOf, listOf } from './checkout-quote';
+import { SavedItemsComponent } from './saved-items.component';
 
-const EMPTY_CART: Cart = { shops: [] };
-const MAX_REQUESTED_COUPONS = 5;
-
+/** Chooses what to buy, and with which coupons. Everything else is asked by the page that confirms the order. */
 @Component({
   selector: 'app-cart-page',
-  imports: [MallBadgeComponent, ReactiveFormsModule, RouterLink, ShopButtonComponent],
+  imports: [
+    CartCouponsComponent,
+    CartItemComponent,
+    MallBadgeComponent,
+    RouterLink,
+    SavedItemsComponent,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="text-xl font-bold text-ink-primary">ตะกร้าสินค้า</h1>
+    <h1 i18n class="text-xl font-bold text-ink-primary">ตะกร้าสินค้า</h1>
 
     @if (cart.error()) {
       <div class="panel mt-4 text-sm" role="alert">
-        <p class="mb-3 text-brand-pink">{{ message(cart.error()) }}</p>
-        <app-shop-button variant="secondary" (pressed)="cart.reload()">ลองใหม่</app-shop-button>
+        <p class="mb-3 text-danger">{{ message(cart.error()) }}</p>
+        <app-shop-button i18n variant="secondary" (pressed)="cart.reload()">ลองใหม่</app-shop-button>
       </div>
     } @else if (!cart.hasValue()) {
-      <p class="mt-4 text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+      <app-skeleton class="mt-4" shape="orders" [count]="3" />
     } @else if (cart.value().shops.length === 0) {
       <div class="panel mt-4 text-center text-sm text-ink-muted">
-        <p>ยังไม่มีสินค้าในตะกร้า</p>
-        <a routerLink="/" class="mt-2 inline-block font-semibold text-brand-violet hover:underline">
+        <p i18n>ยังไม่มีสินค้าในตะกร้า</p>
+        <a
+          i18n
+          routerLink="/"
+          class="mt-2 inline-block font-semibold text-brand-primary hover:underline"
+        >
           เลือกซื้อสินค้า →
         </a>
       </div>
     } @else {
-      <div class="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
-        <div class="space-y-4">
-          @for (shop of cart.value().shops; track shop.shopId) {
-            <section class="panel" data-testid="cart-shop">
+      <div class="mt-4 space-y-4">
+        @for (shop of cart.value().shops; track shop.shopId) {
+          <section class="panel" data-testid="cart-shop">
+            <div class="flex items-center gap-3">
+              <input
+                type="checkbox"
+                class="accent-brand-primary"
+                ariaLabel="เลือกทุกชิ้นของร้าน {{ shop.shopName }}"
+                i18n-ariaLabel
+                data-testid="select-shop"
+                [checked]="shopSelection(shop) === 'all'"
+                [indeterminate]="shopSelection(shop) === 'some'"
+                [disabled]="buyableOf(shop).length === 0"
+                (change)="toggleShop(shop)"
+              />
               <h2 class="font-bold">
-                {{ shop.shopName }}
+                <a [routerLink]="['/shops', shop.shopId]" class="hover:underline">{{
+                  shop.shopName
+                }}</a>
                 @if (shop.mall) {
-                  <app-mall-badge />
+                  <app-mall-badge class="ml-1" />
                 }
               </h2>
-              <p class="text-xs text-ink-muted">ค่าจัดส่ง {{ price(shop.shippingFee) }}</p>
-              <ul>
-                @for (item of shop.items; track item.variantId) {
-                  <li
-                    class="mt-3 flex items-start gap-3 border-t border-border-subtle pt-3 text-sm"
-                    data-testid="cart-item"
-                  >
-                    <input
-                      type="checkbox"
-                      class="mt-1 accent-brand-violet"
-                      [attr.aria-label]="'เลือก ' + item.productName"
-                      [checked]="selected().has(item.variantId)"
-                      [disabled]="!buyable(item)"
-                      (change)="toggle(item.variantId)"
-                    />
-                    <div class="min-w-0 flex-1">
-                      <a
-                        [routerLink]="['/products', item.productSlug]"
-                        class="font-semibold hover:underline"
-                      >
-                        {{ item.productName }}
-                      </a>
-                      @if (item.optionLabel) {
-                        <p class="text-xs text-ink-muted">{{ item.optionLabel }}</p>
-                      }
-                      <p class="text-xs text-ink-muted">{{ price(item.unitPrice) }} / ชิ้น</p>
-                      @if (!item.sellable) {
-                        <p class="text-xs font-semibold text-brand-pink">สินค้านี้หยุดขายแล้ว</p>
-                      } @else if (item.available === 0) {
-                        <p class="text-xs font-semibold text-brand-pink">สินค้าหมด</p>
-                      } @else if (item.available < item.quantity) {
-                        <p class="text-xs font-semibold text-brand-pink">
-                          เหลือ {{ item.available }} ชิ้น กรุณาลดจำนวน
-                        </p>
-                      }
-                      <div class="mt-2 flex items-center gap-3">
-                        <input
-                          type="number"
-                          class="field-input w-20"
-                          min="1"
-                          max="99"
-                          [attr.aria-label]="'จำนวน ' + item.productName"
-                          [value]="item.quantity"
-                          [disabled]="busy()"
-                          (change)="changeQuantity(item, $any($event.target))"
-                        />
-                        <button
-                          type="button"
-                          class="font-medium text-brand-pink hover:underline"
-                          [disabled]="busy()"
-                          (click)="remove(item)"
-                        >
-                          ลบ
-                        </button>
-                      </div>
-                    </div>
-                    <p class="font-semibold text-brand-violet">{{ price(item.lineTotal) }}</p>
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-        </div>
-
-        <div class="space-y-4">
-          <section class="panel space-y-3 text-sm" aria-labelledby="coupon-heading">
-            <h2 id="coupon-heading" class="font-bold">คูปองส่วนลด</h2>
-            @if (quota.hasValue()) {
-              <p class="text-xs text-ink-muted" data-testid="member-quota">
-                @if (quota.value(); as member) {
-                  สมาชิก {{ tiers[member.tier] }} · ใช้คูปองสมาชิกแล้ว {{ member.used }} /
-                  {{ member.monthlyQuota }} ครั้งในเดือนนี้
-                } @else {
-                  คูปองสมาชิกใช้ได้เมื่อ
-                  <a routerLink="/membership" class="font-medium text-brand-violet hover:underline">
-                    สมัครสมาชิก
-                  </a>
-                }
+            </div>
+            @if (shop.opensOn; as day) {
+              <p i18n class="mt-1 text-sm font-semibold text-danger" data-testid="shop-closed">
+                ร้านหยุดพัก เปิดอีกครั้ง {{ date(day) }} สินค้าจะรออยู่ในตะกร้า
               </p>
             }
-            <form
-              class="flex gap-2"
-              (submit)="$event.preventDefault(); applyCoupon(code.value); code.value = ''"
-            >
-              <input
-                #code
-                class="field-input uppercase"
-                aria-label="รหัสคูปอง"
-                placeholder="รหัสคูปอง"
-                maxlength="20"
-              />
-              <app-shop-button type="submit" variant="secondary">ใช้</app-shop-button>
-            </form>
-            @if (preview.isLoading()) {
-              <p class="text-xs text-ink-muted" role="status">กำลังคำนวณส่วนลด…</p>
-            } @else if (preview.error()) {
-              <div role="alert">
-                <p class="text-brand-pink">{{ message(preview.error()) }}</p>
-                <button
-                  type="button"
-                  class="mt-1 font-medium text-brand-violet hover:underline"
-                  (click)="couponCodes.set([])"
+            <ul>
+              @for (item of shop.items; track item.variantId) {
+                <li
+                  class="mt-3 flex items-start gap-3 border-t border-border-subtle pt-3 text-sm"
+                  data-testid="cart-item"
                 >
-                  ไม่ใช้คูปอง
-                </button>
-              </div>
-            }
-            @if (quote(); as quote) {
-              <ul class="space-y-2" aria-live="polite">
-                @for (coupon of quote.appliedCoupons; track coupon.code) {
-                  <li class="flex items-start justify-between gap-2" data-testid="applied-coupon">
-                    <span>
-                      <span class="font-semibold">{{ coupon.code }}</span>
-                      −{{ price(coupon.discount) }}
-                      @if (coupon.replacement) {
-                        <span class="block text-xs text-ink-muted">
-                          ระบบเลือกคูปองแพลตฟอร์มที่คุ้มที่สุดให้แทนคูปองร้าน
-                        </span>
-                      }
-                    </span>
-                    @if (!coupon.replacement) {
-                      <button
-                        type="button"
-                        class="font-medium text-brand-pink hover:underline"
-                        [attr.aria-label]="'เอาคูปอง ' + coupon.code + ' ออก'"
-                        (click)="removeCoupon(coupon.code)"
-                      >
-                        เอาออก
-                      </button>
-                    }
-                  </li>
-                }
-                @for (coupon of quote.removedCoupons; track coupon.code) {
-                  <li class="flex items-start justify-between gap-2" data-testid="removed-coupon">
-                    <span>
-                      <span class="font-semibold line-through">{{ coupon.code }}</span>
-                      <span class="block text-xs text-brand-pink">{{
-                        reasons[coupon.reason]
-                      }}</span>
-                    </span>
-                    <button
-                      type="button"
-                      class="font-medium text-brand-pink hover:underline"
-                      [attr.aria-label]="'เอาคูปอง ' + coupon.code + ' ออก'"
-                      (click)="removeCoupon(coupon.code)"
-                    >
-                      เอาออก
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-            @if (offers().length > 0) {
-              <ul class="max-h-56 space-y-2 overflow-y-auto border-t border-border-subtle pt-3">
-                @for (coupon of offers(); track coupon.id) {
-                  <li class="flex items-center justify-between gap-2" data-testid="coupon-offer">
-                    <span>
-                      <span class="font-semibold">{{ coupon.code }}</span>
-                      <span class="block text-xs text-ink-muted">
-                        {{ coupon.issuer === 'SHOP' ? 'คูปองร้าน' : 'คูปองแพลตฟอร์ม' }} ·
-                        {{ describe(coupon) }}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      class="shrink-0 font-medium text-brand-violet hover:underline"
-                      [attr.aria-label]="'ใช้คูปอง ' + coupon.code"
-                      (click)="applyCoupon(coupon.code)"
-                    >
-                      ใช้
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-
-          <form class="panel space-y-3 text-sm" [formGroup]="address" (ngSubmit)="checkout()">
-            <h2 class="font-bold">ที่อยู่จัดส่ง</h2>
-            <label class="block font-medium">
-              ชื่อผู้รับ
-              <input
-                class="field-input mt-1"
-                autocomplete="name"
-                maxlength="100"
-                formControlName="recipientName"
-              />
-            </label>
-            <label class="block font-medium">
-              เบอร์โทรศัพท์
-              <input
-                class="field-input mt-1"
-                type="tel"
-                autocomplete="tel"
-                formControlName="phone"
-              />
-            </label>
-            <label class="block font-medium">
-              ที่อยู่
-              <textarea
-                class="field-input mt-1"
-                rows="3"
-                autocomplete="street-address"
-                maxlength="500"
-                formControlName="address"
-              ></textarea>
-            </label>
-            <dl class="grid grid-cols-2 gap-1 border-t border-border-subtle pt-3">
-              <dt class="text-ink-muted">สินค้า {{ selected().size }} รายการ</dt>
-              <dd class="text-right">{{ price(totals().merchandise) }}</dd>
-              <dt class="text-ink-muted">ค่าจัดส่ง</dt>
-              <dd class="text-right">{{ price(totals().shipping) }}</dd>
-              @if (quote(); as quote) {
-                @if (quote.productDiscount > 0) {
-                  <dt class="text-ink-muted">ส่วนลดสินค้า</dt>
-                  <dd class="text-right text-brand-pink">−{{ price(quote.productDiscount) }}</dd>
-                }
-                @if (quote.shippingDiscount > 0) {
-                  <dt class="text-ink-muted">ส่วนลดค่าส่ง</dt>
-                  <dd class="text-right text-brand-pink">−{{ price(quote.shippingDiscount) }}</dd>
-                }
+                  <app-cart-item
+                    [item]="item"
+                    [selected]="selected().has(item.variantId)"
+                    [busy]="busy()"
+                    [closed]="shop.opensOn !== null"
+                    (toggled)="toggle(item.variantId)"
+                    (quantityChosen)="changeQuantity(item, $event)"
+                    (removed)="remove(item)"
+                    (savedForLater)="saveForLater(item)"
+                  />
+                </li>
               }
-              <dt class="font-bold">รวมทั้งหมด</dt>
-              <dd data-testid="cart-total" class="text-right text-lg font-bold text-brand-violet">
-                {{ price(quote()?.grandTotal ?? totals().grand) }}
-              </dd>
-            </dl>
-            @if (error()) {
-              <p class="text-brand-pink" role="alert">{{ error() }}</p>
-            }
-            <app-shop-button
-              type="submit"
-              [disabled]="busy() || selected().size === 0 || awaitingQuote()"
-            >
-              {{ busy() ? 'กำลังดำเนินการ…' : 'สั่งซื้อ' }}
-            </app-shop-button>
-          </form>
-        </div>
+            </ul>
+          </section>
+        }
       </div>
+    }
+    @if (cart.hasValue() && savedCart(); as later) {
+      @if (cart.value().shops.length === 0 && error()) {
+        <p class="mt-4 text-sm text-danger" role="alert">{{ error() }}</p>
+      }
+      <app-saved-items
+        class="mt-4 block"
+        [saved]="later"
+        [busy]="busy()"
+        (putBack)="putBack($event)"
+        (removed)="removeSaved($event)"
+      />
+    }
+    @if (cart.hasValue() && cart.value().shops.length > 0) {
+      <!-- Room for the bar below, so it never covers the end of the page -->
+      <div class="h-32" aria-hidden="true"></div>
+      <section
+        class="fixed inset-x-0 bottom-[calc(3.6875rem+env(safe-area-inset-bottom))] z-20 border-t border-border-subtle bg-surface-card shadow-[0_-4px_16px_rgb(59_10_26/0.08)] md:bottom-0"
+        aria-label="สรุปตะกร้า"
+        i18n-aria-label
+        data-testid="cart-bar"
+      >
+        <div class="mx-auto max-w-7xl px-4 py-2">
+          @if (error()) {
+            <p class="py-1 text-sm text-danger" role="alert">{{ error() }}</p>
+          }
+          <app-cart-coupons
+            [request]="request()"
+            [quote]="quote()"
+            [loading]="preview.isLoading()"
+            [error]="preview.error()"
+            [(codes)]="couponCodes"
+            (retried)="preview.reload()"
+          />
+          <div
+            class="mt-1 flex items-center justify-between gap-3 border-t border-border-subtle pt-2"
+          >
+            <p class="min-w-0 text-xs text-ink-muted">
+              <ng-container i18n>สินค้า {{ selected().size }} รายการ</ng-container>
+              <span
+                class="block text-lg leading-tight font-bold text-brand-primary"
+                data-testid="cart-total"
+                >{{ price(total()) }}</span
+              >
+              <ng-container i18n>ยังไม่รวมค่าจัดส่ง</ng-container>
+            </p>
+            <app-shop-button
+              i18n
+              [disabled]="busy() || selected().size === 0"
+              (pressed)="confirm()"
+            >
+              ยืนยันคำสั่งซื้อ
+            </app-shop-button>
+          </div>
+        </div>
+      </section>
     }
   `,
 })
@@ -300,99 +164,88 @@ export class CartPageComponent {
   private readonly api = inject(ShopApi);
   private readonly router = inject(Router);
 
+  readonly date = formatDate;
+  readonly price = formatPrice;
+  readonly message = problemMessage;
   readonly cart = httpResource<Cart>(() => '/api/v1/cart');
-  private readonly deselected = signal<ReadonlySet<string>>(new Set());
+  private readonly saved = httpResource<Cart>(() => '/api/v1/cart/saved');
+  /** Undefined when nothing is saved for later. An error only hides the list. */
+  readonly savedCart = computed(() => {
+    const saved = this.saved.hasValue() ? this.saved.value() : EMPTY_CART;
+    return saved.shops.length > 0 ? saved : undefined;
+  });
+  private readonly parameters = inject(ActivatedRoute).snapshot.queryParamMap;
+  /** The items that the customer wants to buy right now; null for the whole cart. */
+  private readonly only = idsOf(this.parameters.get('only'));
+  private readonly toggled = signal<ReadonlySet<string>>(new Set());
   private readonly currentCart = computed(() =>
     this.cart.hasValue() ? this.cart.value() : EMPTY_CART,
   );
   readonly selected = computed<ReadonlySet<string>>(
-    () => new Set(buyableIds(this.currentCart(), this.deselected())),
+    () => new Set(buyableIds(this.currentCart(), this.toggled(), this.only)),
   );
-  readonly totals = computed(() => selectedTotals(this.currentCart(), this.selected()));
 
-  /** As the customer asked for them, latest first. Kept when one does not apply: it may again later. */
-  readonly couponCodes = signal<readonly string[]>([]);
-  readonly preview = resource({
-    params: () => {
-      const couponCodes = this.couponCodes();
-      const variantIds = [...this.selected()];
-      return couponCodes.length > 0 && variantIds.length > 0
-        ? { couponCodes, variantIds }
-        : undefined;
-    },
-    loader: ({ params }) => this.api.previewCheckout(params.variantIds, params.couponCodes),
+  readonly couponCodes = signal(listOf(this.parameters.get('coupons')));
+  readonly request = computed<PreviewRequest | undefined>(() => {
+    const variantIds = [...this.selected()];
+    return variantIds.length > 0
+      ? { variantIds, couponCodes: this.couponCodes(), usePoints: false, carriers: {}, apart: [] }
+      : undefined;
   });
-  readonly quote = computed(() => (this.preview.hasValue() ? this.preview.value() : undefined));
-  readonly awaitingQuote = computed(
-    () => this.preview.isLoading() || this.preview.error() !== undefined,
-  );
-  private readonly shopIds = computed(() => this.currentCart().shops.map((shop) => shop.shopId), {
-    equal: (a, b) => a.join() === b.join(),
+  private readonly checkoutQuote = checkoutQuote(this.request);
+  readonly preview = this.checkoutQuote.preview;
+  readonly quote = this.checkoutQuote.quote;
+  /** Without the delivery: nobody knows yet where it goes. */
+  readonly total = computed(() => {
+    const quote = this.quote();
+    return quote
+      ? quote.merchandiseTotal - quote.productDiscount
+      : selectedMerchandise(this.currentCart(), this.selected());
   });
-  private readonly usableCoupons = httpResource<Coupon[]>(() => {
-    const shopIds = this.shopIds();
-    return shopIds.length > 0 ? { url: '/api/v1/coupons', params: { shopIds } } : undefined;
-  });
-  /** Null without a membership. An error only hides the line. */
-  readonly quota = httpResource<MemberQuota | null>(() => '/api/v1/coupons/quota');
-  /** An error only hides the list; a code can still be typed. */
-  readonly offers = computed(() =>
-    this.usableCoupons.hasValue()
-      ? this.usableCoupons.value().filter((coupon) => !this.couponCodes().includes(coupon.code))
-      : [],
-  );
 
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly price = formatPrice;
-  readonly buyable = isBuyable;
-  readonly message = problemMessage;
-  readonly reasons = COUPON_REJECTION_LABELS;
-  readonly describe = describeCoupon;
-  readonly tiers = TIER_NAMES;
 
-  readonly address = new FormGroup({
-    recipientName: requiredText(),
-    phone: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^\+?[0-9][0-9 -]{7,18}$/)],
-    }),
-    address: requiredText(),
-  });
-
-  /** Kept while the same request is retried, so a lost response can never place two checkouts. */
-  private attempt = { request: '', key: '' };
-
-  toggle(variantId: string): void {
-    this.deselected.update((current) => {
+  toggle(...variantIds: readonly string[]): void {
+    this.toggled.update((current) => {
       const next = new Set(current);
-      if (!next.delete(variantId)) {
-        next.add(variantId);
+      for (const id of variantIds) {
+        if (!next.delete(id)) {
+          next.add(id);
+        }
       }
       return next;
     });
   }
 
-  /** The latest coupon goes first, so it wins over an earlier one of the same type. */
-  applyCoupon(input: string): void {
-    const code = input.trim().toUpperCase();
-    if (code) {
-      this.couponCodes.update((codes) =>
-        [code, ...codes.filter((other) => other !== code)].slice(0, MAX_REQUESTED_COUPONS),
-      );
-    }
+  buyableOf(shop: CartShop): readonly string[] {
+    return shop.opensOn === null ? shop.items.filter(isBuyable).map((item) => item.variantId) : [];
   }
 
-  removeCoupon(code: string): void {
-    this.couponCodes.update((codes) => codes.filter((other) => other !== code));
+  shopSelection(shop: CartShop): 'all' | 'some' | 'none' {
+    const buyable = this.buyableOf(shop);
+    const chosen = buyable.filter((id) => this.selected().has(id)).length;
+    return chosen === 0 ? 'none' : chosen === buyable.length ? 'all' : 'some';
   }
 
-  async changeQuantity(item: CartItem, input: HTMLInputElement): Promise<void> {
-    const quantity = input.valueAsNumber;
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-      input.value = String(item.quantity);
-      return;
-    }
+  /** Selects all of a shop, or nothing when all of it was selected. */
+  toggleShop(shop: CartShop): void {
+    const wanted = this.shopSelection(shop) !== 'all';
+    this.toggle(...this.buyableOf(shop).filter((id) => this.selected().has(id) !== wanted));
+  }
+
+  /** The addresses of the pages remember the choice, so going back or loading again keeps it. */
+  async confirm(): Promise<void> {
+    const items = [...this.selected()].join();
+    const coupons = this.couponCodes().join() || undefined;
+    await this.router.navigate(['/cart'], {
+      queryParams: { only: items, coupons },
+      replaceUrl: true,
+    });
+    await this.router.navigate(['/checkout'], { queryParams: { items, coupons } });
+  }
+
+  async changeQuantity(item: CartItem, quantity: number): Promise<void> {
     await this.run(() => this.api.setCartQuantity(item.variantId, quantity));
     this.cart.reload();
   }
@@ -402,30 +255,23 @@ export class CartPageComponent {
     this.cart.reload();
   }
 
-  async checkout(): Promise<void> {
-    if (this.address.invalid) {
-      this.error.set('กรุณากรอกที่อยู่จัดส่งและเบอร์โทรให้ถูกต้อง');
-      return;
-    }
-    const quote = this.quote();
-    const request = {
-      variantIds: [...this.selected()],
-      couponCodes: quote?.appliedCoupons.map((coupon) => coupon.code) ?? [],
-      expectedTotal: quote?.grandTotal ?? this.totals().grand,
-      ...this.address.getRawValue(),
-    };
-    const serialized = JSON.stringify(request);
-    if (this.attempt.request !== serialized) {
-      this.attempt = { request: serialized, key: crypto.randomUUID() };
-    }
-    await this.run(async () => {
-      const placed = await this.api.placeCheckout(request, this.attempt.key);
-      await this.router.navigate(['/checkout', placed.id]);
-    });
-    if (this.error()) {
-      this.cart.reload(); // Show the price or stock that changed
-      this.quota.reload();
-    }
+  async saveForLater(item: CartItem): Promise<void> {
+    await this.move(() => this.api.saveForLater(item.variantId));
+  }
+
+  async putBack(item: CartItem): Promise<void> {
+    await this.move(() => this.api.putBackIntoCart(item.variantId));
+  }
+
+  async removeSaved(item: CartItem): Promise<void> {
+    await this.run(() => this.api.removeSaved(item.variantId));
+    this.saved.reload();
+  }
+
+  private async move(action: () => Promise<unknown>): Promise<void> {
+    await this.run(action);
+    this.cart.reload();
+    this.saved.reload();
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {
@@ -439,11 +285,4 @@ export class CartPageComponent {
       this.busy.set(false);
     }
   }
-}
-
-function requiredText(): FormControl<string> {
-  return new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.pattern(/\S/)],
-  });
 }

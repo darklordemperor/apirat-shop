@@ -1,0 +1,9 @@
+{
+  "purchaseId": "00000000-0000-0000-0000-000000000010",
+  "customerKeycloakSub": "customer-sub",
+  "status": "OPENED",
+  "amount": 59,
+  "paymentExpiresAt": "2026-12-24T03:00:00.123456Z",
+  "chargeWallet": true,
+  "changedAt": "2026-12-24T03:00:00.123456Z"
+}

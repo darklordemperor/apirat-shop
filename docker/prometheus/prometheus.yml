@@ -1,0 +1,95 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+rule_files:
+  - alerts.yml
+  - slo.yml
+
+scrape_configs:
+  - job_name: apirat-services
+    metrics_path: /actuator/prometheus
+    # Every instance of a service, see compose.ha.yaml
+    dns_sd_configs:
+      - { names: [user-service], type: A, port: 8081, refresh_interval: 10s }
+      - { names: [catalog-service], type: A, port: 8082, refresh_interval: 10s }
+      - { names: [inventory-service], type: A, port: 8083, refresh_interval: 10s }
+      - { names: [order-service], type: A, port: 8084, refresh_interval: 10s }
+      - { names: [mock-payment-service], type: A, port: 8085, refresh_interval: 10s }
+      # Not the port that faces the internet
+      - { names: [api-gateway], type: A, port: 8090, refresh_interval: 10s }
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: service
+
+  - job_name: infrastructure
+    static_configs:
+      - targets: [postgres-exporter:9187]
+        labels: { service: postgres }
+      - targets: [redis-exporter:9121]
+        labels: { service: redis }
+      - targets: [kafka-exporter:9308]
+        labels: { service: kafka }
+      - targets: [blackbox-exporter:9115]
+        labels: { service: blackbox-exporter }
+
+  # These have no metrics here, so blackbox-exporter asks them whether they answer. A name that does not run, such as
+  # caddy during development, is left out
+  - job_name: probes
+    metrics_path: /probe
+    dns_sd_configs:
+      - { names: [frontend], type: A, port: 4200, refresh_interval: 10s }
+      - { names: [keycloak], type: A, port: 9000, refresh_interval: 10s }
+      - { names: [storage], type: A, port: 8333, refresh_interval: 10s }
+      - { names: [caddy], type: A, port: 443, refresh_interval: 10s }
+      - { names: [balancer], type: A, port: 4200, refresh_interval: 10s }
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: service
+      - source_labels: [__address__]
+        target_label: instance
+      # The same questions as in the healthchecks of compose.yaml
+      - source_labels: [service, __address__]
+        regex: frontend;(.+)
+        target_label: __param_target
+        replacement: http://$1/favicon.ico
+      - source_labels: [service, __address__]
+        regex: keycloak;(.+)
+        target_label: __param_target
+        replacement: http://$1/health/ready
+      - source_labels: [service, __address__]
+        regex: storage;(.+)
+        target_label: __param_target
+        replacement: http://$1/healthz
+      # Only whether they accept connections: what they pass on is asked above
+      - source_labels: [service, __address__]
+        regex: (?:caddy|balancer);(.+)
+        target_label: __param_target
+      - source_labels: [service]
+        regex: caddy|balancer
+        target_label: __param_module
+        replacement: tcp_connect
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Only with compose.ha.yaml: Patroni knows whether there is a standby
+  - job_name: postgres-ha
+    dns_sd_configs:
+      - { names: [postgres, postgres-standby], type: A, port: 8008, refresh_interval: 10s }
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: service
+
+  # Only with the profile "backup"
+  - job_name: backup
+    metrics_path: /metrics
+    # Its small web server does not say what it sends
+    fallback_scrape_protocol: PrometheusText0.0.4
+    static_configs:
+      - targets: [backup:9100]
+        labels: { service: backup }

@@ -1,0 +1,75 @@
+# What the shop promises its customers, and how much of the share that may go wrong is used up (README.md, "Goals"):
+#
+#   requests   99.9% of requests get an answer that is not an error of the shop
+#   speed      95% of them within 500 ms
+#   checkouts  99.5% of checkouts can be paid within 5 seconds. Sold out is an answer too, so it does not count
+#
+# To change a goal, change its slo:budget. Every goal has events and bad events, and all alerts work for all goals.
+groups:
+  - name: goals
+    rules:
+      - record: slo:budget
+        labels: { slo: requests }
+        expr: vector(0.001)
+      - record: slo:events:rate5m
+        labels: { slo: requests }
+        expr: sum(rate(spring_cloud_gateway_requests_seconds_count{routeId!="user-service-live"}[5m]))
+      - record: slo:bad_events:rate5m
+        labels: { slo: requests }
+        expr: sum(rate(spring_cloud_gateway_requests_seconds_count{routeId!="user-service-live", httpStatusCode=~"5.."}[5m])) or vector(0)
+
+      - record: slo:budget
+        labels: { slo: speed }
+        expr: vector(0.05)
+      # A file with thousands of products may take longer
+      - record: slo:events:rate5m
+        labels: { slo: speed }
+        expr: sum(rate(spring_cloud_gateway_requests_seconds_count{routeId!~"user-service-live|catalog-service-csv"}[5m]))
+      - record: slo:bad_events:rate5m
+        labels: { slo: speed }
+        expr: >-
+          sum(rate(spring_cloud_gateway_requests_seconds_count{routeId!~"user-service-live|catalog-service-csv"}[5m]))
+          - sum(rate(spring_cloud_gateway_requests_seconds_bucket{routeId!~"user-service-live|catalog-service-csv", le="0.5"}[5m]))
+
+      - record: slo:budget
+        labels: { slo: checkouts }
+        expr: vector(0.005)
+      - record: slo:events:rate5m
+        labels: { slo: checkouts }
+        expr: >-
+          sum(rate(apirat_checkout_seconds_count{status="PENDING_PAYMENT"}[5m]))
+          + (sum(rate(apirat_checkout_seconds_count{status="CANCELLED", reason="STOCK_TIMEOUT"}[5m])) or vector(0))
+      - record: slo:bad_events:rate5m
+        labels: { slo: checkouts }
+        expr: >-
+          slo:events:rate5m{slo="checkouts"}
+          - ignoring(slo) sum(rate(apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="5.0"}[5m]))
+
+      # 1 means: going on like this uses up exactly the share of 30 days in 30 days
+      - record: slo:burn:rate5m
+        expr: slo:bad_events:rate5m / (slo:events:rate5m > 0) / slo:budget
+      - record: slo:burn:rate30m
+        expr: avg_over_time(slo:bad_events:rate5m[30m]) / (avg_over_time(slo:events:rate5m[30m]) > 0) / slo:budget
+      - record: slo:burn:rate1h
+        expr: avg_over_time(slo:bad_events:rate5m[1h]) / (avg_over_time(slo:events:rate5m[1h]) > 0) / slo:budget
+      - record: slo:burn:rate6h
+        expr: avg_over_time(slo:bad_events:rate5m[6h]) / (avg_over_time(slo:events:rate5m[6h]) > 0) / slo:budget
+
+  - name: goals-alerts
+    rules:
+      # The long time says that it matters, the short one that it still goes on. With fewer than 30 events in the long
+      # time a single one would already look like a disaster
+      - alert: GoalAtRiskNow
+        expr: >-
+          slo:burn:rate1h > 14.4 and slo:burn:rate5m > 14.4
+          and avg_over_time(slo:events:rate5m[1h]) * 3600 > 30
+        # Later than the alert about a cause, which holds this one back (alertmanager.yml)
+        for: 2m
+        annotations:
+          summary: "{{ $labels.slo }}: at this speed the share of errors for 30 days is used up in 2 days; see /d/goals"
+      - alert: GoalAtRisk
+        expr: >-
+          slo:burn:rate6h > 6 and slo:burn:rate30m > 6
+          and avg_over_time(slo:events:rate5m[6h]) * 21600 > 30
+        annotations:
+          summary: "{{ $labels.slo }}: at this speed the share of errors for 30 days is used up in 5 days; see /d/goals"

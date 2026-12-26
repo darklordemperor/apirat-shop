@@ -1,0 +1,26 @@
+# The only program that the internet can reach. It gets and renews the certificates by itself.
+{
+	email {$ACME_EMAIL}
+}
+
+(security) {
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+}
+
+{$SHOP_HOST} {
+	import security
+	encode zstd gzip
+	reverse_proxy frontend:4200 {
+		# During an update one of two web servers ends
+		lb_try_duration 5s
+	}
+}
+
+{$LOGIN_HOST} {
+	import security
+	# Administration goes through a tunnel, see DEPLOY.md
+	@internal path /admin* /realms/master* /metrics* /health*
+	respond @internal 404
+	reverse_proxy keycloak:8080
+}

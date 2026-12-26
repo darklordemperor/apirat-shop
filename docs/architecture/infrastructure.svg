@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1310" width="1120" height="1310" role="img" aria-labelledby="title desc"><title id="title">What runs, and what it talks to</title><desc id="desc">The browser reaches the Angular frontend, through Caddy in the high availability and production setups. The frontend passes API requests to the gateway, which routes them to five Spring Boot services. They use PostgreSQL, Kafka, Keycloak, SeaweedFS and Mailpit; the gateway keeps sessions in Redis. Monitoring and backup are optional profiles.</desc><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8b2244"/></marker></defs><rect width="1120" height="1310" rx="22" fill="#fcf7f4"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="36" y="40" font-size="16" font-weight="700" fill="#881337" text-anchor="start">APIRAT SHOP     /     06     INFRASTRUCTURE</text>
+<text x="36" y="84" font-size="34" font-weight="700" fill="#2f2028" text-anchor="start">What runs, and what it talks to</text>
+<text x="36" y="116" font-size="19" font-weight="400" fill="#54424b" text-anchor="start">Docker Compose on one machine. Ports are for development. A badge is the number of copies with compose.ha.yaml.</text>
+<text x="36" y="160" font-size="18" font-weight="700" fill="#881337" text-anchor="start">THE WAY IN</text>
+<text x="1084" y="160" font-size="16" font-weight="500" fill="#54424b" text-anchor="end">HTTP</text>
+<rect x="32" y="180" rx="12" width="242" height="88" fill="#ffe5cb" stroke="none"/>
+<text x="153" y="218" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Browser</text>
+<text x="153" y="242" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Shop and login page</text>
+<rect x="303" y="180" rx="12" width="242" height="88" fill="#fff" stroke="#8b2244" stroke-dasharray="6 5"/>
+<text x="424" y="218" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Caddy</text>
+<text x="424" y="242" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">HA and production only</text>
+<rect x="574" y="180" rx="12" width="242" height="88" fill="#ffe5cb" stroke="none"/>
+<text x="695" y="218" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Frontend · 4200</text>
+<text x="695" y="242" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Angular SSR and proxy</text>
+<rect x="772" y="169" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="790" y="185" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<rect x="845" y="180" rx="12" width="242" height="88" fill="#881337" stroke="none"/>
+<text x="966" y="218" font-size="20" font-weight="700" fill="white" text-anchor="middle">API gateway · 8080</text>
+<text x="966" y="242" font-size="16" font-weight="500" fill="#ffe5cb" text-anchor="middle">Session, CSRF, rate limit</text>
+<rect x="1043" y="169" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="1061" y="185" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<path d="M274 224 L301 224" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M545 224 L572 224" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M816 224 L843 224" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<text x="36" y="316" font-size="18" font-weight="700" fill="#881337" text-anchor="start">SERVICES</text>
+<text x="140" y="316" font-size="16" font-weight="500" fill="#54424b" text-anchor="start">Spring Boot, one database each</text>
+<path d="M966 268 L966 334 M988 334 L132 334" fill="none" stroke="#8b2244" stroke-width="2"/>
+<path d="M132 334 L132 354" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="32" y="356" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="132" y="389" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">User · 8081</text>
+<text x="132" y="413" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">user_db</text>
+<rect x="188" y="345" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="206" y="361" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<path d="M346 334 L346 354" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="246" y="356" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="346" y="389" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Catalog · 8082</text>
+<text x="346" y="413" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">catalog_db</text>
+<rect x="402" y="345" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="420" y="361" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<path d="M560 334 L560 354" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="460" y="356" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="560" y="389" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Inventory · 8083</text>
+<text x="560" y="413" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">inventory_db</text>
+<rect x="616" y="345" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="634" y="361" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<path d="M774 334 L774 354" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="674" y="356" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="774" y="389" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Order · 8084</text>
+<text x="774" y="413" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">order_db</text>
+<rect x="830" y="345" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="848" y="361" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<path d="M988 334 L988 354" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="888" y="356" rx="12" width="200" height="78" fill="#fff" stroke="#decacb"/>
+<text x="988" y="389" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Payment · 8085</text>
+<text x="988" y="413" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">payment_db</text>
+<rect x="1044" y="345" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="1062" y="361" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<text x="560" y="464" font-size="17" font-weight="500" fill="#352733" text-anchor="middle">REST for reading: Order asks Catalog, Inventory and User. User asks Order and Payment. Changes go through Kafka.</text>
+<path d="M560 478 L560 506" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<text x="36" y="504" font-size="18" font-weight="700" fill="#881337" text-anchor="start">PLATFORM</text>
+<rect x="32" y="524" rx="12" width="342" height="100" fill="#e0f1ed" stroke="none"/>
+<text x="203" y="556" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">PostgreSQL · 5440</text>
+<text x="203" y="580" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Five service databases, keycloak_db</text>
+<text x="203" y="604" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Used by all services and Keycloak</text>
+<rect x="267" y="513" rx="11" width="99" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="316.5" y="529" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2 + etcd</text>
+<rect x="389" y="524" rx="12" width="342" height="100" fill="#e0f1ed" stroke="none"/>
+<text x="560" y="556" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Kafka · 9094</text>
+<text x="560" y="580" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Events from the outbox tables</text>
+<text x="560" y="604" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Used by all services</text>
+<rect x="687" y="513" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="705" y="529" font-size="14" font-weight="700" fill="white" text-anchor="middle">×3</text>
+<rect x="746" y="524" rx="12" width="342" height="100" fill="#e0f1ed" stroke="none"/>
+<text x="917" y="556" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Keycloak · 8180</text>
+<text x="917" y="580" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Login page, accounts and tokens</text>
+<text x="917" y="604" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Used by browser, gateway, services</text>
+<rect x="1044" y="513" rx="11" width="36" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="1062" y="529" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2</text>
+<rect x="32" y="648" rx="12" width="342" height="100" fill="#e0f1ed" stroke="none"/>
+<text x="203" y="680" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Redis · 6390</text>
+<text x="203" y="704" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Sessions and rate limits</text>
+<text x="203" y="728" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Used by the gateway</text>
+<rect x="204" y="637" rx="11" width="162" height="22" fill="#881337" stroke="white" stroke-width="1.5"/>
+<text x="285" y="653" font-size="14" font-weight="700" fill="white" text-anchor="middle">×2 + 3 sentinels</text>
+<rect x="389" y="648" rx="12" width="342" height="100" fill="#e0f1ed" stroke="none"/>
+<text x="560" y="680" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">SeaweedFS · 8333</text>
+<text x="560" y="704" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Uploaded pictures, speaks S3</text>
+<text x="560" y="728" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Used by Catalog</text>
+<rect x="746" y="648" rx="12" width="342" height="100" fill="#e0f1ed" stroke="none"/>
+<text x="917" y="680" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Mailpit · 8025</text>
+<text x="917" y="704" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Catches every email</text>
+<text x="917" y="728" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">From User, Keycloak, Alertmanager</text>
+<text x="36" y="806" font-size="18" font-weight="700" fill="#881337" text-anchor="start">OPTIONAL PROFILES</text>
+<text x="1084" y="806" font-size="16" font-weight="500" fill="#54424b" text-anchor="end">Off unless you start them</text>
+<rect x="32" y="824" rx="12" width="724" height="206" fill="#fff" stroke="#decacb"/>
+<text x="52" y="852" font-size="18" font-weight="700" fill="#661438" text-anchor="start">monitoring</text>
+<text x="736" y="852" font-size="16" font-weight="500" fill="#483b46" text-anchor="end">Top row alone: alerts, on in production</text>
+<rect x="52" y="866" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="155" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Exporters</text>
+<text x="155" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Databases, Kafka, web</text>
+<rect x="291" y="866" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="394" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Prometheus · 9090</text>
+<text x="394" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Metrics and alerts</text>
+<rect x="530" y="866" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="633" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Alertmanager · 9093</text>
+<text x="633" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Alerts to Mailpit</text>
+<rect x="52" y="950" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="155" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Loki · 3100, Alloy</text>
+<text x="155" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Logs of everything</text>
+<rect x="291" y="950" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="394" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Grafana · 3300</text>
+<text x="394" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Dashboards</text>
+<rect x="530" y="950" rx="12" width="206" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="633" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Jaeger · 4318</text>
+<text x="633" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Traces</text>
+<path d="M291 897 L260 897" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M497 897 L528 897" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M394 950 L394 930" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M291 981 L260 981" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M497 981 L528 981" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="770" y="824" rx="12" width="318" height="206" fill="#fff" stroke="#decacb"/>
+<text x="790" y="852" font-size="18" font-weight="700" fill="#661438" text-anchor="start">backup</text>
+<rect x="790" y="866" rx="12" width="278" height="62" fill="#ffe5cb" stroke="none"/>
+<text x="929" y="891" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">Backup</text>
+<text x="929" y="915" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Every night at 03:00</text>
+<path d="M929 928 L929 948" fill="none" stroke="#8b2244" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="790" y="950" rx="12" width="278" height="62" fill="#e0f1ed" stroke="none"/>
+<text x="929" y="975" font-size="20" font-weight="700" fill="#661438" text-anchor="middle">./backups</text>
+<text x="929" y="999" font-size="16" font-weight="500" fill="#483b46" text-anchor="middle">Nights; production: any moment</text>
+<text x="36" y="1074" font-size="18" font-weight="700" fill="#881337" text-anchor="start">THREE SETUPS</text>
+<rect x="32" y="1092" rx="12" width="342" height="178" fill="#ffe5cb" stroke="none"/>
+<text x="52" y="1124" font-size="20" font-weight="700" fill="#661438" text-anchor="start">Development</text>
+<text x="52" y="1150" font-size="16" font-weight="700" fill="#8b2244" text-anchor="start">compose.yaml</text>
+<text x="52" y="1184" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">One copy of everything</text>
+<text x="52" y="1212" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">Reached from this computer only</text>
+<text x="52" y="1240" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">Emails stay in Mailpit</text>
+<rect x="389" y="1092" rx="12" width="342" height="178" fill="#fff" stroke="#decacb"/>
+<text x="409" y="1124" font-size="20" font-weight="700" fill="#661438" text-anchor="start">High availability</text>
+<text x="409" y="1150" font-size="16" font-weight="700" fill="#8b2244" text-anchor="start">+ compose.ha.yaml</text>
+<text x="409" y="1184" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">Copies as on the badges</text>
+<text x="409" y="1212" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">Patroni and Sentinel switch over</text>
+<text x="409" y="1240" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">SeaweedFS and Caddy run once</text>
+<rect x="746" y="1092" rx="12" width="342" height="178" fill="#fff" stroke="#decacb"/>
+<text x="766" y="1124" font-size="20" font-weight="700" fill="#661438" text-anchor="start">Production</text>
+<text x="766" y="1150" font-size="16" font-weight="700" fill="#8b2244" text-anchor="start">+ compose.production.yaml</text>
+<text x="766" y="1184" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">One copy, only Caddy is public</text>
+<text x="766" y="1212" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">Images from ghcr.io, over SSH</text>
+<text x="766" y="1240" font-size="17" font-weight="500" fill="#483b46" text-anchor="start">Real emails and alerts</text>
+</g></svg>

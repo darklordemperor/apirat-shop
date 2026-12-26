@@ -1,6 +1,7 @@
 package com.apirat.shop.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,32 +40,49 @@ class MallApplicationIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private JdbcClient jdbcClient;
+
     @Autowired
     private JsonMapper jsonMapper;
 
     @BeforeEach
     void openShop() {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO shops (id, owner_user_id, owner_keycloak_sub, name, description, created_at, updated_at)
                         VALUES (:id, :owner, :sub, 'Shop', 'Desc', now(), now())
                         """)
-                .param("id", shopId).param("owner", UUID.randomUUID()).param("sub", seller).update();
+                .param("id", shopId)
+                .param("owner", UUID.randomUUID())
+                .param("sub", seller)
+                .update();
     }
 
     @Test
     void approvedShopJoinsTheMallUntilItIsRevoked() throws Exception {
         mine().andExpect(status().isNoContent());
         String id = apply();
-        mine().andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.statement").value("Official"));
+        mine().andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.statement").value("Official"));
         submit("Again").andExpect(status().isConflict());
         expectMall(false);
+        mockMvc.perform(get("/api/v1/admin/overview/catalog-service").with(admin()))
+                .andExpect(jsonPath("$.mallApplications").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.newShops").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.contentReports").isNumber())
+                .andExpect(jsonPath("$.chatReports").isNumber());
         decide(id, "revoke", REASON).andExpect(status().isConflict());
-        mockMvc.perform(get("/api/v1/admin/mall-applications").param("limit", "100").with(admin()))
-                .andExpect(jsonPath("$[?(@.shopId=='%s')].shopName".formatted(shopId)).value("Shop"));
+        mockMvc.perform(get("/api/v1/admin/mall-applications")
+                        .param("limit", "100")
+                        .with(admin()))
+                .andExpect(jsonPath("$[?(@.shopId=='%s')].shopName".formatted(shopId))
+                        .value("Shop"));
 
-        decide(id, "approve", "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+        decide(id, "approve", "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
         expectMall(true);
         decide(id, "approve", "").andExpect(status().isConflict());
         decide(id, "reject", REASON).andExpect(status().isConflict());
@@ -75,6 +93,12 @@ class MallApplicationIntegrationTest {
         mine().andExpect(jsonPath("$.status").value("REVOKED"))
                 .andExpect(jsonPath("$.decisionReason").value("Not an official brand"));
         apply();
+        assertThat(jdbcClient
+                        .sql("SELECT action FROM admin_actions WHERE target_id = :id ORDER BY created_at")
+                        .param("id", shopId)
+                        .query(String.class)
+                        .list())
+                .containsExactly("MALL_APPROVED", "MALL_REVOKED");
     }
 
     @Test
@@ -91,11 +115,18 @@ class MallApplicationIntegrationTest {
     @Test
     void aBlockedSellerCanNeitherApplyNorBeApproved() throws Exception {
         String id = apply();
-        jdbcClient.sql("UPDATE shops SET seller_blocked = TRUE WHERE id = :id").param("id", shopId).update();
+        jdbcClient
+                .sql("UPDATE shops SET seller_blocked = TRUE WHERE id = :id")
+                .param("id", shopId)
+                .update();
         decide(id, "approve", "").andExpect(status().isConflict());
         mine().andExpect(jsonPath("$.status").value("PENDING"));
-        assertThat(jdbcClient.sql("SELECT is_mall FROM shops WHERE id = :id").param("id", shopId)
-                .query(Boolean.class).single()).isFalse();
+        assertThat(jdbcClient
+                        .sql("SELECT is_mall FROM shops WHERE id = :id")
+                        .param("id", shopId)
+                        .query(Boolean.class)
+                        .single())
+                .isFalse();
 
         decide(id, "reject", REASON).andExpect(status().isOk());
         submit("Again").andExpect(status().isForbidden());
@@ -104,10 +135,15 @@ class MallApplicationIntegrationTest {
     @Test
     void simultaneousRequestsLeaveOneApplication() throws Exception {
         try (var executor = Executors.newFixedThreadPool(6)) {
-            List<Callable<Integer>> requests = IntStream.range(0, 6).<Callable<Integer>>mapToObj(i -> () ->
-                    submit("Official").andReturn().getResponse().getStatus()).toList();
-            assertThat(executor.invokeAll(requests).stream().map(result -> result.resultNow()).toList())
-                    .containsOnlyOnce(201).containsOnly(201, 409);
+            List<Callable<Integer>> requests = IntStream.range(0, 6)
+                    .<Callable<Integer>>mapToObj(i ->
+                            () -> submit("Official").andReturn().getResponse().getStatus())
+                    .toList();
+            assertThat(executor.invokeAll(requests).stream()
+                            .map(result -> result.resultNow())
+                            .toList())
+                    .containsOnlyOnce(201)
+                    .containsOnly(201, 409);
         }
     }
 
@@ -123,7 +159,8 @@ class MallApplicationIntegrationTest {
     }
 
     private void expectMall(boolean mall) throws Exception {
-        mockMvc.perform(get("/api/v1/shops/{id}", shopId)).andExpect(jsonPath("$.mall").value(mall));
+        mockMvc.perform(get("/api/v1/shops/{id}", shopId))
+                .andExpect(jsonPath("$.mall").value(mall));
     }
 
     private ResultActions mine() throws Exception {
@@ -131,19 +168,26 @@ class MallApplicationIntegrationTest {
     }
 
     private ResultActions submit(String statement) throws Exception {
-        return mockMvc.perform(post(MINE).with(user("SELLER", seller)).contentType(MediaType.APPLICATION_JSON)
+        return mockMvc.perform(post(MINE)
+                .with(user("SELLER", seller))
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"statement\":\"%s\"}".formatted(statement)));
     }
 
     private String apply() throws Exception {
-        String body = submit(" Official ").andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        String body = submit(" Official ")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return jsonMapper.readTree(body).path("id").asString();
     }
 
     private ResultActions decide(String id, String decision, String body) throws Exception {
-        return mockMvc.perform(post("/api/v1/admin/mall-applications/{id}/{decision}", id, decision).with(admin())
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+        return mockMvc.perform(post("/api/v1/admin/mall-applications/{id}/{decision}", id, decision)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private static RequestPostProcessor admin() {

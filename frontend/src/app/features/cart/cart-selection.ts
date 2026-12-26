@@ -1,42 +1,49 @@
-import { Cart, CartItem } from '../../core/api/api.models';
+import { Cart, CartItem, CartShop } from '../../core/api/api.models';
 
-export interface CartTotals {
-  readonly merchandise: number;
-  readonly shipping: number;
-  readonly grand: number;
-}
+export const EMPTY_CART: Cart = { shops: [] };
 
 export function isBuyable(item: CartItem): boolean {
-  return item.sellable && item.available >= item.quantity;
+  return item.sellable && (item.available === null || item.available >= item.quantity);
 }
 
-export function buyableIds(cart: Cart, deselected: ReadonlySet<string>): string[] {
+/** Everything is selected at first, or only the items of `only`. `toggled` has the ones the customer changed. */
+export function buyableIds(
+  cart: Cart,
+  toggled: ReadonlySet<string>,
+  only: ReadonlySet<string> | null = null,
+): string[] {
   return cart.shops
+    .filter((shop) => shop.opensOn === null)
     .flatMap((shop) => shop.items)
-    .filter((item) => isBuyable(item) && !deselected.has(item.variantId))
+    .filter(
+      (item) =>
+        isBuyable(item) &&
+        (only === null || only.has(item.variantId)) !== toggled.has(item.variantId),
+    )
     .map((item) => item.variantId);
 }
 
-/**
- * Totals of the selected lines: each shop's shipping fee counts once. Only for display and for the
- * server's price check; order-service computes the amount that is charged. Sums in satang because
- * adding baht as floating point drifts.
- */
-export function selectedTotals(cart: Cart, selected: ReadonlySet<string>): CartTotals {
-  let merchandise = 0;
-  let shipping = 0;
-  for (const shop of cart.shops) {
-    const items = shop.items.filter((item) => selected.has(item.variantId));
-    if (items.length > 0) {
-      merchandise += items.reduce((sum, item) => sum + toSatang(item.lineTotal), 0);
-      shipping += toSatang(shop.shippingFee);
-    }
+/** How much more of this shop would make sending it free. Null when it is free already, or never. */
+export function missingForFree(freeShippingFrom: number | null, subtotal: number): number | null {
+  if (freeShippingFrom === null) {
+    return null;
   }
-  return {
-    merchandise: merchandise / 100,
-    shipping: shipping / 100,
-    grand: (merchandise + shipping) / 100,
-  };
+  const missing = toSatang(freeShippingFrom) - toSatang(subtotal);
+  return missing > 0 ? missing / 100 : null;
+}
+
+/**
+ * The price of the selected lines, for as long as order-service has not answered. Sums in satang because adding baht as
+ * floating point drifts.
+ */
+export function selectedMerchandise(cart: Cart, selected: ReadonlySet<string>): number {
+  return cart.shops.reduce((sum, shop) => sum + merchandiseSatang(shop, selected), 0) / 100;
+}
+
+function merchandiseSatang(shop: CartShop, selected: ReadonlySet<string>): number {
+  return shop.items
+    .filter((item) => selected.has(item.variantId))
+    .reduce((sum, item) => sum + toSatang(item.lineTotal), 0);
 }
 
 function toSatang(baht: number): number {

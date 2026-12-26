@@ -1,5 +1,7 @@
 package com.apirat.shop.catalog.presentation;
 
+import static com.apirat.shop.support.web.AdminActionController.adminOf;
+
 import com.apirat.shop.catalog.application.port.MallApplicationRepository.ApplicationWithShop;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.domain.model.MallApplication;
@@ -54,43 +56,38 @@ public class MallApplicationController {
     public List<AdminMallApplicationResponse> list(
             @RequestParam(defaultValue = "PENDING") MallApplicationStatus status,
             @RequestParam(defaultValue = "20") int limit,
-            @RequestParam(defaultValue = "0") int offset
-    ) {
-        return mall.list(status, limit, offset).stream().map(AdminMallApplicationResponse::from).toList();
+            @RequestParam(defaultValue = "0") int offset) {
+        return mall.list(status, limit, offset).stream()
+                .map(AdminMallApplicationResponse::from)
+                .toList();
     }
 
     @PostMapping("/api/v1/admin/mall-applications/{id}/approve")
     @PreAuthorize("hasRole('ADMIN')")
     public MallApplicationResponse approve(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return MallApplicationResponse.from(mall.approve(id, jwt.getSubject()));
+        return MallApplicationResponse.from(mall.approve(id, adminOf(jwt)));
     }
 
     @PostMapping("/api/v1/admin/mall-applications/{id}/reject")
     @PreAuthorize("hasRole('ADMIN')")
     public MallApplicationResponse reject(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ReasonRequest request
-    ) {
-        return MallApplicationResponse.from(mall.reject(id, jwt.getSubject(), request.reason().strip()));
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReasonRequest request) {
+        return MallApplicationResponse.from(
+                mall.reject(id, adminOf(jwt), request.reason().strip()));
     }
 
     /** Takes an approved shop out of Apirat Mall. */
     @PostMapping("/api/v1/admin/mall-applications/{id}/revoke")
     @PreAuthorize("hasRole('ADMIN')")
     public MallApplicationResponse revoke(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ReasonRequest request
-    ) {
-        return MallApplicationResponse.from(mall.revoke(id, jwt.getSubject(), request.reason().strip()));
+            @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReasonRequest request) {
+        return MallApplicationResponse.from(
+                mall.revoke(id, adminOf(jwt), request.reason().strip()));
     }
 
-    public record ApplyRequest(@NotBlank @Size(max = 1000) String statement) {
-    }
+    public record ApplyRequest(@NotBlank @Size(max = 1000) String statement) {}
 
-    public record ReasonRequest(@NotBlank @Size(max = 500) String reason) {
-    }
+    public record ReasonRequest(@NotBlank @Size(max = 500) String reason) {}
 
     /** {@code decisionReason} is set when the application was rejected or revoked. */
     public record MallApplicationResponse(
@@ -99,22 +96,25 @@ public class MallApplicationController {
             MallApplicationStatus status,
             String decisionReason,
             Instant decidedAt,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
         static MallApplicationResponse from(MallApplication application) {
-            return new MallApplicationResponse(application.id(), application.statement(), application.status(),
-                    application.decisionReason(), application.decidedAt(), application.createdAt());
+            return new MallApplicationResponse(
+                    application.id(),
+                    application.statement(),
+                    application.status(),
+                    application.decisionReason(),
+                    application.decidedAt(),
+                    application.createdAt());
         }
     }
 
     public record AdminMallApplicationResponse(
-            UUID shopId,
-            String shopName,
-            String shopDescription,
-            MallApplicationResponse application
-    ) {
+            UUID shopId, String shopName, String shopDescription, MallApplicationResponse application) {
         static AdminMallApplicationResponse from(ApplicationWithShop row) {
-            return new AdminMallApplicationResponse(row.application().shopId(), row.shopName(), row.shopDescription(),
+            return new AdminMallApplicationResponse(
+                    row.application().shopId(),
+                    row.shopName(),
+                    row.shopDescription(),
                     MallApplicationResponse.from(row.application()));
         }
     }

@@ -17,14 +17,12 @@ public record SubscriptionTerm(
         BillingPeriod period,
         BigDecimal fullPrice,
         Instant startsAt,
-        Instant endsAt
-) {
+        Instant endsAt) {
 
     private static final int MONEY_SCALE = 2;
 
     /** One month of the term. Coupons not used in it are lost. */
-    public record QuotaMonth(Instant startsAt, Instant endsAt) {
-    }
+    public record QuotaMonth(Instant startsAt, Instant endsAt) {}
 
     /** {@code zone} decides what a calendar month is: 31 January plus one month ends on 28 February there. */
     public static SubscriptionTerm startingAt(
@@ -33,9 +31,14 @@ public record SubscriptionTerm(
             MembershipTier tier,
             BillingPeriod period,
             BigDecimal fullPrice,
-            ZoneId zone
-    ) {
-        return new SubscriptionTerm(UUID.randomUUID(), userId, tier, period, fullPrice, startsAt,
+            ZoneId zone) {
+        return new SubscriptionTerm(
+                UUID.randomUUID(),
+                userId,
+                tier,
+                period,
+                fullPrice,
+                startsAt,
                 plusMonths(startsAt, period.months(), zone));
     }
 
@@ -47,7 +50,9 @@ public record SubscriptionTerm(
     public BigDecimal upgradePrice(BigDecimal newFullPrice, Instant now) {
         BigDecimal left = BigDecimal.valueOf(Duration.between(now, endsAt).toMillis());
         BigDecimal whole = BigDecimal.valueOf(Duration.between(startsAt, endsAt).toMillis());
-        return newFullPrice.subtract(fullPrice).max(BigDecimal.ZERO)
+        return newFullPrice
+                .subtract(fullPrice)
+                .max(BigDecimal.ZERO)
                 .multiply(left)
                 .divide(whole, MONEY_SCALE, RoundingMode.HALF_UP);
     }

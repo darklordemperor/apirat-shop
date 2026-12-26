@@ -1,14 +1,21 @@
 server:
   port: 8082
+  # Other machines have no business here: metrics need no login. Containers set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   forward-headers-strategy: framework
 
 spring:
   application:
     name: catalog-service
+  config:
+    import: classpath:observability.yml, classpath:database.yml
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5440/catalog_db}
     username: ${DB_USERNAME:catalog_svc}
     password: ${DB_PASSWORD:catalog_svc_dev}
+    hikari:
+      # How much a misspelled word must look like one in a name. Tried out with the names of the demo products
+      connection-init-sql: SET pg_trgm.word_similarity_threshold = 0.4
   flyway:
     enabled: true
   kafka:
@@ -16,6 +23,10 @@ spring:
     consumer:
       group-id: catalog-service
       auto-offset-reset: earliest
+      properties:
+        # How long events wait for an instance that is gone before another one gets them; 45 seconds without this
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
     producer:
       acks: all
       properties:
@@ -31,6 +42,12 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/apirat-shop/protocol/openid-connect/certs}
 
 app:
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:apirat-shop}
+    access-key: ${S3_ACCESS_KEY:apirat_s3}
+    secret-key: ${S3_SECRET_KEY:apirat_s3_dev}
   outbox:
     poll-interval-ms: 1000
 
@@ -38,7 +55,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
 
 springdoc:
   api-docs:

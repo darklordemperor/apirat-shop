@@ -6,12 +6,7 @@ import java.util.UUID;
 /**
  * Emitted by mock-payment-service after every attempt to refund one cancelled order.
  */
-public record RefundStatusChangedEvent(
-        UUID orderId,
-        UUID refundId,
-        Status status,
-        Instant changedAt
-) {
+public record RefundStatusChangedEvent(UUID orderId, UUID refundId, Status status, Instant changedAt) {
 
     public static final String TOPIC = "payment.refund-status-changed.v1";
 

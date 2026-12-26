@@ -1,56 +1,53 @@
 package com.apirat.shop.catalog.infrastructure.config;
 
+import com.apirat.shop.contracts.events.AccountDeletedEvent;
+import com.apirat.shop.contracts.events.ChatChangedEvent;
+import com.apirat.shop.contracts.events.ChatMessageSentEvent;
+import com.apirat.shop.contracts.events.OrderChangedEvent;
+import com.apirat.shop.contracts.events.ProductNewsEvent;
+import com.apirat.shop.contracts.events.ProductStockChangedEvent;
+import com.apirat.shop.contracts.events.SaleUnitsClaimedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
+import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
+import com.apirat.shop.contracts.events.StockLowEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
+import com.apirat.shop.support.messaging.DeadLetters;
 import org.apache.kafka.clients.admin.NewTopic;
-import org.apache.kafka.common.TopicPartition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
-import org.springframework.kafka.listener.DefaultErrorHandler;
-import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.util.backoff.ExponentialBackOff;
-import tools.jackson.core.JacksonException;
 
 @Configuration
-@EnableScheduling
 public class CatalogMessagingConfiguration {
 
-    public static final String DEAD_LETTER_SUFFIX = "-dlt";
     private static final int PARTITIONS = 3;
 
-    /** Consumed topics are declared too, so this service can start before user-service. */
+    /** Consumed topics are declared too, so this service can start before the ones that send them. */
     @Bean
     public KafkaAdmin.NewTopics catalogTopics() {
         return new KafkaAdmin.NewTopics(
+                topic(AccountDeletedEvent.TOPIC),
+                topic(AccountDeletedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(VariantCreatedEvent.TOPIC),
+                topic(ProductNewsEvent.TOPIC),
+                topic(ChatMessageSentEvent.TOPIC),
+                topic(ChatChangedEvent.TOPIC),
                 topic(SellerApprovedEvent.TOPIC),
-                topic(SellerApprovedEvent.TOPIC + DEAD_LETTER_SUFFIX),
+                topic(SellerApprovedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(UserBlockedEvent.TOPIC),
-                topic(UserBlockedEvent.TOPIC + DEAD_LETTER_SUFFIX));
-    }
-
-    /**
-     * Transient failures are retried for about a minute; malformed or inconsistent events go straight
-     * to the dead-letter topic so they never block the partition.
-     */
-    @Bean
-    public DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafkaTemplate) {
-        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
-                kafkaTemplate,
-                (record, exception) -> new TopicPartition(record.topic() + DEAD_LETTER_SUFFIX, -1));
-        ExponentialBackOff backOff = new ExponentialBackOff(500, 2);
-        backOff.setMaxInterval(10_000);
-        backOff.setMaxElapsedTime(60_000);
-        DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
-        errorHandler.addNotRetryableExceptions(
-                JacksonException.class, IllegalArgumentException.class, DataIntegrityViolationException.class);
-        return errorHandler;
+                topic(UserBlockedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(OrderChangedEvent.TOPIC),
+                topic(OrderChangedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(SaleUnitsClaimedEvent.TOPIC),
+                topic(SaleUnitsClaimedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(ShopStaffChangedEvent.TOPIC),
+                topic(ShopStaffChangedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(StockLowEvent.TOPIC),
+                topic(StockLowEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(ProductStockChangedEvent.TOPIC),
+                topic(ProductStockChangedEvent.TOPIC + DeadLetters.SUFFIX));
     }
 
     private static NewTopic topic(String name) {

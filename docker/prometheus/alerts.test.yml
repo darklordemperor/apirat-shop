@@ -1,0 +1,481 @@
+# Every alert stays quiet while all is well, and tells the truth afterwards:
+#   docker run --rm -v "${PWD}/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1 test rules /rules/alerts.test.yml /rules/slo.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="apirat-services", service="order-service", instance="1"}'
+        values: 1x3 0x5
+      # Stopped, so that its name leads nowhere
+      - series: 'up{job="apirat-services", service="user-service", instance="2"}'
+        values: 1x3 stale
+    alert_rule_test:
+      - alertname: ServiceDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: ServiceDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service does not answer" }
+          - exp_labels: { service: user-service }
+            exp_annotations: { summary: "user-service does not answer" }
+
+  - interval: 15s
+    input_series:
+      # One of two
+      - series: 'up{job="apirat-services", service="catalog-service", instance="3"}'
+        values: 1x400
+      - series: 'up{job="apirat-services", service="catalog-service", instance="4"}'
+        values: 1x240 stale
+      # An update: for a moment the new one and the old one both run
+      - series: 'up{job="apirat-services", service="order-service", instance="old"}'
+        values: 1x246 stale
+      - series: 'up{job="apirat-services", service="order-service", instance="new"}'
+        values: _x240 1x160
+    alert_rule_test:
+      - alertname: InstanceLost
+        eval_time: 59m
+        exp_alerts: []
+      - alertname: InstanceLost
+        eval_time: 65m
+        exp_alerts:
+          - exp_labels: { service: catalog-service }
+            exp_annotations: { summary: "catalog-service runs with only 1 instances" }
+      - alertname: ServiceDown
+        eval_time: 65m
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # Does not answer
+      - series: 'probe_success{job="probes", service="keycloak", instance="1"}'
+        values: 1x3 0x10
+      # Stopped
+      - series: 'probe_success{job="probes", service="caddy", instance="2"}'
+        values: 1x3 stale
+      - series: 'probe_success{job="probes", service="storage", instance="3"}'
+        values: 1x15
+      # One of two
+      - series: 'probe_success{job="probes", service="frontend", instance="4"}'
+        values: 1x15
+      - series: 'probe_success{job="probes", service="frontend", instance="5"}'
+        values: 1x8 stale
+    alert_rule_test:
+      - alertname: ServiceDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: ServiceDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: keycloak }
+            exp_annotations: { summary: "keycloak does not answer" }
+          - exp_labels: { service: caddy }
+            exp_annotations: { summary: "caddy does not answer" }
+      - alertname: InstanceLost
+        eval_time: 8m
+        exp_alerts: []
+      - alertname: InstanceLost
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: { service: frontend }
+            exp_annotations: { summary: "frontend runs with only 1 instances" }
+
+  - interval: 1m
+    input_series:
+      # Both see the same disk
+      - series: 'disk_free_bytes{service="order-service", path="/app/."}'
+        values: 40x5 10x20
+      - series: 'disk_free_bytes{service="user-service", path="/app/."}'
+        values: 40x5 10x20
+      - series: 'disk_total_bytes{service="order-service", path="/app/."}'
+        values: 100x25
+      - series: 'disk_total_bytes{service="user-service", path="/app/."}'
+        values: 100x25
+    alert_rule_test:
+      - alertname: DiskAlmostFull
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: DiskAlmostFull
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: {  }
+            exp_annotations: { summary: "The disk of the server is 90% full; when it is full, the database stops. See: docker system df" }
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{service="order-service", status="500"}'
+        values: 0x5 0+60x15
+      - series: 'http_server_requests_seconds_count{service="catalog-service", status="200"}'
+        values: 0+600x20
+    alert_rule_test:
+      - alertname: ServerErrors
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: ServerErrors
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service answers with server errors" }
+
+  - interval: 1m
+    input_series:
+      - series: 'patroni_primary{service="postgres"}'
+        values: 1x20
+      - series: 'patroni_primary{service="postgres-standby"}'
+        values: 0x5 stale
+      - series: 'patroni_postgres_streaming{service="postgres"}'
+        values: 0x20
+      - series: 'patroni_postgres_streaming{service="postgres-standby"}'
+        values: 1x5 stale
+    alert_rule_test:
+      - alertname: DatabaseStandbyMissing
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: DatabaseStandbyMissing
+        eval_time: 10m
+        exp_alerts:
+          - exp_annotations: { summary: "PostgreSQL runs without a standby; see: docker compose exec postgres patronictl list" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_browser_errors_total{page="cart"}'
+        values: 0x20 0+3x30
+      # Never counts as an error of a browser
+      - series: 'apirat_browser_errors_total{page="server/products/:slug"}'
+        values: 0+1x50
+      - series: 'apirat_browser_vital_seconds_count{name="TTFB", page="home"}'
+        values: 0+10x50
+    alert_rule_test:
+      - alertname: BrowserErrors
+        eval_time: 20m
+        exp_alerts: []
+      - alertname: BrowserErrors
+        eval_time: 45m
+        exp_alerts:
+          - exp_annotations: { summary: "Scripts of the website failed 45 times in 15 minutes; see the log of api-gateway" }
+      - alertname: PagesFailOnServer
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: { page: "server/products/:slug" }
+            exp_annotations: { summary: "Rendering server/products/:slug failed 15 times in 15 minutes; see the log of api-gateway" }
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="1.0"}'
+        values: 0+100x10 1000x20
+      - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="2.5"}'
+        values: 0+100x30
+      - series: 'http_server_requests_seconds_bucket{service="catalog-service", uri="/x", le="+Inf"}'
+        values: 0+100x30
+    alert_rule_test:
+      - alertname: SlowAnswers
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: SlowAnswers
+        eval_time: 25m
+        exp_alerts:
+          - exp_labels: { service: catalog-service }
+            exp_annotations: { summary: "catalog-service is slow: 5 of 100 requests take longer than 2.425s" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="5.0"}'
+        values: 0+10x10 100x30
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="15.0"}'
+        values: 0+10x40
+      - series: 'apirat_checkout_seconds_bucket{status="PENDING_PAYMENT", le="+Inf"}'
+        values: 0+10x40
+    alert_rule_test:
+      - alertname: SlowCheckouts
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: SlowCheckouts
+        eval_time: 30m
+        exp_alerts:
+          - exp_labels: {  }
+            exp_annotations: { summary: "Customers wait 14.5s before they can pay" }
+
+  - interval: 1m
+    input_series:
+      - series: 'kafka_consumergroup_lag{consumergroup="order-service", topic="a"}'
+        values: 400x20
+      - series: 'kafka_consumergroup_lag{consumergroup="order-service", topic="b"}'
+        values: 0x5 200x15
+      - series: 'kafka_consumergroup_lag{consumergroup="user-service-live-1", topic="b"}'
+        values: 9000x20
+    alert_rule_test:
+      - alertname: EventsWaitInKafka
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: EventsWaitInKafka
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { consumergroup: order-service }
+            exp_annotations: { summary: "order-service is 600 events behind" }
+
+  - interval: 1m
+    input_series:
+      - series: 'tasks_scheduled_execution_seconds_count{service="payment", code_function="retryDueRefunds", outcome="ERROR"}'
+        values: 0x10 0+1x20
+      - series: 'tasks_scheduled_execution_seconds_count{service="payment", code_function="retryDueRefunds", outcome="SUCCESS"}'
+        values: 0+4x30
+    alert_rule_test:
+      - alertname: JobFailing
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: JobFailing
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: { service: payment, code_function: retryDueRefunds }
+            exp_annotations: { summary: "The job retryDueRefunds of payment fails again and again" }
+
+  - interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_pending{service="order-service"}'
+        values: 0x3 4x5
+    alert_rule_test:
+      - alertname: DatabaseConnectionsUsedUp
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: DatabaseConnectionsUsedUp
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service waits for database connections; look for slow queries on the dashboard" }
+
+  - interval: 1m
+    input_series:
+      - series: 'jvm_memory_usage_after_gc{service="order-service"}'
+        values: 0.5x5 0.9x10
+    alert_rule_test:
+      - alertname: MemoryAlmostFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: MemoryAlmostFull
+        eval_time: 14m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service uses 90% of its memory" }
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="infrastructure", service="postgres"}'
+        values: 1x10
+      - series: 'pg_up{service="postgres"}'
+        values: 1x3 0x7
+      - series: 'kafka_brokers{service="kafka"}'
+        values: 1x10
+      - series: 'redis_up{service="redis"}'
+        values: 1x10
+    alert_rule_test:
+      - alertname: InfrastructureDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: InfrastructureDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: postgres }
+            exp_annotations: { summary: "postgres does not answer" }
+
+  - interval: 1m
+    input_series:
+      - series: 'kafka_brokers{service="kafka"}'
+        values: 1x3 0x7
+    alert_rule_test:
+      - alertname: InfrastructureDown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: InfrastructureDown
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: { service: kafka }
+            exp_annotations: { summary: "kafka does not answer" }
+
+  - interval: 1m
+    input_series:
+      - series: 'kafka_topic_partition_under_replicated_partition{topic="a", partition="0"}'
+        values: 0x3 1x12
+      - series: 'kafka_topic_partition_under_replicated_partition{topic="a", partition="1"}'
+        values: 0x3 1x12
+      - series: 'kafka_topic_partition_under_replicated_partition{topic="b", partition="0"}'
+        values: 0x15
+    alert_rule_test:
+      # It started again on its own
+      - alertname: KafkaCopiesMissing
+        eval_time: 7m
+        exp_alerts: []
+      - alertname: KafkaCopiesMissing
+        eval_time: 10m
+        exp_alerts:
+          - exp_annotations:
+              summary: "2 parts of Kafka have too few copies; look which of the three does not run"
+
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_activity_count{datname="a"}'
+        values: 30x5 50x15
+      - series: 'pg_stat_activity_count{datname="b"}'
+        values: 40x20
+      - series: 'pg_settings_max_connections'
+        values: 100x20
+    alert_rule_test:
+      - alertname: PostgresConnectionsUsedUp
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: PostgresConnectionsUsedUp
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: {  }
+            exp_annotations: { summary: "PostgreSQL has 90% of its connections in use; soon it refuses new ones" }
+
+  - interval: 1m
+    input_series:
+      - series: 'redis_memory_used_bytes{service="redis"}'
+        values: 50x5 90x15
+      - series: 'redis_memory_max_bytes{service="redis"}'
+        values: 100x20
+    alert_rule_test:
+      - alertname: RedisMemoryAlmostFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: RedisMemoryAlmostFull
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { service: redis }
+            exp_annotations: { summary: "Redis uses 90% of its memory; when it is full, nobody can log in" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_outbox_oldest_age_seconds{service="order-service"}'
+        values: 1x3 100x5
+    alert_rule_test:
+      - alertname: OutboxStuck
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: OutboxStuck
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service has not published an event for 100 seconds; check Kafka" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_dead_letters_pending{service="order-service"}'
+        values: 0x3 2x5
+    alert_rule_test:
+      - alertname: DeadLettersWaiting
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: DeadLettersWaiting
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: order-service }
+            exp_annotations: { summary: "order-service could not process 2 events; decide in the Admin Console" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_refunds_given_up{service="payment"}'
+        values: 0x3 2x5
+    alert_rule_test:
+      - alertname: RefundsGivenUp
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: RefundsGivenUp
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: payment }
+            exp_annotations: { summary: "2 refunds are still owed after the last automatic retry; the customers can retry them" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_stock_mismatched{service="inventory-service"}'
+        values: 0x3 1x5
+      - series: 'apirat_books_differences{service="mock-payment-service", instance="a"}'
+        values: 0x3 2x5
+      - series: 'apirat_books_differences{service="mock-payment-service", instance="b"}'
+        values: 0x3 2x5
+      - series: 'apirat_books_last_check_age_seconds{service="inventory-service"}'
+        values: 172680+60x5
+    alert_rule_test:
+      - alertname: StockMismatched
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: inventory-service }
+            exp_annotations: { summary: "1 variants have a stock that does not fit their reservations or their history" }
+      - alertname: BooksDiffer
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: BooksDiffer
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: mock-payment-service }
+            exp_annotations: { summary: "mock-payment-service recorded 2 things otherwise than the orders say; see Admin Console, books" }
+      - alertname: BooksNotCompared
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: BooksNotCompared
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: inventory-service }
+            exp_annotations: { summary: "inventory-service was last compared with the orders 2d 0h 3m 0s ago" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_wallets_mismatched{service="payment"}'
+        values: 0x3 1x5
+    alert_rule_test:
+      - alertname: WalletsMismatched
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: WalletsMismatched
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { service: payment }
+            exp_annotations: { summary: "1 wallets have a balance that is not the sum of their entries" }
+
+  - interval: 1h
+    input_series:
+      - series: 'apirat_backup_last_success_timestamp_seconds{service="backup"}'
+        values: 0x20
+    alert_rule_test:
+      - alertname: BackupMissing
+        eval_time: 30h
+        exp_alerts: []
+      - alertname: BackupMissing
+        eval_time: 40h
+        exp_alerts:
+          - exp_labels: { service: backup }
+            exp_annotations: { summary: "The last backup is 1d 16h 0m 0s old" }
+
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_archiver_failed_count{service="postgres"}'
+        values: 3x20 3+1x40
+    alert_rule_test:
+      - alertname: ChangesNotArchived
+        eval_time: 20m
+        exp_alerts: []
+      - alertname: ChangesNotArchived
+        eval_time: 45m
+        exp_alerts:
+          - exp_labels: { service: postgres }
+            exp_annotations: { summary: "PostgreSQL cannot archive its changes to backups/pitr; see: docker compose logs postgres" }
+
+  - interval: 1m
+    input_series:
+      - series: 'apirat_backup_failed{service="backup"}'
+        values: 0x60 1x240
+    alert_rule_test:
+      - alertname: BackupFailing
+        eval_time: 1h
+        exp_alerts: []
+      - alertname: BackupFailing
+        eval_time: 4h
+        exp_alerts:
+          - exp_labels: { service: backup }
+            exp_annotations: { summary: "The nightly backup fails; see: docker compose logs backup" }

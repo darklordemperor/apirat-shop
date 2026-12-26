@@ -9,6 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { bffCredentialsInterceptor } from '../auth/bff-credentials.interceptor';
 import { problemMessage } from './problem';
+import { AdminApi } from './admin-api';
 import { ShopApi } from './shop-api';
 
 describe('BFF API access', () => {
@@ -27,7 +28,7 @@ describe('BFF API access', () => {
   afterEach(() => http.verify());
 
   it('asks for a CSRF token before writing', async () => {
-    const result = TestBed.inject(ShopApi).setUserBlocked('u1', true);
+    const result = TestBed.inject(AdminApi).setUserBlocked('u1', true);
     http.expectOne('/api/v1/auth/csrf').flush({});
     const write = http.expectOne('/api/v1/admin/users/u1/block');
     expect(write.request.method).toBe('PATCH');
@@ -69,13 +70,20 @@ describe('BFF API access', () => {
     }
   });
 
-  it('prefers field errors, then the problem detail', () => {
+  it('explains a failure in Thai by its code, its fields or its status, never by the detail', () => {
     const failure = (status: number, error: unknown) =>
       problemMessage(new HttpErrorResponse({ status, error }));
-    expect(failure(400, { detail: 'Invalid', errors: { phone: 'is invalid' } })).toBe(
-      'phone: is invalid',
+    const type = 'https://apirat.local/errors/price-changed';
+    expect(failure(409, { type, detail: 'Prices changed' })).toContain('ราคา');
+    const errors = {
+      phone: 'is invalid',
+      'product.variants[0].price': 'x',
+      'variants[1].price': 'x',
+    };
+    expect(failure(400, { type: 'about:blank', detail: 'Invalid', errors })).toBe(
+      'กรุณาตรวจสอบ: เบอร์โทร, ราคา',
     );
-    expect(failure(409, { detail: 'Already reviewed' })).toBe('Already reviewed');
+    expect(failure(409, { type: 'about:blank', detail: 'Unknown' })).toContain('โหลดหน้าใหม่');
     expect(failure(500, null)).toContain('500');
   });
 });

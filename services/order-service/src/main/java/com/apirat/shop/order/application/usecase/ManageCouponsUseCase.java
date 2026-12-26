@@ -15,7 +15,6 @@ import com.apirat.shop.order.domain.model.Membership;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -34,18 +33,14 @@ public class ManageCouponsUseCase {
     private final Clock clock;
 
     public ManageCouponsUseCase(
-            CouponRepository coupons,
-            CatalogClient catalog,
-            MembershipClient memberships,
-            Clock clock
-    ) {
+            CouponRepository coupons, CatalogClient catalog, MembershipClient memberships, Clock clock) {
         this.coupons = coupons;
         this.catalog = catalog;
         this.memberships = memberships;
         this.clock = clock;
     }
 
-    /** {@code maxDiscount} is optional. */
+    /** {@code maxDiscount}, {@code startsAt} and {@code perCustomerLimit} are optional. */
     public record Terms(
             String code,
             CouponType type,
@@ -53,28 +48,25 @@ public class ManageCouponsUseCase {
             BigDecimal discountValue,
             BigDecimal minSpend,
             BigDecimal maxDiscount,
+            Instant startsAt,
             Instant expiresAt,
-            int usageLimit
-    ) {
-    }
+            int usageLimit,
+            Integer perCustomerLimit) {}
 
     /** Member coupons used this month. */
-    public record MemberQuota(Membership membership, int used) {
-    }
+    public record MemberQuota(Membership membership, int used) {}
 
     /** Codes are not case sensitive. */
     static String normalizeCode(String code) {
         return code.strip().toUpperCase(Locale.ROOT);
     }
 
-    public List<Coupon> listUsable(Collection<UUID> shopIds) {
-        return coupons.findUsable(shopIds, Instant.now(clock));
-    }
-
     /** Empty without a membership. */
     public Optional<MemberQuota> findMemberQuota(String customerKeycloakSub) {
-        return memberships.findOwnMembership().map(membership -> new MemberQuota(
-                membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart())));
+        return memberships
+                .findOwnMembership()
+                .map(membership -> new MemberQuota(
+                        membership, coupons.countMemberCoupons(customerKeycloakSub, membership.periodStart())));
     }
 
     public List<Coupon> listPlatformCoupons() {
@@ -90,8 +82,8 @@ public class ManageCouponsUseCase {
     }
 
     public Coupon createShopCoupon(String sellerKeycloakSub, Terms terms) {
-        UUID shopId = catalog.findOwnShopId()
-                .orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
+        UUID shopId =
+                catalog.findOwnShopId().orElseThrow(() -> new ResourceNotFoundException("You do not have a shop yet"));
         return create(terms, CouponIssuer.SHOP, CouponScope.SHOP, shopId, sellerKeycloakSub, null);
     }
 
@@ -109,13 +101,29 @@ public class ManageCouponsUseCase {
             CouponScope scope,
             UUID shopId,
             String sellerKeycloakSub,
-            MemberTier minTier
-    ) {
-        Coupon coupon = new Coupon(UUID.randomUUID(), normalizeCode(terms.code()), issuer, scope, shopId,
-                sellerKeycloakSub, terms.type(), terms.discountKind(), terms.discountValue(), terms.minSpend(),
-                terms.maxDiscount(), minTier, terms.expiresAt(), terms.usageLimit(), 0, true, Instant.now(clock));
+            MemberTier minTier) {
+        Coupon coupon = new Coupon(
+                UUID.randomUUID(),
+                normalizeCode(terms.code()),
+                issuer,
+                scope,
+                shopId,
+                sellerKeycloakSub,
+                terms.type(),
+                terms.discountKind(),
+                terms.discountValue(),
+                terms.minSpend(),
+                terms.maxDiscount(),
+                minTier,
+                terms.startsAt(),
+                terms.expiresAt(),
+                terms.usageLimit(),
+                terms.perCustomerLimit(),
+                0,
+                true,
+                Instant.now(clock));
         if (!coupons.insert(coupon)) {
-            throw new BusinessConflictException("Coupon code is already taken");
+            throw new BusinessConflictException("coupon-code-taken", "Coupon code is already taken");
         }
         return coupon;
     }

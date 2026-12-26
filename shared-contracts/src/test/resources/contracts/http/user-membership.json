@@ -1,0 +1,6 @@
+{
+  "tier": "SILVER",
+  "monthlyQuota": 4,
+  "periodStart": "2027-01-01T00:00:00.123456Z",
+  "periodEnd": "2027-02-01T00:00:00.123456Z"
+}

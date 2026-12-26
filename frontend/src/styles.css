@@ -1,19 +1,158 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+/* The system decides until somebody presses the button for it: see core/theme.ts. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not([data-theme='light'] *) {
+      @slot;
+    }
+  }
+  &:is([data-theme='dark'] *) {
+    @slot;
+  }
+}
 
 @theme {
-  --color-brand-violet: #6d28d9;
-  --color-brand-pink: #be185d;
-  --color-surface-canvas: #faf8ff;
-  --color-surface-card: #ffffff;
-  --color-ink-primary: #1e1b4b;
-  --color-ink-muted: #5b5777;
-  --color-border-subtle: #e9e4f7;
+  /* Text, borders and drawings */
+  --color-brand-primary: light-dark(#881337, #fdba8c);
+  /* Areas with white text on them */
+  --color-brand-fill: light-dark(#881337, #9b1c3f);
+  /* A background for text in brand-primary; too light to be a text color */
+  --color-brand-accent: light-dark(#fed7aa, #55202f);
+  /* Errors and removing things; never for branding */
+  --color-danger: light-dark(#d11f1f, #ff9b94);
+  --color-surface-canvas: light-dark(#fdf8f6, #1a0d12);
+  --color-surface-card: light-dark(#ffffff, #27151b);
+  --color-ink-primary: light-dark(#3b0a1a, #f8e9e4);
+  --color-ink-muted: light-dark(#6b5560, #c9b0b8);
+  --color-border-subtle: light-dark(#f1e2dc, #4a323b);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Receipts */
+@media print {
+  :root {
+    color-scheme: light !important;
+  }
 }
 
 @utility field-input {
-  @apply w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-sm text-ink-primary focus-visible:outline-2 focus-visible:outline-brand-violet disabled:opacity-50;
+  @apply w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-sm text-ink-primary focus-visible:outline-2 focus-visible:outline-brand-primary disabled:opacity-50;
+  @apply user-invalid:border-danger [&.ng-invalid.ng-touched]:border-danger;
+}
+
+@utility field-error {
+  @apply mt-1 block text-xs font-normal text-danger;
+}
+
+@utility field-select {
+  @apply field-input cursor-pointer appearance-none bg-no-repeat pr-9 hover:border-brand-primary;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a8089' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+/* A row that scrolls sideways on phones, without the scrollbar of desktop browsers */
+@utility scroll-row {
+  @apply overflow-x-auto;
+  scrollbar-width: none;
+}
+
+@utility discount {
+  @apply rounded bg-brand-accent px-1.5 text-brand-primary;
+}
+
+/* The shape of something that is still loading. Its place is kept at once; it is drawn only when loading takes a while. */
+@utility skeleton {
+  @apply block rounded-lg bg-border-subtle;
+  animation: skeleton-in 0.2s 0.2s both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      skeleton-in 0.2s 0.2s both,
+      skeleton-pulse 1.8s 0.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 @utility panel {
   @apply rounded-2xl border border-border-subtle bg-surface-card p-5;
+}
+
+/* The open list. Browsers that cannot style it (Firefox, Safari) show their own. */
+@supports (appearance: base-select) {
+  .field-select,
+  .field-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .field-select::picker-icon {
+    display: none;
+  }
+
+  .field-select:open {
+    border-color: var(--color-brand-primary);
+  }
+
+  .field-select::picker(select) {
+    margin-block: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
+    background: var(--color-surface-card);
+    box-shadow: 0 10px 25px rgb(59 10 26 / 0.12);
+  }
+
+  .field-select option {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    color: var(--color-ink-primary);
+    cursor: pointer;
+  }
+
+  .field-select option:hover,
+  .field-select option:focus-visible {
+    background: var(--color-surface-canvas);
+    outline: none;
+  }
+
+  .field-select option:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: -2px;
+  }
+
+  .field-select option:checked {
+    background: var(--color-surface-canvas);
+    color: var(--color-brand-primary);
+    font-weight: 600;
+  }
+
+  .field-select option::checkmark {
+    order: 1;
+  }
 }

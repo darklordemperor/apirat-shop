@@ -25,7 +25,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
             SELECT id, user_id, tier, period, full_price, starts_at, ends_at FROM subscription_terms
             """;
     private static final String SELECT_PURCHASE = """
-            SELECT id, user_id, kind, tier, period, amount, full_price, upgraded_term_id, status, expires_at, created_at
+            SELECT id, user_id, kind, tier, period, amount, full_price, upgraded_term_id, status, expires_at, created_at,
+                   renewal
             FROM subscription_purchases
             """;
 
@@ -37,8 +38,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
 
     @Override
     public Subscription findSubscription(UUID userId, Instant now) {
-        return new Subscription(jdbcClient.sql(
-                        SELECT_TERM + "WHERE user_id = :userId AND ends_at > :now ORDER BY starts_at")
+        return new Subscription(jdbcClient
+                .sql(SELECT_TERM + "WHERE user_id = :userId AND ends_at > :now ORDER BY starts_at")
                 .param("userId", userId)
                 .param("now", toUtc(now))
                 .query(this::mapTerm)
@@ -47,12 +48,26 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
 
     @Override
     public Optional<SubscriptionTerm> findTerm(UUID termId) {
-        return jdbcClient.sql(SELECT_TERM + "WHERE id = :id").param("id", termId).query(this::mapTerm).optional();
+        return jdbcClient
+                .sql(SELECT_TERM + "WHERE id = :id")
+                .param("id", termId)
+                .query(this::mapTerm)
+                .optional();
+    }
+
+    @Override
+    public Optional<SubscriptionTerm> findLastTerm(UUID userId) {
+        return jdbcClient
+                .sql(SELECT_TERM + "WHERE user_id = :userId ORDER BY ends_at DESC LIMIT 1")
+                .param("userId", userId)
+                .query(this::mapTerm)
+                .optional();
     }
 
     @Override
     public void insertTerm(SubscriptionTerm term, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO subscription_terms
                             (id, user_id, tier, period, full_price, starts_at, ends_at, created_at, updated_at)
                         VALUES (:id, :userId, :tier, :period, :fullPrice, :startsAt, :endsAt, :now, :now)
@@ -70,7 +85,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
 
     @Override
     public void updateTerm(SubscriptionTerm term, Instant now) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         UPDATE subscription_terms SET tier = :tier, full_price = :fullPrice, updated_at = :now
                         WHERE id = :id
                         """)
@@ -83,12 +99,13 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
 
     @Override
     public void insertPurchase(SubscriptionPurchase purchase) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                         INSERT INTO subscription_purchases
                             (id, user_id, kind, tier, period, amount, full_price, upgraded_term_id, status,
-                             expires_at, created_at, updated_at)
+                             expires_at, created_at, updated_at, renewal)
                         VALUES (:id, :userId, :kind, :tier, :period, :amount, :fullPrice, :termId, :status,
-                                :expiresAt, :now, :now)
+                                :expiresAt, :now, :now, :renewal)
                         """)
                 .param("id", purchase.id())
                 .param("userId", purchase.userId())
@@ -101,12 +118,14 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
                 .param("status", purchase.status().name())
                 .param("expiresAt", toUtc(purchase.expiresAt()))
                 .param("now", toUtc(purchase.createdAt()))
+                .param("renewal", purchase.renewal())
                 .update();
     }
 
     @Override
     public Optional<SubscriptionPurchase> findPurchase(UUID purchaseId) {
-        return jdbcClient.sql(SELECT_PURCHASE + "WHERE id = :id")
+        return jdbcClient
+                .sql(SELECT_PURCHASE + "WHERE id = :id")
                 .param("id", purchaseId)
                 .query(this::mapPurchase)
                 .optional();
@@ -114,7 +133,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
 
     @Override
     public Optional<SubscriptionPurchase> findPendingPurchase(UUID userId) {
-        return jdbcClient.sql(SELECT_PURCHASE + "WHERE user_id = :userId AND status = 'PENDING_PAYMENT'")
+        return jdbcClient
+                .sql(SELECT_PURCHASE + "WHERE user_id = :userId AND status = 'PENDING_PAYMENT'")
                 .param("userId", userId)
                 .query(this::mapPurchase)
                 .optional();
@@ -122,14 +142,16 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
 
     @Override
     public boolean decidePurchase(UUID purchaseId, PurchaseStatus decision, Instant now) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                        .sql("""
                         UPDATE subscription_purchases SET status = :status, updated_at = :now
                         WHERE id = :id AND status = 'PENDING_PAYMENT'
                         """)
-                .param("status", decision.name())
-                .param("now", toUtc(now))
-                .param("id", purchaseId)
-                .update() == 1;
+                        .param("status", decision.name())
+                        .param("now", toUtc(now))
+                        .param("id", purchaseId)
+                        .update()
+                == 1;
     }
 
     private SubscriptionTerm mapTerm(ResultSet rs, int rowNum) throws SQLException {
@@ -155,7 +177,8 @@ public class JdbcSubscriptionRepository implements SubscriptionRepository {
                 rs.getObject("upgraded_term_id", UUID.class),
                 PurchaseStatus.valueOf(rs.getString("status")),
                 instant(rs, "expires_at"),
-                instant(rs, "created_at"));
+                instant(rs, "created_at"),
+                rs.getBoolean("renewal"));
     }
 
     private static OffsetDateTime toUtc(Instant instant) {

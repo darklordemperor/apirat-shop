@@ -1,0 +1,45 @@
+name: Security scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # New vulnerabilities become known without any change here
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Known vulnerabilities and secrets (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Also the database that runs twice
+      COMPOSE_FILE: compose.yaml:compose.ha.yaml
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # A secret that was pushed counts as known to everybody: replace it, deleting the line is not enough
+      - name: Look for secrets in the files
+        run: node scripts/scan.mjs secrets
+
+      - name: Build the images
+        if: success() || failure()
+        run: docker compose --profile app --profile backup build
+
+      # Fails only for serious vulnerabilities that a newer version fixes. Exceptions: .trivyignore
+      - name: Scan the libraries of the frontend
+        run: node scripts/scan.mjs packages
+
+      - name: Scan the images
+        if: success() || failure()
+        run: node scripts/scan.mjs images

@@ -12,8 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class PaymentEventsListener {
 
-    private static final TypeReference<EventEnvelope<PaymentDecidedEvent>> PAYMENT_DECIDED = new TypeReference<>() {
-    };
+    private static final TypeReference<EventEnvelope<PaymentDecidedEvent>> PAYMENT_DECIDED = new TypeReference<>() {};
 
     private final SubscriptionUseCase subscriptions;
     private final JsonMapper jsonMapper;

@@ -33,7 +33,8 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
     @Override
     public void insert(SellerApplication application) {
         try {
-            jdbcClient.sql("""
+            jdbcClient
+                    .sql("""
                             INSERT INTO seller_applications
                                 (id, user_id, shop_name, description, phone, pickup_address, status, created_at)
                             VALUES
@@ -49,13 +50,15 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
                     .param("createdAt", toUtc(application.createdAt()))
                     .update();
         } catch (DuplicateKeyException ex) {
-            throw new BusinessConflictException("You already have a pending or approved seller application");
+            throw new BusinessConflictException(
+                    "already-applied", "You already have a pending or approved seller application");
         }
     }
 
     @Override
     public Optional<SellerApplication> findById(UUID id) {
-        return jdbcClient.sql("SELECT " + COLUMNS + " FROM seller_applications a WHERE a.id = :id")
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + " FROM seller_applications a WHERE a.id = :id")
                 .param("id", id)
                 .query(this::mapRow)
                 .optional();
@@ -63,7 +66,8 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
 
     @Override
     public Optional<SellerApplication> findLatestByUserId(UUID userId) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                          FROM seller_applications a
                         WHERE a.user_id = :userId
                         ORDER BY a.created_at DESC
@@ -76,7 +80,8 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
 
     @Override
     public List<ApplicationWithApplicant> findAll(SellerApplicationStatus statusOrNull, int limit, int offset) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                         , u.username, u.email
                          FROM seller_applications a
                          JOIN users u ON u.id = a.user_id
@@ -94,13 +99,9 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
 
     @Override
     public Optional<SellerApplication> review(
-            UUID id,
-            SellerApplicationStatus decision,
-            String rejectionReason,
-            String reviewedBy,
-            Instant reviewedAt
-    ) {
-        return jdbcClient.sql("""
+            UUID id, SellerApplicationStatus decision, String rejectionReason, String reviewedBy, Instant reviewedAt) {
+        return jdbcClient
+                .sql("""
                         UPDATE seller_applications a
                            SET status = :decision,
                                rejection_reason = :rejectionReason,
@@ -131,8 +132,7 @@ public class JdbcSellerApplicationRepository implements SellerApplicationReposit
                 rs.getString("rejection_reason"),
                 rs.getString("reviewed_by"),
                 reviewedAt == null ? null : reviewedAt.toInstant(),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant()
-        );
+                rs.getObject("created_at", OffsetDateTime.class).toInstant());
     }
 
     private static OffsetDateTime toUtc(Instant instant) {

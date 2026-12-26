@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # On main the last job changes the server, so let it finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -17,6 +18,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Check the workflows themselves
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -27,12 +31,29 @@ jobs:
 
       - name: Verify line endings on shell scripts
         run: |
-          ! grep -rn $'\r' mvnw docker/postgres/init-multi-db.sh
+          ! grep -rn $'\r' mvnw docker/postgres/*.sh
+
+      # Repair it with ./mvnw spotless:apply
+      - name: Check the format and the style
+        run: ./mvnw -B spotless:check checkstyle:check
 
       - name: Build and verify all Maven modules
         env:
           JAVA_TOOL_OPTIONS: "-Xmx512m"
         run: ./mvnw -B verify
+
+      # Changes the code about money in small ways. Fails when the tests notice fewer than 90% of them
+      - name: Test the tests of the money code
+        run: ./mvnw -B -Pmutation -pl services/order-service,services/user-service -am test-compile
+
+      - name: Keep the coverage and the classes for SonarQube Cloud
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: |
+            **/target/classes
+            **/target/site/jacoco/jacoco.xml
+          retention-days: 1
 
   frontend:
     name: Frontend (Angular SSR + Vitest)
@@ -54,8 +75,130 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Look for mistakes (ESLint) and other formatting (Prettier)
+        run: |
+          npm run lint
+          npm run format:check
+
       - name: Run unit tests (Vitest)
-        run: npm test -- --watch=false
+        run: npm test -- --watch=false --coverage --coverage-reporters=lcovonly
+
+      # The report names files from this folder, SonarQube Cloud from the root of the repository
+      - name: Name the files in the coverage from the root
+        run: sed -i 's#^SF:#SF:frontend/#' coverage/frontend/lcov.info
+
+      - name: Keep the coverage for SonarQube Cloud
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/frontend/lcov.info
+          retention-days: 1
 
       - name: Build SSR production bundle
         run: npm run build
+
+  # Does nothing until the repository has the secret SONAR_TOKEN, see "Test coverage" in README.md
+  sonar:
+    name: SonarQube Cloud with coverage
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    permissions:
+      contents: read
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Checkout repository
+        if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v7
+        with:
+          # The whole history: it shows which lines are new
+          fetch-depth: 0
+
+      - name: Fetch the coverage of the backend
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-coverage
+
+      - name: Fetch the coverage of the frontend
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/frontend
+
+      - name: Analyse
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+
+  e2e:
+    name: End to end (Docker Compose + Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Playwright and its browsers
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
+
+      - name: Test the alert rules
+        run: >-
+          docker run --rm -v "$PWD/docker/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.2.1
+          test rules /rules/alerts.test.yml /rules/slo.test.yml
+
+      - name: Check who hears about an alert, and that the runbook knows every one
+        run: |
+          docker run --rm -v "$PWD/docker/prometheus:/rules:ro" --entrypoint amtool prom/alertmanager:v0.28.1 check-config /rules/alertmanager.yml
+          node scripts/check-runbook.mjs
+
+      - name: Start the full stack
+        run: docker compose --profile app up -d --build --wait --wait-timeout 300
+
+      - name: Add the demo data
+        run: node scripts/seed-demo.mjs
+
+      - name: Run end-to-end tests
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:4200
+        run: npm run e2e
+
+      # Visits the pages like a customer and looks at the answers: headers, cookies, what they give away. It attacks nothing
+      - name: Look for weak spots of the website (ZAP)
+        run: >-
+          docker run --rm --network host -v "$PWD/docker/zap:/zap/wrk:ro" zaproxy/zap-stable:2.17.1
+          zap-baseline.py -t http://localhost:4200 -c rules.tsv -m 2
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose --profile app logs --tail 200
+
+      - name: Keep traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 7
+
+  deploy:
+    name: Deploy
+    needs: [backend, frontend, sonar, e2e]
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      packages: write
+    secrets:
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}

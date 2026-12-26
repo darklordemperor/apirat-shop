@@ -10,7 +10,7 @@ import {
 import {
   MemberQuota,
   MemberTier,
-  PaymentOutcome,
+  PaymentChoice,
   SubscriptionOffer,
   SubscriptionOverview,
 } from '../../core/api/api.models';
@@ -19,61 +19,77 @@ import { ShopApi } from '../../core/api/shop-api';
 import { formatPrice } from '../../shared/format-price';
 import { PaymentSimulatorComponent } from '../../shared/ui/payment-simulator.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
+import { MembershipRenewalComponent } from './membership-renewal.component';
 import { describeOffer, formatDate, PERIOD_NAMES, TIER_NAMES } from './membership-text';
 
 const POLL_MS = 1000;
 
 const TIER_COUPONS = {
-  BRONZE: 'คูปอง Bronze',
-  SILVER: 'คูปอง Bronze และ Silver',
-  GOLD: 'คูปองสมาชิกทุกระดับ',
+  BRONZE: $localize`คูปอง Bronze`,
+  SILVER: $localize`คูปอง Bronze และ Silver`,
+  GOLD: $localize`คูปองสมาชิกทุกระดับ`,
 } satisfies Record<MemberTier, string>;
 
 @Component({
   selector: 'app-membership-page',
-  imports: [PaymentSimulatorComponent, ShopButtonComponent],
+  imports: [
+    MembershipRenewalComponent,
+    PaymentSimulatorComponent,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 class="text-xl font-bold text-ink-primary">สมาชิก Apirat Shop</h1>
+      <h1 i18n class="text-xl font-bold text-ink-primary">สมาชิก Apirat Shop</h1>
 
       @if (overview.hasValue()) {
         @let member = overview.value();
         <div class="panel text-sm" data-testid="membership-status">
           @if (member.current; as term) {
-            <p class="text-lg font-bold text-brand-violet">
+            <p class="text-lg font-bold text-brand-primary">
               {{ tiers[term.tier] }} · {{ periods[term.period] }}
             </p>
-            <p class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }} ไม่ต่ออายุอัตโนมัติ</p>
+            <p i18n class="text-ink-muted">ใช้ได้ถึง {{ date(term.endsAt) }}</p>
             @if (usage(); as usage) {
-              <p class="mt-2">
+              <p i18n class="mt-2">
                 ใช้คูปองสมาชิกแล้ว {{ usage.used }} / {{ usage.monthlyQuota }} ครั้ง · เริ่มนับใหม่
                 {{ date(usage.periodEnd) }}
               </p>
             }
           } @else {
-            <p>ยังไม่ได้เป็นสมาชิก เลือกแพ็กเกจเพื่อใช้คูปองพิเศษทุกเดือน</p>
+            <p i18n>ยังไม่ได้เป็นสมาชิก เลือกแพ็กเกจเพื่อใช้คูปองพิเศษทุกเดือน</p>
           }
           @if (member.next; as term) {
-            <p class="mt-2">
+            <p i18n class="mt-2">
               รอบถัดไป: {{ tiers[term.tier] }} {{ periods[term.period] }} เริ่ม
               {{ date(term.startsAt) }}
             </p>
           }
         </div>
 
+        @if (member.renewal; as renewal) {
+          <app-membership-renewal
+            [renewal]="renewal"
+            [busy]="busy()"
+            (changed)="setRenewal($event)"
+          />
+        }
+
         @if (member.pendingPurchase; as purchase) {
           <div class="panel" data-testid="membership-payment">
-            <h2 class="text-lg font-bold">
+            <h2 i18n class="text-lg font-bold">
               รอชำระเงิน {{ price(purchase.amount) }} · {{ tiers[purchase.tier] }}
               {{ periods[purchase.period] }}
             </h2>
             @if (decidedPurchase() === purchase.id) {
-              <p class="mt-3 text-sm font-medium text-brand-violet" role="status">
+              <p i18n class="mt-3 text-sm font-medium text-brand-primary" role="status">
                 กำลังยืนยันการชำระเงิน…
               </p>
             } @else {
               <app-payment-simulator
+                [amount]="purchase.amount"
                 [disabled]="busy()"
                 [timedOut]="timedOut()"
                 (pay)="pay(purchase.id, $event)"
@@ -85,18 +101,18 @@ const TIER_COUPONS = {
           <p class="panel text-sm font-medium" role="status">{{ notice() }}</p>
         }
         @if (error()) {
-          <p class="panel text-sm text-brand-pink" role="alert">{{ error() }}</p>
+          <p class="panel text-sm text-danger" role="alert">{{ error() }}</p>
         }
 
         <ul class="grid gap-4 md:grid-cols-3">
           @for (plan of plans(); track plan.tier) {
             <li class="panel flex flex-col gap-3 text-sm" [attr.data-testid]="'plan-' + plan.tier">
               <h2 class="text-lg font-bold">{{ tiers[plan.tier] }}</h2>
-              <p>
+              <p i18n>
                 {{ price(plan.monthlyPrice) }} / เดือน<br />
                 {{ price(plan.annualPrice) }} / ปี
               </p>
-              <p class="flex-1 text-ink-muted">
+              <p i18n class="flex-1 text-ink-muted">
                 {{ tierCoupons[plan.tier] }}<br />
                 {{ plan.monthlyCouponQuota }} ครั้งต่อเดือน ไม่ทบเดือนถัดไป
               </p>
@@ -112,14 +128,19 @@ const TIER_COUPONS = {
             </li>
           }
         </ul>
-        <p class="text-xs text-ink-muted">
+        <p i18n class="text-xs text-ink-muted">
           อัปเกรดมีผลทันทีหลังชำระเงิน จ่ายเฉพาะส่วนต่างของเวลาที่เหลือ และคงรอบบิลเดิม
           ส่วนการต่ออายุหรือลดระดับเริ่มในรอบถัดไป จ่ายล่วงหน้าได้ 1 รอบ
         </p>
       } @else if (overview.error()) {
-        <p class="panel text-sm text-brand-pink" role="alert">{{ message(overview.error()) }}</p>
+        <p class="panel text-sm text-danger" role="alert">{{ message(overview.error()) }}</p>
       } @else {
-        <p class="text-sm text-ink-muted" role="status">กำลังโหลด…</p>
+        <app-skeleton class="panel" shape="lines" [count]="2" />
+        <div class="grid gap-4 md:grid-cols-3">
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+          <app-skeleton class="panel" shape="lines" [count]="8" />
+        </div>
       }
     </section>
   `,
@@ -181,17 +202,22 @@ export class MembershipPageComponent {
     this.overview.reload();
   }
 
-  async pay(purchaseId: string, outcome: PaymentOutcome): Promise<void> {
+  async setRenewal(active: boolean): Promise<void> {
+    await this.run(() => this.api.setSubscriptionRenewal(active));
+    this.overview.reload();
+  }
+
+  async pay(purchaseId: string, choice: PaymentChoice): Promise<void> {
     await this.run(async () => {
-      const payment = await this.api.pay(purchaseId, outcome, crypto.randomUUID());
+      const payment = await this.api.pay(purchaseId, choice, crypto.randomUUID());
       if (payment.status === 'PROCESSING') {
         this.timedOut.set(true);
         return;
       }
       this.outcomeNotice =
         payment.status === 'SUCCEEDED'
-          ? 'ชำระเงินเรียบร้อย อัปเดตสมาชิกแล้ว'
-          : 'การชำระเงินถูกปฏิเสธ ยังไม่มีการเก็บเงิน เลือกแพ็กเกจเพื่อลองใหม่ได้';
+          ? $localize`ชำระเงินเรียบร้อย อัปเดตสมาชิกแล้ว`
+          : $localize`การชำระเงินถูกปฏิเสธ ยังไม่มีการเก็บเงิน เลือกแพ็กเกจเพื่อลองใหม่ได้`;
       this.decidedPurchase.set(purchaseId);
     });
     if (this.error()) {

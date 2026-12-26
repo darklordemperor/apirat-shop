@@ -1,0 +1,8 @@
+{
+  "staffKeycloakSub": "staff-sub",
+  "ownerKeycloakSub": "seller-sub",
+  "permissions": [
+    "ORDERS"
+  ],
+  "changedAt": "2026-12-24T03:00:00.123456Z"
+}

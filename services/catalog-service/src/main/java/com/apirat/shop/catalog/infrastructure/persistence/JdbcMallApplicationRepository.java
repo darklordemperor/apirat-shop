@@ -4,6 +4,7 @@ import com.apirat.shop.catalog.application.port.MallApplicationRepository;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.model.MallApplication;
 import com.apirat.shop.catalog.domain.model.MallApplicationStatus;
+import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -30,7 +31,8 @@ public class JdbcMallApplicationRepository implements MallApplicationRepository 
     @Override
     public void insert(MallApplication application) {
         try {
-            jdbcClient.sql("""
+            jdbcClient
+                    .sql("""
                             INSERT INTO mall_applications (id, shop_id, statement, status, created_at)
                             VALUES (:id, :shopId, :statement, :status, :createdAt)
                             """)
@@ -41,13 +43,15 @@ public class JdbcMallApplicationRepository implements MallApplicationRepository 
                     .param("createdAt", JdbcTimestamps.toUtc(application.createdAt()))
                     .update();
         } catch (DuplicateKeyException ex) {
-            throw new BusinessConflictException("The shop already has a pending or approved Mall application");
+            throw new BusinessConflictException(
+                    "already-applied", "The shop already has a pending or approved Mall application");
         }
     }
 
     @Override
     public Optional<MallApplication> findById(UUID id) {
-        return jdbcClient.sql("SELECT " + COLUMNS + " FROM mall_applications a WHERE a.id = :id")
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + " FROM mall_applications a WHERE a.id = :id")
                 .param("id", id)
                 .query(this::mapRow)
                 .optional();
@@ -55,7 +59,8 @@ public class JdbcMallApplicationRepository implements MallApplicationRepository 
 
     @Override
     public Optional<MallApplication> findLatestByShop(UUID shopId) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                          FROM mall_applications a
                         WHERE a.shop_id = :shopId
                         ORDER BY a.created_at DESC
@@ -68,7 +73,8 @@ public class JdbcMallApplicationRepository implements MallApplicationRepository 
 
     @Override
     public List<ApplicationWithShop> findAll(MallApplicationStatus status, int limit, int offset) {
-        return jdbcClient.sql("SELECT " + COLUMNS + """
+        return jdbcClient
+                .sql("SELECT " + COLUMNS + """
                         , s.name AS shop_name, s.description AS shop_description
                          FROM mall_applications a
                          JOIN shops s ON s.id = a.shop_id
@@ -91,9 +97,9 @@ public class JdbcMallApplicationRepository implements MallApplicationRepository 
             MallApplicationStatus to,
             String reason,
             String decidedBy,
-            Instant decidedAt
-    ) {
-        return jdbcClient.sql("""
+            Instant decidedAt) {
+        return jdbcClient
+                .sql("""
                         UPDATE mall_applications a
                            SET status = :to, decision_reason = :reason, decided_by = :decidedBy, decided_at = :decidedAt
                          WHERE a.id = :id AND a.status = :from

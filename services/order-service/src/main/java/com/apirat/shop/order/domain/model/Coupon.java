@@ -10,8 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * {@code shopId} and {@code sellerKeycloakSub} are set only for shop coupons; {@code maxDiscount} and
- * {@code minTier} are optional.
+ * {@code shopId} and {@code sellerKeycloakSub} are set only for shop coupons; {@code maxDiscount},
+ * {@code minTier}, {@code startsAt} and {@code perCustomerLimit} are optional.
  */
 public record Coupon(
         UUID id,
@@ -26,12 +26,13 @@ public record Coupon(
         BigDecimal minSpend,
         BigDecimal maxDiscount,
         MemberTier minTier,
+        Instant startsAt,
         Instant expiresAt,
         int usageLimit,
+        Integer perCustomerLimit,
         int usedCount,
         boolean active,
-        Instant createdAt
-) {
+        Instant createdAt) {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final int MONEY_SCALE = 2;
@@ -46,9 +47,17 @@ public record Coupon(
         return Optional.ofNullable(findRejection(shops, customerTier, now));
     }
 
-    private CouponRejection findRejection(List<ShopLines> shops, MemberTier customerTier, Instant now) {
+    /** Why nobody can use the coupon now, whatever they buy. */
+    public Optional<CouponRejection> unavailability(Instant now) {
+        return Optional.ofNullable(findUnavailability(now));
+    }
+
+    private CouponRejection findUnavailability(Instant now) {
         if (!active) {
             return CouponRejection.INACTIVE;
+        }
+        if (startsAt != null && now.isBefore(startsAt)) {
+            return CouponRejection.NOT_STARTED;
         }
         if (!now.isBefore(expiresAt)) {
             return CouponRejection.EXPIRED;
@@ -56,7 +65,16 @@ public record Coupon(
         if (usedCount >= usageLimit) {
             return CouponRejection.USED_UP;
         }
-        if (scope == CouponScope.SHOP && (shops.size() != 1 || !shops.getFirst().shopId().equals(shopId))) {
+        return null;
+    }
+
+    private CouponRejection findRejection(List<ShopLines> shops, MemberTier customerTier, Instant now) {
+        CouponRejection unavailable = findUnavailability(now);
+        if (unavailable != null) {
+            return unavailable;
+        }
+        if (scope == CouponScope.SHOP
+                && (shops.size() != 1 || !shops.getFirst().shopId().equals(shopId))) {
             return CouponRejection.OTHER_SHOP;
         }
         if (shops.stream().noneMatch(this::covers)) {

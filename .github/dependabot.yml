@@ -1,0 +1,36 @@
+# Weekly pull requests for newer versions. Small updates come together in one, so there are few to review.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      backend: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    groups:
+      frontend: { update-types: [minor, patch] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule: { interval: weekly }
+    groups:
+      base-images: { update-types: [minor, patch] }
+
+  # A new major version of PostgreSQL cannot read the data of the old one
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      infrastructure: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

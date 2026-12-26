@@ -3,6 +3,7 @@ package com.apirat.shop.gateway.web;
 import com.apirat.shop.contracts.auth.AuthSessionResponse;
 import com.apirat.shop.contracts.auth.AuthSessionResponse.SessionUserDto;
 import com.apirat.shop.contracts.security.ShopRole;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +23,12 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/api/v1/auth")
 public class AuthSessionController {
 
+    private final AdminLogin adminLogin;
+
+    public AuthSessionController(AdminLogin adminLogin) {
+        this.adminLogin = adminLogin;
+    }
+
     @GetMapping("/csrf")
     public Mono<Map<String, String>> csrf(ServerWebExchange exchange) {
         Mono<CsrfToken> csrfTokenMono = exchange.getAttribute(CsrfToken.class.getName());
@@ -31,8 +38,7 @@ public class AuthSessionController {
         return csrfTokenMono.map(token -> Map.of(
                 "headerName", token.getHeaderName(),
                 "parameterName", token.getParameterName(),
-                "token", token.getToken()
-        ));
+                "token", token.getToken()));
     }
 
     @GetMapping("/session")
@@ -51,38 +57,41 @@ public class AuthSessionController {
                 .filter(this::isKnownShopRole)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
+        Instant confirmedUntil = adminLogin.confirmedUntil(authentication);
         Object principal = authentication.getPrincipal();
         if (principal instanceof OidcUser oidcUser) {
-            String username = firstNonBlank(oidcUser.getPreferredUsername(), oidcUser.getEmail(), oidcUser.getSubject());
+            String username =
+                    firstNonBlank(oidcUser.getPreferredUsername(), oidcUser.getEmail(), oidcUser.getSubject());
             String displayName = firstNonBlank(oidcUser.getFullName(), username);
-            return new AuthSessionResponse(true, new SessionUserDto(
-                    oidcUser.getSubject(),
-                    username,
-                    oidcUser.getEmail(),
-                    displayName,
-                    roles
-            ));
+            return new AuthSessionResponse(
+                    true,
+                    new SessionUserDto(
+                            oidcUser.getSubject(), username, oidcUser.getEmail(), displayName, roles, confirmedUntil));
         }
         if (principal instanceof OAuth2User oauth2User) {
             String sub = oauth2User.getAttribute("sub");
             String username = firstNonBlank(oauth2User.getAttribute("preferred_username"), oauth2User.getName());
             String email = oauth2User.getAttribute("email");
             String displayName = firstNonBlank(oauth2User.getAttribute("name"), username);
-            return new AuthSessionResponse(true, new SessionUserDto(
-                    firstNonBlank(sub, oauth2User.getName()),
-                    username,
-                    email,
-                    displayName,
-                    roles
-            ));
+            return new AuthSessionResponse(
+                    true,
+                    new SessionUserDto(
+                            firstNonBlank(sub, oauth2User.getName()),
+                            username,
+                            email,
+                            displayName,
+                            roles,
+                            confirmedUntil));
         }
-        return new AuthSessionResponse(true, new SessionUserDto(
-                authentication.getName(),
-                authentication.getName(),
-                null,
-                authentication.getName(),
-                roles
-        ));
+        return new AuthSessionResponse(
+                true,
+                new SessionUserDto(
+                        authentication.getName(),
+                        authentication.getName(),
+                        null,
+                        authentication.getName(),
+                        roles,
+                        confirmedUntil));
     }
 
     private boolean isKnownShopRole(String roleName) {
