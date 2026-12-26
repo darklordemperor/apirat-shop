@@ -36,16 +36,16 @@ async function putInStock(seller: Page, name: string): Promise<void> {
     await expect(quantity).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
   await quantity.fill('3');
-  await seller.getByRole('button', { name: 'บันทึก' }).click();
+  await seller.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(seller.getByText('พร้อมขาย 3')).toBeVisible();
 }
 
-/** Pays with the wallet. */
+/** Pays with the wallet, or with cash when the parcel arrives. */
 async function buy(
   customer: Page,
   name: string,
   quantity = 1,
-  { size, gift }: { size?: string; gift?: string } = {},
+  { size, gift, cash }: { size?: string; gift?: string; cash?: boolean } = {},
 ): Promise<void> {
   await customer.goto('/wallet');
   await customer.getByLabel('จำนวนเงิน (บาท)').fill('500');
@@ -93,8 +93,12 @@ async function buy(
     await customer.getByRole('checkbox', { name: 'ส่งเป็นของขวัญ' }).check();
     await customer.getByLabel('ข้อความถึงผู้รับ').fill(gift);
   }
-  await customer.getByRole('radio', { name: 'กระเป๋าเงิน' }).check();
+  await customer.getByRole('radio', { name: cash ? 'เก็บเงินปลายทาง' : 'กระเป๋าเงิน' }).check();
   await customer.getByRole('button', { name: 'ยืนยันสั่งซื้อ' }).click();
+  if (cash) {
+    await expect(customer.getByText(/เตรียมเงิน ฿/)).toBeVisible({ timeout: 20_000 });
+    return;
+  }
   // It is paid from the wallet by itself, as chosen
   await expect(customer.getByRole('heading', { name: /ชำระเงินเรียบร้อย/ })).toBeVisible({
     timeout: 20_000,
@@ -283,6 +287,43 @@ test('a product goes from the seller to the customer', async ({ browser }, testI
   });
 });
 
+test('cash on delivery is paid for the parcel that the customer takes', async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const name = `E2E cash ${testInfo.project.name} ${Date.now()}`;
+  const seller = await signIn(browser, 'seller1');
+  await addProduct(seller, name);
+  await putInStock(seller, name);
+  const customer = await signIn(browser, 'customer5');
+
+  await test.step('the customer takes it', async () => {
+    await buy(customer, name, 1, { cash: true });
+    await ship(seller, name);
+    await customer.goto('/orders');
+    const order = orderOf(customer, name);
+    await expect(order.getByTestId('cash')).toContainText('เก็บเงินปลายทาง ฿');
+    await expect(order.getByRole('link', { name: 'ใบเสร็จ' })).toHaveCount(0);
+    await order.getByRole('button', { name: 'ได้รับสินค้าแล้ว' }).click();
+    await customer.waitForURL('**/orders/*/review');
+    await customer.goto('/orders');
+    await expect(order.getByTestId('cash')).toHaveText('จ่ายปลายทางแล้ว');
+    await order.getByRole('link', { name: 'ใบเสร็จ' }).click();
+    await expect(customer.getByText('เงินสดปลายทาง')).toBeVisible();
+  });
+
+  await test.step('the customer cancels one before it is sent, so nobody pays', async () => {
+    await buy(customer, name, 1, { cash: true });
+    await customer.goto('/orders');
+    const order = orderOf(customer, name).first();
+    await expect(order.getByTestId('order-status')).toHaveText('ยืนยันแล้ว');
+    customer.once('dialog', (dialog) => void dialog.accept());
+    await order.getByRole('button', { name: 'ยกเลิกคำสั่งซื้อ' }).click();
+    await expect(order.getByTestId('order-status')).toHaveText('ยกเลิกแล้ว');
+    await expect(order.getByTestId('refund-status')).toHaveCount(0);
+  });
+});
+
 test('an admin decides about a return that the seller refuses', async ({ browser }, testInfo) => {
   test.slow();
   const name = `E2E return ${testInfo.project.name} ${Date.now()}`;
@@ -462,6 +503,23 @@ test('admin sees what goes on in the whole shop', async ({ browser }) => {
   await expect(admin.getByRole('alert')).toHaveCount(0);
   // The login of this test is new enough to change something
   await expect(admin.getByTestId('login-too-old')).toHaveCount(0);
+});
+
+test('admin says which words mean the same', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'A word can be in one group only');
+  const word = `e2e${Date.now()}`;
+  const admin = await signIn(browser, 'admin1');
+  await admin.goto('/admin/search');
+  await admin.getByLabel('คำที่แปลว่าสิ่งเดียวกัน').fill(`${word}, กระเป๋าผ้าแคนวาส`);
+  await admin.getByRole('button', { name: 'บันทึกคำพ้อง' }).click();
+  const group = admin.getByTestId('synonyms').filter({ hasText: word });
+  await expect(group).toHaveCount(1);
+  await admin.goto(`/?q=${word}`);
+  const product = admin.getByRole('link', { name: 'กระเป๋าผ้าแคนวาส' });
+  await expect(product.first()).toBeVisible();
+  await admin.goto('/admin/search');
+  await group.getByRole('button', { name: /^ลบ/ }).click();
+  await expect(group).toHaveCount(0);
 });
 
 test('admin sees the failed events of every service', async ({ browser }) => {

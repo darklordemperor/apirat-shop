@@ -9,6 +9,7 @@ import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SaleUnitsClaimedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
+import com.apirat.shop.contracts.events.StockLowEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.support.messaging.DeadLetters;
@@ -43,6 +44,8 @@ public class CatalogMessagingConfiguration {
                 topic(SaleUnitsClaimedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(ShopStaffChangedEvent.TOPIC),
                 topic(ShopStaffChangedEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(StockLowEvent.TOPIC),
+                topic(StockLowEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(ProductStockChangedEvent.TOPIC),
                 topic(ProductStockChangedEvent.TOPIC + DeadLetters.SUFFIX));
     }

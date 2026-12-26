@@ -6,6 +6,7 @@ import { problemMessage } from '../../core/api/problem';
 import { LiveUpdates } from '../../core/live-updates';
 import { formatDateTime } from '../../shared/format-date-time';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { AutoReplyComponent } from './auto-reply.component';
 import { ChatThreadComponent } from './chat-thread.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { every } from './every';
@@ -15,7 +16,14 @@ const REFRESH_EVERY_MS = 15_000;
 /** The conversations of a customer or a shop. The open one is a child route, which takes the whole width on phones. */
 @Component({
   selector: 'app-chat-page',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ShopButtonComponent, SkeletonComponent],
+  imports: [
+    AutoReplyComponent,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    ShopButtonComponent,
+    SkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="mb-4 text-xl font-bold text-ink-primary">
@@ -25,6 +33,22 @@ const REFRESH_EVERY_MS = 15_000;
         <ng-container i18n>แชตกับร้านค้า</ng-container>
       }
     </h1>
+    @if (isShop && !threadOpen()) {
+      <div class="mb-4">
+        <button
+          i18n
+          type="button"
+          class="py-1 text-sm font-medium text-brand-primary hover:underline"
+          [attr.aria-expanded]="autoReply()"
+          (click)="autoReply.set(!autoReply())"
+        >
+          ตั้งข้อความตอบอัตโนมัตินอกเวลาทำการ
+        </button>
+        @if (autoReply()) {
+          <app-auto-reply class="panel mt-2 max-w-xl" />
+        }
+      </div>
+    }
     <div class="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
       <section
         aria-label="รายการแชต"
@@ -121,6 +145,8 @@ export class ChatPageComponent {
 
   readonly page = signal(0);
   readonly threadOpen = signal(false);
+  /** The settings of the automatic answer are open. */
+  readonly autoReply = signal(false);
   readonly conversations = httpResource<Page<Conversation>>(() => ({
     url: this.isShop ? '/api/v1/seller/conversations' : '/api/v1/conversations',
     params: { page: this.page() },

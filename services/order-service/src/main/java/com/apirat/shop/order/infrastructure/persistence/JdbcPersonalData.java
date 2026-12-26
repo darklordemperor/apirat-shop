@@ -23,7 +23,8 @@ public class JdbcPersonalData implements PersonalData {
             SELECT json_build_object(
                 'orders', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT o.id, o.shop_name, o.status, o.subtotal, o.shipping_fee, o.product_discount,
-                           o.shipping_discount, o.points_discount, o.total, o.refund_status, o.created_at, c.recipient_name, c.recipient_phone,
+                           o.shipping_discount, o.points_discount, o.total, o.refund_status,
+                           o.cash_on_delivery, o.created_at, c.recipient_name, c.recipient_phone,
                            c.shipping_address, o.carrier, o.tracking_number, r.reason AS return_reason,
                            r.refund_amount AS return_refund, r.carrier AS return_carrier,
                            r.tracking_number AS return_tracking_number, c.gift_message,
@@ -54,6 +55,10 @@ public class JdbcPersonalData implements PersonalData {
                 'savedForLater', (SELECT coalesce(json_agg(t), '[]') FROM (
                     SELECT variant_id, quantity, added_at FROM saved_items
                     WHERE customer_keycloak_sub = :sub ORDER BY added_at
+                ) t),
+                'collectedCoupons', (SELECT coalesce(json_agg(t), '[]') FROM (
+                    SELECT c.code, x.collected_at FROM collected_coupons x JOIN coupons c ON c.id = x.coupon_id
+                    WHERE x.customer_keycloak_sub = :sub ORDER BY x.collected_at
                 ) t)
             )::text
             """;
@@ -63,6 +68,8 @@ public class JdbcPersonalData implements PersonalData {
             DELETE FROM cart_items WHERE customer_keycloak_sub = :sub
             """, """
             DELETE FROM saved_items WHERE customer_keycloak_sub = :sub
+            """, """
+            DELETE FROM collected_coupons WHERE customer_keycloak_sub = :sub
             """, """
             DELETE FROM member_coupon_quotas WHERE customer_keycloak_sub = :sub
             """, """

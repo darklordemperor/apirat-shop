@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcProductSearch.java · L134–140](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L134-L140)
+[JdbcProductSearch.java · L139–145](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L139-L145)
 
 ```java
 Map<String, Object> params = new HashMap<>();
@@ -26,7 +26,7 @@ long total = criteria.publicOnly()
 
 Public count keys exclude page position. A bounded probe handles at most 1,000 matches directly. Larger results use a shared computation per key with a one-minute lifetime.
 
-[JdbcProductSearch.java · L167–192](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L167-L192)
+[JdbcProductSearch.java · L172–197](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L172-L197)
 
 ```java
 private long countPublic(Counted search, String filter, Map<String, Object> params) {

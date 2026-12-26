@@ -15,7 +15,10 @@ interface MorePicture {
   readonly url: string;
 }
 
-/** The pictures of a product while it is edited. They are uploaded when the product is saved. */
+/** As in catalog-service. */
+const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+
+/** The pictures and the video of a product while it is edited. They are uploaded when the product is saved. */
 export class ProductPictures {
   /** Chosen but not uploaded yet. */
   private readonly main = signal<NewPicture | null>(null);
@@ -27,6 +30,10 @@ export class ProductPictures {
   private readonly savedOptions = signal<Readonly<Record<string, string>>>({});
   private readonly more = signal<readonly MorePicture[]>([]);
   readonly moreUrls = computed(() => this.more().map((picture) => picture.url));
+  private readonly video = signal<NewPicture | null>(null);
+  private readonly savedVideo = signal<string | null>(null);
+  readonly videoUrl = computed(() => this.video()?.url ?? this.savedVideo());
+  private videoRemoved = false;
   /** Saved ones to delete. */
   private removed: readonly string[] = [];
 
@@ -35,6 +42,7 @@ export class ProductPictures {
 
   load(product: SellerProduct): void {
     this.savedMain.set(product.imageUrl);
+    this.savedVideo.set(product.videoUrl);
     this.savedOptions.set(product.optionImageUrls);
     this.more.set(product.moreImageUrls.map((url) => ({ url })));
   }
@@ -46,6 +54,10 @@ export class ProductPictures {
       await api.setProductPicture(productId, main?.file ?? null);
     }
     await this.saveMore(api, productId);
+    const video = this.video();
+    if (video || this.videoRemoved) {
+      await api.setProductVideo(productId, video?.file ?? null);
+    }
     for (const [value, edit] of Object.entries(this.optionEdits())) {
       // The picture of a value that is gone is gone too
       if (optionValues.includes(value) && (edit || this.savedOptions()[value])) {
@@ -57,6 +69,7 @@ export class ProductPictures {
   /** Gives the memory of the previews back. */
   release(): void {
     this.releaseMain();
+    release(this.video());
     this.more().forEach(release);
     Object.values(this.optionEdits()).forEach(release);
   }
@@ -111,6 +124,33 @@ export class ProductPictures {
     this.savedMain.set(null);
   }
 
+  /** It is sent as it is. The browser says whether it can play it before anybody waits for the upload. */
+  async chooseVideo(file: File | undefined): Promise<void> {
+    if (!file) {
+      return;
+    }
+    this.failed('');
+    if (file.size > MAX_VIDEO_BYTES) {
+      this.failed($localize`วิดีโอต้องมีขนาดไม่เกิน 15 MB`);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    if (/^video\/(mp4|webm)$/.test(file.type) && (await plays(url))) {
+      release(this.video());
+      this.video.set({ file, url });
+    } else {
+      URL.revokeObjectURL(url);
+      this.failed($localize`เปิดวิดีโอนี้ไม่ได้ กรุณาใช้ไฟล์ MP4 หรือ WebM`);
+    }
+  }
+
+  clearVideo(): void {
+    release(this.video());
+    this.video.set(null);
+    this.videoRemoved = this.videoRemoved || this.savedVideo() !== null;
+    this.savedVideo.set(null);
+  }
+
   /** Remembers every finished step, so saving again after an error goes on where it stopped. */
   private async saveMore(api: SellerApi, productId: string): Promise<void> {
     for (const url of this.removed) {
@@ -152,6 +192,16 @@ export class ProductPictures {
   private releaseMain(): void {
     release(this.main());
   }
+}
+
+function plays(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => resolve(video.videoWidth > 0);
+    video.onerror = () => resolve(false);
+    video.src = url;
+  });
 }
 
 /** Only chosen files have an address that takes memory. */

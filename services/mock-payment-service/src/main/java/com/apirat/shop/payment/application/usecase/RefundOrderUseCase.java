@@ -1,5 +1,6 @@
 package com.apirat.shop.payment.application.usecase;
 
+import com.apirat.shop.contracts.events.CashCollectedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.OrderReturnedEvent;
@@ -32,6 +33,7 @@ public class RefundOrderUseCase {
 
     private final PaymentRepository payments;
     private final RefundRepository refunds;
+    private final CollectCashUseCase cash;
     private final WalletLedger ledger;
     private final ProcessedEvents processedEvents;
     private final EventOutbox outbox;
@@ -41,6 +43,7 @@ public class RefundOrderUseCase {
     public RefundOrderUseCase(
             PaymentRepository payments,
             RefundRepository refunds,
+            CollectCashUseCase cash,
             WalletLedger ledger,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
@@ -48,6 +51,7 @@ public class RefundOrderUseCase {
             Clock clock) {
         this.payments = payments;
         this.refunds = refunds;
+        this.cash = cash;
         this.ledger = ledger;
         this.processedEvents = processedEvents;
         this.outbox = outbox;
@@ -59,6 +63,7 @@ public class RefundOrderUseCase {
         refund(
                 eventId,
                 OrderCancelledEvent.TOPIC,
+                null,
                 event.checkoutId(),
                 event.orderId(),
                 event.refundAmount(),
@@ -70,6 +75,7 @@ public class RefundOrderUseCase {
         refund(
                 eventId,
                 OrderReturnedEvent.TOPIC,
+                event.cash(),
                 event.checkoutId(),
                 event.orderId(),
                 event.refundAmount(),
@@ -80,6 +86,7 @@ public class RefundOrderUseCase {
     private void refund(
             UUID eventId,
             String topic,
+            CashCollectedEvent paidInCash,
             UUID checkoutId,
             UUID orderId,
             BigDecimal amount,
@@ -87,8 +94,12 @@ public class RefundOrderUseCase {
             RefundOutcome simulatedOutcome) {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
-            if (!processedEvents.markProcessed(eventId, topic, now)) {
+            // Without an amount nothing was paid
+            if (!processedEvents.markProcessed(eventId, topic, now) || amount == null) {
                 return null;
+            }
+            if (paidInCash != null) {
+                cash.collect(paidInCash, now);
             }
             Payment payment = payments.lockByCheckout(checkoutId)
                     .orElseThrow(() -> new IllegalStateException("No payment for the order to refund " + orderId));

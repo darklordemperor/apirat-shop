@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[NotificationUseCase.java · L53–66](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/NotificationUseCase.java#L53-L66)
+[NotificationUseCase.java · L54–67](../../services/user-service/src/main/java/com/apirat/shop/user/application/usecase/NotificationUseCase.java#L54-L67)
 
 ```java
 public NotificationPage list(String keycloakSub, int page, int size) {

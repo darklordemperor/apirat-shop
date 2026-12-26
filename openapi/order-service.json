@@ -171,7 +171,7 @@
     },
     "/api/v1/admin/dead-letters/order-service/{id}/discard" : {
       "post" : {
-        "operationId" : "discard",
+        "operationId" : "discard_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -722,6 +722,57 @@
         "tags" : [ "checkout-controller" ]
       }
     },
+    "/api/v1/coupons/collected" : {
+      "get" : {
+        "operationId" : "listCollected",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CouponController.CollectedCouponResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      }
+    },
+    "/api/v1/coupons/offers" : {
+      "get" : {
+        "operationId" : "listOffers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "shopId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CouponController.CouponResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      }
+    },
     "/api/v1/coupons/quota" : {
       "get" : {
         "operationId" : "getMemberQuota",
@@ -735,6 +786,44 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      }
+    },
+    "/api/v1/coupons/{id}/collected" : {
+      "delete" : {
+        "operationId" : "discard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      },
+      "put" : {
+        "operationId" : "collect",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         },
         "tags" : [ "coupon-controller" ]
@@ -1634,6 +1723,33 @@
         "tags" : [ "seller-order-controller" ]
       }
     },
+    "/api/v1/seller/orders/{id}/not-accepted" : {
+      "post" : {
+        "operationId" : "markNotAccepted",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.SellerOrderController.SellerOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-order-controller" ]
+      }
+    },
     "/api/v1/seller/orders/{id}/return/accept" : {
       "post" : {
         "operationId" : "acceptReturn",
@@ -2069,6 +2185,15 @@
             "items" : {
               "$ref" : "#/components/schemas/com.apirat.shop.order.application.port.SalesReport.Day"
             }
+          }
+        }
+      },
+      "com.apirat.shop.order.domain.model.Cash" : {
+        "type" : "object",
+        "properties" : {
+          "collectedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -2598,6 +2723,9 @@
               "enum" : [ "THAILAND_POST", "FLASH_EXPRESS", "J_AND_T", "KEX", "SPX", "OTHER", "SHOP" ]
             }
           },
+          "cashOnDelivery" : {
+            "type" : "boolean"
+          },
           "couponCodes" : {
             "type" : "array",
             "items" : {
@@ -2652,7 +2780,10 @@
           },
           "cancelReason" : {
             "type" : "string",
-            "enum" : [ "OUT_OF_STOCK", "STOCK_TIMEOUT", "PAYMENT_FAILED", "PAYMENT_EXPIRED", "CUSTOMER_CANCELLED", "NOT_SHIPPED", "SELLER_BLOCKED" ]
+            "enum" : [ "OUT_OF_STOCK", "STOCK_TIMEOUT", "PAYMENT_FAILED", "PAYMENT_EXPIRED", "CUSTOMER_CANCELLED", "NOT_SHIPPED", "NOT_ACCEPTED", "SELLER_BLOCKED" ]
+          },
+          "cashOnDelivery" : {
+            "type" : "boolean"
           },
           "createdAt" : {
             "type" : "string",
@@ -2817,6 +2948,10 @@
               "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.PricedLine.BundleShare"
             }
           },
+          "cashRefusal" : {
+            "type" : "string",
+            "enum" : [ "TOO_EXPENSIVE", "PARCELS_NOT_ACCEPTED" ]
+          },
           "grandTotal" : {
             "type" : "number"
           },
@@ -2919,6 +3054,18 @@
           }
         },
         "required" : [ "active" ]
+      },
+      "com.apirat.shop.order.presentation.CouponController.CollectedCouponResponse" : {
+        "type" : "object",
+        "properties" : {
+          "coupon" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.presentation.CouponController.CouponResponse"
+          },
+          "rejection" : {
+            "type" : "string",
+            "enum" : [ "NOT_FOUND", "INACTIVE", "NOT_STARTED", "EXPIRED", "USED_UP", "CUSTOMER_LIMIT", "OTHER_SHOP", "MALL_ONLY", "TIER_REQUIRED", "QUOTA_USED_UP", "MIN_SPEND", "NOTHING_TO_DISCOUNT", "SAME_TYPE", "OTHER_ISSUER" ]
+          }
+        }
       },
       "com.apirat.shop.order.presentation.CouponController.CouponResponse" : {
         "type" : "object",
@@ -3264,7 +3411,10 @@
         "properties" : {
           "cancelReason" : {
             "type" : "string",
-            "enum" : [ "OUT_OF_STOCK", "STOCK_TIMEOUT", "PAYMENT_FAILED", "PAYMENT_EXPIRED", "CUSTOMER_CANCELLED", "NOT_SHIPPED", "SELLER_BLOCKED" ]
+            "enum" : [ "OUT_OF_STOCK", "STOCK_TIMEOUT", "PAYMENT_FAILED", "PAYMENT_EXPIRED", "CUSTOMER_CANCELLED", "NOT_SHIPPED", "NOT_ACCEPTED", "SELLER_BLOCKED" ]
+          },
+          "cash" : {
+            "$ref" : "#/components/schemas/com.apirat.shop.order.domain.model.Cash"
           },
           "checkoutId" : {
             "type" : "string",

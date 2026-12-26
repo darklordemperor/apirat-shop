@@ -9,6 +9,7 @@ import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.Preorder;
 import com.apirat.shop.catalog.domain.model.Rating;
 import com.apirat.shop.catalog.domain.model.Sale;
+import com.apirat.shop.catalog.domain.model.SynonymGroup;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -34,6 +35,8 @@ public class JdbcProductSearch implements ProductSearch {
     private static final int MAX_WORDS = 8;
     /** Shorter words look like far too many others. */
     private static final int SHORTEST_GUESS = 3;
+    /** With synonyms, together with what was typed. */
+    private static final int MAX_TEXTS = 6;
 
     private static final String VISIBLE = "NOT p.blocked AND NOT p.hidden AND NOT s.seller_blocked";
 
@@ -55,11 +58,13 @@ public class JdbcProductSearch implements ProductSearch {
     private static final Duration KEEP_LARGE_TOTALS = Duration.ofMinutes(1);
 
     private final JdbcClient jdbcClient;
+    private final JdbcSynonymRepository synonyms;
     private final Clock clock;
     private final Map<Counted, Total> largeTotals = new ConcurrentHashMap<>();
 
-    public JdbcProductSearch(JdbcClient jdbcClient, Clock clock) {
+    public JdbcProductSearch(JdbcClient jdbcClient, JdbcSynonymRepository synonyms, Clock clock) {
         this.jdbcClient = jdbcClient;
+        this.synonyms = synonyms;
         this.clock = clock;
     }
 
@@ -321,7 +326,7 @@ public class JdbcProductSearch implements ProductSearch {
             }
             sql.append(")");
         } else if (criteria.text() != null) {
-            addWordFilter(words(criteria.text()), sql, params);
+            addTextFilter(criteria, sql, params);
         }
         return sql.toString();
     }
@@ -388,13 +393,31 @@ public class JdbcProductSearch implements ProductSearch {
                 .append(" OFFSET 0)");
     }
 
-    private void addWordFilter(List<String> words, StringBuilder sql, Map<String, Object> params) {
-        for (int i = 0; i < words.size(); i++) {
+    /** All words of the text, or of one that means the same. */
+    private void addTextFilter(Criteria criteria, StringBuilder sql, Map<String, Object> params) {
+        String text = criteria.text().toLowerCase(Locale.ROOT);
+        List<String> texts =
+                criteria.publicOnly() ? SynonymGroup.expand(text, synonyms.findIn(text), MAX_TEXTS) : List.of(text);
+        sql.append(" AND (");
+        int number = 0;
+        for (String other : texts) {
+            sql.append(number == 0 ? "(TRUE" : " OR (TRUE");
+            List<String> words = words(other);
+            addWordFilter(words, number, sql, params);
+            sql.append(")");
+            number += words.size();
+        }
+        sql.append(")");
+    }
+
+    private void addWordFilter(List<String> words, int from, StringBuilder sql, Map<String, Object> params) {
+        for (int word = 0; word < words.size(); word++) {
+            int i = from + word;
             sql.append("""
                      AND (p.name ILIKE :word%1$d OR p.shop_id = ANY (CAST(:shops%1$d AS UUID[]))
                           OR p.category_id = ANY (CAST(:categories%1$d AS UUID[])))
                     """.formatted(i));
-            String pattern = contains(words.get(i));
+            String pattern = contains(words.get(word));
             params.put("word" + i, pattern);
             params.put("shops" + i, findIds("SELECT id FROM shops WHERE name ILIKE :wanted", pattern));
             params.put("categories" + i, findCategories("name ILIKE :wanted", pattern));

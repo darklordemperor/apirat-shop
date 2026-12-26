@@ -11,12 +11,14 @@ import com.apirat.shop.order.application.port.CheckoutRepository;
 import com.apirat.shop.order.application.port.CheckoutRepository.PlacedRequest;
 import com.apirat.shop.order.application.port.CheckoutRepository.Transition;
 import com.apirat.shop.order.application.port.CouponRepository;
+import com.apirat.shop.order.application.port.OrderRepository;
 import com.apirat.shop.order.domain.exception.BusinessConflictException;
 import com.apirat.shop.order.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.order.domain.model.Bundle;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
+import com.apirat.shop.order.domain.model.CashPolicy;
 import com.apirat.shop.order.domain.model.Checkout;
 import com.apirat.shop.order.domain.model.CouponSelection;
 import com.apirat.shop.order.domain.model.Gift;
@@ -53,6 +55,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Orchestrates the checkout saga:
  * PENDING_STOCK -> (stock reserved) PENDING_PAYMENT -> (charged) PAID, or CANCELLED with compensation.
+ * Who pays on delivery skips PENDING_PAYMENT; {@link OrderLifecycleUseCase} collects the cash of each parcel.
  * Every transition is a conditional update plus an outbox event in one transaction; the event tells
  * inventory-service to commit or release stock and mock-payment-service to cancel or refund.
  */
@@ -63,6 +66,7 @@ public class CheckoutUseCase {
     private static final int EXPIRY_BATCH_SIZE = 100;
 
     private final CheckoutRepository checkouts;
+    private final OrderRepository orders;
     private final BlockedSellers blockedSellers;
     private final CartRepository carts;
     private final CheckoutPricing pricing;
@@ -76,9 +80,11 @@ public class CheckoutUseCase {
     private final Clock clock;
     private final Duration paymentWindow;
     private final Duration stockWindow;
+    private final CashPolicy cashPolicy;
 
     public CheckoutUseCase(
             CheckoutRepository checkouts,
+            OrderRepository orders,
             BlockedSellers blockedSellers,
             CartRepository carts,
             CheckoutPricing pricing,
@@ -91,8 +97,10 @@ public class CheckoutUseCase {
             TransactionRunner transactions,
             Clock clock,
             Duration paymentWindow,
-            Duration stockWindow) {
+            Duration stockWindow,
+            CashPolicy cashPolicy) {
         this.checkouts = checkouts;
+        this.orders = orders;
         this.blockedSellers = blockedSellers;
         this.carts = carts;
         this.pricing = pricing;
@@ -106,6 +114,7 @@ public class CheckoutUseCase {
         this.clock = clock;
         this.paymentWindow = paymentWindow;
         this.stockWindow = stockWindow;
+        this.cashPolicy = cashPolicy;
     }
 
     /**
@@ -125,18 +134,21 @@ public class CheckoutUseCase {
             boolean usePoints,
             ShippingAddress shippingAddress,
             DeliveryWish delivery,
-            Gift gift) {}
+            Gift gift,
+            boolean cashOnDelivery) {}
 
     /**
      * {@code removed} are the requested coupons that do not apply, each with its reason. Of the {@code pointsBalance}
-     * only the {@code usablePoints} can lower the price of these goods.
+     * only the {@code usablePoints} can lower the price of these goods. {@code cashRefusal} is null when the customer can
+     * pay on delivery.
      */
     public record Preview(
             Quote quote,
             List<CouponSelection.Removed> removed,
             List<BundleHint> bundleHints,
             int pointsBalance,
-            int usablePoints) {}
+            int usablePoints,
+            CashPolicy.Refusal cashRefusal) {}
 
     /** {@code missing}: see {@link Bundle#missing}. */
     public record BundleHint(Bundle bundle, int missing) {}
@@ -162,15 +174,21 @@ public class CheckoutUseCase {
         Quote quote = Quote.of(shops, selection.applied());
         int balance = points.balance(customerKeycloakSub, now);
         Quote cheaper = quote.withPoints(balance);
+        Quote chosen = usePoints ? cheaper : quote;
         return new Preview(
-                usePoints ? cheaper : quote,
+                chosen,
                 selection.removed(),
                 running.stream()
                         .map(bundle -> new BundleHint(bundle, bundle.missing(lines)))
                         .filter(hint -> hint.missing() > 0)
                         .toList(),
                 balance,
-                cheaper.pointsDiscount().intValueExact());
+                cheaper.pointsDiscount().intValueExact(),
+                cashRefusal(customerKeycloakSub, chosen.grandTotal(), now));
+    }
+
+    private CashPolicy.Refusal cashRefusal(String customerKeycloakSub, BigDecimal total, Instant now) {
+        return cashPolicy.refusal(total, orders.countNotAccepted(customerKeycloakSub, now.minus(cashPolicy.within())));
     }
 
     /** What the customer can pick from for the selected lines: see {@link CouponSelection#usable}. */
@@ -220,10 +238,16 @@ public class CheckoutUseCase {
         }
         Quote quote = Quote.of(shops, selection.applied())
                 .withPoints(command.usePoints() ? points.balance(customerKeycloakSub, now) : 0);
-        Checkout checkout = Checkout.place(customerKeycloakSub, quote, command.shippingAddress(), command.gift(), now);
+        Checkout checkout = Checkout.place(
+                customerKeycloakSub, quote, command.shippingAddress(), command.gift(), command.cashOnDelivery(), now);
         if (checkout.grandTotal().compareTo(command.expectedTotal()) != 0) {
             throw new BusinessConflictException(
                     "price-changed", "Prices changed since the cart was loaded; please review the cart");
+        }
+        // Nobody pays for a present that they get
+        if (command.cashOnDelivery()
+                && (command.gift() != null || cashRefusal(customerKeycloakSub, checkout.grandTotal(), now) != null)) {
+            throw new BusinessConflictException("cash-unavailable", "This order cannot be paid on delivery");
         }
 
         boolean inserted = transactions.inTransaction(() -> {
@@ -280,14 +304,26 @@ public class CheckoutUseCase {
                 cancel(event.checkoutId(), OrderStatus.PENDING_STOCK, CancelReason.OUT_OF_STOCK, now);
                 return;
             }
+            boolean cash = checkouts
+                    .findById(event.checkoutId())
+                    .filter(Checkout::cashOnDelivery)
+                    .isPresent();
             transition(
                             event.checkoutId(),
                             OrderStatus.PENDING_STOCK,
-                            Transition.awaitPayment(now.plus(paymentWindow)),
+                            cash ? Transition.paid() : Transition.awaitPayment(now.plus(paymentWindow)),
                             now)
-                    .ifPresent(checkout -> carts.remove(
-                            checkout.customerKeycloakSub(),
-                            checkout.lines().stream().map(CartLine::variantId).toList()));
+                    .ifPresent(checkout -> {
+                        carts.remove(
+                                checkout.customerKeycloakSub(),
+                                checkout.lines().stream()
+                                        .map(CartLine::variantId)
+                                        .toList());
+                        if (cash) {
+                            checkout.orders()
+                                    .forEach(order -> OrderNews.publish(outbox, order, Change.CONFIRMED, null, now));
+                        }
+                    });
         });
     }
 
@@ -423,6 +459,9 @@ public class CheckoutUseCase {
                 String.valueOf(command.usePoints()));
         if (command.gift() != null) {
             canonical += "\u0000" + command.gift();
+        }
+        if (command.cashOnDelivery()) {
+            canonical += "\u0000cash";
         }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));

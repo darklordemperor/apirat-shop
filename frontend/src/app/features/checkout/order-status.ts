@@ -21,6 +21,18 @@ export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
   CANCELLED: $localize`ยกเลิกแล้ว`,
 };
 
+/** An order that is paid on delivery is confirmed before anybody paid. */
+export function orderStatusLabel(order: Order): string {
+  return order.status === 'PAID' && order.cash
+    ? $localize`ยืนยันแล้ว`
+    : ORDER_STATUS_LABELS[order.status];
+}
+
+/** What the carrier still has to collect, or null. */
+export function cashToCollect(order: Order): number | null {
+  return order.cash && !order.cash.collectedAt && order.status !== 'CANCELLED' ? order.total : null;
+}
+
 const WAITING = 'bg-amber-100 text-amber-900';
 const ACTIVE = 'bg-sky-100 text-sky-900';
 const DONE = 'bg-emerald-100 text-emerald-900';
@@ -43,6 +55,9 @@ export const ORDER_STATUS_COLORS: Readonly<Record<OrderStatus, string>> = {
 
 /** Only an order that was paid at some point has a receipt. */
 export function wasPaid(order: Order): boolean {
+  if (order.cash) {
+    return order.cash.collectedAt !== null;
+  }
   return (
     [
       'PAID',
@@ -100,6 +115,7 @@ export const CANCEL_REASON_LABELS: Readonly<Record<CancelReason, string>> = {
   PAYMENT_EXPIRED: $localize`เลยเวลาชำระเงิน`,
   CUSTOMER_CANCELLED: $localize`ลูกค้ายกเลิก`,
   NOT_SHIPPED: $localize`ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด`,
+  NOT_ACCEPTED: $localize`พัสดุเก็บเงินปลายทางกลับไปที่ร้าน`,
   SELLER_BLOCKED: $localize`ร้านถูกผู้ดูแลระบบระงับก่อนจัดส่ง`,
 };
 

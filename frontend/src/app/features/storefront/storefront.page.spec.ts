@@ -33,6 +33,11 @@ describe('StorefrontPageComponent', () => {
     const fixture = TestBed.createComponent(StorefrontPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/v1/categories').flush([]);
+    http
+      .expectOne('/api/v1/banners')
+      .flush([
+        { id: 'b1', title: 'Sale', link: '/?category=fashion&sort=popular', imageUrl: '/b1' },
+      ]);
     const isFlashSale = (request: HttpRequest<unknown>) => request.params.has('flash');
     http.expectOne(isFlashSale).flush({
       items: [
@@ -51,6 +56,11 @@ describe('StorefrontPageComponent', () => {
     const stock = await vi.waitFor(() =>
       http.expectOne((request) => request.url === '/api/v1/inventory/in-stock'),
     );
+    const banners = [...element.querySelectorAll('[data-testid="banners"] a')];
+    expect(banners.map((link) => link.getAttribute('href'))).toEqual([
+      '/?category=fashion&sort=popular',
+    ]);
+    expect(element.querySelectorAll('h1')).toHaveLength(1);
     const flashSale = element.querySelector('[data-testid="flash-sale"]');
     expect(flashSale?.textContent).toContain('Product 9');
     expect(flashSale?.textContent).toContain('เหลือ 20 จาก 50 ชิ้น');

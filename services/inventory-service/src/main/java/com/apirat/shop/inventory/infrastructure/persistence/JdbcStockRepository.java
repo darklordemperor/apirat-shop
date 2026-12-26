@@ -5,6 +5,7 @@ import com.apirat.shop.inventory.domain.model.StockItem;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -19,6 +20,12 @@ import org.springframework.stereotype.Repository;
 public class JdbcStockRepository implements StockRepository {
 
     private static final String SELECT = "SELECT variant_id, product_id, on_hand, reserved FROM stock_items ";
+
+    /** Null when the seller never wants to be warned. A product without a row has the default of the column. */
+    private static final String LOW_AT = """
+            (SELECT CASE WHEN count(*) = 0 THEN 5 ELSE max(s.low_at) END
+             FROM product_stock_states s WHERE s.product_id = i.product_id)
+            """;
 
     private final JdbcClient jdbcClient;
 
@@ -75,18 +82,66 @@ public class JdbcStockRepository implements StockRepository {
     }
 
     @Override
-    public List<StockItem> findLow(String sellerKeycloakSub, int maxAvailable, int limit) {
+    public List<StockItem> findLow(String sellerKeycloakSub, int limit) {
         return jdbcClient
                 .sql(SELECT + """
-                        WHERE seller_keycloak_sub = :sub AND on_hand - reserved <= :maxAvailable
+                        i WHERE seller_keycloak_sub = :sub AND on_hand - reserved <= %s
                         ORDER BY updated_at DESC, variant_id
                         LIMIT :limit
-                        """)
+                        """.formatted(LOW_AT))
                 .param("sub", sellerKeycloakSub)
-                .param("maxAvailable", maxAvailable)
                 .param("limit", limit)
                 .query(this::mapRow)
                 .list();
+    }
+
+    @Override
+    public Map<UUID, Integer> findLowAt(Collection<UUID> productIds) {
+        return jdbcClient
+                .sql("""
+                        SELECT i.product_id, %s AS low_at
+                        FROM (SELECT DISTINCT product_id FROM stock_items WHERE product_id IN (:ids)) i
+                        """.formatted(LOW_AT))
+                .param("ids", productIds)
+                .query((rs, rowNum) -> Map.entry(
+                        rs.getObject("product_id", UUID.class),
+                        Optional.ofNullable(rs.getObject("low_at", Integer.class))))
+                .list()
+                .stream()
+                .filter(product -> product.getValue().isPresent())
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey, product -> product.getValue().get()));
+    }
+
+    @Override
+    public boolean setLowAt(String sellerKeycloakSub, UUID productId, Integer units) {
+        return jdbcClient
+                        .sql("""
+                        INSERT INTO product_stock_states (product_id, in_stock, low_at)
+                        SELECT product_id, FALSE, CAST(:units AS INT) FROM stock_items
+                        WHERE product_id = :id AND seller_keycloak_sub = :sub
+                        LIMIT 1
+                        ON CONFLICT (product_id) DO UPDATE SET low_at = excluded.low_at
+                        """)
+                        .param("units", units, Types.INTEGER)
+                        .param("id", productId)
+                        .param("sub", sellerKeycloakSub)
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean claimLowNews(UUID productId, Instant now, Instant pausedSince) {
+        return jdbcClient
+                        .sql("""
+                        UPDATE product_stock_states SET low_told_at = :now
+                        WHERE product_id = :id AND (low_told_at IS NULL OR low_told_at <= :pausedSince)
+                        """)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("pausedSince", JdbcTimestamps.toUtc(pausedSince))
+                        .param("id", productId)
+                        .update()
+                == 1;
     }
 
     @Override

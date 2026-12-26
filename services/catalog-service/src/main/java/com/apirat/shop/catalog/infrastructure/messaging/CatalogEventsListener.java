@@ -11,6 +11,7 @@ import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SaleUnitsClaimedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
+import com.apirat.shop.contracts.events.StockLowEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.support.messaging.PersonalDataEraser;
 import com.apirat.shop.support.staff.ShopStaffDirectory;
@@ -31,6 +32,7 @@ public class CatalogEventsListener {
     private static final TypeReference<EventEnvelope<UserBlockedEvent>> USER_BLOCKED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<ProductStockChangedEvent>> STOCK_CHANGED =
             new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<StockLowEvent>> STOCK_LOW = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<SaleUnitsClaimedEvent>> SALE_CLAIMED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<AccountDeletedEvent>> ACCOUNT_DELETED = new TypeReference<>() {};
@@ -73,6 +75,11 @@ public class CatalogEventsListener {
     @KafkaListener(topics = ProductStockChangedEvent.TOPIC)
     public void onProductStockChanged(String message) {
         handle(message, STOCK_CHANGED, replicateStock::onProductStockChanged);
+    }
+
+    @KafkaListener(topics = StockLowEvent.TOPIC)
+    public void onStockLow(String message) {
+        handle(message, STOCK_LOW, replicateStock::onStockLow);
     }
 
     @KafkaListener(topics = SaleUnitsClaimedEvent.TOPIC)

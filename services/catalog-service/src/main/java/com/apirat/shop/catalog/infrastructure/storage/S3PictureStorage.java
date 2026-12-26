@@ -2,9 +2,13 @@ package com.apirat.shop.catalog.infrastructure.storage;
 
 import com.apirat.shop.catalog.application.port.PictureStorage;
 import com.apirat.shop.catalog.application.port.PictureStorageException;
+import com.apirat.shop.catalog.application.port.VideoStorage;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.StoredPicture;
+import com.apirat.shop.catalog.domain.model.StoredVideo;
+import com.apirat.shop.catalog.domain.model.VideoFile;
 import com.apirat.shop.catalog.infrastructure.persistence.UnusedPictures;
+import java.io.InputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,8 +26,9 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
+/** Also of videos: everything about files that nothing uses is the same. */
 @Component
-public class S3PictureStorage implements PictureStorage {
+public class S3PictureStorage implements PictureStorage, VideoStorage {
 
     private static final Duration TIME_TO_USE = Duration.ofHours(1);
     private static final int DELETED_AT_ONCE = 100;
@@ -72,7 +77,27 @@ public class S3PictureStorage implements PictureStorage {
         }
     }
 
-    /** Returns how many pictures were deleted. */
+    @Override
+    public StoredVideo save(VideoFile file) {
+        UUID id = UUID.randomUUID();
+        unused.announce(id, Instant.now(clock).plus(TIME_TO_USE));
+        put(key(id, false), file.contentType(), file.content());
+        return new StoredVideo(id, file.contentType(), file.content().length);
+    }
+
+    @Override
+    public Optional<InputStream> read(UUID videoId, long first, long last) {
+        try {
+            return Optional.of(s3.getObject(
+                    request -> request.bucket(bucket).key(key(videoId, false)).range("bytes=" + first + "-" + last)));
+        } catch (NoSuchKeyException | NoSuchBucketException ex) {
+            return Optional.empty();
+        } catch (SdkException ex) {
+            throw new PictureStorageException("The picture storage does not answer", ex);
+        }
+    }
+
+    /** Returns how many files were deleted. */
     public int deleteUnused() {
         int deleted = 0;
         for (UUID id : unused.findDue(Instant.now(clock), DELETED_AT_ONCE)) {

@@ -148,6 +148,8 @@ public class JdbcProductPictures implements ProductPictures {
                         SELECT c.picture_id, c.content_type, c.has_small
                         FROM shop_covers c JOIN shops s ON s.id = c.shop_id
                         WHERE c.picture_id = :id AND NOT s.seller_blocked
+                        UNION ALL
+                        SELECT picture_id, content_type, has_small FROM banners WHERE picture_id = :id
                         """)
                 .param("id", pictureId)
                 .query(StoredPicture.class)

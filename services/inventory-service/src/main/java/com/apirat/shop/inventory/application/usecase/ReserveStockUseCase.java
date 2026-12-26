@@ -165,6 +165,7 @@ public class ReserveStockUseCase {
         if (enough) {
             stock.adjust(wanted, 0, 1, now);
             announcer.announceChanges(locked.values());
+            announcer.warnOfLowStock(locked.values(), wanted, now);
         }
         return Optional.of(enough);
     }

@@ -47,8 +47,13 @@ final class PushText {
             case ORDER_DELIVERED -> new Text("พัสดุถึงแล้ว", "Your parcel has arrived", "/orders");
             case ORDER_NOT_SHIPPED, ORDER_SELLER_BLOCKED ->
                 new Text(
-                        "คำสั่งซื้อถูกยกเลิก ระบบกำลังคืนเงินให้คุณ",
-                        "Order cancelled, your money is on its way back",
+                        "คำสั่งซื้อถูกยกเลิก ถ้าจ่ายเงินแล้ว ระบบกำลังคืนให้คุณ",
+                        "Order cancelled, what you paid is on its way back",
+                        "/orders");
+            case ORDER_NOT_ACCEPTED ->
+                new Text(
+                        "พัสดุเก็บเงินปลายทางส่งไม่สำเร็จ คำสั่งซื้อถูกยกเลิก",
+                        "Your parcel came back to the shop, order cancelled",
                         "/orders");
             case ORDER_AUTO_COMPLETED -> new Text("คำสั่งซื้อสำเร็จแล้ว", "Order completed", "/orders");
             case ORDER_REFUNDED -> new Text("คืนเงินแล้ว", "Your money was refunded", "/orders");
@@ -84,10 +89,14 @@ final class PushText {
                 new Text("หมดเวลาเปลี่ยนสินค้าให้ลูกค้า", "The time for an exchange is over", "/seller/orders");
             case SHOP_APPROVED -> new Text("ร้านของคุณได้รับอนุมัติแล้ว", "Your shop was approved", "/sell");
             case SHOP_REJECTED -> new Text("ใบสมัครเปิดร้านไม่ผ่าน", "Your shop application was rejected", "/sell");
+            case COUPON_EXPIRES -> new Text("คูปองใกล้หมดอายุ", "Your coupon expires soon", "/coupons");
             case STAFF_INVITED ->
                 new Text("มีร้านชวนคุณเป็นพนักงาน", "A shop invites you to its staff", "/staff-invitations");
             case PRODUCT_REVIEWED -> new Text("มีรีวิวใหม่", "New review", "/seller/reviews");
             case REVIEW_REPLIED -> new Text("ร้านตอบรีวิวของคุณแล้ว", "The shop replied to your review", product);
+            case REVIEW_REMINDER ->
+                new Text("ของที่ได้รับเป็นอย่างไรบ้าง", "How do you like what you bought?", product);
+            case PRODUCT_LOW_STOCK -> new Text("สต็อกใกล้หมด", "Almost sold out", "/seller");
             case PRODUCT_QUESTION ->
                 new Text("มีคนถามเรื่องสินค้า", "New question about a product", "/seller/questions");
             case QUESTION_ANSWERED -> new Text("ร้านตอบคำถามของคุณแล้ว", "The shop answered your question", product);

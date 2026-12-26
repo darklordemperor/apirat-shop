@@ -22,6 +22,7 @@ public class MoveParcelsUseCase {
 
     private final ParcelRepository parcels;
     private final OrderRepository orders;
+    private final OrderLifecycleUseCase lifecycle;
     private final EventOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -30,12 +31,14 @@ public class MoveParcelsUseCase {
     public MoveParcelsUseCase(
             ParcelRepository parcels,
             OrderRepository orders,
+            OrderLifecycleUseCase lifecycle,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
             Duration stepEvery) {
         this.parcels = parcels;
         this.orders = orders;
+        this.lifecycle = lifecycle;
         this.outbox = outbox;
         this.transactions = transactions;
         this.clock = clock;
@@ -59,8 +62,11 @@ public class MoveParcelsUseCase {
             Order order = orders.findById(parcel.orderId()).orElseThrow();
             if (parcel.returning()) {
                 OrderNews.publish(outbox, order, Change.RETURN_DELIVERED, null, now);
-            } else if (order.status() == OrderStatus.SHIPPED) { // Otherwise the customer already has it
-                OrderNews.publish(outbox, order, Change.DELIVERED, null, now);
+            } else {
+                lifecycle.collectCash(order, now);
+                if (order.status() == OrderStatus.SHIPPED) { // Otherwise the customer already has it
+                    OrderNews.publish(outbox, order, Change.DELIVERED, null, now);
+                }
             }
         }
         return true;

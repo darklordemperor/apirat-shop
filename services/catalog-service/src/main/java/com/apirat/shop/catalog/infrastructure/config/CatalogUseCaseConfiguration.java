@@ -1,5 +1,7 @@
 package com.apirat.shop.catalog.infrastructure.config;
 
+import com.apirat.shop.catalog.application.port.AutoReplyRepository;
+import com.apirat.shop.catalog.application.port.BannerRepository;
 import com.apirat.shop.catalog.application.port.CategoryRepository;
 import com.apirat.shop.catalog.application.port.ChatReportRepository;
 import com.apirat.shop.catalog.application.port.ContentReportRepository;
@@ -10,6 +12,7 @@ import com.apirat.shop.catalog.application.port.PlatformCounts;
 import com.apirat.shop.catalog.application.port.ProductPictures;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.port.ProductSearch;
+import com.apirat.shop.catalog.application.port.ProductVideos;
 import com.apirat.shop.catalog.application.port.ProductViewCounter;
 import com.apirat.shop.catalog.application.port.QuestionRepository;
 import com.apirat.shop.catalog.application.port.RecommendationReader;
@@ -19,23 +22,30 @@ import com.apirat.shop.catalog.application.port.ShopFollowerRepository;
 import com.apirat.shop.catalog.application.port.ShopFrontRepository;
 import com.apirat.shop.catalog.application.port.ShopRepository;
 import com.apirat.shop.catalog.application.port.SitemapReader;
+import com.apirat.shop.catalog.application.port.SynonymRepository;
+import com.apirat.shop.catalog.application.port.VideoStorage;
 import com.apirat.shop.catalog.application.port.WishlistRepository;
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
+import com.apirat.shop.catalog.application.usecase.AutoReplyUseCase;
 import com.apirat.shop.catalog.application.usecase.BrowseCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ChatUseCase;
 import com.apirat.shop.catalog.application.usecase.CountProductViewsUseCase;
 import com.apirat.shop.catalog.application.usecase.FollowShopsUseCase;
+import com.apirat.shop.catalog.application.usecase.ManageBannersUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageCategoriesUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageMallUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageShopFrontUseCase;
+import com.apirat.shop.catalog.application.usecase.ManageSynonymsUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageWishlistUseCase;
 import com.apirat.shop.catalog.application.usecase.ModerateProductUseCase;
 import com.apirat.shop.catalog.application.usecase.PlatformOverviewUseCase;
 import com.apirat.shop.catalog.application.usecase.PopularSearchesUseCase;
 import com.apirat.shop.catalog.application.usecase.ProductNews;
 import com.apirat.shop.catalog.application.usecase.ProductQuestionsUseCase;
+import com.apirat.shop.catalog.application.usecase.ProductVideoUseCase;
 import com.apirat.shop.catalog.application.usecase.RecommendProductsUseCase;
+import com.apirat.shop.catalog.application.usecase.RemindOfReviewsUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSaleClaimsUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateSellerUseCase;
 import com.apirat.shop.catalog.application.usecase.ReplicateStockUseCase;
@@ -101,6 +111,7 @@ public class CatalogUseCaseConfiguration {
     public ChatUseCase chatUseCase(
             ConversationRepository conversations,
             ChatReportRepository reports,
+            AutoReplyRepository autoReplies,
             ShopRepository shops,
             ProductRepository products,
             ManageSellerCatalogUseCase sellerCatalog,
@@ -109,7 +120,22 @@ public class CatalogUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock) {
         return new ChatUseCase(
-                conversations, reports, shops, products, sellerCatalog, storage, outbox, transactions, clock);
+                conversations,
+                reports,
+                autoReplies,
+                shops,
+                products,
+                sellerCatalog,
+                storage,
+                outbox,
+                transactions,
+                clock);
+    }
+
+    @Bean
+    public AutoReplyUseCase autoReplyUseCase(
+            AutoReplyRepository replies, ManageSellerCatalogUseCase sellerCatalog, Clock clock) {
+        return new AutoReplyUseCase(replies, sellerCatalog, clock);
     }
 
     @Bean
@@ -145,6 +171,17 @@ public class CatalogUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock) {
         return new ReviewProductUseCase(reviews, catalog, storage, news, processedEvents, actions, transactions, clock);
+    }
+
+    @Bean
+    public RemindOfReviewsUseCase remindOfReviewsUseCase(
+            ReviewRepository reviews,
+            ProductRepository products,
+            ShopRepository shops,
+            ProductNews news,
+            TransactionRunner transactions,
+            Clock clock) {
+        return new RemindOfReviewsUseCase(reviews, products, shops, news, transactions, clock);
     }
 
     @Bean
@@ -226,6 +263,36 @@ public class CatalogUseCaseConfiguration {
     public ManageCategoriesUseCase manageCategoriesUseCase(
             CategoryRepository categories, AdminActionLog actions, TransactionRunner transactions, Clock clock) {
         return new ManageCategoriesUseCase(categories, actions, transactions, clock);
+    }
+
+    @Bean
+    public ProductVideoUseCase productVideoUseCase(
+            ProductVideos videos,
+            VideoStorage storage,
+            ManageSellerCatalogUseCase sellerCatalog,
+            TransactionRunner transactions,
+            Clock clock) {
+        return new ProductVideoUseCase(videos, storage, sellerCatalog, transactions, clock);
+    }
+
+    @Bean
+    public ManageBannersUseCase manageBannersUseCase(
+            BannerRepository banners,
+            PictureStorage storage,
+            AdminActionLog actions,
+            TransactionRunner transactions,
+            Clock clock) {
+        return new ManageBannersUseCase(banners, storage, actions, transactions, clock);
+    }
+
+    @Bean
+    public ManageSynonymsUseCase manageSynonymsUseCase(
+            SynonymRepository synonyms,
+            SearchTerms terms,
+            AdminActionLog actions,
+            TransactionRunner transactions,
+            Clock clock) {
+        return new ManageSynonymsUseCase(synonyms, terms, actions, transactions, clock);
     }
 
     @Bean

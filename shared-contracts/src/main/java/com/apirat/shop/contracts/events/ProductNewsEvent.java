@@ -30,6 +30,10 @@ public record ProductNewsEvent(
         QUESTION_ASKED,
         /** For the customer who asked. */
         QUESTION_ANSWERED,
+        /** For a customer who has the product for some days and wrote no review. */
+        REVIEW_REMINDER,
+        /** For the seller. */
+        LOW_STOCK,
         /** For customers with the product on their wishlist, like the next one. */
         BACK_IN_STOCK,
         PRICE_DROPPED,

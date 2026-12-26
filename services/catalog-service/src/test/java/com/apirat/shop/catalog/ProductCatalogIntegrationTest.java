@@ -20,7 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.catalog.application.port.VariantLookup;
 import com.apirat.shop.catalog.application.usecase.ApplySalesUseCase;
+import com.apirat.shop.catalog.application.usecase.AutoReplyUseCase;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.application.usecase.RemindOfReviewsUseCase;
 import com.apirat.shop.catalog.domain.model.Carrier;
 import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.PictureFile;
@@ -37,6 +39,7 @@ import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.SaleUnitsClaimedEvent;
 import com.apirat.shop.contracts.events.SellerApprovedEvent;
 import com.apirat.shop.contracts.events.ShopStaffChangedEvent;
+import com.apirat.shop.contracts.events.StockLowEvent;
 import com.apirat.shop.contracts.events.UserBlockedEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.contracts.security.ShopPermission;
@@ -45,6 +48,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -57,6 +61,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -105,10 +110,16 @@ class ProductCatalogIntegrationTest {
     private JsonMapper jsonMapper;
 
     @Autowired
+    private AutoReplyUseCase autoReplies;
+
+    @Autowired
     private ApplySalesUseCase sales;
 
     @Autowired
     private ManageSellerCatalogUseCase catalog;
+
+    @Autowired
+    private RemindOfReviewsUseCase reminders;
 
     @Autowired
     private S3PictureStorage storage;
@@ -1676,6 +1687,174 @@ class ProductCatalogIntegrationTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void whatMeansTheSameIsFoundToo() throws Exception {
+        Seller seller = approvedSeller();
+        create(seller, keyboard("Zitherofon case", 1));
+        String url = "/api/v1/admin/search/synonyms";
+        assertMatches(seller, 0, "q", "kithara");
+        countSearch("customer-a", " Kithara ");
+        countSearch("customer-b", "KITHARA");
+        mockMvc.perform(get("/api/v1/admin/search/missed").with(asAdmin()))
+                .andExpect(jsonPath("$[?(@.term=='kithara')].customers").value(2));
+        mockMvc.perform(get("/api/v1/admin/search/missed").with(asSeller(seller)))
+                .andExpect(status().isForbidden());
+
+        saveSynonyms(MockMvcRequestBuilders.post(url), "[\"kithara\",\" KITHARA \"]")
+                .andExpect(jsonPath("$.type").value(containsString("synonyms-too-few")));
+        saveSynonyms(MockMvcRequestBuilders.post(url), "[\"kithara\"]").andExpect(status().isBadRequest());
+        String id = jsonMapper
+                .readTree(saveSynonyms(MockMvcRequestBuilders.post(url), "[\"Kithara\",\"zitherofon\"]")
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .path("id")
+                .asString();
+        saveSynonyms(MockMvcRequestBuilders.post(url), "[\"kithara\",\"lyre\"]")
+                .andExpect(jsonPath("$.type").value(containsString("synonym-taken")));
+        assertMatches(seller, 1, "q", "kithara");
+        assertMatches(seller, 1, "q", "ZITHEROFON");
+        assertMatches(seller, 0, "q", "kithara bag");
+        mockMvc.perform(get("/api/v1/admin/search/missed").with(asAdmin()))
+                .andExpect(jsonPath("$[?(@.term=='kithara')]").isEmpty());
+
+        saveSynonyms(put(url + "/" + id), "[\"lyre\",\"zitherofon\"]").andExpect(status().isOk());
+        assertMatches(seller, 0, "q", "kithara");
+        assertMatches(seller, 1, "q", "lyre");
+        mockMvc.perform(delete(url + "/" + id).with(asAdmin())).andExpect(status().isNoContent());
+        mockMvc.perform(delete(url + "/" + id).with(asAdmin())).andExpect(status().isNotFound());
+        assertMatches(seller, 0, "q", "lyre");
+    }
+
+    private ResultActions saveSynonyms(MockHttpServletRequestBuilder request, String words) throws Exception {
+        return mockMvc.perform(
+                request.with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content("{\"words\":" + words + "}"));
+    }
+
+    @Test
+    void aProductShowsAVideoThatBrowsersReadInParts() throws Exception {
+        Seller seller = approvedSeller();
+        String id = create(seller, keyboard("Clip", 1)).path("id").asString();
+        byte[] clip = new byte[2000];
+        System.arraycopy(new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'}, 0, clip, 0, 12);
+        clip[1999] = 7;
+        sendVideo(seller, id, "video/mp4", new byte[20])
+                .andExpect(jsonPath("$.type").value(containsString("video-type")));
+        sendVideo(seller, id, "video/mp4", new byte[15 * 1024 * 1024 + 1])
+                .andExpect(jsonPath("$.type").value(containsString("video-too-large")));
+        sendVideo(approvedSeller(), id, "video/mp4", clip).andExpect(status().isNotFound());
+
+        String old = uploadVideo(seller, id, clip);
+        String url = uploadVideo(seller, id, clip);
+        mockMvc.perform(get(old)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.videoUrl").value(url));
+        mockMvc.perform(get(url))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("video/mp4"))
+                .andExpect(content().bytes(clip));
+        mockMvc.perform(get(url).header("Range", "bytes=1998-"))
+                .andExpect(status().isPartialContent())
+                .andExpect(header().string("Content-Range", "bytes 1998-1999/2000"))
+                .andExpect(content().bytes(new byte[] {0, 7}));
+        for (String wrong : List.of("bytes=2000-", "bytes=x")) {
+            mockMvc.perform(get(url).header("Range", wrong)).andExpect(status().isRequestedRangeNotSatisfiable());
+        }
+        blockProduct(id, true);
+        mockMvc.perform(get(url)).andExpect(status().isNotFound());
+        blockProduct(id, false);
+        mockMvc.perform(delete("/api/v1/seller/products/{id}/video", id).with(asSeller(seller)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(url)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/products/{id}", id))
+                .andExpect(jsonPath("$.videoUrl").isEmpty());
+    }
+
+    private ResultActions sendVideo(Seller seller, String productId, String type, byte[] content) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/products/{id}/video", productId)
+                .with(asSeller(seller))
+                .contentType(type)
+                .content(content));
+    }
+
+    private String uploadVideo(Seller seller, String productId, byte[] content) throws Exception {
+        return jsonMapper
+                .readTree(sendVideo(seller, productId, "video/mp4", content)
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .path("videoUrl")
+                .asString();
+    }
+
+    @Test
+    void bannersAreShownWithAPictureWhileTheyRun() throws Exception {
+        String url = "/api/v1/admin/banners";
+        Instant now = Instant.now();
+        String banner = "{\"title\":\" Sale \",\"link\":\"%s\",\"startsAt\":\"%s\",\"endsAt\":%s}";
+        String running = banner.formatted("/?category=fashion", now.minusSeconds(60), "null");
+        for (String elsewhere : List.of("https://example.com", "//example.com", "/\\\\example.com", "shops", "/a b")) {
+            saveBanner(MockMvcRequestBuilders.post(url), banner.formatted(elsewhere, now, "null"))
+                    .andExpect(status().isBadRequest());
+        }
+        saveBanner(MockMvcRequestBuilders.post(url), banner.formatted("/", now, "\"" + now + "\""))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(MockMvcRequestBuilders.post(url)
+                        .with(asCustomer("someone"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(running))
+                .andExpect(status().isForbidden());
+        String id = jsonMapper
+                .readTree(saveBanner(MockMvcRequestBuilders.post(url), running)
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .path("id")
+                .asString();
+        String shown = "$[?(@.id=='%s')]".formatted(id);
+        mockMvc.perform(get("/api/v1/banners"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(shown).isEmpty());
+
+        String old = uploadBannerPicture(id);
+        String picture = uploadBannerPicture(id);
+        mockMvc.perform(get(old)).andExpect(status().isNotFound());
+        mockMvc.perform(get(picture)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/banners"))
+                .andExpect(jsonPath(shown + ".title").value("Sale"))
+                .andExpect(jsonPath(shown + ".imageUrl").value(picture));
+
+        saveBanner(put(url + "/" + id), banner.formatted("/", now.plusSeconds(3600), "null"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").value(picture));
+        mockMvc.perform(get("/api/v1/banners")).andExpect(jsonPath(shown).isEmpty());
+        mockMvc.perform(delete(url + "/" + id).with(asAdmin())).andExpect(status().isNoContent());
+        mockMvc.perform(get(picture)).andExpect(status().isNotFound());
+        mockMvc.perform(get(url).with(asAdmin())).andExpect(jsonPath(shown).isEmpty());
+    }
+
+    private ResultActions saveBanner(MockHttpServletRequestBuilder request, String body) throws Exception {
+        return mockMvc.perform(
+                request.with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private String uploadBannerPicture(String id) throws Exception {
+        return jsonMapper
+                .readTree(mockMvc.perform(put("/api/v1/admin/banners/{id}/picture", id)
+                                .with(asAdmin())
+                                .contentType(MediaType.IMAGE_PNG)
+                                .content(picture(30, 10)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .path("imageUrl")
+                .asString();
+    }
+
     private void countSearch(String customer, String text) throws Exception {
         mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/products/popular-searches")
                         .with(asCustomer(customer))
@@ -1964,6 +2143,64 @@ class ProductCatalogIntegrationTest {
     }
 
     @Test
+    void whoBoughtSomethingIsAskedOnceForAReview() throws Exception {
+        Seller seller = approvedSeller();
+        String reviewed =
+                create(seller, keyboard("Reviewed early", 0)).path("id").asString();
+        String first = create(seller, keyboard("Forgotten", 1)).path("id").asString();
+        String second = create(seller, keyboard("Forgotten too", 2)).path("id").asString();
+        String hidden = create(seller, keyboard("Not on sale", 3)).path("id").asString();
+        String customer = "customer-" + UUID.randomUUID();
+        String other = "customer-" + UUID.randomUUID();
+        for (String product : List.of(reviewed, first, second)) {
+            completeOrder(customer, seller, product);
+        }
+        completeOrder(other, seller, hidden);
+        writeReview("/api/v1/products/" + reviewed + "/reviews", customer, 5, "Good")
+                .andExpect(status().isOk());
+        hide(seller, hidden, "true").andExpect(status().isNoContent());
+
+        reminders.remindDue();
+        assertThat(news(first)).isEmpty();
+        assertThat(news(second)).isEmpty();
+        jdbcClient
+                .sql(
+                        "UPDATE purchases SET remind_at = remind_at - INTERVAL '3 days' WHERE customer_keycloak_sub IN (:subs)")
+                .param("subs", List.of(customer, other))
+                .update();
+        reminders.remindDue();
+        reminders.remindDue();
+
+        // One question for everything that was bought together
+        assertThat(Stream.concat(news(first).stream(), news(second).stream()))
+                .containsExactly("REVIEW_REMINDER:" + customer);
+        assertThat(news(reviewed)).containsExactly("REVIEWED:" + seller.sub());
+        assertThat(news(hidden)).isEmpty();
+    }
+
+    @Test
+    void theSellerHearsOfLowStockWithTheNameOfTheProduct() throws Exception {
+        Seller seller = approvedSeller();
+        String product = create(seller, keyboard("Nearly gone", 0)).path("id").asString();
+        for (boolean hidden : new boolean[] {false, true}) {
+            hide(seller, product, String.valueOf(hidden)).andExpect(status().isNoContent());
+            UUID eventId = UUID.randomUUID();
+            send(
+                    StockLowEvent.TOPIC,
+                    seller,
+                    new EventEnvelope<>(
+                            eventId,
+                            StockLowEvent.TOPIC,
+                            1,
+                            Instant.now(),
+                            null,
+                            new StockLowEvent(UUID.fromString(product), Instant.now())));
+            await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+        }
+        assertThat(news(product)).containsExactly("LOW_STOCK:" + seller.sub());
+    }
+
+    @Test
     void theSellerRepliesToAReviewAndBothHearOfEachOther() throws Exception {
         Seller seller = approvedSeller();
         String product = create(seller, keyboard("Discussed", 0)).path("id").asString();
@@ -2190,6 +2427,133 @@ class ProductCatalogIntegrationTest {
         await().atMost(TIMEOUT).until(() -> isProcessed(deletion));
         mockMvc.perform(get("/api/v1/seller/conversations").with(asSeller(seller)))
                 .andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
+    void aClosedShopAnswersByItselfOnce() throws Exception {
+        Seller seller = approvedSeller();
+        String customer = "customer-" + UUID.randomUUID();
+        String url = "/api/v1/seller/conversations/auto-reply";
+        String thread = "/api/v1/conversations/" + seller.shopId();
+        mockMvc.perform(get(url).with(asSeller(seller)))
+                .andExpect(jsonPath("$.setting").isEmpty());
+        // Never open today, tomorrow or yesterday, whenever this test runs
+        DayOfWeek otherDay = LocalDate.now(Holiday.ZONE).plusDays(3).getDayOfWeek();
+        String setting =
+                "{\"text\":\" Back at nine \",\"openDays\":[\"%s\"],\"opensAt\":\"09:00\",\"closesAt\":\"18:30\"}"
+                        .formatted(otherDay);
+        saveAutoReply(url, seller, setting.replace("[\"" + otherDay + "\"]", "[]"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(url).with(asCustomer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setting))
+                .andExpect(status().isForbidden());
+        saveAutoReply(url, seller, setting).andExpect(status().isNoContent());
+        mockMvc.perform(get(url).with(asSeller(seller)))
+                .andExpect(jsonPath("$.setting.text").value("Back at nine"))
+                .andExpect(jsonPath("$.setting.openDays", contains(otherDay.name())))
+                .andExpect(jsonPath("$.setting.closesAt").value(containsString("18:30")));
+
+        write(thread, asCustomer(customer), "Hello?", null).andExpect(status().isNoContent());
+        write(thread, asCustomer(customer), "Anybody?", null).andExpect(status().isNoContent());
+        mockMvc.perform(get(thread + "/messages").with(asCustomer(customer)))
+                .andExpect(jsonPath("$.messages[*].text", contains("Hello?", "Back at nine", "Anybody?")))
+                .andExpect(jsonPath("$.messages[*].automatic", contains(false, true, false)))
+                .andExpect(jsonPath("$.otherReadId").value(0));
+        // Nobody in the shop has read anything, and its own first answer is still news for the customer
+        JsonNode summary = body(get("/api/v1/seller/conversations").with(asSeller(seller)))
+                .path("items")
+                .path(0);
+        assertThat(summary.path("unread").asInt()).isEqualTo(2);
+        write("/api/v1/seller/conversations/" + summary.path("id").asString(), asSeller(seller), "Here I am", null)
+                .andExpect(status().isNoContent());
+        assertThat(jdbcClient
+                        .sql("""
+                        SELECT count(*) FROM outbox_events
+                        WHERE event_type = :topic AND payload #>> '{payload,recipientKeycloakSub}' = :customer
+                        """)
+                        .param("topic", ChatMessageSentEvent.TOPIC)
+                        .param("customer", customer)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+
+        mockMvc.perform(delete(url).with(asSeller(seller))).andExpect(status().isNoContent());
+        String next = "customer-" + UUID.randomUUID();
+        write(thread, asCustomer(next), "Hello?", null).andExpect(status().isNoContent());
+        mockMvc.perform(get(thread + "/messages").with(asCustomer(next)))
+                .andExpect(jsonPath("$.messages.length()").value(1));
+    }
+
+    private ResultActions saveAutoReply(String url, Seller seller, String setting) throws Exception {
+        return mockMvc.perform(put(url).with(asSeller(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(setting));
+    }
+
+    @Test
+    void everybodySeesHowFastAShopAnswers() throws Exception {
+        Seller seller = approvedSeller();
+        String url = "/api/v1/shops/" + seller.shopId() + "/response-time";
+        // Minutes until the answer; null for none
+        Integer[] waits = {10, 20, 60, null};
+        for (Integer wait : waits) {
+            askAndAnswer(seller, wait, 3 * 24 * 60);
+        }
+        autoReplies.countResponseTimes();
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.responseTime").isEmpty());
+
+        // Asked an hour ago and not answered: that can still come
+        askAndAnswer(seller, null, 60);
+        autoReplies.countResponseTimes();
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.responseTime").isEmpty());
+
+        askAndAnswer(seller, 2 * 24 * 60, 3 * 24 * 60);
+        autoReplies.countResponseTimes();
+        mockMvc.perform(get(url))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responseTime.answeredPercent").value(60))
+                .andExpect(jsonPath("$.responseTime.typicalMinutes").value(20));
+
+        jdbcClient
+                .sql("UPDATE conversations SET last_message_at = now() - INTERVAL '31 days' WHERE shop_id = :shopId")
+                .param("shopId", seller.shopId())
+                .update();
+        autoReplies.countResponseTimes();
+        mockMvc.perform(get(url)).andExpect(jsonPath("$.responseTime").isEmpty());
+    }
+
+    /** A customer writes twice, is answered automatically, and by the shop after {@code wait} minutes. */
+    private void askAndAnswer(Seller seller, Integer wait, int minutesAgo) {
+        UUID conversation = UUID.randomUUID();
+        jdbcClient
+                .sql("""
+                        INSERT INTO conversations (id, shop_id, customer_keycloak_sub, customer_name, last_message_at)
+                        VALUES (:id, :shopId, :sub, 'x', now())
+                        """)
+                .param("id", conversation)
+                .param("shopId", seller.shopId())
+                .param("sub", "customer-" + conversation)
+                .update();
+        insertMessage(conversation, false, false, minutesAgo);
+        insertMessage(conversation, true, true, minutesAgo);
+        insertMessage(conversation, false, false, minutesAgo - 1);
+        if (wait != null) {
+            insertMessage(conversation, true, false, minutesAgo - wait);
+        }
+    }
+
+    private void insertMessage(UUID conversation, boolean fromShop, boolean automatic, int minutesAgo) {
+        jdbcClient
+                .sql("""
+                        INSERT INTO chat_messages (conversation_id, from_shop, text, automatic, sent_at)
+                        VALUES (:id, :fromShop, 'x', :automatic, now() - :minutes * INTERVAL '1 minute')
+                        """)
+                .param("id", conversation)
+                .param("fromShop", fromShop)
+                .param("automatic", automatic)
+                .param("minutes", minutesAgo)
+                .update();
     }
 
     @Test

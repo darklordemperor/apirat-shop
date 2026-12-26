@@ -17,7 +17,7 @@ import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ReasonFormComponent } from '../admin/reason-form.component';
 import { OrderCardComponent } from '../checkout/order-card.component';
 import { orderNumber } from '../checkout/order-number';
-import { returnAccepted, returnedQuantity } from '../checkout/order-status';
+import { cashToCollect, returnAccepted, returnedQuantity } from '../checkout/order-status';
 import { allUnits, UnitPickerComponent } from '../checkout/unit-picker.component';
 import { ShipmentFormComponent } from './shipment-form.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
@@ -112,8 +112,16 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                   [busy]="busy()"
                   (confirmed)="ship(row, $event)"
                 />
-                <p i18n class="text-xs text-danger">
-                  ถ้าไม่จัดส่งภายใน {{ date(row.deadline) }} ระบบจะยกเลิกและคืนเงินลูกค้า
+                <p class="text-xs text-danger">
+                  @if (row.order.cash) {
+                    <ng-container i18n
+                      >ถ้าไม่จัดส่งภายใน {{ date(row.deadline) }} ระบบจะยกเลิกคำสั่งซื้อ</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n
+                      >ถ้าไม่จัดส่งภายใน {{ date(row.deadline) }} ระบบจะยกเลิกและคืนเงินลูกค้า</ng-container
+                    >
+                  }
                 </p>
               </div>
             } @else if (row.order.status === 'SHIPPED') {
@@ -138,6 +146,18 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
                 >
                   แก้เลขพัสดุ
                 </button>
+              }
+              @if (toCollect(row.order)) {
+                <div class="mt-3">
+                  <app-shop-button
+                    i18n
+                    variant="secondary"
+                    [disabled]="busy()"
+                    (pressed)="markNotAccepted(row)"
+                  >
+                    ลูกค้าไม่รับพัสดุ ได้ของคืนแล้ว
+                  </app-shop-button>
+                </div>
               }
               <p i18n class="mt-2 text-xs text-ink-muted">
                 ถ้าลูกค้าไม่ยืนยัน ระบบจะปิดคำสั่งซื้อเป็นสำเร็จเมื่อ {{ date(row.deadline) }}
@@ -354,6 +374,7 @@ export class SellerOrdersPageComponent {
   /** What the seller wants to put back on sale. */
   readonly units = signal<readonly Units[]>([]);
   readonly accepted = returnAccepted;
+  readonly toCollect = cashToCollect;
   readonly notice = signal('');
   readonly price = formatPrice;
   readonly busy = signal(false);
@@ -382,6 +403,16 @@ export class SellerOrdersPageComponent {
   async correct(row: SellerOrder, shipment: NewShipment): Promise<void> {
     await this.run(() => this.api.correctShipment(row.order.id, shipment));
     this.correctingId.set('');
+  }
+
+  async markNotAccepted(row: SellerOrder): Promise<void> {
+    if (!confirm($localize`ได้พัสดุคืนแล้วใช่หรือไม่? คำสั่งซื้อจะถูกยกเลิก และสินค้าทั้งหมดกลับเข้าสต็อก`)) {
+      return;
+    }
+    await this.run(() => this.api.markNotAccepted(row.order.id));
+    if (!this.error()) {
+      this.notice.set($localize`ยกเลิกคำสั่งซื้อและใส่สินค้ากลับเข้าสต็อกแล้ว`);
+    }
   }
 
   async acceptExchange(row: SellerOrder): Promise<void> {

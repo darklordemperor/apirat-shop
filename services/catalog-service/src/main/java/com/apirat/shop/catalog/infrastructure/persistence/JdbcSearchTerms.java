@@ -37,6 +37,43 @@ public class JdbcSearchTerms implements SearchTerms {
     }
 
     @Override
+    public void countMissed(String term, String customerKeycloakSub, LocalDate day) {
+        jdbcClient
+                .sql("""
+                        INSERT INTO missed_searches (day, term, customer_keycloak_sub) VALUES (:day, :term, :sub)
+                        ON CONFLICT DO NOTHING
+                        """)
+                .param("day", day)
+                .param("term", term)
+                .param("sub", customerKeycloakSub)
+                .update();
+    }
+
+    @Override
+    public void deleteMissedBefore(LocalDate day) {
+        jdbcClient
+                .sql("DELETE FROM missed_searches WHERE day < :day")
+                .param("day", day)
+                .update();
+    }
+
+    @Override
+    public void forgetMissed(List<String> words) {
+        jdbcClient.sql("""
+                        DELETE FROM missed_searches
+                        WHERE EXISTS (SELECT 1 FROM unnest(CAST(:words AS TEXT[])) word WHERE position(word IN term) > 0)
+                        """).param("words", words.toArray(String[]::new)).update();
+    }
+
+    @Override
+    public List<Missed> findMissed(int limit) {
+        return jdbcClient.sql("""
+                        SELECT term, count(DISTINCT customer_keycloak_sub) AS customers FROM missed_searches
+                        GROUP BY term ORDER BY customers DESC, max(day) DESC, term LIMIT :limit
+                        """).param("limit", limit).query(Missed.class).list();
+    }
+
+    @Override
     public List<String> findPopular(int customers, int limit) {
         return jdbcClient
                 .sql("""

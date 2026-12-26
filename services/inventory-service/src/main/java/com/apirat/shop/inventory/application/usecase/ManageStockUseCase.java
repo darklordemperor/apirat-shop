@@ -16,14 +16,13 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class ManageStockUseCase {
 
-    /** From this many units on, sellers are warned. */
-    private static final int LOW_STOCK = 5;
     /** As many as catalog-service names in one request. */
     private static final int MAX_WARNINGS = 100;
 
@@ -106,7 +105,22 @@ public class ManageStockUseCase {
 
     /** Can contain deleted products; catalog-service knows which ones are still for sale. */
     public List<StockItem> listLowForSeller(String sellerKeycloakSub) {
-        return stock.findLow(sellerKeycloakSub, LOW_STOCK, MAX_WARNINGS);
+        return stock.findLow(sellerKeycloakSub, MAX_WARNINGS);
+    }
+
+    /** From how many units on the seller is warned; empty for never. */
+    public Optional<Integer> getLowAt(String sellerKeycloakSub, UUID productId) {
+        if (stock.findOwnedByProducts(sellerKeycloakSub, List.of(productId)).isEmpty()) {
+            throw new ResourceNotFoundException("Product not found");
+        }
+        return Optional.ofNullable(stock.findLowAt(List.of(productId)).get(productId));
+    }
+
+    /** {@code units} is null for never, and 0 for only when it is sold out. */
+    public void setLowAt(String sellerKeycloakSub, UUID productId, Integer units) {
+        if (!stock.setLowAt(sellerKeycloakSub, productId, units)) {
+            throw new ResourceNotFoundException("Product not found");
+        }
     }
 
     /** Sellable units per product. Products of other sellers are left out. */

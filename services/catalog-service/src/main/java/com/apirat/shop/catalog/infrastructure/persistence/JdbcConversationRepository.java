@@ -23,7 +23,7 @@ public class JdbcConversationRepository implements ConversationRepository {
                     + "closed_at IS NOT NULL AS closed";
     private static final String SELECT_MESSAGES = """
             SELECT m.id, m.from_shop, m.text, p.name AS product_name, p.slug AS product_slug,
-                   m.picture_id, m.sent_at
+                   m.picture_id, m.automatic, m.sent_at
             FROM chat_messages m
             LEFT JOIN products p ON p.id = m.product_id AND p.deleted_at IS NULL
             WHERE m.conversation_id = :id
@@ -116,11 +116,29 @@ public class JdbcConversationRepository implements ConversationRepository {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addAutomatic(UUID conversationId, String text, Instant now, Instant since) {
+        jdbcClient
+                .sql("""
+                        INSERT INTO chat_messages (conversation_id, from_shop, text, automatic, sent_at)
+                        SELECT :conversationId, TRUE, :text, TRUE, :now
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM chat_messages
+                            WHERE conversation_id = :conversationId AND from_shop AND sent_at > :since)
+                        """)
+                .param("conversationId", conversationId)
+                .param("text", text)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("since", JdbcTimestamps.toUtc(since))
+                .update();
+    }
+
+    @Override
     public long countUnread(Conversation conversation, boolean fromShop) {
         return jdbcClient
                 .sql("""
                         SELECT count(*) FROM chat_messages
-                        WHERE conversation_id = :id AND from_shop = :fromShop AND id > :readId
+                        WHERE conversation_id = :id AND from_shop = :fromShop AND id > :readId AND NOT automatic
                         """)
                 .param("id", conversation.id())
                 .param("fromShop", fromShop)
@@ -265,6 +283,7 @@ public class JdbcConversationRepository implements ConversationRepository {
                 rs.getString("product_name"),
                 rs.getString("product_slug"),
                 rs.getObject("picture_id", UUID.class),
+                rs.getBoolean("automatic"),
                 JdbcTimestamps.instant(rs, "sent_at"));
     }
 }

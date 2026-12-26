@@ -12,11 +12,14 @@ flowchart TD
 
 ## How it works
 
-[PopularSearchesUseCase.java · L14–19](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/PopularSearchesUseCase.java#L14-L19)
+[PopularSearchesUseCase.java · L17–25](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/PopularSearchesUseCase.java#L17-L25)
 
 ```java
 private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
 private static final int DAYS = 7;
+/** Admins look at them less often. */
+private static final int DAYS_MISSED = 30;
+
 private static final int MIN_LENGTH = 2;
 private static final int MAX_LENGTH = 50;
 private static final int MIN_CUSTOMERS = 3;
@@ -25,7 +28,7 @@ private static final int SHOWN = 6;
 
 The service uses Bangkok dates, a seven-day window and a threshold of three customers. The query ranks shared terms and limits the list to six.
 
-[JdbcSearchTerms.java · L40–48](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcSearchTerms.java#L40-L48)
+[JdbcSearchTerms.java · L77–85](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcSearchTerms.java#L77-L85)
 
 ```java
 public List<String> findPopular(int customers, int limit) {

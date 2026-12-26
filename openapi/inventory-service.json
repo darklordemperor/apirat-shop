@@ -343,6 +343,61 @@
         "tags" : [ "inventory-controller" ]
       }
     },
+    "/api/v1/seller/inventory/low-stock/{productId}" : {
+      "get" : {
+        "operationId" : "getLowStockSetting",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/com.apirat.shop.inventory.presentation.InventoryController.LowStockSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "inventory-controller" ]
+      },
+      "put" : {
+        "operationId" : "setLowStockSetting",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/com.apirat.shop.inventory.presentation.InventoryController.LowStockSetting"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "inventory-controller" ]
+      }
+    },
     "/api/v1/seller/inventory/totals" : {
       "get" : {
         "operationId" : "listTotals",
@@ -460,6 +515,17 @@
           "variantId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "com.apirat.shop.inventory.presentation.InventoryController.LowStockSetting" : {
+        "type" : "object",
+        "properties" : {
+          "units" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
           }
         }
       },

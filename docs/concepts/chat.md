@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ChatUseCase.java · L236–243](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ChatUseCase.java#L236-L243)
+[ChatUseCase.java · L251–258](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ChatUseCase.java#L251-L258)
 
 ```java
 if (conversation.closed()) {

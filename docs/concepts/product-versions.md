@@ -32,7 +32,7 @@ publishNewVariants(shop, revised, revised.variantsAddedSince(current), openingSt
 
 The service confirms ownership and category before comparing versions. A concurrent save can still land between reading the row and updating it. The database therefore repeats the condition at write time.
 
-[JdbcProductRepository.java · L138–144](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L138-L144)
+[JdbcProductRepository.java · L139–145](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductRepository.java#L139-L145)
 
 ```java
       sale_claimed = CASE WHEN sale_starts_at = :saleStartsAt THEN sale_claimed ELSE 0 END,
@@ -50,7 +50,7 @@ A mismatch produces `product-changed`. Reload the latest listing and reapply the
 
 ## How to check
 
-Compare the [editor payload](../../frontend/src/app/core/api/seller-api.ts#L73-L77) with the [stock payload](../../frontend/src/app/core/api/seller-api.ts#L123-L127). Only the former sends a product version. Look for both the Java comparison and the SQL predicate before concluding a stale edit is rejected.
+Compare the [editor payload](../../frontend/src/app/core/api/seller-api.ts#L74-L78) with the [stock payload](../../frontend/src/app/core/api/seller-api.ts#L129-L133). Only the former sends a product version. Look for both the Java comparison and the SQL predicate before concluding a stale edit is rejected.
 
 Related · [Stock locks](stock-locks.md)
 

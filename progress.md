@@ -532,6 +532,18 @@ Response time of `catalog-service` with 100,000 products (temporary database, on
 - Limits: an exchange covers all units of one variant, stays within the product and costs the same; a draft still needs a name, a category, a SKU and a price.
 - Tested on 2026-12-26: all backend modules (411 tests), mutation tests, website 275, lint, and the build in both languages. All browser tests ran against the full Docker stack with the demo data in Chromium, Safari on a phone and Firefox; the ones that failed first were corrected and passed when run again.
 
+### Cash on delivery and seven more additions (`2026-12-26`)
+- **Cash on delivery**: see [the guide](docs/concepts/cash-on-delivery.md). New event `order.cash-collected.v1`, and `POST /api/v1/seller/orders/{id}/not-accepted`.
+- **Coupons to collect** at `/coupons`, on the pages of shops and products, with a reminder a day before they expire.
+- **Reminder to write a review**, 3 days after an order was completed.
+- **Low stock**: a notification with a limit for each product (`inventory.stock-low.v1`).
+- **Automatic answer in the chat** outside the opening hours, and how fast a shop usually answers.
+- **Product video**, one clip for each product.
+- **Banners on the home page** at `/admin/banners`, and **synonyms with searches that found nothing** at `/admin/search`.
+- New migrations: catalog V44 to V47, inventory V12, order V37 and V38, payment V12. The demo data has two orders with cash on delivery, collected coupons, an automatic answer, synonyms and searches in vain.
+- Limits: a shop cannot switch cash on delivery off; videos are not converted; new values such as `CONFIRMED` reach a `user-service` of the version before as failed events, so update that service first.
+- Tested on 2026-12-26: all backend modules (439 tests), website 285, lint, and the build in both languages. All browser tests ran against the full Docker stack with the demo data: Chromium 41 and mobile Safari 33 passed; in Firefox 7 of 27 waited longer than 5 seconds for a page while other programs kept the PC busy, and passed when run again one at a time. Mutation tests: 93% and 98% killed.
+
 ---
 
 ## Next Steps

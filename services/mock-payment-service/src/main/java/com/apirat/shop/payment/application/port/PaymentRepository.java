@@ -2,6 +2,7 @@ package com.apirat.shop.payment.application.port;
 
 import com.apirat.shop.payment.domain.model.Payment;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,7 +20,10 @@ public interface PaymentRepository {
     /** Locks the payment that the refund of this order belongs to. */
     Optional<Payment> lockByRefundedOrder(UUID orderId);
 
-    /** Stores the status, the refunded amount and whether the wallet paid. */
+    /** Returns false when the cash of this order is booked already. */
+    boolean insertCash(UUID orderId, UUID paymentId, BigDecimal amount, Instant collectedAt);
+
+    /** Stores the status, the amounts and whether the wallet paid. */
     void updateStatus(Payment payment, Instant updatedAt);
 
     Optional<SimulatedOutcome> findAttempt(UUID paymentId, String idempotencyKey);

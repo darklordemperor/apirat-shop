@@ -28,6 +28,7 @@ const CANCEL_REASONS = {
   PAYMENT_EXPIRED: $localize`เลยเวลาชำระเงิน ระบบคืนสินค้าไว้ในตะกร้าให้แล้ว`,
   CUSTOMER_CANCELLED: $localize`คุณยกเลิกคำสั่งซื้อนี้ สินค้ากลับไปอยู่ในตะกร้าแล้ว`,
   NOT_SHIPPED: '',
+  NOT_ACCEPTED: '',
   SELLER_BLOCKED: $localize`ร้านค้าร้านหนึ่งถูกระงับ จึงยังไม่มีการเก็บเงิน สินค้ากลับไปอยู่ในตะกร้าแล้ว`,
 } satisfies Record<CancelReason, string>;
 
@@ -73,7 +74,14 @@ const CANCEL_REASONS = {
               </a>
             }
             @default {
-              <h1 i18n class="text-lg font-bold">ชำระเงินเรียบร้อย ขอบคุณที่สั่งซื้อ</h1>
+              @if (current.cashOnDelivery) {
+                <h1 i18n class="text-lg font-bold">สั่งซื้อเรียบร้อย ขอบคุณที่สั่งซื้อ</h1>
+                <p i18n class="text-sm text-ink-muted">
+                  เตรียมเงิน {{ price(current.grandTotal) }} ไว้จ่ายเมื่อได้รับพัสดุ ถ้ามีหลายร้าน จ่ายแยกทีละพัสดุ
+                </p>
+              } @else {
+                <h1 i18n class="text-lg font-bold">ชำระเงินเรียบร้อย ขอบคุณที่สั่งซื้อ</h1>
+              }
               <a
                 i18n
                 routerLink="/orders"

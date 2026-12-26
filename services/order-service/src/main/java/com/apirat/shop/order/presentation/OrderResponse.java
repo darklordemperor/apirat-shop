@@ -1,6 +1,7 @@
 package com.apirat.shop.order.presentation;
 
 import com.apirat.shop.order.domain.model.CancelReason;
+import com.apirat.shop.order.domain.model.Cash;
 import com.apirat.shop.order.domain.model.Delivery;
 import com.apirat.shop.order.domain.model.Exchange;
 import com.apirat.shop.order.domain.model.Order;
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** {@code cash} is null unless the customer pays, or paid, on delivery. */
 public record OrderResponse(
         UUID id,
         UUID checkoutId,
@@ -33,6 +35,7 @@ public record OrderResponse(
         BigDecimal shippingDiscount,
         BigDecimal pointsDiscount,
         BigDecimal total,
+        Cash cash,
         Instant createdAt,
         List<OrderItem> items) {
     static OrderResponse from(Order order) {
@@ -54,6 +57,7 @@ public record OrderResponse(
                 order.shippingDiscount(),
                 order.pointsDiscount(),
                 order.total(),
+                order.cash(),
                 order.createdAt(),
                 order.items());
     }

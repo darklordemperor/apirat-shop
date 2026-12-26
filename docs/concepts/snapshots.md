@@ -29,7 +29,7 @@ CREATE TABLE order_items (
 
 The local order ID references orders. Variant and product IDs identify external records without cross-database constraints. Decimal unit prices and positive quantities preserve historical amounts. Later migrations extend the insert.
 
-[JdbcCheckoutRepository.java · L105–113](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcCheckoutRepository.java#L105-L113)
+[JdbcCheckoutRepository.java · L107–115](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcCheckoutRepository.java#L107-L115)
 
 ```java
 jdbcClient

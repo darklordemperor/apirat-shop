@@ -31,6 +31,22 @@ public record Notification(
                 UUID.randomUUID(), recipientKeycloakSub, kind, null, "Apirat Shop", name, 0, null, price, now, false);
     }
 
+    /** From the marketplace itself, with the code in the place of a product. */
+    public static Notification aboutCoupon(String recipientKeycloakSub, String code, Instant now) {
+        return new Notification(
+                UUID.randomUUID(),
+                recipientKeycloakSub,
+                NotificationKind.COUPON_EXPIRES,
+                null,
+                "Apirat Shop",
+                code,
+                0,
+                null,
+                null,
+                now,
+                false);
+    }
+
     public static Notification aboutShop(
             String recipientKeycloakSub, NotificationKind kind, String shopName, Instant now) {
         return new Notification(

@@ -16,6 +16,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -65,6 +67,24 @@ public class InventoryController {
         return manageStock.listLowForSeller(jwt.getSubject()).stream()
                 .map(StockResponse::from)
                 .toList();
+    }
+
+    /** From how many units on the seller hears that a product is almost sold out. */
+    @GetMapping("/api/v1/seller/inventory/low-stock/{productId}")
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
+    public LowStockSetting getLowStockSetting(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID productId) {
+        return new LowStockSetting(
+                manageStock.getLowAt(jwt.getSubject(), productId).orElse(null));
+    }
+
+    @PutMapping("/api/v1/seller/inventory/low-stock/{productId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('SHOP_PRODUCTS')")
+    public void setLowStockSetting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID productId,
+            @Valid @RequestBody LowStockSetting setting) {
+        manageStock.setLowAt(jwt.getSubject(), productId, setting.units());
     }
 
     /** Sellable units per product, for the product list of the seller. */
@@ -154,6 +174,10 @@ public class InventoryController {
 
     /** {@code code} is null when it was saved, otherwise one of those in problem.ts. */
     public record StockChangeResponse(UUID variantId, String code) {}
+
+    /** {@code units} is null for never, and 0 for only when it is sold out. */
+    public record LowStockSetting(
+            @PositiveOrZero @Max(10_000) Integer units) {}
 
     public record AvailabilityResponse(UUID variantId, int available) {}
 

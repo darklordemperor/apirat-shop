@@ -47,7 +47,12 @@ public record Coupon(
         return Optional.ofNullable(findRejection(shops, customerTier, now));
     }
 
-    private CouponRejection findRejection(List<ShopLines> shops, MemberTier customerTier, Instant now) {
+    /** Why nobody can use the coupon now, whatever they buy. */
+    public Optional<CouponRejection> unavailability(Instant now) {
+        return Optional.ofNullable(findUnavailability(now));
+    }
+
+    private CouponRejection findUnavailability(Instant now) {
         if (!active) {
             return CouponRejection.INACTIVE;
         }
@@ -59,6 +64,14 @@ public record Coupon(
         }
         if (usedCount >= usageLimit) {
             return CouponRejection.USED_UP;
+        }
+        return null;
+    }
+
+    private CouponRejection findRejection(List<ShopLines> shops, MemberTier customerTier, Instant now) {
+        CouponRejection unavailable = findUnavailability(now);
+        if (unavailable != null) {
+            return unavailable;
         }
         if (scope == CouponScope.SHOP
                 && (shops.size() != 1 || !shops.getFirst().shopId().equals(shopId))) {

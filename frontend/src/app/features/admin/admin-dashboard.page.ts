@@ -76,6 +76,8 @@ export class AdminDashboardPageComponent {
     { path: '/admin/users', label: $localize`ผู้ใช้` },
     { path: '/admin/products', label: $localize`สินค้า` },
     { path: '/admin/categories', label: $localize`หมวดหมู่` },
+    { path: '/admin/banners', label: $localize`แบนเนอร์` },
+    { path: '/admin/search', label: $localize`คำค้นหา` },
     { path: '/admin/orders', label: $localize`คำสั่งซื้อ` },
     { path: '/admin/returns', label: $localize`คำขอคืนสินค้า` },
     { path: '/admin/content-reports', label: $localize`เนื้อหาที่ถูกรายงาน` },

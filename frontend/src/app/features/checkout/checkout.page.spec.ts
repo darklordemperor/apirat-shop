@@ -137,6 +137,12 @@ describe('CheckoutPageComponent', () => {
     http.expectNone('/api/v1/auth/csrf');
   });
 
+  it('says what to pay on delivery', async () => {
+    await show({ status: 'PAID', cashOnDelivery: true, paymentExpiresAt: null });
+    expect(text()).toContain('เตรียมเงิน ฿140.00');
+    expect(text()).not.toContain('ชำระเงินเรียบร้อย');
+  });
+
   it('explains why a checkout was cancelled', async () => {
     const page = await show({ status: 'CANCELLED', cancelReason: 'STOCK_TIMEOUT' });
 

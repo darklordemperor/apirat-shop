@@ -32,19 +32,15 @@ return selected.stream()
 
 Unavailable variants and shop holidays stop the purchase. After discounts and points the server uses a decimal comparison before starting the insert transaction.
 
-[CheckoutUseCase.java · L221–230](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L221-L230)
+[CheckoutUseCase.java · L241–246](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L241-L246)
 
 ```java
-Quote quote = Quote.of(shops, selection.applied())
-        .withPoints(command.usePoints() ? points.balance(customerKeycloakSub, now) : 0);
-Checkout checkout = Checkout.place(customerKeycloakSub, quote, command.shippingAddress(), command.gift(), now);
+Checkout checkout = Checkout.place(
+        customerKeycloakSub, quote, command.shippingAddress(), command.gift(), command.cashOnDelivery(), now);
 if (checkout.grandTotal().compareTo(command.expectedTotal()) != 0) {
     throw new BusinessConflictException(
             "price-changed", "Prices changed since the cart was loaded; please review the cart");
 }
-
-boolean inserted = transactions.inTransaction(() -> {
-    boolean stored = checkouts.insert(checkout, idempotencyKey, fingerprint);
 ```
 
 ## Failure and limits

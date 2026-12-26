@@ -9,10 +9,11 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Category, ProductPage } from '../../core/api/api.models';
+import { Banner, Category, ProductPage } from '../../core/api/api.models';
 import { PageMeta } from '../../core/page-meta';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
+import { BannersComponent } from './banners.component';
 import { CategoryChipsComponent } from './category-chips.component';
 import { FlashSaleComponent } from './flash-sale.component';
 import { OptionFilterComponent, SearchParams } from './option-filter.component';
@@ -48,6 +49,7 @@ const STARS = [4, 3] as const;
 @Component({
   selector: 'app-storefront-page',
   imports: [
+    BannersComponent,
     CategoryChipsComponent,
     FlashSaleComponent,
     OnlyCharactersDirective,
@@ -62,15 +64,20 @@ const STARS = [4, 3] as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
-      <!-- Brand fill #2: Promotional Hero Banner -->
-      <div class="rounded-2xl bg-brand-fill p-6 text-white shadow-sm md:p-8">
-        <h1 i18n class="text-2xl font-bold tracking-tight md:text-3xl">
-          ช้อปหลายร้านในที่เดียวกับ Apirat Shop
-        </h1>
-        <p i18n class="mt-2 text-sm text-white/90 md:text-base">
-          เลือกสินค้าจากร้านค้าที่ผ่านการอนุมัติแล้วทุกร้าน
-        </p>
-      </div>
+      @if (banners.hasValue() && banners.value().length > 0) {
+        <h1 i18n class="sr-only">ช้อปหลายร้านในที่เดียวกับ Apirat Shop</h1>
+        <app-banners [banners]="banners.value()" />
+      } @else {
+        <!-- Brand fill #2: Promotional Hero Banner -->
+        <div class="rounded-2xl bg-brand-fill p-6 text-white shadow-sm md:p-8">
+          <h1 i18n class="text-2xl font-bold tracking-tight md:text-3xl">
+            ช้อปหลายร้านในที่เดียวกับ Apirat Shop
+          </h1>
+          <p i18n class="mt-2 text-sm text-white/90 md:text-base">
+            เลือกสินค้าจากร้านค้าที่ผ่านการอนุมัติแล้วทุกร้าน
+          </p>
+        </div>
+      }
 
       <form
         role="search"
@@ -275,6 +282,7 @@ export class StorefrontPageComponent {
     () => !this.showsFlashSale() || this.flashSale()?.products.status() !== 'loading',
   );
 
+  readonly banners = httpResource<readonly Banner[]>(() => '/api/v1/banners');
   readonly categories = httpResource<readonly Category[]>(() => '/api/v1/categories');
   readonly products = httpResource<ProductPage>(() => {
     const params: Record<string, string | number | readonly string[]> = {

@@ -65,7 +65,11 @@ public class ReviewProductUseCase {
                         .map(OrderChangedEvent.Item::productId)
                         .distinct()
                         .sorted()
-                        .forEach(id -> reviews.addPurchase(event.customerKeycloakSub(), id, event.changedAt()));
+                        .forEach(id -> reviews.addPurchase(
+                                event.customerKeycloakSub(),
+                                id,
+                                event.changedAt(),
+                                event.changedAt().plus(RemindOfReviewsUseCase.AFTER)));
             }
             return null;
         });

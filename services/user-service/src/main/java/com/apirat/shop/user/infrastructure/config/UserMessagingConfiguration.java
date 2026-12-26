@@ -3,6 +3,7 @@ package com.apirat.shop.user.infrastructure.config;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
 import com.apirat.shop.contracts.events.ChatChangedEvent;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
+import com.apirat.shop.contracts.events.CouponExpiringEvent;
 import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.NotificationCreatedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -78,6 +79,12 @@ public class UserMessagingConfiguration {
                         .partitions(PARTITIONS)
                         .build(),
                 TopicBuilder.name(ChatMessageSentEvent.TOPIC + DeadLetters.SUFFIX)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(CouponExpiringEvent.TOPIC)
+                        .partitions(PARTITIONS)
+                        .build(),
+                TopicBuilder.name(CouponExpiringEvent.TOPIC + DeadLetters.SUFFIX)
                         .partitions(PARTITIONS)
                         .build(),
                 TopicBuilder.name(ProductNewsEvent.TOPIC).partitions(PARTITIONS).build(),

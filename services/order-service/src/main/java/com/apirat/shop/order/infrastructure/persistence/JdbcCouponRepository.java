@@ -25,7 +25,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcCouponRepository implements CouponRepository {
 
-    private static final String SELECT = """
+    static final String SELECT = """
             SELECT id, code, issuer, scope, shop_id, seller_keycloak_sub, type, discount_kind, discount_value,
                    min_spend, max_discount, min_tier, starts_at, expires_at, usage_limit, per_customer_limit,
                    used_count, active, created_at
@@ -86,7 +86,7 @@ public class JdbcCouponRepository implements CouponRepository {
         return jdbcClient
                 .sql(SELECT + "WHERE id = :id")
                 .param("id", id)
-                .query(this::mapCoupon)
+                .query(JdbcCouponRepository::mapCoupon)
                 .optional();
     }
 
@@ -98,7 +98,7 @@ public class JdbcCouponRepository implements CouponRepository {
         return jdbcClient
                 .sql(SELECT + "WHERE code IN (:codes)")
                 .param("codes", codes)
-                .query(this::mapCoupon)
+                .query(JdbcCouponRepository::mapCoupon)
                 .list();
     }
 
@@ -113,7 +113,7 @@ public class JdbcCouponRepository implements CouponRepository {
                         """)
                 .param("now", JdbcTimestamps.toUtc(now))
                 .param("shopIds", shopIds.toArray(UUID[]::new))
-                .query(this::mapCoupon)
+                .query(JdbcCouponRepository::mapCoupon)
                 .list();
     }
 
@@ -139,7 +139,7 @@ public class JdbcCouponRepository implements CouponRepository {
     public List<Coupon> findPlatformCoupons() {
         return jdbcClient
                 .sql(SELECT + "WHERE issuer = 'PLATFORM' ORDER BY created_at DESC, id")
-                .query(this::mapCoupon)
+                .query(JdbcCouponRepository::mapCoupon)
                 .list();
     }
 
@@ -148,7 +148,7 @@ public class JdbcCouponRepository implements CouponRepository {
         return jdbcClient
                 .sql(SELECT + "WHERE seller_keycloak_sub = :sub ORDER BY created_at DESC, id")
                 .param("sub", sellerKeycloakSub)
-                .query(this::mapCoupon)
+                .query(JdbcCouponRepository::mapCoupon)
                 .list();
     }
 
@@ -291,7 +291,7 @@ public class JdbcCouponRepository implements CouponRepository {
         }
     }
 
-    private Coupon mapCoupon(ResultSet rs, int rowNum) throws SQLException {
+    static Coupon mapCoupon(ResultSet rs, int rowNum) throws SQLException {
         String minTier = rs.getString("min_tier");
         return new Coupon(
                 rs.getObject("id", UUID.class),

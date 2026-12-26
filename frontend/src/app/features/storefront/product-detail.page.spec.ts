@@ -18,6 +18,7 @@ const PRODUCT: ProductDetail = {
   imageUrl: '/product-images/tee.webp',
   optionImageUrls: { White: '/white.webp' },
   moreImageUrls: ['/back.webp'],
+  videoUrl: '/clip.mp4',
   category: { id: 'c1', slug: 'shirts', name: 'Shirts', parentId: 'c0' },
   parentCategory: { id: 'c0', slug: 'fashion', name: 'Fashion', parentId: null },
   shop: {
@@ -79,6 +80,7 @@ describe('ProductDetailPageComponent', () => {
       .flush({ items: [], page: 0, size: 5, totalItems: 0, totalPages: 0 });
     http.expectOne('/api/v1/products/p1/recommendations').flush([]);
     http.expectOne('/api/v1/bundles?shopId=s1&productId=p1').flush([]);
+    http.expectOne('/api/v1/coupons/offers?shopId=s1').flush([]);
   };
   const text = (): string => fixture.nativeElement.textContent;
   const price = (): string =>
@@ -167,11 +169,18 @@ describe('ProductDetailPageComponent', () => {
     expect(thumbnails.map((button) => button.getAttribute('aria-label'))).toEqual([
       'ดูรูปที่ 1',
       'ดูรูปที่ 2',
+      'ดูวิดีโอ',
     ]);
+    const video = () => fixture.nativeElement.querySelector('video');
+    expect(video()).toBeNull();
+    thumbnails[2].click();
+    await fixture.whenStable();
+    expect(video().getAttribute('src')).toBe('/clip.mp4');
     thumbnails[1].click();
     await fixture.whenStable();
     expect(page.pictureUrl()).toBe('/back.webp');
     expect(thumbnails[1].getAttribute('aria-pressed')).toBe('true');
+    expect(video()).toBeNull();
 
     await pick('White');
     expect(page.pictureUrl()).toBe('/white.webp');

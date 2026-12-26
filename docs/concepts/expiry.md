@@ -24,7 +24,7 @@ checkout:
 
 The service checks every 15 seconds by default. Stock gets five minutes. Successful reservation starts a separate 15-minute payment window. Each expired item has its own transaction.
 
-[CheckoutUseCase.java · L314–324](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L314-L324)
+[CheckoutUseCase.java · L350–360](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L350-L360)
 
 ```java
 public int cancelExpired() {

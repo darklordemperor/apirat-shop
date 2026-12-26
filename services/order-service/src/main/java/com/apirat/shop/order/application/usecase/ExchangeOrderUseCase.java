@@ -114,6 +114,7 @@ public class ExchangeOrderUseCase {
             if (!exchanges.insert(orderId, exchange)) {
                 throw new BusinessConflictException("exchange-used", "An order can be exchanged only once");
             }
+            lifecycle.collectCash(order, now);
             news.publish(order, exchange, Status.REQUESTED, false, now);
             return true;
         });

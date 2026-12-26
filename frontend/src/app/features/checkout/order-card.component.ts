@@ -6,10 +6,11 @@ import { formatPrice, formatWeight } from '../../shared/format-price';
 import { ProductImageComponent } from '../../shared/ui/product-image.component';
 import {
   CANCEL_REASON_LABELS,
+  cashToCollect,
   deliveryName,
   EXCHANGE_STATUS_LABELS,
   ORDER_STATUS_COLORS,
-  ORDER_STATUS_LABELS,
+  orderStatusLabel,
   REFUND_STATUS_COLORS,
   REFUND_STATUS_LABELS,
   returnAccepted,
@@ -35,7 +36,7 @@ import { ParcelProgressComponent } from './parcel-progress.component';
           class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
           [class]="colors[order().status]"
           data-testid="order-status"
-          >{{ labels[order().status] }}</span
+          >{{ statusLabel(order()) }}</span
         >
       </div>
       <ul class="mt-2 divide-y divide-border-subtle">
@@ -71,6 +72,17 @@ import { ParcelProgressComponent } from './parcel-progress.component';
         }
         <span class="ml-2 font-bold text-brand-primary">{{ price(order().total) }}</span>
       </p>
+      @if (order().cash) {
+        <p class="mt-1 text-right text-xs font-medium" data-testid="cash">
+          @if (toCollect(); as amount) {
+            <ng-container i18n>เก็บเงินปลายทาง {{ price(amount) }}</ng-container>
+          } @else if (order().cash?.collectedAt) {
+            <ng-container i18n>จ่ายปลายทางแล้ว</ng-container>
+          } @else {
+            <ng-container i18n>เก็บเงินปลายทาง</ng-container>
+          }
+        </p>
+      }
       @if (order().shipment; as shipment) {
         <app-parcel-progress
           class="mt-2"
@@ -187,7 +199,8 @@ export class OrderCardComponent {
   });
   /** Short enough to read out loud; customer and seller see the same one. */
   readonly number = computed(() => this.order().id.slice(0, 8).toUpperCase());
-  readonly labels = ORDER_STATUS_LABELS;
+  readonly statusLabel = orderStatusLabel;
+  readonly toCollect = computed(() => cashToCollect(this.order()));
   readonly colors = ORDER_STATUS_COLORS;
   readonly exchangeLabels = EXCHANGE_STATUS_LABELS;
   readonly cancelReasons = CANCEL_REASON_LABELS;

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ReviewProductUseCase.java · L57–70](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReviewProductUseCase.java#L57-L70)
+[ReviewProductUseCase.java · L57–74](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReviewProductUseCase.java#L57-L74)
 
 ```java
 public void onOrderChanged(UUID eventId, OrderChangedEvent event) {
@@ -26,14 +26,18 @@ public void onOrderChanged(UUID eventId, OrderChangedEvent event) {
                     .map(OrderChangedEvent.Item::productId)
                     .distinct()
                     .sorted()
-                    .forEach(id -> reviews.addPurchase(event.customerKeycloakSub(), id, event.changedAt()));
+                    .forEach(id -> reviews.addPurchase(
+                            event.customerKeycloakSub(),
+                            id,
+                            event.changedAt(),
+                            event.changedAt().plus(RemindOfReviewsUseCase.AFTER)));
         }
         return null;
 ```
 
 The consumer ignores other changes and records purchase evidence once. The review check also excludes the shop owner. Product changes take a lock.
 
-[ReviewProductUseCase.java · L189–197](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReviewProductUseCase.java#L189-L197)
+[ReviewProductUseCase.java · L193–201](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/application/usecase/ReviewProductUseCase.java#L193-L201)
 
 ```java
 private boolean mayReview(String customerKeycloakSub, ProductDetail product) {

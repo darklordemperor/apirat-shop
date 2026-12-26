@@ -19,7 +19,7 @@ import { formatPrice } from '../../shared/format-price';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
-import { CARRIER_LABELS } from '../checkout/order-status';
+import { CARRIER_LABELS, cashToCollect } from '../checkout/order-status';
 
 interface Parcel {
   readonly row: SellerOrder;
@@ -118,6 +118,11 @@ interface Parcel {
                     @if (parcel.row.gift) {
                       <span i18n class="block text-xs font-medium text-brand-primary">
                         ของขวัญ · พิมพ์ใบแนบพัสดุใส่ในกล่องด้วย
+                      </span>
+                    }
+                    @if (toCollect(order); as amount) {
+                      <span i18n class="block text-xs font-medium text-brand-primary">
+                        เก็บเงินปลายทาง {{ price(amount) }}
                       </span>
                     }
                     @if (order.delivery?.shipsOn; as day) {
@@ -219,8 +224,16 @@ interface Parcel {
               </tbody>
             </table>
             @if (!parcel.row.gift?.hidePrices) {
-              <p i18n class="mt-auto border-t border-black pt-2 text-right font-bold">
-                ชำระแล้ว {{ price(parcel.row.order.total) }} (รวมค่าจัดส่งและส่วนลด)
+              <p class="mt-auto border-t border-black pt-2 text-right font-bold">
+                @if (toCollect(parcel.row.order); as amount) {
+                  <ng-container i18n
+                    >เก็บเงินปลายทาง {{ price(amount) }} (รวมค่าจัดส่งและส่วนลด)</ng-container
+                  >
+                } @else {
+                  <ng-container i18n
+                    >ชำระแล้ว {{ price(parcel.row.order.total) }} (รวมค่าจัดส่งและส่วนลด)</ng-container
+                  >
+                }
               </p>
             }
           </article>
@@ -243,6 +256,11 @@ interface Parcel {
               <p>{{ shipTo.phone }}</p>
               <p class="break-words whitespace-pre-line">{{ shipTo.address }}</p>
             </div>
+            @if (toCollect(parcel.row.order); as amount) {
+              <p i18n class="border-2 border-black p-2 text-center text-lg font-bold">
+                เก็บเงินปลายทาง {{ price(amount) }}
+              </p>
+            }
             <footer class="mt-auto border-t border-black pt-2 text-xs">
               @if (parcel.carrier !== 'SHOP' && parcel.trackingNumber) {
                 <p class="font-mono text-base font-bold uppercase">{{ parcel.trackingNumber }}</p>
@@ -288,6 +306,7 @@ export class ShipOrdersPageComponent {
   readonly message = problemMessage;
   readonly date = formatDate;
   readonly price = formatPrice;
+  readonly toCollect = cashToCollect;
   readonly dateTime = formatDateTime;
 
   number({ row }: Parcel): string {

@@ -21,10 +21,19 @@ public interface StockRepository {
     List<StockItem> findOwnedByProducts(String sellerKeycloakSub, Collection<UUID> productIds);
 
     /**
-     * What this seller has at most {@code maxAvailable} units of, latest change first: deleted products, which this
+     * What this seller has so few units of that they want to know, latest change first: deleted products, which this
      * service does not know about, stay behind.
      */
-    List<StockItem> findLow(String sellerKeycloakSub, int maxAvailable, int limit);
+    List<StockItem> findLow(String sellerKeycloakSub, int limit);
+
+    /** From how many units on the seller is warned, for each product. Without an entry they never want to be. */
+    Map<UUID, Integer> findLowAt(Collection<UUID> productIds);
+
+    /** {@code units} is null for never. Returns false when the product is not of this seller. */
+    boolean setLowAt(String sellerKeycloakSub, UUID productId, Integer units);
+
+    /** Returns false when the seller heard about this product after {@code pausedSince}. */
+    boolean claimLowNews(UUID productId, Instant now, Instant pausedSince);
 
     /** Locks one record of this seller until the transaction ends. Empty when it is not theirs. */
     Optional<StockItem> lockOwned(String sellerKeycloakSub, UUID variantId);

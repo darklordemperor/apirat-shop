@@ -40,6 +40,7 @@ import { WishButtonComponent } from '../../shared/ui/wish-button.component';
 import { CompareButtonComponent } from './compare-button.component';
 import { RecentlyViewedComponent } from './recently-viewed.component';
 import { RecommendationsComponent } from './recommendations.component';
+import { CouponOffersComponent } from '../coupons/coupon-offers.component';
 import { ProductBundlesComponent } from './product-bundles.component';
 import { ProductFactsComponent } from './product-facts.component';
 import { ProductQuestionsComponent } from './product-questions.component';
@@ -53,6 +54,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
     CountdownComponent,
     MallBadgeComponent,
     OnlyCharactersDirective,
+    CouponOffersComponent,
     ProductBundlesComponent,
     ProductFactsComponent,
     ProductImageComponent,
@@ -80,21 +82,57 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
       @let item = product.value();
       <article class="panel mt-3 grid gap-6 md:grid-cols-2">
         <div class="space-y-3">
-          <app-product-image class="text-7xl" [name]="item.name" [url]="pictureUrl()" />
-          @if (pictures().length > 1) {
+          @if (showsVideo() && item.videoUrl; as video) {
+            <video
+              class="aspect-square w-full rounded-xl bg-black"
+              controls
+              playsinline
+              preload="metadata"
+              aria-label="วิดีโอสินค้า"
+              i18n-aria-label
+              data-testid="product-video"
+              [src]="video"
+            ></video>
+          } @else {
+            <app-product-image class="text-7xl" [name]="item.name" [url]="pictureUrl()" />
+          }
+          @if (pictures().length > 1 || item.videoUrl) {
             <ul class="flex flex-wrap gap-2" data-testid="gallery">
               @for (url of pictures(); track url) {
                 <li>
                   <button
                     type="button"
                     class="block rounded-xl border-2 p-0.5"
-                    [class]="url === pictureUrl() ? 'border-brand-primary' : 'border-transparent'"
+                    [class]="
+                      !showsVideo() && url === pictureUrl()
+                        ? 'border-brand-primary'
+                        : 'border-transparent'
+                    "
                     ariaLabel="ดูรูปที่ {{ $index + 1 }}"
                     i18n-ariaLabel
-                    [attr.aria-pressed]="url === pictureUrl()"
-                    (click)="shownPicture.set(url)"
+                    [attr.aria-pressed]="!showsVideo() && url === pictureUrl()"
+                    (click)="shownPicture.set(url); showsVideo.set(false)"
                   >
                     <app-product-image class="w-14" name="" [url]="url" [lazy]="true" />
+                  </button>
+                </li>
+              }
+              @if (item.videoUrl) {
+                <li>
+                  <button
+                    type="button"
+                    class="block rounded-xl border-2 p-0.5"
+                    [class]="showsVideo() ? 'border-brand-primary' : 'border-transparent'"
+                    aria-label="ดูวิดีโอ"
+                    i18n-aria-label
+                    [attr.aria-pressed]="showsVideo()"
+                    (click)="showsVideo.set(true)"
+                  >
+                    <span
+                      class="flex aspect-square w-14 items-center justify-center rounded-xl bg-surface-canvas text-xl text-brand-primary"
+                      aria-hidden="true"
+                      >▶</span
+                    >
                   </button>
                 </li>
               }
@@ -290,6 +328,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
             </div>
           }
           <app-compare-button [slug]="item.slug" />
+          <app-coupon-offers heading="คูปองของร้าน" i18n-heading [shopId]="item.shop.id" />
           <app-product-bundles [shopId]="item.shop.id" [productId]="item.id" />
         </div>
 
@@ -372,6 +411,13 @@ export class ProductDetailPageComponent {
     this.product.value();
     this.pictured();
     return null;
+  });
+  /** Instead of the big picture, until the customer chooses a picture or an option value. */
+  readonly showsVideo = linkedSignal(() => {
+    this.shownPicture();
+    this.product.value();
+    this.pictured();
+    return false;
   });
   readonly pictureUrl = computed(
     () =>

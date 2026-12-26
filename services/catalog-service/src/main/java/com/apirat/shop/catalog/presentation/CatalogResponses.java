@@ -227,7 +227,7 @@ final class CatalogResponses {
 
     /**
      * {@code parentCategory} is null when the product is in a main category, {@code sale} when no sale runs now,
-     * {@code preorderShipsOn} unless that day is still to come, and {@code sizeChart} without one.
+     * {@code preorderShipsOn} unless that day is still to come, {@code sizeChart} and {@code videoUrl} without one.
      */
     record ProductDetailResponse(
             UUID id,
@@ -237,6 +237,7 @@ final class CatalogResponses {
             String imageUrl,
             Map<String, String> optionImageUrls,
             List<String> moreImageUrls,
+            String videoUrl,
             CategoryResponse category,
             CategoryResponse parentCategory,
             ShopResponse shop,
@@ -258,6 +259,7 @@ final class CatalogResponses {
                     product.imageUrl(),
                     product.optionImageUrls(),
                     product.moreImageUrls(),
+                    product.videoUrl(),
                     CategoryResponse.from(detail.category()),
                     detail.parentCategory() == null ? null : CategoryResponse.from(detail.parentCategory()),
                     ShopResponse.from(detail.shop()),
@@ -284,6 +286,7 @@ final class CatalogResponses {
             String imageUrl,
             Map<String, String> optionImageUrls,
             List<String> moreImageUrls,
+            String videoUrl,
             UUID categoryId,
             boolean blocked,
             boolean hidden,
@@ -306,6 +309,7 @@ final class CatalogResponses {
                     product.imageUrl(),
                     product.optionImageUrls(),
                     product.moreImageUrls(),
+                    product.videoUrl(),
                     product.categoryId(),
                     product.blocked(),
                     product.hidden(),

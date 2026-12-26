@@ -34,7 +34,7 @@ return taken
 
 The conditional update checks time, activity and remaining uses. The row lock also serializes later customer checks. Redemption belongs to the transaction with checkout and points.
 
-[CheckoutUseCase.java · L229–238](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L229-L238)
+[CheckoutUseCase.java · L253–262](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L253-L262)
 
 ```java
 boolean inserted = transactions.inTransaction(() -> {

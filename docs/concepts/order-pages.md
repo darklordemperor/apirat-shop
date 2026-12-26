@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcOrderRepository.java · L147–157](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L147-L157)
+[JdbcOrderRepository.java · L149–159](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L149-L159)
 
 ```java
 String inOrder = "ORDER BY " + orderBy + ", o.id";
@@ -30,7 +30,7 @@ return new OrderPage(rows.withItems(orders), page, size, total);
 
 The order query binds limit and offset and adds ID for ties. The row reader fetches items with one IN query. Return items use a second grouped lookup. This avoids one query per order.
 
-[OrderRows.java · L68–80](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/OrderRows.java#L68-L80)
+[OrderRows.java · L70–82](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/OrderRows.java#L70-L82)
 
 ```java
 List<Order> withItems(List<Order> orders) {

@@ -6,6 +6,7 @@ import com.apirat.shop.order.application.port.CartRepository;
 import com.apirat.shop.order.application.port.CatalogClient;
 import com.apirat.shop.order.application.port.CheckoutMetrics;
 import com.apirat.shop.order.application.port.CheckoutRepository;
+import com.apirat.shop.order.application.port.CollectedCouponRepository;
 import com.apirat.shop.order.application.port.CouponRepository;
 import com.apirat.shop.order.application.port.ExchangeRepository;
 import com.apirat.shop.order.application.port.InventoryClient;
@@ -22,6 +23,7 @@ import com.apirat.shop.order.application.port.SellerEarnings;
 import com.apirat.shop.order.application.port.TaxInvoiceRepository;
 import com.apirat.shop.order.application.usecase.CheckoutPricing;
 import com.apirat.shop.order.application.usecase.CheckoutUseCase;
+import com.apirat.shop.order.application.usecase.CollectCouponsUseCase;
 import com.apirat.shop.order.application.usecase.ExchangeNews;
 import com.apirat.shop.order.application.usecase.ExchangeOrderUseCase;
 import com.apirat.shop.order.application.usecase.IssueTaxInvoiceUseCase;
@@ -36,6 +38,7 @@ import com.apirat.shop.order.application.usecase.ReturnOrderUseCase;
 import com.apirat.shop.order.application.usecase.SaleClaims;
 import com.apirat.shop.order.application.usecase.SellerSalesUseCase;
 import com.apirat.shop.order.application.usecase.SendBooksUseCase;
+import com.apirat.shop.order.domain.model.CashPolicy;
 import com.apirat.shop.order.domain.model.OrderDeadlines;
 import com.apirat.shop.order.infrastructure.client.DownstreamProperties;
 import com.apirat.shop.order.infrastructure.client.RestCatalogClient;
@@ -97,6 +100,7 @@ public class OrderUseCaseConfiguration {
     @Bean
     public CheckoutUseCase checkoutUseCase(
             CheckoutRepository checkouts,
+            OrderRepository orders,
             BlockedSellers blockedSellers,
             CartRepository carts,
             CheckoutPricing pricing,
@@ -109,9 +113,11 @@ public class OrderUseCaseConfiguration {
             TransactionRunner transactions,
             Clock clock,
             @Value("${app.checkout.payment-window}") Duration paymentWindow,
-            @Value("${app.checkout.stock-window}") Duration stockWindow) {
+            @Value("${app.checkout.stock-window}") Duration stockWindow,
+            CashPolicy cashPolicy) {
         return new CheckoutUseCase(
                 checkouts,
+                orders,
                 blockedSellers,
                 carts,
                 pricing,
@@ -124,13 +130,32 @@ public class OrderUseCaseConfiguration {
                 transactions,
                 clock,
                 paymentWindow,
-                stockWindow);
+                stockWindow,
+                cashPolicy);
+    }
+
+    @Bean
+    public CashPolicy cashPolicy(
+            @Value("${app.checkout.cash.limit}") BigDecimal limit,
+            @Value("${app.checkout.cash.max-not-accepted}") int maxNotAccepted,
+            @Value("${app.checkout.cash.within}") Duration within) {
+        return new CashPolicy(limit, maxNotAccepted, within);
     }
 
     @Bean
     public ManageCouponsUseCase manageCouponsUseCase(
             CouponRepository coupons, CatalogClient catalog, MembershipClient memberships, Clock clock) {
         return new ManageCouponsUseCase(coupons, catalog, memberships, clock);
+    }
+
+    @Bean
+    public CollectCouponsUseCase collectCouponsUseCase(
+            CouponRepository coupons,
+            CollectedCouponRepository collected,
+            EventOutbox outbox,
+            TransactionRunner transactions,
+            Clock clock) {
+        return new CollectCouponsUseCase(coupons, collected, outbox, transactions, clock);
     }
 
     @Bean
@@ -156,11 +181,12 @@ public class OrderUseCaseConfiguration {
     public MoveParcelsUseCase moveParcelsUseCase(
             ParcelRepository parcels,
             OrderRepository orders,
+            OrderLifecycleUseCase lifecycle,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock,
             @Value("${app.order.parcel-step}") Duration stepEvery) {
-        return new MoveParcelsUseCase(parcels, orders, outbox, transactions, clock, stepEvery);
+        return new MoveParcelsUseCase(parcels, orders, lifecycle, outbox, transactions, clock, stepEvery);
     }
 
     @Bean

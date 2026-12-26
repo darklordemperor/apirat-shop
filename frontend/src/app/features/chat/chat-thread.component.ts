@@ -141,6 +141,9 @@ const LONGEST_SIDE = 1280;
               </div>
               <p class="mt-0.5 text-xs text-ink-muted" [class.text-right]="mine">
                 {{ dateTime(item.sentAt) }}
+                @if (item.automatic) {
+                  <ng-container i18n>· ตอบอัตโนมัติ</ng-container>
+                }
                 @if (item.id === lastReadByOther()) {
                   <ng-container i18n>· อ่านแล้ว</ng-container>
                 }

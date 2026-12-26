@@ -22,13 +22,19 @@ public interface ConversationRepository {
     /** Whoever writes has read everything before. */
     void add(UUID conversationId, boolean fromShop, NewMessage message, Instant now);
 
+    /**
+     * An answer of the shop that nobody wrote, so nobody there has read what came before. Adds nothing when the shop
+     * wrote or answered like this after {@code since}.
+     */
+    void addAutomatic(UUID conversationId, String text, Instant now, Instant since);
+
     /** Among the messages up to the one with the id {@code until}. */
     boolean hasPicture(UUID conversationId, UUID pictureId, long until);
 
     /** Nobody can write in it any more. */
     void close(UUID id, Instant now);
 
-    /** How many messages of one side the other has not read. */
+    /** How many messages of one side the other has not read, without automatic answers. */
     long countUnread(Conversation conversation, boolean fromShop);
 
     /** Those after the message with the id {@code after}, oldest first. */

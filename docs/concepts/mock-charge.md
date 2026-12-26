@@ -53,4 +53,4 @@ Related · [When does an unfinished purchase disappear?](expiry.md)
 
 ---
 
-Previous · [Can opening a shared checkout link spend money?](payment-page.md) · Next · [When does an unfinished purchase disappear?](expiry.md)
+Previous · [When is a purchase paid if the courier takes the money?](cash-on-delivery.md) · Next · [When does an unfinished purchase disappear?](expiry.md)

@@ -89,10 +89,15 @@ public class ReturnOrderUseCase {
         Order order = lifecycle.requireOwned(orderId, Order::customerKeycloakSub, customerKeycloakSub);
         return lifecycle.change(orderId, OrderStatus.RETURN_REQUESTED, () -> {
             Instant now = Instant.now(clock);
-            return returns.request(
-                            orderId,
-                            order.requestReturn(wanted, reason, refundToWallet, simulatedRefundOutcome.name(), now))
-                    && publish(orderId, Change.RETURN_REQUESTED, now);
+            // Cash cannot go back the way it came
+            boolean toWallet = refundToWallet || order.cash() != null;
+            boolean requested = returns.request(
+                    orderId, order.requestReturn(wanted, reason, toWallet, simulatedRefundOutcome.name(), now));
+            if (requested) {
+                lifecycle.collectCash(order, now);
+                publish(orderId, Change.RETURN_REQUESTED, now);
+            }
+            return requested;
         });
     }
 
@@ -217,6 +222,10 @@ public class ReturnOrderUseCase {
                         order.returnRequest().refundAmount(),
                         RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
                         order.returnRequest().refundToWallet(),
+                        order.cash() == null
+                                ? null
+                                : OrderLifecycleUseCase.cashOf(
+                                        order, order.cash().collectedAt()),
                         now));
         if (!order.returnsEverything()) {
             lifecycle.complete(orderId, Set.of(OrderStatus.RETURNED), null);

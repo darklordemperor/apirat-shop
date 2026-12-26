@@ -37,6 +37,7 @@ public interface CheckoutRepository {
             return new Transition(OrderStatus.PENDING_PAYMENT, null, expiresAt);
         }
 
+        /** Also when the customer pays on delivery: the seller can send it. */
         public static Transition paid() {
             return new Transition(OrderStatus.PAID, null, null);
         }

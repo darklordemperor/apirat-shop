@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[GatewaySecurityConfiguration.java · L207–211](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/config/GatewaySecurityConfiguration.java#L207-L211)
+[GatewaySecurityConfiguration.java · L209–213](../../services/api-gateway/src/main/java/com/apirat/shop/gateway/config/GatewaySecurityConfiguration.java#L209-L213)
 
 ```java
 CookieWebSessionIdResolver resolver = new CookieWebSessionIdResolver();

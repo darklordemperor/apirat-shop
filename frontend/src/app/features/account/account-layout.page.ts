@@ -30,6 +30,7 @@ export class AccountLayoutPageComponent {
   readonly tabs = [
     { path: '/membership', label: $localize`สมาชิก` },
     { path: '/points', label: $localize`แต้มสะสม` },
+    { path: '/coupons', label: $localize`คูปองของฉัน` },
     { path: '/wallet', label: $localize`กระเป๋าเงิน` },
     { path: '/wishlist', label: $localize`รายการโปรด` },
     { path: '/following', label: $localize`ร้านที่ติดตาม` },

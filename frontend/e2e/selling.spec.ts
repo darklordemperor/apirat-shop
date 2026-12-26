@@ -61,7 +61,7 @@ test('a sale, further pictures, buying now, a receipt and hiding a product', asy
       await expect(quantity).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
     await quantity.fill('5');
-    await seller.getByRole('button', { name: 'บันทึก' }).click();
+    await seller.getByRole('button', { name: 'บันทึก', exact: true }).click();
     await expect(seller.getByText('พร้อมขาย 5')).toBeVisible();
   });
 
@@ -370,7 +370,7 @@ test('a product is ordered before the shop has it', async ({ browser }, testInfo
     await expect(quantity).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
   await quantity.fill('3');
-  await seller.getByRole('button', { name: 'บันทึก' }).click();
+  await seller.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(seller.getByText('พร้อมขาย 3')).toBeVisible();
 
   const customer = await signIn(browser, 'customer4');

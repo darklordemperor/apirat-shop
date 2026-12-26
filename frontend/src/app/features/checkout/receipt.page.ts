@@ -50,7 +50,10 @@ import { REFUND_STATUS_LABELS, returnedQuantity, wasPaid } from './order-status'
               <dd class="text-right font-mono">{{ order.id.slice(0, 8).toUpperCase() }}</dd>
               <dt i18n class="text-ink-muted">วันที่สั่งซื้อ</dt>
               <dd class="text-right">{{ dateTime(order.createdAt) }}</dd>
-              @if (payment.hasValue()) {
+              @if (order.cash) {
+                <dt i18n class="text-ink-muted">ชำระด้วย</dt>
+                <dd i18n class="text-right">เงินสดปลายทาง</dd>
+              } @else if (payment.hasValue()) {
                 <dt i18n class="text-ink-muted">ชำระด้วย</dt>
                 <dd class="text-right">
                   @if (payment.value().fromWallet) {

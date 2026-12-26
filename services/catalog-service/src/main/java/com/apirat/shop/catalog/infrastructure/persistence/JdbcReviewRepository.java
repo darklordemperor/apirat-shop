@@ -47,12 +47,12 @@ public class JdbcReviewRepository implements ReviewRepository {
     }
 
     @Override
-    public void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt) {
+    public void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt, Instant remindAt) {
         jdbcClient
                 .sql("""
                         WITH added AS (
-                            INSERT INTO purchases (customer_keycloak_sub, product_id, completed_at)
-                            VALUES (:sub, :productId, :completedAt)
+                            INSERT INTO purchases (customer_keycloak_sub, product_id, completed_at, remind_at)
+                            VALUES (:sub, :productId, :completedAt, :remindAt)
                             ON CONFLICT DO NOTHING
                             RETURNING product_id
                         )
@@ -61,7 +61,35 @@ public class JdbcReviewRepository implements ReviewRepository {
                 .param("sub", customerKeycloakSub)
                 .param("productId", productId)
                 .param("completedAt", JdbcTimestamps.toUtc(completedAt))
+                .param("remindAt", JdbcTimestamps.toUtc(remindAt))
                 .update();
+    }
+
+    @Override
+    public List<DueReminder> takeDueReminders(Instant now, int limit) {
+        return jdbcClient
+                .sql("""
+                        WITH due AS (
+                            SELECT customer_keycloak_sub, product_id FROM purchases
+                            WHERE remind_at <= :now
+                            ORDER BY remind_at, customer_keycloak_sub
+                            LIMIT :limit
+                            FOR UPDATE SKIP LOCKED
+                        ), taken AS (
+                            UPDATE purchases p SET remind_at = NULL FROM due
+                            WHERE p.customer_keycloak_sub = due.customer_keycloak_sub AND p.product_id = due.product_id
+                            RETURNING p.customer_keycloak_sub, p.product_id
+                        )
+                        SELECT customer_keycloak_sub, product_id FROM taken t
+                        WHERE NOT EXISTS (SELECT 1 FROM reviews r
+                                          WHERE r.product_id = t.product_id
+                                            AND r.customer_keycloak_sub = t.customer_keycloak_sub)
+                        ORDER BY customer_keycloak_sub, product_id
+                        """)
+                .param("now", JdbcTimestamps.toUtc(now))
+                .param("limit", limit)
+                .query(DueReminder.class)
+                .list();
     }
 
     @Override

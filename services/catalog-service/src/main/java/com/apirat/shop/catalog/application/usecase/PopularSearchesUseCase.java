@@ -8,11 +8,17 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 
-/** What many customers search for. Everybody sees it, so a term needs several customers and has to find something. */
+/**
+ * What many customers search for. Everybody sees it, so a term needs several customers and has to find something. What
+ * finds nothing is for the admins.
+ */
 public class PopularSearchesUseCase {
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Bangkok");
     private static final int DAYS = 7;
+    /** Admins look at them less often. */
+    private static final int DAYS_MISSED = 30;
+
     private static final int MIN_LENGTH = 2;
     private static final int MAX_LENGTH = 50;
     private static final int MIN_CUSTOMERS = 3;
@@ -30,10 +36,15 @@ public class PopularSearchesUseCase {
 
     public void count(String customerKeycloakSub, String text) {
         String term = text.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-        if (term.length() < MIN_LENGTH || term.length() > MAX_LENGTH || !findsSomething(term)) {
+        if (term.length() < MIN_LENGTH || term.length() > MAX_LENGTH) {
             return;
         }
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
+        if (!findsSomething(term)) {
+            terms.deleteMissedBefore(today.minusDays(DAYS_MISSED - 1L));
+            terms.countMissed(term, customerKeycloakSub, today);
+            return;
+        }
         terms.deleteBefore(today.minusDays(DAYS - 1L));
         terms.count(term, customerKeycloakSub, today);
     }

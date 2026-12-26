@@ -46,6 +46,16 @@ public class ProductNews {
         send(List.of(recipientKeycloakSub), kind, product, shop, null, now);
     }
 
+    /** Tells the seller, unless nobody can buy the product anyway. */
+    void tellSeller(UUID productId, Kind kind, Instant now) {
+        products.findById(productId)
+                .filter(product -> !product.hidden() && !product.blocked())
+                .ifPresent(product -> {
+                    Shop shop = shops.findById(product.shopId()).orElseThrow();
+                    tell(shop.ownerKeycloakSub(), kind, product, shop, now);
+                });
+    }
+
     /** Tells everybody who has the product on their wishlist, unless they cannot buy it now. */
     void tellWishlists(UUID productId, Kind kind, Instant now) {
         Product product = products.findById(productId).orElse(null);

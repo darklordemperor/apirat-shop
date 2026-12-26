@@ -55,6 +55,7 @@ export function quote(change: object = {}): object {
     removedCoupons: [],
     bundles: [],
     bundleHints: [],
+    cashRefusal: null,
     ...change,
   };
 }

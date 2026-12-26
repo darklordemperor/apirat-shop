@@ -30,7 +30,7 @@ static URI typeOf(String code) {
 
 The service puts the business code at the end of a type URI. Angular first checks that code, then validation fields, then HTTP status. Request IDs can connect the failure to logs.
 
-[problem.ts · L199–208](../../frontend/src/app/core/api/problem.ts#L199-L208)
+[problem.ts · L205–214](../../frontend/src/app/core/api/problem.ts#L205-L214)
 
 ```typescript
 const problem = error.error as ProblemDetail | null;

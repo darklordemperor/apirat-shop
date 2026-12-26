@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.CashCollectedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent.Status;
 import com.apirat.shop.contracts.events.EventEnvelope;
@@ -202,7 +203,7 @@ class MockPaymentServiceIntegrationTest {
                 Instant.now(),
                 null,
                 new OrderReturnedEvent(
-                        order, checkout, new BigDecimal("250.50"), RefundOutcome.SUCCESS, false, Instant.now())));
+                        order, checkout, new BigDecimal("250.50"), RefundOutcome.SUCCESS, false, null, Instant.now())));
         kafkaTemplate.send(OrderReturnedEvent.TOPIC, order.toString(), message).join();
         kafkaTemplate.send(OrderReturnedEvent.TOPIC, order.toString(), message).join();
         await().atMost(TIMEOUT)
@@ -213,6 +214,59 @@ class MockPaymentServiceIntegrationTest {
                         .query(BigDecimal.class)
                         .single())
                 .isEqualByComparingTo("250.50");
+    }
+
+    @Test
+    void cashIsBookedOncePerParcelAlsoWhenTheReturnArrivesFirst() {
+        UUID checkout = UUID.randomUUID();
+        CashCollectedEvent first = cash(checkout, "100.00");
+        CashCollectedEvent second = cash(checkout, "50.00");
+        // The customer did not accept it, so there is nothing to refund
+        orderCancelled(checkout, UUID.randomUUID(), null, RefundOutcome.SUCCESS);
+        send(
+                OrderReturnedEvent.TOPIC,
+                first.orderId(),
+                new OrderReturnedEvent(
+                        first.orderId(),
+                        checkout,
+                        new BigDecimal("40.00"),
+                        RefundOutcome.SUCCESS,
+                        true,
+                        first,
+                        Instant.now()));
+        send(CashCollectedEvent.TOPIC, first.orderId(), first);
+        send(CashCollectedEvent.TOPIC, second.orderId(), second);
+        send(CashCollectedEvent.TOPIC, second.orderId(), second);
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(jdbcClient
+                                .sql(
+                                        "SELECT amount || ' ' || refunded_amount || ' ' || status FROM payments WHERE checkout_id = :id")
+                                .param("id", checkout)
+                                .query(String.class)
+                                .optional())
+                        .contains("150.00 40.00 PARTIALLY_REFUNDED"));
+        assertThat(refundEvents(first.orderId())).containsExactly("SUCCEEDED");
+        assertThat(jdbcClient
+                        .sql("SELECT amount FROM wallet_entries WHERE reference_id = :id AND kind = 'REFUND'")
+                        .param("id", first.orderId())
+                        .query(BigDecimal.class)
+                        .single())
+                .isEqualByComparingTo("40");
+    }
+
+    private static CashCollectedEvent cash(UUID checkout, String amount) {
+        return new CashCollectedEvent(
+                UUID.randomUUID(), checkout, "cash-" + checkout, new BigDecimal(amount), Instant.now());
+    }
+
+    private void send(String topic, UUID key, Object event) {
+        kafkaTemplate
+                .send(
+                        topic,
+                        key.toString(),
+                        jsonMapper.writeValueAsString(
+                                new EventEnvelope<>(UUID.randomUUID(), topic, 1, Instant.now(), null, event)))
+                .join();
     }
 
     private UUID failedRefund() {
@@ -289,7 +343,7 @@ class MockPaymentServiceIntegrationTest {
                                 new OrderCancelledEvent(
                                         order,
                                         checkout,
-                                        new BigDecimal(amount),
+                                        amount == null ? null : new BigDecimal(amount),
                                         List.of(),
                                         outcome,
                                         false,

@@ -130,7 +130,17 @@ const TABS: readonly OrderTab[] = [
                 </a>
               }
               @case ('PAID') {
-                @if (refundingId() === order.id) {
+                @if (order.cash) {
+                  <button
+                    i18n
+                    type="button"
+                    class="mt-2 font-medium text-danger hover:underline"
+                    [disabled]="busy()"
+                    (click)="cancelUnpaid(order)"
+                  >
+                    ยกเลิกคำสั่งซื้อ
+                  </button>
+                } @else if (refundingId() === order.id) {
                   <app-refund-form
                     confirmLabel="ยืนยันยกเลิก"
                     i18n-confirmLabel
@@ -168,6 +178,7 @@ const TABS: readonly OrderTab[] = [
                     dismissLabel="ไม่คืน"
                     i18n-dismissLabel
                     [returnable]="order.items"
+                    [paidInCash]="order.cash !== null"
                     [checkoutId]="order.checkoutId"
                     [busy]="busy()"
                     (confirmed)="requestReturn(order, $event)"
@@ -453,6 +464,13 @@ export class OrdersPageComponent {
   async cancel(order: Order, choice: RefundChoice): Promise<void> {
     await this.run(() => this.api.cancelOrder(order.id, choice.outcome, choice.toWallet));
     this.refundingId.set('');
+  }
+
+  /** Nobody paid yet, so there is no refund to ask about. */
+  async cancelUnpaid(order: Order): Promise<void> {
+    if (confirm($localize`ยกเลิกคำสั่งซื้อนี้ใช่หรือไม่?`)) {
+      await this.run(() => this.api.cancelOrder(order.id, 'SUCCESS', false));
+    }
   }
 
   async requestReturn(order: Order, choice: RefundChoice): Promise<void> {

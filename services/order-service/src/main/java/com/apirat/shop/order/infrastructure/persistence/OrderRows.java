@@ -2,6 +2,7 @@ package com.apirat.shop.order.infrastructure.persistence;
 
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
+import com.apirat.shop.order.domain.model.Cash;
 import com.apirat.shop.order.domain.model.Delivery;
 import com.apirat.shop.order.domain.model.Exchange;
 import com.apirat.shop.order.domain.model.Gift;
@@ -19,6 +20,7 @@ import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,7 +45,7 @@ class OrderRows {
                    r.refusal, r.decision, r.requested_at, r.items_amount, r.refund_amount, r.points_back,
                    r.restocked_at,
                    r.carrier AS return_carrier, r.tracking_number AS return_tracking_number,
-                   c.gift_message, c.gift_hides_prices,
+                   c.gift_message, c.gift_hides_prices, o.cash_on_delivery, o.cash_collected_at,
                    x.id AS exchange_id, x.variant_id AS exchanged_variant_id, x.replacement_variant_id,
                    x.replacement_option_label, x.replacement_sku, x.quantity AS exchanged_quantity,
                    x.reason AS exchange_reason, x.status AS exchange_status, x.stock_reserved,
@@ -154,6 +156,10 @@ class OrderRows {
                 mapShipment(rs, "exchange_carrier", "exchange_tracking_number", null));
     }
 
+    private static Instant instantOrNull(ResultSet rs, String column) throws SQLException {
+        return rs.getObject(column) == null ? null : JdbcTimestamps.instant(rs, column);
+    }
+
     Order mapOrder(ResultSet rs, int rowNum) throws SQLException {
         String cancelReason = rs.getString("cancel_reason");
         String refundStatus = rs.getString("refund_status");
@@ -206,6 +212,7 @@ class OrderRows {
                                 mapShipment(rs, "return_carrier", "return_tracking_number", "return_progress")),
                 mapExchange(rs),
                 giftMessage == null ? null : new Gift(giftMessage, rs.getBoolean("gift_hides_prices")),
+                rs.getBoolean("cash_on_delivery") ? new Cash(instantOrNull(rs, "cash_collected_at")) : null,
                 JdbcTimestamps.instant(rs, "created_at"),
                 JdbcTimestamps.instant(rs, "status_changed_at"),
                 List.of());

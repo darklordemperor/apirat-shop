@@ -70,7 +70,7 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
           <p i18n class="text-sm text-ink-muted">ยังไม่มียอดขายในช่วงนี้</p>
         }
         <p i18n class="text-xs text-ink-muted">
-          นับจากวันที่สั่งซื้อ เฉพาะคำสั่งซื้อที่ชำระเงินแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง
+          นับจากวันที่สั่งซื้อ รวมเก็บเงินปลายทาง เฉพาะคำสั่งซื้อที่ยืนยันแล้วและไม่ถูกยกเลิก หักคูปองของร้านแล้ว ไม่รวมค่าจัดส่ง
           และยังไม่หักค่าธรรมเนียม
         </p>
         <details class="text-sm" (toggle)="interestOpen.set($any($event.target).open)">

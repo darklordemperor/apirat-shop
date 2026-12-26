@@ -1,10 +1,13 @@
 package com.apirat.shop.order.presentation;
 
+import com.apirat.shop.order.application.usecase.CollectCouponsUseCase;
+import com.apirat.shop.order.application.usecase.CollectCouponsUseCase.CollectedCoupon;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase.MemberQuota;
 import com.apirat.shop.order.application.usecase.ManageCouponsUseCase.Terms;
 import com.apirat.shop.order.domain.model.Coupon;
 import com.apirat.shop.order.domain.model.CouponIssuer;
+import com.apirat.shop.order.domain.model.CouponRejection;
 import com.apirat.shop.order.domain.model.CouponScope;
 import com.apirat.shop.order.domain.model.CouponType;
 import com.apirat.shop.order.domain.model.DiscountKind;
@@ -27,11 +30,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,9 +44,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CouponController {
 
     private final ManageCouponsUseCase coupons;
+    private final CollectCouponsUseCase collected;
 
-    public CouponController(ManageCouponsUseCase coupons) {
+    public CouponController(ManageCouponsUseCase coupons, CollectCouponsUseCase collected) {
         this.coupons = coupons;
+        this.collected = collected;
     }
 
     /** Member coupons used this month, or 204 without a membership. */
@@ -52,6 +59,34 @@ public class CouponController {
                 .map(MemberQuotaResponse::from)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Public: what everybody can collect and use now, of a shop or, without one, of the platform. */
+    @GetMapping("/api/v1/coupons/offers")
+    public List<CouponResponse> listOffers(@RequestParam(required = false) UUID shopId) {
+        return collected.listOffers(shopId).stream().map(CouponResponse::from).toList();
+    }
+
+    @GetMapping("/api/v1/coupons/collected")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public List<CollectedCouponResponse> listCollected(@AuthenticationPrincipal Jwt jwt) {
+        return collected.list(jwt.getSubject()).stream()
+                .map(CollectedCouponResponse::from)
+                .toList();
+    }
+
+    @PutMapping("/api/v1/coupons/{id}/collected")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public void collect(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        collected.collect(jwt.getSubject(), id);
+    }
+
+    @DeleteMapping("/api/v1/coupons/{id}/collected")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public void discard(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        collected.discard(jwt.getSubject(), id);
     }
 
     @GetMapping("/api/v1/admin/coupons")
@@ -199,6 +234,14 @@ public class CouponController {
                     coupon.startsAt(),
                     coupon.expiresAt(),
                     coupon.perCustomerLimit());
+        }
+    }
+
+    /** {@code rejection} says why the coupon cannot be used now, whatever is in the cart; null when it can. */
+    public record CollectedCouponResponse(CouponResponse coupon, CouponRejection rejection) {
+
+        static CollectedCouponResponse from(CollectedCoupon collected) {
+            return new CollectedCouponResponse(CouponResponse.from(collected.coupon()), collected.rejection());
         }
     }
 

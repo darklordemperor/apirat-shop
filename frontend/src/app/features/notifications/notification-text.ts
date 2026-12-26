@@ -23,12 +23,18 @@ const TEXTS: Record<NotificationKind, Text> = {
   ORDER_NOT_SHIPPED: {
     title: $localize`คำสั่งซื้อถูกยกเลิก`,
     body: (shop, products) =>
-      $localize`ร้าน ${shop} ไม่ได้ส่ง ${products} ภายในกำหนด ระบบกำลังคืนเงินให้คุณ`,
+      $localize`ร้าน ${shop} ไม่ได้ส่ง ${products} ภายในกำหนด ถ้าจ่ายเงินแล้ว ระบบกำลังคืนให้คุณ`,
     link: '/orders',
   },
   ORDER_SELLER_BLOCKED: {
     title: $localize`คำสั่งซื้อถูกยกเลิก`,
-    body: (shop, products) => $localize`ร้าน ${shop} ถูกระงับ ระบบกำลังคืนเงินค่า ${products} ให้คุณ`,
+    body: (shop, products) =>
+      $localize`ร้าน ${shop} ถูกระงับ ถ้าจ่ายค่า ${products} แล้ว ระบบกำลังคืนเงินให้คุณ`,
+    link: '/orders',
+  },
+  ORDER_NOT_ACCEPTED: {
+    title: $localize`ส่งพัสดุเก็บเงินปลายทางไม่สำเร็จ`,
+    body: (shop, products) => $localize`${products} กลับไปที่ร้าน ${shop} แล้ว คำสั่งซื้อจึงถูกยกเลิก`,
     link: '/orders',
   },
   ORDER_AUTO_COMPLETED: {
@@ -153,6 +159,20 @@ const TEXTS: Record<NotificationKind, Text> = {
   REVIEW_REPLIED: {
     title: $localize`ร้านตอบรีวิวของคุณแล้ว`,
     body: (shop, products) => $localize`อ่านคำตอบของร้าน ${shop} ได้ที่หน้า ${products}`,
+  },
+  REVIEW_REMINDER: {
+    title: $localize`ของที่ได้รับเป็นอย่างไรบ้าง`,
+    body: (shop, products) => $localize`รีวิว ${products} จากร้าน ${shop} ช่วยให้คนอื่นเลือกซื้อได้ง่ายขึ้น`,
+  },
+  PRODUCT_LOW_STOCK: {
+    title: $localize`สต็อกใกล้หมด`,
+    body: (_, products) => $localize`${products} เหลือไม่กี่ชิ้น เติมสต็อกหรือดูจำนวนที่เหลือได้ใน Seller Center`,
+    link: '/seller',
+  },
+  COUPON_EXPIRES: {
+    title: $localize`คูปองใกล้หมดอายุ`,
+    body: (_, code) => $localize`คูปอง ${code} ที่เก็บไว้จะหมดอายุภายใน 1 วัน`,
+    link: '/coupons',
   },
   PRODUCT_QUESTION: {
     title: $localize`มีคนถามเรื่องสินค้า`,

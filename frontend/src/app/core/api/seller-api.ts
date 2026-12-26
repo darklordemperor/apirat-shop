@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ShopPermission } from '../auth/auth.models';
 import {
+  AutoReply,
   BundleRequest,
   CouponRequest,
   EditedShopFront,
@@ -109,6 +110,11 @@ export class SellerApi extends ApiWriter {
     );
   }
 
+  /** Null takes the video away. */
+  setProductVideo(id: string, video: Blob | null): Promise<unknown> {
+    return this.setPicture(`/api/v1/seller/products/${id}/video`, video);
+  }
+
   /** For a picture of {@link addProductPicture}. */
   removeProductPicture(id: string, imageUrl: string): Promise<unknown> {
     const pictureId = imageUrl.split('/').at(-1);
@@ -161,6 +167,12 @@ export class SellerApi extends ApiWriter {
     return this.send(() => this.http.delete('/api/v1/seller/shop/front/cover'));
   }
 
+  /** Null to answer nothing. */
+  saveAutoReply(reply: AutoReply | null): Promise<unknown> {
+    const url = '/api/v1/seller/conversations/auto-reply';
+    return this.send(() => (reply ? this.http.put(url, reply) : this.http.delete(url)));
+  }
+
   /** All of them, in the order in which they are shown. */
   saveQuickReplies(replies: QuickReplies): Promise<unknown> {
     return this.send(() => this.http.put('/api/v1/seller/conversations/quick-replies', replies));
@@ -173,6 +185,13 @@ export class SellerApi extends ApiWriter {
   setStock(variantId: string, onHand: number, expectedOnHand: number): Promise<StockItem> {
     return this.send(() =>
       this.http.put<StockItem>(`/api/v1/seller/inventory/${variantId}`, { onHand, expectedOnHand }),
+    );
+  }
+
+  /** `units` is null for never, and 0 for only when it is sold out. */
+  setLowStockWarning(productId: string, units: number | null): Promise<unknown> {
+    return this.send(() =>
+      this.http.put(`/api/v1/seller/inventory/low-stock/${productId}`, { units }),
     );
   }
 
@@ -243,6 +262,11 @@ export class SellerApi extends ApiWriter {
 
   shipOrder(orderId: string, shipment: NewShipment): Promise<unknown> {
     return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/ship`, shipment));
+  }
+
+  /** The parcel of an order that is paid on delivery came back. */
+  markNotAccepted(orderId: string): Promise<unknown> {
+    return this.send(() => this.http.post(`/api/v1/seller/orders/${orderId}/not-accepted`, {}));
   }
 
   correctShipment(orderId: string, shipment: NewShipment): Promise<unknown> {

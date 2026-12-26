@@ -28,7 +28,7 @@ import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
     >
       <h2 i18n class="font-bold text-ink-primary">โหมดพักร้าน</h2>
       <p i18n class="text-sm text-ink-muted">
-        ลูกค้ายังเห็นสินค้าแต่สั่งซื้อไม่ได้จนกว่าร้านจะเปิด ส่วนคำสั่งซื้อที่ชำระเงินแล้วยังต้องจัดส่งตามกำหนด
+        ลูกค้ายังเห็นสินค้าแต่สั่งซื้อไม่ได้จนกว่าร้านจะเปิด ส่วนคำสั่งซื้อที่ยืนยันแล้วยังต้องจัดส่งตามกำหนด
       </p>
       <app-shop-holiday [holiday]="holiday()" />
       <div class="grid gap-4 sm:grid-cols-2">

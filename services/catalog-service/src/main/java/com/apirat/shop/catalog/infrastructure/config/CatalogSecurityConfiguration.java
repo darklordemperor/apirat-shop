@@ -47,7 +47,11 @@ public class CatalogSecurityConfiguration {
                                 "/swagger-ui/**")
                         .permitAll()
                         .requestMatchers(
-                                HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/shops/**")
+                                HttpMethod.GET,
+                                "/api/v1/products/**",
+                                "/api/v1/categories/**",
+                                "/api/v1/shops/**",
+                                "/api/v1/banners")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/products/*/views")
                         .permitAll()

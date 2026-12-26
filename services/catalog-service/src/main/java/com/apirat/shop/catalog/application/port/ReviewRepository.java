@@ -10,7 +10,11 @@ import java.util.UUID;
 
 public interface ReviewRepository {
 
-    void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt);
+    /** Changes nothing when the customer bought the product before. */
+    void addPurchase(String customerKeycloakSub, UUID productId, Instant completedAt, Instant remindAt);
+
+    /** Purchases to ask about now, without those that have a review. Each one is given only once. */
+    List<DueReminder> takeDueReminders(Instant now, int limit);
 
     boolean hasPurchased(String customerKeycloakSub, UUID productId);
 
@@ -55,6 +59,8 @@ public interface ReviewRepository {
 
     /** Counts the reviews again. Call it after {@link #lockProduct}. */
     void refreshRating(UUID productId);
+
+    record DueReminder(String customerKeycloakSub, UUID productId) {}
 
     record ShopReview(Review review, String productName, String productSlug) {}
 

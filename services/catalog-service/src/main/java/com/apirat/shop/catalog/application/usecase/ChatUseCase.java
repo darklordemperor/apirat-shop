@@ -1,5 +1,6 @@
 package com.apirat.shop.catalog.application.usecase;
 
+import com.apirat.shop.catalog.application.port.AutoReplyRepository;
 import com.apirat.shop.catalog.application.port.ChatReportRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository;
 import com.apirat.shop.catalog.application.port.ConversationRepository.NewMessage;
@@ -11,6 +12,7 @@ import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.exception.ResourceNotFoundException;
 import com.apirat.shop.catalog.domain.model.ChatMessage;
 import com.apirat.shop.catalog.domain.model.Conversation;
+import com.apirat.shop.catalog.domain.model.Holiday;
 import com.apirat.shop.catalog.domain.model.PictureFile;
 import com.apirat.shop.catalog.domain.model.Shop;
 import com.apirat.shop.catalog.domain.model.StoredPicture;
@@ -19,7 +21,9 @@ import com.apirat.shop.contracts.events.ChatMessageSentEvent;
 import com.apirat.shop.support.port.EventOutbox;
 import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,9 +37,12 @@ public class ChatUseCase {
     private static final int MESSAGES_AT_ONCE = 50;
     /** Nobody can fill the screen of somebody who does not answer. */
     private static final int MAX_UNREAD = 30;
+    /** After an answer of the shop, or an automatic one, before the next automatic one. */
+    private static final Duration QUIET = Duration.ofHours(6);
 
     private final ConversationRepository conversations;
     private final ChatReportRepository reports;
+    private final AutoReplyRepository autoReplies;
     private final ShopRepository shops;
     private final ProductRepository products;
     private final ManageSellerCatalogUseCase sellerCatalog;
@@ -47,6 +54,7 @@ public class ChatUseCase {
     public ChatUseCase(
             ConversationRepository conversations,
             ChatReportRepository reports,
+            AutoReplyRepository autoReplies,
             ShopRepository shops,
             ProductRepository products,
             ManageSellerCatalogUseCase sellerCatalog,
@@ -56,6 +64,7 @@ public class ChatUseCase {
             Clock clock) {
         this.conversations = conversations;
         this.reports = reports;
+        this.autoReplies = autoReplies;
         this.shops = shops;
         this.products = products;
         this.sellerCatalog = sellerCatalog;
@@ -177,6 +186,12 @@ public class ChatUseCase {
             Instant now = Instant.now(clock);
             Conversation conversation = conversations.openAndLock(shopId, customerSub, customerName, now);
             send(conversation, shop, false, message, now);
+            boolean onHoliday = shop.holiday() != null && shop.holiday().isOn(LocalDate.ofInstant(now, Holiday.ZONE));
+            autoReplies
+                    .find(shopId)
+                    .filter(reply -> onHoliday || !reply.isOpen(now))
+                    .ifPresent(reply ->
+                            conversations.addAutomatic(conversation.id(), reply.text(), now, now.minus(QUIET)));
             return null;
         });
     }

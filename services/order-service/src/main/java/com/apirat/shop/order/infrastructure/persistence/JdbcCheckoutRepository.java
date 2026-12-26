@@ -40,10 +40,10 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                             (id, customer_keycloak_sub, idempotency_key, request_fingerprint, status,
                              merchandise_total, shipping_total, product_discount, shipping_discount, points_discount,
                              grand_total, recipient_name, recipient_phone, shipping_address, gift_message,
-                             gift_hides_prices, created_at, updated_at)
+                             gift_hides_prices, cash_on_delivery, created_at, updated_at)
                         VALUES (:id, :sub, :key, :fingerprint, :status, :merchandise, :shipping, :productDiscount,
                                 :shippingDiscount, :pointsDiscount, :grand, :recipientName, :phone, :address,
-                                :giftMessage, :hidePrices, :now, :now)
+                                :giftMessage, :hidePrices, :cash, :now, :now)
                         ON CONFLICT (customer_keycloak_sub, idempotency_key) DO NOTHING
                         """)
                         .param("id", checkout.id())
@@ -62,6 +62,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                         .param("address", checkout.shippingAddress().address())
                         .param("giftMessage", gift == null ? null : gift.message())
                         .param("hidePrices", gift != null && gift.hidePrices())
+                        .param("cash", checkout.cashOnDelivery())
                         .param("now", JdbcTimestamps.toUtc(checkout.createdAt()))
                         .update()
                 == 1;
@@ -77,10 +78,10 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                         INSERT INTO orders
                             (id, checkout_id, customer_keycloak_sub, shop_id, shop_name, seller_keycloak_sub, status,
                              subtotal, shipping_fee, product_discount, shipping_discount, points_discount, total, chosen_carrier,
-                             weight_grams, ships_on, created_at, updated_at, status_changed_at)
+                             weight_grams, ships_on, cash_on_delivery, created_at, updated_at, status_changed_at)
                         VALUES (:id, :checkoutId, :sub, :shopId, :shopName, :sellerSub, :status,
                                 :subtotal, :shippingFee, :productDiscount, :shippingDiscount, :pointsDiscount, :total, :carrier,
-                                :weightGrams, CAST(:shipsOn AS DATE), :now, :now, :now)
+                                :weightGrams, CAST(:shipsOn AS DATE), :cash, :now, :now, :now)
                         """)
                 .param("id", order.id())
                 .param("checkoutId", checkout.id())
@@ -98,6 +99,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .param("carrier", order.delivery().carrier().name())
                 .param("weightGrams", order.delivery().weightGrams())
                 .param("shipsOn", order.delivery().shipsOn())
+                .param("cash", order.cash() != null)
                 .param("now", JdbcTimestamps.toUtc(order.createdAt()))
                 .update();
         for (int position = 0; position < order.items().size(); position++) {
@@ -148,8 +150,8 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 .sql("""
                         SELECT id, customer_keycloak_sub, status, cancel_reason, merchandise_total, shipping_total,
                                product_discount, shipping_discount, points_discount, grand_total, recipient_name,
-                               recipient_phone, shipping_address, gift_message, gift_hides_prices, payment_expires_at,
-                               created_at
+                               recipient_phone, shipping_address, gift_message, gift_hides_prices, cash_on_delivery,
+                               payment_expires_at, created_at
                         FROM checkouts WHERE id = :id
                         """)
                 .param("id", id)
@@ -249,6 +251,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                         rs.getString("recipient_phone"),
                         rs.getString("shipping_address")),
                 giftMessage == null ? null : new Gift(giftMessage, rs.getBoolean("gift_hides_prices")),
+                rs.getBoolean("cash_on_delivery"),
                 expiresAt == null ? null : expiresAt.toInstant(),
                 JdbcTimestamps.instant(rs, "created_at"),
                 orders);

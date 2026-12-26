@@ -113,13 +113,47 @@ describe('ConfirmOrderPageComponent', () => {
     const options: HTMLInputElement[] = [
       ...fixture.nativeElement.querySelectorAll('app-payment-options input'),
     ];
-    expect(options.map((option) => option.disabled)).toEqual([true, false, false]);
+    expect(options.map((option) => option.disabled)).toEqual([true, false, false, false]);
     expect(page.choice()).toBe('SUCCESS');
-    options[2].click();
+    options[3].click();
     expect(page.choice()).toBeUndefined();
     // Too expensive for the wallet again
     page.wanted.set('WALLET');
     expect(page.choice()).toBe('SUCCESS');
+  });
+
+  it('orders in cash without paying, but not a present', async () => {
+    const page = fixture.componentInstance;
+    const cash: HTMLInputElement = fixture.nativeElement.querySelector(
+      '[data-testid=pay-option-cash] input',
+    );
+    cash.click();
+    page.gift.set({ message: '', hidePrices: true });
+    fixture.detectChanges();
+    expect(cash.disabled).toBe(true);
+    expect(text('[data-testid=pay-option-cash]')).toContain('ของขวัญ');
+    expect(page['payment']().choice()).toBe('SUCCESS');
+    page.gift.set(null);
+    page.address.setValue({
+      recipientName: 'A',
+      phone: '0812345678',
+      address: 'B',
+      postalCode: '10110',
+    });
+    page.saveAddress.set(false);
+    fixture.detectChanges();
+    await answerPreview(fixture, http, quote());
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const placing = page.placeOrder();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    const placed = http.expectOne('/api/v1/checkout');
+    expect(placed.request.body).toMatchObject({ cashOnDelivery: true, gift: null });
+    placed.flush({ id: 'c1' });
+    await placing;
+    expect(navigate).toHaveBeenCalledWith(['/checkout', 'c1'], {
+      state: { payWith: undefined },
+      replaceUrl: true,
+    });
   });
 
   it('sends the customer back when there is nothing to order', async () => {

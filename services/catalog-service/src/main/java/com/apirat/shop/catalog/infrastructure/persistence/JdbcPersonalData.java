@@ -56,7 +56,9 @@ public class JdbcPersonalData implements PersonalData {
                     WHERE r.reporter_keycloak_sub = :sub ORDER BY r.created_at
                 ) t),
                 'searches', (SELECT coalesce(json_agg(t), '[]') FROM (
-                    SELECT term, day FROM search_terms WHERE customer_keycloak_sub = :sub ORDER BY day, term
+                    SELECT term, day FROM search_terms WHERE customer_keycloak_sub = :sub
+                    UNION ALL SELECT term, day FROM missed_searches WHERE customer_keycloak_sub = :sub
+                    ORDER BY day, term
                 ) t)
             )::text
             """;
@@ -69,6 +71,8 @@ public class JdbcPersonalData implements PersonalData {
             DELETE FROM purchases WHERE customer_keycloak_sub = :sub
             """, """
             DELETE FROM search_terms WHERE customer_keycloak_sub = :sub
+            """, """
+            DELETE FROM missed_searches WHERE customer_keycloak_sub = :sub
             """, """
             WITH removed AS (DELETE FROM review_votes WHERE customer_keycloak_sub = :sub RETURNING review_id)
             UPDATE reviews SET helpful_count = helpful_count - 1 WHERE id IN (SELECT review_id FROM removed)

@@ -15,11 +15,13 @@ import { formatDate } from '../../shared/format-date-time';
 import { OnlyCharactersDirective } from '../../shared/ui/only-characters.directive';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
+import { LowStockSettingComponent } from './low-stock-setting.component';
 import { StockHistoryComponent } from './stock-history.component';
 
 @Component({
   selector: 'app-product-stock-page',
   imports: [
+    LowStockSettingComponent,
     OnlyCharactersDirective,
     RouterLink,
     ShopButtonComponent,
@@ -90,6 +92,7 @@ import { StockHistoryComponent } from './stock-history.component';
           </li>
         }
       </ul>
+      <app-low-stock-setting class="mt-4" [productId]="productId" />
       <app-stock-history class="mt-4" [productId]="productId" [labels]="labels()" />
     } @else {
       <app-skeleton class="mt-4" shape="rows" [count]="3" />

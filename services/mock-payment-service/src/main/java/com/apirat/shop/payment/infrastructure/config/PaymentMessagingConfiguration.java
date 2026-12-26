@@ -1,6 +1,7 @@
 package com.apirat.shop.payment.infrastructure.config;
 
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
+import com.apirat.shop.contracts.events.CashCollectedEvent;
 import com.apirat.shop.contracts.events.CheckoutStatusChangedEvent;
 import com.apirat.shop.contracts.events.OrderBooksEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
@@ -35,6 +36,8 @@ public class PaymentMessagingConfiguration {
                 topic(RefundStatusChangedEvent.TOPIC),
                 topic(OrderBooksEvent.TOPIC),
                 topic(OrderBooksEvent.TOPIC + DeadLetters.SUFFIX),
+                topic(CashCollectedEvent.TOPIC),
+                topic(CashCollectedEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderCancelledEvent.TOPIC),
                 topic(OrderCancelledEvent.TOPIC + DeadLetters.SUFFIX),
                 topic(OrderReturnedEvent.TOPIC),

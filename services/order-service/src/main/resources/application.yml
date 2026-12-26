@@ -46,6 +46,11 @@ app:
     # Longer than the Kafka retries of inventory-service, which give up after about a minute
     stock-window: 5m
     expiry-poll-interval-ms: 15000
+    # Paying on delivery: up to this total, and not for customers who sent this many parcels back unpaid
+    cash:
+      limit: 20000
+      max-not-accepted: 2
+      within: 90d
   order:
     ship-within: 7d
     complete-after: 7d

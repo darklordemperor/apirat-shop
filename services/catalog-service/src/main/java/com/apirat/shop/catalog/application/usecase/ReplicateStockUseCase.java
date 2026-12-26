@@ -3,6 +3,7 @@ package com.apirat.shop.catalog.application.usecase;
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.contracts.events.ProductNewsEvent.Kind;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
+import com.apirat.shop.contracts.events.StockLowEvent;
 import com.apirat.shop.support.port.ProcessedEvents;
 import com.apirat.shop.support.port.TransactionRunner;
 import java.time.Clock;
@@ -32,6 +33,17 @@ public class ReplicateStockUseCase {
         this.processedEvents = processedEvents;
         this.transactions = transactions;
         this.clock = clock;
+    }
+
+    /** inventory-service does not know what a product is called. */
+    public void onStockLow(UUID eventId, StockLowEvent event) {
+        transactions.inTransaction(() -> {
+            Instant now = Instant.now(clock);
+            if (processedEvents.markProcessed(eventId, StockLowEvent.TOPIC, now)) {
+                news.tellSeller(event.productId(), Kind.LOW_STOCK, now);
+            }
+            return null;
+        });
     }
 
     public void onProductStockChanged(UUID eventId, ProductStockChangedEvent event) {

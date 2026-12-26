@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[application.yml · L57–60](../../services/order-service/src/main/resources/application.yml#L57-L60)
+[application.yml · L62–65](../../services/order-service/src/main/resources/application.yml#L62-L65)
 
 ```yaml
 # The simulated carrier brings a parcel one step further after this time
@@ -23,10 +23,9 @@ blocked-seller-poll-interval-ms: 5000
 
 The job polls every five seconds for steps due at one-minute intervals by default. A successful final step selects normal delivery or return news.
 
-[MoveParcelsUseCase.java · L53–65](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/MoveParcelsUseCase.java#L53-L65)
+[MoveParcelsUseCase.java · L57–72](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/MoveParcelsUseCase.java#L57-L72)
 
 ```java
-Instant now = Instant.now(clock);
 boolean delivered = parcel.step() == ParcelStep.DELIVERED;
 if (!parcels.reach(parcel, now, delivered ? null : now.plus(stepEvery))) {
     return false;
@@ -35,10 +34,14 @@ if (delivered) {
     Order order = orders.findById(parcel.orderId()).orElseThrow();
     if (parcel.returning()) {
         OrderNews.publish(outbox, order, Change.RETURN_DELIVERED, null, now);
-    } else if (order.status() == OrderStatus.SHIPPED) { // Otherwise the customer already has it
-        OrderNews.publish(outbox, order, Change.DELIVERED, null, now);
+    } else {
+        lifecycle.collectCash(order, now);
+        if (order.status() == OrderStatus.SHIPPED) { // Otherwise the customer already has it
+            OrderNews.publish(outbox, order, Change.DELIVERED, null, now);
+        }
     }
 }
+return true;
 ```
 
 ## Failure and limits

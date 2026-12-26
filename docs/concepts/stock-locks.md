@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcStockRepository.java · L113–119](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/infrastructure/persistence/JdbcStockRepository.java#L113-L119)
+[JdbcStockRepository.java · L168–174](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/infrastructure/persistence/JdbcStockRepository.java#L168-L174)
 
 ```java
 public List<StockItem> lockAll(Collection<UUID> variantIds) {
@@ -43,7 +43,7 @@ if (!reservations.insert(id, status, wanted, now)) {
 if (enough) {
     stock.adjust(wanted, 0, 1, now);
     announcer.announceChanges(locked.values());
-}
+    announcer.warnOfLowStock(locked.values(), wanted, now);
 ```
 
 ## Failure and limits

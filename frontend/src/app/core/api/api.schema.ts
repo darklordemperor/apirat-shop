@@ -1,6 +1,10 @@
 // Written by api-types.mjs. Do not change it by hand.
 
 export interface CatalogService {
+  readonly 'AutoReplyRepository.ResponseTime': {
+    readonly answeredPercent?: number;
+    readonly typicalMinutes?: number;
+  };
   readonly 'PlatformCounts.Counts': {
     readonly chatReports?: number;
     readonly contentReports?: number;
@@ -16,6 +20,7 @@ export interface CatalogService {
     readonly slug?: string;
     readonly views?: number;
   };
+  readonly 'SearchTerms.Missed': { readonly customers?: number; readonly term?: string };
   readonly 'ShopFollowerRepository.FollowedShop': {
     readonly id?: string;
     readonly mall?: boolean;
@@ -69,6 +74,7 @@ export interface CatalogService {
     readonly total?: number;
   };
   readonly ChatMessage: {
+    readonly automatic?: boolean;
     readonly fromShop?: boolean;
     readonly id?: number;
     readonly pictureId?: string;
@@ -107,6 +113,7 @@ export interface CatalogService {
   };
   readonly 'SizeChart.Row': { readonly size?: string; readonly values?: readonly string[] };
   readonly Spec: { readonly name?: string; readonly value?: string };
+  readonly SynonymGroup: { readonly id?: string; readonly words?: readonly string[] };
   readonly 'AdminCategoryController.CreateRequest': {
     readonly name: string;
     readonly parentId?: string;
@@ -130,6 +137,41 @@ export interface CatalogService {
     readonly reason?: string;
   };
   readonly 'AdminProductController.DeleteRequest': { readonly reason: string };
+  readonly 'AdminSearchController.SynonymsRequest': { readonly words: readonly string[] };
+  readonly 'AutoReplyController.AutoReplyResponse': {
+    readonly setting?: CatalogService['AutoReplyController.AutoReplySetting'];
+  };
+  readonly 'AutoReplyController.AutoReplySetting': {
+    readonly closesAt: string;
+    readonly openDays: readonly (
+      'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+    )[];
+    readonly opensAt: string;
+    readonly text: string;
+  };
+  readonly 'AutoReplyController.ResponseTimeResponse': {
+    readonly responseTime?: CatalogService['AutoReplyRepository.ResponseTime'];
+  };
+  readonly 'BannerController.BannerRequest': {
+    readonly endsAt?: string;
+    readonly link: string;
+    readonly startsAt: string;
+    readonly title: string;
+  };
+  readonly 'BannerController.BannerResponse': {
+    readonly id?: string;
+    readonly imageUrl?: string;
+    readonly link?: string;
+    readonly title?: string;
+  };
+  readonly 'BannerController.ManagedBannerResponse': {
+    readonly endsAt?: string;
+    readonly id?: string;
+    readonly imageUrl?: string;
+    readonly link?: string;
+    readonly startsAt?: string;
+    readonly title?: string;
+  };
   readonly 'CatalogResponses.CategoryResponse': {
     readonly id?: string;
     readonly name?: string;
@@ -216,6 +258,7 @@ export interface CatalogService {
     readonly slug?: string;
     readonly specs?: readonly CatalogService['Spec'][];
     readonly variants?: readonly CatalogService['CatalogResponses.VariantResponse'][];
+    readonly videoUrl?: string;
   };
   readonly 'CatalogResponses.RunningSale': {
     readonly endsAt?: string;
@@ -243,6 +286,7 @@ export interface CatalogService {
     readonly specs?: readonly CatalogService['Spec'][];
     readonly variants?: readonly CatalogService['CatalogResponses.SellerVariantResponse'][];
     readonly version?: number;
+    readonly videoUrl?: string;
     readonly weightGrams?: number;
   };
   readonly 'CatalogResponses.SellerVariantResponse': {
@@ -399,6 +443,7 @@ export interface CatalogService {
     readonly version?: number;
   };
   readonly 'ProductPriceController.VariantPrice': { readonly id: string; readonly price: number };
+  readonly 'ProductVideoController.VideoResponse': { readonly videoUrl?: string };
   readonly 'QuestionController.AnswerRequest': { readonly text: string };
   readonly 'QuestionController.AskRequest': { readonly text: string };
   readonly 'QuestionController.QuestionPageResponse': {
@@ -614,6 +659,7 @@ export interface InventoryService {
     readonly available?: number;
     readonly variantId?: string;
   };
+  readonly 'InventoryController.LowStockSetting': { readonly units?: number };
   readonly 'InventoryController.MovementPageResponse': {
     readonly items?: readonly InventoryService['StockMovement'][];
     readonly page?: number;
@@ -817,6 +863,7 @@ export interface OrderService {
     readonly bestSellers?: readonly OrderService['SalesReport.ProductSales'][];
     readonly days?: readonly OrderService['SalesReport.Day'][];
   };
+  readonly Cash: { readonly collectedAt?: string };
   readonly 'CouponSelection.Removed': {
     readonly code?: string;
     readonly reason?:
@@ -983,6 +1030,7 @@ export interface OrderService {
         'THAILAND_POST' | 'FLASH_EXPRESS' | 'J_AND_T' | 'KEX' | 'SPX' | 'OTHER' | 'SHOP'
       >
     >;
+    readonly cashOnDelivery?: boolean;
     readonly couponCodes?: readonly string[];
     readonly expectedTotal: number;
     readonly gift?: OrderService['CheckoutController.GiftRequest'];
@@ -1001,7 +1049,9 @@ export interface OrderService {
       | 'PAYMENT_EXPIRED'
       | 'CUSTOMER_CANCELLED'
       | 'NOT_SHIPPED'
+      | 'NOT_ACCEPTED'
       | 'SELLER_BLOCKED';
+    readonly cashOnDelivery?: boolean;
     readonly createdAt?: string;
     readonly grandTotal?: number;
     readonly id?: string;
@@ -1058,6 +1108,7 @@ export interface OrderService {
     readonly appliedCoupons?: readonly OrderService['CheckoutController.AppliedCoupon'][];
     readonly bundleHints?: readonly OrderService['CheckoutController.BundleHintResponse'][];
     readonly bundles?: readonly OrderService['PricedLine.BundleShare'][];
+    readonly cashRefusal?: 'TOO_EXPENSIVE' | 'PARCELS_NOT_ACCEPTED';
     readonly grandTotal?: number;
     readonly merchandiseTotal?: number;
     readonly points?: OrderService['CheckoutController.PointsPreview'];
@@ -1088,6 +1139,24 @@ export interface OrderService {
     readonly discount?: number;
   };
   readonly 'CouponController.ActiveRequest': { readonly active: boolean };
+  readonly 'CouponController.CollectedCouponResponse': {
+    readonly coupon?: OrderService['CouponController.CouponResponse'];
+    readonly rejection?:
+      | 'NOT_FOUND'
+      | 'INACTIVE'
+      | 'NOT_STARTED'
+      | 'EXPIRED'
+      | 'USED_UP'
+      | 'CUSTOMER_LIMIT'
+      | 'OTHER_SHOP'
+      | 'MALL_ONLY'
+      | 'TIER_REQUIRED'
+      | 'QUOTA_USED_UP'
+      | 'MIN_SPEND'
+      | 'NOTHING_TO_DISCOUNT'
+      | 'SAME_TYPE'
+      | 'OTHER_ISSUER';
+  };
   readonly 'CouponController.CouponResponse': {
     readonly code?: string;
     readonly discountKind?: 'FIXED' | 'PERCENT';
@@ -1188,7 +1257,9 @@ export interface OrderService {
       | 'PAYMENT_EXPIRED'
       | 'CUSTOMER_CANCELLED'
       | 'NOT_SHIPPED'
+      | 'NOT_ACCEPTED'
       | 'SELLER_BLOCKED';
+    readonly cash?: OrderService['Cash'];
     readonly checkoutId?: string;
     readonly createdAt?: string;
     readonly delivery?: OrderService['Delivery'];
@@ -1404,6 +1475,7 @@ export interface UserService {
       | 'ORDER_SHIPPED'
       | 'ORDER_DELIVERED'
       | 'ORDER_NOT_SHIPPED'
+      | 'ORDER_NOT_ACCEPTED'
       | 'ORDER_SELLER_BLOCKED'
       | 'ORDER_AUTO_COMPLETED'
       | 'ORDER_REFUNDED'
@@ -1426,9 +1498,12 @@ export interface UserService {
       | 'SALE_EXCHANGE_EXPIRED'
       | 'SHOP_APPROVED'
       | 'SHOP_REJECTED'
+      | 'COUPON_EXPIRES'
       | 'STAFF_INVITED'
       | 'PRODUCT_REVIEWED'
       | 'REVIEW_REPLIED'
+      | 'REVIEW_REMINDER'
+      | 'PRODUCT_LOW_STOCK'
       | 'PRODUCT_QUESTION'
       | 'QUESTION_ANSWERED'
       | 'WISH_BACK_IN_STOCK'

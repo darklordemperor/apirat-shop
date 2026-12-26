@@ -13,7 +13,8 @@ import java.util.stream.Collectors;
  * The part of a checkout that one shop fulfils. {@code delivery} is null for orders from before customers could choose.
  * {@code shipment} is null until it is shipped, and for orders that were
  * shipped before sellers had to tell how. {@code returnRequest} is null unless the customer asked for a return,
- * {@code exchange} unless they asked for another variant, and {@code gift} unless the goods are a present. The items are
+ * {@code exchange} unless they asked for another variant, and {@code gift} unless the goods are a present, and
+ * {@code cash} unless it is paid on delivery. The items are
  * always those that were bought, also after an exchange.
  */
 public record Order(
@@ -38,6 +39,7 @@ public record Order(
         ReturnRequest returnRequest,
         Exchange exchange,
         Gift gift,
+        Cash cash,
         Instant createdAt,
         Instant statusChangedAt,
         List<OrderItem> items) {
@@ -150,6 +152,7 @@ public record Order(
                 returnRequest == null ? null : returnRequest.withItems(returnedItems),
                 exchange,
                 gift,
+                cash,
                 createdAt,
                 statusChangedAt,
                 newItems);

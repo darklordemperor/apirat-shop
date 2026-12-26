@@ -12,18 +12,15 @@ flowchart TD
 
 ## How it works
 
-[OrderUseCaseConfiguration.java · L106–127](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/config/OrderUseCaseConfiguration.java#L106-L127)
+[OrderUseCaseConfiguration.java · L115–134](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/config/OrderUseCaseConfiguration.java#L115-L134)
 
 ```java
-    ProcessedEvents processedEvents,
-    EventOutbox outbox,
-    CheckoutMetrics metrics,
-    TransactionRunner transactions,
-    Clock clock,
     @Value("${app.checkout.payment-window}") Duration paymentWindow,
-    @Value("${app.checkout.stock-window}") Duration stockWindow) {
+    @Value("${app.checkout.stock-window}") Duration stockWindow,
+    CashPolicy cashPolicy) {
 return new CheckoutUseCase(
         checkouts,
+        orders,
         blockedSellers,
         carts,
         pricing,
@@ -36,7 +33,8 @@ return new CheckoutUseCase(
         transactions,
         clock,
         paymentWindow,
-        stockWindow);
+        stockWindow,
+        cashPolicy);
 ```
 
 The configuration connects repository interfaces, the transaction runner and two separate durations to one use case. A UTC clock gives it an instant independent of the browser.

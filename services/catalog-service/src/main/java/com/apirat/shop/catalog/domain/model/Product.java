@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
  * Product aggregate: details, option groups and active variants. {@code version} guards concurrent edits.
  * {@code imageUrl} is null for a product without a picture. {@code optionImageUrls} has the pictures of the values
  * of the first option group that have their own; {@code moreImageUrls} are further pictures of the product.
+ * {@code videoUrl} is null without a clip.
  * The seller can take a product off the shop ({@code hidden}), an admin can block it. A {@code draft} is hidden and was
  * never on sale; {@code publishAt} is null unless a hidden product comes on sale by itself then. {@code sale} is null without one.
  * {@code weightGrams} is that of one unit with its packaging. {@code preorderShipsOn} is null unless it is, or was, a
@@ -35,6 +36,7 @@ public record Product(
         String imageUrl,
         Map<String, String> optionImageUrls,
         List<String> moreImageUrls,
+        String videoUrl,
         boolean blocked,
         boolean hidden,
         boolean draft,
@@ -77,6 +79,7 @@ public record Product(
                 null,
                 Map.of(),
                 List.of(),
+                null,
                 false,
                 asDraft,
                 asDraft,
@@ -147,6 +150,7 @@ public record Product(
                         .filter(image -> picturedValues(draft.optionGroups()).contains(image.getKey()))
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
                 moreImageUrls,
+                videoUrl,
                 blocked,
                 hidden,
                 this.draft,

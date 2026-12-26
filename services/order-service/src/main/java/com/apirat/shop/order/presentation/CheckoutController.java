@@ -11,6 +11,7 @@ import com.apirat.shop.order.domain.model.BundleKind;
 import com.apirat.shop.order.domain.model.CancelReason;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.CartLine;
+import com.apirat.shop.order.domain.model.CashPolicy;
 import com.apirat.shop.order.domain.model.Checkout;
 import com.apirat.shop.order.domain.model.CouponIssuer;
 import com.apirat.shop.order.domain.model.CouponSelection;
@@ -63,7 +64,7 @@ public class CheckoutController {
         this.checkouts = checkouts;
     }
 
-    /** Accepted, not finished: poll the checkout until stock is reserved and it can be paid. */
+    /** Accepted, not finished: poll the checkout until stock is reserved and it can be paid, or is paid on delivery. */
     @PostMapping("/api/v1/checkout")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public CheckoutResponse placeCheckout(
@@ -133,7 +134,8 @@ public class CheckoutController {
 
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
             @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart,
-            @Valid GiftRequest gift) {
+            @Valid GiftRequest gift,
+            Boolean cashOnDelivery) {
         PlaceCommand toCommand() {
             return new PlaceCommand(
                     variantIds,
@@ -142,7 +144,8 @@ public class CheckoutController {
                     Boolean.TRUE.equals(usePoints),
                     ShippingAddress.of(recipientName, phone, address, postalCode),
                     wish(postalCode, carriers, apart),
-                    gift == null ? null : new Gift(gift.message(), Boolean.TRUE.equals(gift.hidePrices())));
+                    gift == null ? null : new Gift(gift.message(), Boolean.TRUE.equals(gift.hidePrices())),
+                    Boolean.TRUE.equals(cashOnDelivery));
         }
     }
 
@@ -161,7 +164,10 @@ public class CheckoutController {
             @Size(max = CartLine.MAX_LINES) Map<UUID, @NotNull Carrier> carriers,
             @Size(max = CartLine.MAX_LINES) Set<@NotNull UUID> apart) {}
 
-    /** {@code merchandiseTotal} is already without what the {@code bundles} took off. */
+    /**
+     * {@code merchandiseTotal} is already without what the {@code bundles} took off. {@code cashRefusal} says why the
+     * customer cannot pay on delivery, and is null when they can.
+     */
     public record PreviewResponse(
             BigDecimal merchandiseTotal,
             BigDecimal shippingTotal,
@@ -174,7 +180,8 @@ public class CheckoutController {
             List<AppliedCoupon> appliedCoupons,
             List<CouponSelection.Removed> removedCoupons,
             List<PricedLine.BundleShare> bundles,
-            List<BundleHintResponse> bundleHints) {
+            List<BundleHintResponse> bundleHints,
+            CashPolicy.Refusal cashRefusal) {
         static PreviewResponse from(Preview preview) {
             Quote quote = preview.quote();
             return new PreviewResponse(
@@ -189,7 +196,8 @@ public class CheckoutController {
                     quote.coupons().stream().map(AppliedCoupon::from).toList(),
                     preview.removed(),
                     quote.bundles(),
-                    preview.bundleHints().stream().map(BundleHintResponse::from).toList());
+                    preview.bundleHints().stream().map(BundleHintResponse::from).toList(),
+                    preview.cashRefusal());
         }
     }
 
@@ -297,6 +305,7 @@ public class CheckoutController {
             String recipientName,
             String phone,
             String address,
+            boolean cashOnDelivery,
             Instant paymentExpiresAt,
             Instant createdAt,
             List<OrderResponse> orders) {
@@ -314,6 +323,7 @@ public class CheckoutController {
                     checkout.shippingAddress().recipientName(),
                     checkout.shippingAddress().phone(),
                     checkout.shippingAddress().address(),
+                    checkout.cashOnDelivery(),
                     checkout.paymentExpiresAt(),
                     checkout.createdAt(),
                     checkout.orders().stream().map(OrderResponse::from).toList());

@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[CheckoutController.java · L67–74](../../services/order-service/src/main/java/com/apirat/shop/order/presentation/CheckoutController.java#L67-L74)
+[CheckoutController.java · L68–75](../../services/order-service/src/main/java/com/apirat/shop/order/presentation/CheckoutController.java#L68-L75)
 
 ```java
 @PostMapping("/api/v1/checkout")

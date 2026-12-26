@@ -1,5 +1,6 @@
 package com.apirat.shop.order.application.usecase;
 
+import com.apirat.shop.contracts.events.CashCollectedEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.OrderChangedEvent.Change;
@@ -42,7 +43,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * An order after payment: PAID -> SHIPPED -> COMPLETED, or CANCELLED with a refund before it ships.
+ * An order after payment: PAID -> SHIPPED -> COMPLETED, or CANCELLED with a refund before it ships. One that is paid on
+ * delivery is CANCELLED also after it shipped, when the customer does not accept the parcel.
  * What happens when the customer wants to return it is in {@link ReturnOrderUseCase}.
  * Repeating an action that already happened returns the order unchanged, so retries are safe.
  */
@@ -191,6 +193,35 @@ public class OrderLifecycleUseCase {
                 () -> cancelPaid(orderId, CancelReason.CUSTOMER_CANCELLED, simulatedRefundOutcome, refundToWallet));
     }
 
+    /** The parcel of an order that is paid on delivery is back at the seller, so the units go on sale again. */
+    public Order markNotAccepted(String sellerKeycloakSub, UUID orderId) {
+        requireOwned(orderId, Order::sellerKeycloakSub, sellerKeycloakSub);
+        return change(orderId, order -> order.cancelReason() == CancelReason.NOT_ACCEPTED, () -> {
+            Instant now = Instant.now(clock);
+            if (!orders.cancelNotAccepted(orderId, now)) {
+                return false;
+            }
+            parcels.stop(orderId, false);
+            afterCancelling(orderId, CancelReason.NOT_ACCEPTED, RefundOutcome.SUCCESS, false, now);
+            return true;
+        });
+    }
+
+    /**
+     * The carrier takes the money when it hands the parcel over, so this is for the first sign that the customer has
+     * it. Does nothing for other orders, and when it was done already.
+     */
+    void collectCash(Order order, Instant now) {
+        if (order.cash() != null && orders.collectCash(order.id(), now)) {
+            outbox.append(CashCollectedEvent.TOPIC, "order", order.id().toString(), now, cashOf(order, now));
+        }
+    }
+
+    static CashCollectedEvent cashOf(Order order, Instant collectedAt) {
+        return new CashCollectedEvent(
+                order.id(), order.checkoutId(), order.customerKeycloakSub(), order.total(), collectedAt);
+    }
+
     public void onRefundStatusChanged(UUID eventId, RefundStatusChangedEvent event) {
         transactions.inTransaction(() -> {
             Instant now = Instant.now(clock);
@@ -270,6 +301,7 @@ public class OrderLifecycleUseCase {
         }
         log.info("Order {} is COMPLETED", orderId);
         Order order = orders.findById(orderId).orElseThrow();
+        collectCash(order, now);
         points.earn(order, now);
         OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
         Earnings earned = earnings.ofOrder(orderId, commissionRate);
@@ -289,6 +321,16 @@ public class OrderLifecycleUseCase {
         if (!orders.cancelPaid(orderId, reason, now)) {
             return false;
         }
+        afterCancelling(orderId, reason, simulatedRefundOutcome, refundToWallet, now);
+        return true;
+    }
+
+    private void afterCancelling(
+            UUID orderId,
+            CancelReason reason,
+            RefundOutcome simulatedRefundOutcome,
+            boolean refundToWallet,
+            Instant now) {
         log.info("Order {} is CANCELLED: {}", orderId, reason);
         Order order = orders.findById(orderId).orElseThrow();
         saleClaims.giveBack(List.of(orderId), now);
@@ -308,14 +350,13 @@ public class OrderLifecycleUseCase {
                 new OrderCancelledEvent(
                         orderId,
                         order.checkoutId(),
-                        order.total(),
+                        order.cash() == null ? order.total() : null,
                         order.items().stream()
                                 .map(item -> new OrderCancelledEvent.Item(item.variantId(), item.quantity()))
                                 .toList(),
                         simulatedRefundOutcome,
                         refundToWallet,
                         now));
-        return true;
     }
 
     Order change(UUID orderId, OrderStatus target, BooleanSupplier transition) {

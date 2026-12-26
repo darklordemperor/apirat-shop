@@ -596,7 +596,8 @@ const BUNDLES = [
   },
 ];
 
-// Checkout: customer, days ago, outcome of each order as `seller:outcome`, coupon codes (single-shop orders only).
+// Checkout: customer, days ago, outcome of each order as `seller:outcome`, coupon codes (single-shop orders only),
+// message of a gift, and whether it is paid on delivery.
 // Outcomes that end the whole checkout: OUT_OF_STOCK, PAYMENT_FAILED, PAYMENT_EXPIRED.
 const CHECKOUTS = [
   ['customer1', 58, 'seller1:COMPLETED', 'TECH100'],
@@ -639,6 +640,8 @@ const CHECKOUTS = [
   ['customer2', 1, 'seller1:PAID seller3:PAID'],
   ['customer4', 1, 'seller2:PAID', 'MALL15'],
   ['customer1', 0, 'seller1:PAID seller2:PAID', '', 'สุขสันต์วันเกิดนะ ขอให้มีความสุขมาก ๆ'],
+  ['customer3', 1, 'seller3:SHIPPED', '', undefined, true],
+  ['customer5', 0, 'seller2:PAID', '', undefined, true],
 ];
 
 /** What some shops show on their own page, and the answers they keep for their chats. */
@@ -650,6 +653,7 @@ const FRONTS = {
       พกไปข้างนอก: ['wireless-earbuds', 'power-bank', 'bluetooth-speaker', 'smart-watch'],
     },
     replies: ['ชำระเงินก่อนบ่ายสอง ส่งวันนี้เลยค่ะ', 'สินค้าทุกชิ้นมีประกันร้าน 1 ปีค่ะ', 'ขอบคุณที่อุดหนุนนะคะ'],
+    away: 'ตอนนี้ร้านปิดแล้วค่ะ เปิดจันทร์ถึงศุกร์ 9.00–18.00 น. จะรีบตอบเมื่อเปิดร้านนะคะ',
   },
   seller2: {
     featured: ['linen-shirt', 'summer-dress', 'canvas-tote'],
@@ -916,11 +920,12 @@ function buildOrder(checkout, shop, outcome, codes, coupons) {
 }
 
 function buildCheckouts(shops, coupons, terms) {
-  return CHECKOUTS.map(([customer, days, plan, codes = '', gift], index) => {
+  return CHECKOUTS.map(([customer, days, plan, codes = '', gift, cash = false], index) => {
     const checkout = {
       key: index + 1,
       customer,
       gift,
+      cash,
       at: ago(days, -random(30, 300)),
     };
     const plans = plan.split(' ').map((entry) => entry.split(':'));
@@ -1418,7 +1423,7 @@ function shopFronts(shops) {
   return shops
     .filter((shop) => FRONTS[shop.seller])
     .map((shop) => {
-      const { featured, groups, replies } = FRONTS[shop.seller];
+      const { featured, groups, replies, away } = FRONTS[shop.seller];
       const productId = (slug) => literal(shop.products.find((one) => one.slug === slug).id);
       const untouched = (table) =>
         `NOT EXISTS (SELECT 1 FROM ${table} WHERE shop_id = ${literal(shop.id)})`;
@@ -1449,14 +1454,24 @@ function shopFronts(shops) {
             )
             .join(',')}) m (group_id, product_id, position) JOIN added ON added.id = m.group_id;
         UPDATE shops SET quick_replies = ${literal(replies)}
-          WHERE id = ${literal(shop.id)} AND quick_replies = '{}';\n`;
+          WHERE id = ${literal(shop.id)} AND quick_replies = '{}';
+        INSERT INTO shop_auto_replies (shop_id, text, open_days, opens_at, closes_at)
+          SELECT ${literal(shop.id)}, ${literal(away)}, '{1,2,3,4,5}', '09:00', '18:00'
+          WHERE ${literal(Boolean(away))} ON CONFLICT DO NOTHING;\n`;
     })
     .join('');
 }
 
-/** What several customers searched for in the last days. */
+/** What several customers searched for in the last days, also in vain, and words that mean the same. */
 function popularSearches() {
-  return `INSERT INTO search_terms (day, term, customer_keycloak_sub)
+  return `INSERT INTO search_synonyms (id, words)
+    SELECT ${literal(id('synonyms:earbuds'))}, ARRAY['หูฟัง', 'เอียร์บัด', 'earbuds']
+    WHERE NOT EXISTS (SELECT 1 FROM search_synonyms);
+  INSERT INTO missed_searches (day, term, customer_keycloak_sub)
+    SELECT current_date - n % 3, term, 'demo-search-' || n
+    FROM unnest(ARRAY['ตู้เย็น', 'รองเท้าเด็ก']) WITH ORDINALITY AS t (term, place), generate_series(1, (5 - place)::int) n
+    ON CONFLICT DO NOTHING;
+  INSERT INTO search_terms (day, term, customer_keycloak_sub)
     SELECT current_date - n % 3, term, 'demo-search-' || n
     FROM unnest(ARRAY['หูฟัง', 'กาแฟ', 'คีย์บอร์ด', 'กระเป๋า', 'เสื้อ']) WITH ORDINALITY AS t (term, place),
       generate_series(1, (9 - place)::int) n
@@ -1621,8 +1636,9 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
         ...recipient(checkout.customer),
         gift_message: checkout.gift,
         gift_hides_prices: Boolean(checkout.gift),
+        cash_on_delivery: checkout.cash,
         payment_expires_at:
-          checkout.failure === 'OUT_OF_STOCK'
+          checkout.failure === 'OUT_OF_STOCK' || checkout.cash
             ? null
             : new Date(checkout.at.getTime() + 15 * MINUTE),
         created_at: checkout.at,
@@ -1641,6 +1657,7 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
         status: order.status,
         cancel_reason: order.cancelReason,
         refund_status: order.refund,
+        cash_on_delivery: checkout.cash,
         // Not random(): that would change all data after it
         carrier: order.shipped ? 'FLASH_EXPRESS' : null,
         tracking_number: order.shipped ? `TH${order.id.slice(0, 8).toUpperCase()}` : null,
@@ -1741,6 +1758,16 @@ function orderSql(shops, coupons, checkouts, subs, terms, firstRun) {
       })),
     ) +
     insert(
+      'collected_coupons',
+      ['WELCOME50', 'PIM10']
+        .map((code) => coupons.find((coupon) => coupon.code === code))
+        .map((coupon) => ({
+          customer_keycloak_sub: subs.get(CART.customer),
+          coupon_id: coupon.id,
+          collected_at: ago(1),
+        })),
+    ) +
+    insert(
       'cart_items',
       (firstRun ? CART.products : []).map((slug, index) => ({
         customer_keycloak_sub: subs.get(CART.customer),
@@ -1764,7 +1791,8 @@ function recipient(username) {
 
 function paymentSql(checkouts, subs) {
   const payments = checkouts
-    .filter((checkout) => checkout.failure !== 'OUT_OF_STOCK')
+    // Nobody collected the cash yet
+    .filter((checkout) => checkout.failure !== 'OUT_OF_STOCK' && !checkout.cash)
     .map((checkout) => {
       const amount = sum(checkout.orders.map((order) => order.total));
       const refunded = sum(

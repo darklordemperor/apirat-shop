@@ -125,6 +125,12 @@ public class SellerOrderController {
         return toResponse(orders.correctShipment(jwt.getSubject(), id, request.toShipment()));
     }
 
+    /** Only for an order that is paid on delivery, after its parcel came back. */
+    @PostMapping("/{id}/not-accepted")
+    public SellerOrderResponse markNotAccepted(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return toResponse(orders.markNotAccepted(jwt.getSubject(), id));
+    }
+
     /** Refunds the customer. The units do not go back on sale by themselves, see {@link #restock}. */
     @PostMapping("/{id}/return/accept")
     public SellerOrderResponse acceptReturn(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {

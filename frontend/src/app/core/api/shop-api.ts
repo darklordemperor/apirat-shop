@@ -236,6 +236,11 @@ export class ShopApi extends ApiWriter {
     return this.send(() => this.http.post<UsableCoupon[]>('/api/v1/checkout/coupons', request));
   }
 
+  setCouponCollected(id: string, collected: boolean): Promise<unknown> {
+    const url = `/api/v1/coupons/${id}/collected`;
+    return this.send(() => (collected ? this.http.put(url, {}) : this.http.delete(url)));
+  }
+
   /** Repeating a call with the same key returns the first checkout instead of placing another one. */
   placeCheckout(request: CheckoutRequest, idempotencyKey: string): Promise<Checkout> {
     return this.send(() =>

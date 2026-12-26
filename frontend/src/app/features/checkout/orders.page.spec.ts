@@ -26,6 +26,7 @@ function order(id: string, extra: Partial<Order>): Order {
     shippingDiscount: 0,
     pointsDiscount: 0,
     total: 10,
+    cash: null,
     createdAt: '2026-12-22T00:00:00Z',
     items: [],
     ...extra,
@@ -91,6 +92,38 @@ describe('OrdersPageComponent', () => {
       'owed',
     ]);
     expect(fixture.nativeElement.textContent).toContain('ร้านไม่ได้จัดส่งภายในเวลาที่กำหนด');
+  });
+
+  it('has no receipt and asks about no refund before the cash was collected', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const cash = { collectedAt: null };
+    const actions = await show(
+      order('confirmed', { cash }),
+      order('sent', { status: 'SHIPPED', cash }),
+      order('collected', { status: 'SHIPPED', cash: { collectedAt: '2026-12-23T00:00:00Z' } }),
+      order('back', { status: 'CANCELLED', cancelReason: 'NOT_ACCEPTED', cash }),
+    );
+    expect(actions[0]).toBe('ยกเลิกคำสั่งซื้อ');
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-testid=order-status]')?.textContent).toBe('ยืนยันแล้ว');
+    expect(
+      [...element.querySelectorAll('[data-testid=cash]')].map((line) => line.textContent.trim()),
+    ).toEqual(['เก็บเงินปลายทาง ฿10.00', 'เก็บเงินปลายทาง ฿10.00', 'จ่ายปลายทางแล้ว', 'เก็บเงินปลายทาง']);
+    expect(
+      [...element.querySelectorAll('a[href$="/receipt"]')].map((link) => link.getAttribute('href')),
+    ).toEqual(['/orders/collected/receipt']);
+
+    fixture.componentInstance.refundingId.set('collected');
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/payments/c1').flush({ fromWallet: false });
+    await fixture.whenStable();
+    expect(element.querySelector('app-refund-form')?.textContent).toContain('เพราะจ่ายปลายทาง');
+    expect(element.querySelector('app-refund-form select')).toBeNull();
+
+    element.querySelector<HTMLButtonElement>('[data-testid=order] button')!.click();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    await vi.waitFor(() => http.expectOne('/api/v1/orders/confirmed/cancel'));
   });
 
   it('asks where the refund goes, unless the wallet paid', async () => {

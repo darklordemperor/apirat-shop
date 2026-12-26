@@ -29,13 +29,19 @@ describe('ShipOrdersPageComponent', () => {
     const items = [{ ...plain.order.items[0], unitPrice: 50, discount: 10 }];
     const priced = { ...plain, order: { ...plain.order, items, total: 130 } };
     const gift = { message: 'Happy birthday', hidePrices: true };
+    const unpaid = {
+      ...priced,
+      order: { ...priced.order, id: 'cccccccc-0000', cash: { collectedAt: null } },
+    };
     TestBed.inject(HttpTestingController)
       .expectOne('/api/v1/seller/orders/to-ship')
-      .flush({ items: [priced, { ...priced, gift }], totalItems: 2 });
+      .flush({ items: [priced, { ...priced, gift }, unpaid], totalItems: 3 });
     await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
-    const [, outside] = page.querySelectorAll('[data-testid="label"]');
+    const [paid, outside, collect] = page.querySelectorAll('[data-testid="label"]');
     expect(outside.textContent).not.toContain('Mug');
+    expect(paid.textContent).not.toContain('฿');
+    expect(collect.textContent).toContain('เก็บเงินปลายทาง ฿130.00');
 
     fixture.componentInstance.print('SLIPS');
     await fixture.whenStable();

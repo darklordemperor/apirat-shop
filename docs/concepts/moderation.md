@@ -32,7 +32,7 @@ if (user.blocked() != blocked) {
 
 The user change records an audit entry and queues an event. Order service stores the seller state with an update time for cancellation work. Catalog handles visibility separately.
 
-[OrderLifecycleUseCase.java · L211–218](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L211-L218)
+[OrderLifecycleUseCase.java · L242–249](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L242-L249)
 
 ```java
 public void onUserBlocked(UUID eventId, UserBlockedEvent event) {

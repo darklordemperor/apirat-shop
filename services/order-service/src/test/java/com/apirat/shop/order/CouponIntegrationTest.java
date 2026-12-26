@@ -7,23 +7,27 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apirat.shop.contracts.events.CouponExpiringEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.OrderCompletedEvent;
 import com.apirat.shop.contracts.events.PaymentDecidedEvent;
 import com.apirat.shop.contracts.events.StockReservationDecidedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.order.OrderServiceTestConfiguration.FakeDownstream;
+import com.apirat.shop.order.application.usecase.CollectCouponsUseCase;
 import com.apirat.shop.order.domain.model.Carrier;
 import com.apirat.shop.order.domain.model.MemberTier;
 import com.apirat.shop.order.domain.model.Membership;
 import com.apirat.shop.order.domain.model.ShippingOption;
 import com.apirat.shop.order.domain.model.VariantSnapshot;
+import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -72,6 +76,9 @@ class CouponIntegrationTest {
 
     @Autowired
     private FakeDownstream downstream;
+
+    @Autowired
+    private CollectCouponsUseCase collecting;
 
     private final String customer = "customer-" + UUID.randomUUID();
 
@@ -125,6 +132,121 @@ class CouponIntegrationTest {
         usable(customer, shirt)
                 .andExpect(jsonPath("$[*].coupon.id").value(hasItem(shopCoupon.toString())))
                 .andExpect(jsonPath("$[*].coupon.id").value(not(hasItem(platform.toString()))));
+    }
+
+    @Test
+    void customersCollectCouponsAndHearADayBeforeTheyExpire() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        String own = code();
+        UUID ofShop = shopCoupon(shirt.shopId(), own, "PRODUCT", "10");
+        String everywhere = code();
+        platformCoupon(everywhere, "PRODUCT", "FIXED", "5", 5);
+
+        // Everybody can look, also without a login
+        mockMvc.perform(get("/api/v1/coupons/offers")
+                        .param("shopId", shirt.shopId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].code").value(own));
+        UUID ofPlatform = UUID.fromString(JsonPath.read(
+                        mockMvc.perform(get("/api/v1/coupons/offers"))
+                                .andExpect(jsonPath("$[*].code").value(hasItem(everywhere)))
+                                .andExpect(jsonPath("$[*].code").value(not(hasItem(own))))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString(),
+                        "$[?(@.code=='%s')].id".formatted(everywhere))
+                .toString()
+                .replaceAll("[\\[\\]\"]", ""));
+
+        for (int i = 0; i < 2; i++) {
+            collect(customer, ofShop).andExpect(status().isNoContent());
+        }
+        collect(customer, ofPlatform).andExpect(status().isNoContent());
+        collect(customer, UUID.randomUUID()).andExpect(status().isNotFound());
+        setActive("admin", ofPlatform, user("ADMIN", "admin"), false).andExpect(status().isOk());
+        collect("customer-too-late", ofPlatform).andExpect(status().isNotFound());
+        collected()
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.coupon.code=='%s')].rejection".formatted(everywhere))
+                        .value("INACTIVE"));
+        mockMvc.perform(delete("/api/v1/coupons/{id}/collected", ofPlatform).with(user("CUSTOMER", customer)))
+                .andExpect(status().isNoContent());
+        collected()
+                .andExpect(jsonPath("$[0].rejection").isEmpty())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        collecting.remindOfExpiring();
+        assertThat(reminded(own)).isEmpty();
+        // One collected it in time, one when it was already about to expire, and one has used it
+        String late = "customer-" + UUID.randomUUID();
+        String buyer = "customer-" + UUID.randomUUID();
+        jdbcClient.sql("""
+                        UPDATE collected_coupons SET collected_at = now() - INTERVAL '2 days' WHERE coupon_id = :id
+                        """).param("id", ofShop).update();
+        jdbcClient
+                .sql("UPDATE coupons SET expires_at = now() + INTERVAL '20 hours' WHERE id = :id")
+                .param("id", ofShop)
+                .update();
+        collect(late, ofShop).andExpect(status().isNoContent());
+        collect(buyer, ofShop).andExpect(status().isNoContent());
+        collecting.remindOfExpiring();
+        collecting.remindOfExpiring();
+        assertThat(reminded(own)).containsExactly(customer);
+
+        jdbcClient
+                .sql("UPDATE coupons SET expires_at = now() - INTERVAL '1 minute' WHERE id = :id")
+                .param("id", ofShop)
+                .update();
+        collected().andExpect(jsonPath("$.length()").value(0));
+        collecting.remindOfExpiring();
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM collected_coupons WHERE coupon_id = :id")
+                        .param("id", ofShop)
+                        .query(Integer.class)
+                        .single())
+                .isZero();
+    }
+
+    @Test
+    void whoUsedACollectedCouponIsNotReminded() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        String own = code();
+        UUID coupon = shopCoupon(shirt.shopId(), own, "PRODUCT", "10");
+        collect(customer, coupon).andExpect(status().isNoContent());
+        addToCart(shirt);
+        placed(checkout("key-00001", "130.00", List.of(own), shirt));
+        jdbcClient
+                .sql("UPDATE collected_coupons SET collected_at = now() - INTERVAL '2 days' WHERE coupon_id = :id")
+                .param("id", coupon)
+                .update();
+        jdbcClient
+                .sql("UPDATE coupons SET expires_at = now() + INTERVAL '20 hours' WHERE id = :id")
+                .param("id", coupon)
+                .update();
+        collecting.remindOfExpiring();
+        assertThat(reminded(own)).isEmpty();
+    }
+
+    private ResultActions collect(String sub, UUID coupon) throws Exception {
+        return mockMvc.perform(put("/api/v1/coupons/{id}/collected", coupon).with(user("CUSTOMER", sub)));
+    }
+
+    private ResultActions collected() throws Exception {
+        return mockMvc.perform(get("/api/v1/coupons/collected").with(user("CUSTOMER", customer)))
+                .andExpect(status().isOk());
+    }
+
+    private List<String> reminded(String code) {
+        return jdbcClient
+                .sql("""
+                        SELECT jsonb_array_elements_text(payload #> '{payload,recipientKeycloakSubs}')
+                        FROM outbox_events WHERE event_type = :topic AND aggregate_id = :code
+                        """)
+                .param("topic", CouponExpiringEvent.TOPIC)
+                .param("code", code)
+                .query(String.class)
+                .list();
     }
 
     @Test

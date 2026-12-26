@@ -85,6 +85,10 @@ describe('ShopPageComponent', () => {
       http.expectOne((r) => r.url === '/api/v1/inventory/in-stock'),
     );
     stock.flush(['p1']);
+    http.expectOne('/api/v1/coupons/offers?shopId=s1').flush([]);
+    http
+      .expectOne('/api/v1/shops/s1/response-time')
+      .flush({ responseTime: { answeredPercent: 95, typicalMinutes: 90 } });
     await fixture.whenStable();
 
     expect(element().querySelector('[data-testid=shop-cover]')!.getAttribute('src')).toBe('/cover');
@@ -94,6 +98,8 @@ describe('ShopPageComponent', () => {
     expect(groups.map((button) => button.textContent.trim())).toEqual(['ทั้งหมด', 'For work (3)']);
     expect(groups.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     expect(element().querySelector('h1')?.textContent).toContain('Tech Hub');
+    expect(element().textContent).toContain('ตอบแชต 95%');
+    expect(element().textContent).toContain('ภายใน 2 ชั่วโมง');
     expect(element().textContent).toContain('ค่าจัดส่ง ฿40.00 · ซื้อครบ ฿500.00 ส่งฟรี');
     expect(element().querySelectorAll('[data-testid="mall-badge"]')).toHaveLength(1);
     expect(element().querySelector('article a')?.getAttribute('href')).toBe('/products/mouse');

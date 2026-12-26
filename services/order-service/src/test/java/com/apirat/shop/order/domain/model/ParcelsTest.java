@@ -61,7 +61,7 @@ class ParcelsTest {
                                 BigDecimal.ZERO)),
                         List.of())
                 .withPoints(points);
-        Checkout checkout = Checkout.place("customer", quote, null, null, Instant.EPOCH);
+        Checkout checkout = Checkout.place("customer", quote, null, null, false, Instant.EPOCH);
 
         assertThat(checkout.orders()).hasSize(2).allSatisfy(order -> {
             assertThat(order.productDiscount()).isBetween(BigDecimal.ZERO, order.subtotal());

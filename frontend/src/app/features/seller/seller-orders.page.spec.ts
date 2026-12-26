@@ -67,4 +67,31 @@ describe('SellerOrdersPageComponent', () => {
     });
     sent.flush({});
   });
+
+  it('cancels an order whose parcel came back unpaid', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SellerOrdersPageComponent);
+    fixture.detectChanges();
+    const sent = { ...ORDER, status: 'SHIPPED', cash: null, exchange: null, total: 140 };
+    const items = [null, { collectedAt: '2026-12-23T00:00:00Z' }, { collectedAt: null }].map(
+      (cash, i) => ({ order: { ...sent, id: `o${i}`, cash }, shipTo: null, deadline: null }),
+    );
+    http
+      .expectOne((r) => r.url === '/api/v1/seller/orders')
+      .flush({ items, page: 0, size: 20, totalItems: 3, totalPages: 1 });
+    await fixture.whenStable();
+    const buttons = [...fixture.nativeElement.querySelectorAll('button')].filter((button) =>
+      button.textContent.includes('ได้ของคืนแล้ว'),
+    );
+    expect(buttons).toHaveLength(1);
+    buttons[0].click();
+    expect(confirm).toHaveBeenCalledOnce();
+    http.expectOne('/api/v1/auth/csrf').flush({});
+    http.expectOne('/api/v1/seller/orders/o2/not-accepted').flush({});
+    await vi.waitFor(() => expect(fixture.componentInstance.notice()).toContain('กลับเข้าสต็อกแล้ว'));
+  });
 });

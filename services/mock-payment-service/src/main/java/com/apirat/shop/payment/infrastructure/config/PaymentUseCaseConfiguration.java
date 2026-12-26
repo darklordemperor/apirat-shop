@@ -4,6 +4,7 @@ import com.apirat.shop.payment.application.port.PaymentBooks;
 import com.apirat.shop.payment.application.port.PaymentRepository;
 import com.apirat.shop.payment.application.port.RefundRepository;
 import com.apirat.shop.payment.application.port.WalletRepository;
+import com.apirat.shop.payment.application.usecase.CollectCashUseCase;
 import com.apirat.shop.payment.application.usecase.CompareBooksUseCase;
 import com.apirat.shop.payment.application.usecase.ManageWalletUseCase;
 import com.apirat.shop.payment.application.usecase.ProcessPaymentUseCase;
@@ -47,15 +48,22 @@ public class PaymentUseCaseConfiguration {
     }
 
     @Bean
+    public CollectCashUseCase collectCashUseCase(
+            PaymentRepository payments, ProcessedEvents processedEvents, TransactionRunner transactions, Clock clock) {
+        return new CollectCashUseCase(payments, processedEvents, transactions, clock);
+    }
+
+    @Bean
     public RefundOrderUseCase refundOrderUseCase(
             PaymentRepository payments,
             RefundRepository refunds,
+            CollectCashUseCase cash,
             WalletLedger ledger,
             ProcessedEvents processedEvents,
             EventOutbox outbox,
             TransactionRunner transactions,
             Clock clock) {
-        return new RefundOrderUseCase(payments, refunds, ledger, processedEvents, outbox, transactions, clock);
+        return new RefundOrderUseCase(payments, refunds, cash, ledger, processedEvents, outbox, transactions, clock);
     }
 
     @Bean

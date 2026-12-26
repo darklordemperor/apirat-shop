@@ -1,6 +1,7 @@
 package com.apirat.shop.user.application.usecase;
 
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
+import com.apirat.shop.contracts.events.CouponExpiringEvent;
 import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
 import com.apirat.shop.contracts.events.ProductNewsEvent;
@@ -132,6 +133,8 @@ public class NotificationUseCase {
             case REVIEW_REPLIED -> NotificationKind.REVIEW_REPLIED;
             case QUESTION_ASKED -> NotificationKind.PRODUCT_QUESTION;
             case QUESTION_ANSWERED -> NotificationKind.QUESTION_ANSWERED;
+            case REVIEW_REMINDER -> NotificationKind.REVIEW_REMINDER;
+            case LOW_STOCK -> NotificationKind.PRODUCT_LOW_STOCK;
             case BACK_IN_STOCK -> NotificationKind.WISH_BACK_IN_STOCK;
             case PRICE_DROPPED -> NotificationKind.WISH_PRICE_DROPPED;
             case NEW_PRODUCT -> NotificationKind.FOLLOWED_NEW_PRODUCT;
@@ -140,8 +143,13 @@ public class NotificationUseCase {
         transactions.inTransaction(() -> {
             if (processedEvents.markProcessed(eventId, ProductNewsEvent.TOPIC, Instant.now(clock))) {
                 Stream<String> recipients = event.recipientKeycloakSubs().stream();
-                if (kind == NotificationKind.PRODUCT_REVIEWED || kind == NotificationKind.PRODUCT_QUESTION) {
-                    recipients = recipients.flatMap(owner -> ownerAndStaff(owner, ShopPermission.CHAT).stream());
+                ShopPermission staffWith = switch (kind) {
+                    case PRODUCT_REVIEWED, PRODUCT_QUESTION -> ShopPermission.CHAT;
+                    case PRODUCT_LOW_STOCK -> ShopPermission.PRODUCTS;
+                    default -> null;
+                };
+                if (staffWith != null) {
+                    recipients = recipients.flatMap(owner -> ownerAndStaff(owner, staffWith).stream());
                 }
                 recipients.forEach(recipient -> notifications.insert(new Notification(
                         UUID.randomUUID(),
@@ -155,6 +163,17 @@ public class NotificationUseCase {
                         event.lowestPrice(),
                         event.happenedAt(),
                         false)));
+            }
+            return null;
+        });
+    }
+
+    public void onCouponExpiring(UUID eventId, CouponExpiringEvent event) {
+        transactions.inTransaction(() -> {
+            if (processedEvents.markProcessed(eventId, CouponExpiringEvent.TOPIC, Instant.now(clock))) {
+                event.recipientKeycloakSubs()
+                        .forEach(recipient -> notifications.insert(
+                                Notification.aboutCoupon(recipient, event.code(), event.happenedAt())));
             }
             return null;
         });
@@ -201,21 +220,23 @@ public class NotificationUseCase {
                 switch (event.reason()) {
                     case NOT_SHIPPED -> List.of(NotificationKind.ORDER_NOT_SHIPPED);
                     case SELLER_BLOCKED -> List.of(NotificationKind.ORDER_SELLER_BLOCKED);
+                    case NOT_ACCEPTED -> List.of(NotificationKind.ORDER_NOT_ACCEPTED);
                     case null, default -> List.of();
                 };
-            case PAID, RETURN_REQUESTED, RETURN_DELIVERED -> List.of();
+            case PAID, CONFIRMED, RETURN_REQUESTED, RETURN_DELIVERED -> List.of();
         };
     }
 
     private static List<NotificationKind> forSeller(OrderChangedEvent event) {
         return switch (event.change()) {
-            case PAID -> List.of(NotificationKind.SALE_NEW);
+            case PAID, CONFIRMED -> List.of(NotificationKind.SALE_NEW);
             case COMPLETED -> List.of(NotificationKind.SALE_COMPLETED);
             case CANCELLED ->
-                List.of(
-                        event.reason() == OrderChangedEvent.Reason.NOT_SHIPPED
-                                ? NotificationKind.SALE_NOT_SHIPPED
-                                : NotificationKind.SALE_CANCELLED);
+                switch (event.reason()) {
+                    case NOT_SHIPPED -> List.of(NotificationKind.SALE_NOT_SHIPPED);
+                    case NOT_ACCEPTED -> List.of();
+                    case null, default -> List.of(NotificationKind.SALE_CANCELLED);
+                };
             case RETURN_REQUESTED -> List.of(NotificationKind.SALE_RETURN_REQUESTED);
             case RETURNED -> event.reason() == null ? List.of() : List.of(NotificationKind.SALE_RETURNED);
             case RETURN_DELIVERED -> List.of(NotificationKind.SALE_RETURN_DELIVERED);

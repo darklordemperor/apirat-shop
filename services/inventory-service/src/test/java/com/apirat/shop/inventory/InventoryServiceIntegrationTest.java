@@ -20,6 +20,7 @@ import com.apirat.shop.contracts.events.OrderCancelledEvent;
 import com.apirat.shop.contracts.events.OrderCancelledEvent.RefundOutcome;
 import com.apirat.shop.contracts.events.ProductStockChangedEvent;
 import com.apirat.shop.contracts.events.ReturnRestockedEvent;
+import com.apirat.shop.contracts.events.StockLowEvent;
 import com.apirat.shop.contracts.events.VariantCreatedEvent;
 import com.apirat.shop.contracts.http.HttpHeaderNames;
 import com.apirat.shop.inventory.application.usecase.ReserveStockUseCase;
@@ -432,6 +433,64 @@ class InventoryServiceIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].variantId").value(variant.id().toString()))
                 .andExpect(jsonPath("$[0].available").value(5));
+    }
+
+    @Test
+    void theSellerHearsOnceADayWhenCustomersLeaveFewUnits() throws Exception {
+        Variant variant = stockedVariant(9);
+        String setting = "/api/v1/seller/inventory/low-stock/" + variant.productId();
+        mockMvc.perform(get(setting).with(asSeller(variant.sellerSub())))
+                .andExpect(jsonPath("$.units").value(5));
+        mockMvc.perform(get(setting).with(asSeller("somebody-else"))).andExpect(status().isNotFound());
+        setLowAt(variant, "somebody-else", "3").andExpect(status().isNotFound());
+        setLowAt(variant, variant.sellerSub(), "-1").andExpect(status().isBadRequest());
+
+        setLowAt(variant, variant.sellerSub(), "3").andExpect(status().isNoContent());
+        reserve(variant, 5);
+        assertThat(lowStockNews(variant)).isZero();
+        reserve(variant, 1);
+        assertThat(lowStockNews(variant)).isEqualTo(1);
+
+        // What the seller counts is no news for them, and one a day is enough
+        setStock(variant, variant.sellerSub(), 20, 9).andExpect(status().isOk());
+        reserve(variant, 12);
+        assertThat(lowStockNews(variant)).isEqualTo(1);
+        jdbcClient
+                .sql(
+                        "UPDATE product_stock_states SET low_told_at = low_told_at - INTERVAL '1 day' WHERE product_id = :id")
+                .param("id", variant.productId())
+                .update();
+        setStock(variant, variant.sellerSub(), 40, 20).andExpect(status().isOk());
+        reserve(variant, 20);
+        assertThat(lowStockNews(variant)).isEqualTo(2);
+
+        setLowAt(variant, variant.sellerSub(), "null").andExpect(status().isNoContent());
+        mockMvc.perform(get(setting).with(asSeller(variant.sellerSub())))
+                .andExpect(jsonPath("$.units").isEmpty());
+        mockMvc.perform(get("/api/v1/seller/inventory/low-stock").with(asSeller(variant.sellerSub())))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void reserve(Variant variant, int quantity) {
+        reserveStock.onCheckoutStatusChanged(
+                UUID.randomUUID(),
+                event(UUID.randomUUID(), Status.PENDING_STOCK, List.of(new Item(variant.id(), quantity, null))));
+    }
+
+    private ResultActions setLowAt(Variant variant, String sellerSub, String units) throws Exception {
+        return mockMvc.perform(put("/api/v1/seller/inventory/low-stock/{id}", variant.productId())
+                .with(asSeller(sellerSub))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"units\":%s}".formatted(units)));
+    }
+
+    private int lowStockNews(Variant variant) {
+        return jdbcClient
+                .sql("SELECT count(*) FROM outbox_events WHERE event_type = :topic AND aggregate_id = :id")
+                .param("topic", StockLowEvent.TOPIC)
+                .param("id", variant.productId().toString())
+                .query(Integer.class)
+                .single();
     }
 
     @Test

@@ -18,8 +18,10 @@ import { PageMeta } from '../../core/page-meta';
 import { formatShipping } from '../../shared/format-price';
 import { FollowButtonComponent } from '../../shared/ui/follow-button.component';
 import { MallBadgeComponent } from '../../shared/ui/mall-badge.component';
+import { ResponseTimeComponent } from '../../shared/ui/response-time.component';
 import { ShopButtonComponent } from '../../shared/ui/shop-button.component';
 import { ShopHolidayComponent } from '../../shared/ui/shop-holiday.component';
+import { CouponOffersComponent } from '../coupons/coupon-offers.component';
 import { ProductGridComponent } from './product-grid.component';
 import { ProductStripComponent } from './product-strip.component';
 import { knownSort, pageNumber, PRODUCT_PAGE_SIZE, PRODUCT_SORT_OPTIONS } from './product-sort';
@@ -29,10 +31,12 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 @Component({
   selector: 'app-shop-page',
   imports: [
+    CouponOffersComponent,
     FollowButtonComponent,
     MallBadgeComponent,
     ProductGridComponent,
     ProductStripComponent,
+    ResponseTimeComponent,
     RouterLink,
     ShopButtonComponent,
     ShopHolidayComponent,
@@ -79,11 +83,14 @@ import { SkeletonComponent } from '../../shared/ui/skeleton.component';
             <span i18n class="text-ink-muted" data-testid="followers">
               ผู้ติดตาม {{ followers().toLocaleString(locale) }} คน
             </span>
+            <app-response-time [shopId]="current.id" />
           </div>
           @if (following.error()) {
             <p class="mt-2 text-sm text-danger" role="alert">{{ following.error() }}</p>
           }
         </header>
+
+        <app-coupon-offers heading="คูปองของร้าน" i18n-heading [shopId]="current.id" />
 
         @if (arranged().featured.length > 0 && !group() && page() === 0) {
           <section class="space-y-2" aria-labelledby="featured">

@@ -106,6 +106,12 @@ export type CheckedAnswers = [
   Answers<
     Differences<m.EditedShopFront, CatalogService['ShopFrontController.EditedFrontResponse']>
   >,
+  Answers<Differences<m.Banner, CatalogService['BannerController.BannerResponse']>>,
+  Answers<Differences<m.ManagedBanner, CatalogService['BannerController.ManagedBannerResponse']>>,
+  Answers<Differences<m.SynonymGroup, CatalogService['SynonymGroup']>>,
+  Answers<Differences<m.MissedSearch, CatalogService['SearchTerms.Missed']>>,
+  Answers<Differences<m.AutoReply, CatalogService['AutoReplyController.AutoReplySetting']>>,
+  Answers<Differences<m.ResponseTime, CatalogService['AutoReplyRepository.ResponseTime']>>,
   Answers<Differences<m.QuickReplies, CatalogService['ShopFrontController.QuickReplies']>>,
   Answers<Differences<m.CatalogCounts, CatalogService['PlatformCounts.Counts']>>,
   Answers<Differences<m.SellerProduct, CatalogService['CatalogResponses.SellerProductResponse']>>,
@@ -140,6 +146,7 @@ export type CheckedAnswers = [
   Answers<Differences<m.Cart, OrderService['CartController.CartResponse']>>,
   Answers<Differences<m.MemberQuota, OrderService['CouponController.MemberQuotaResponse']>>,
   Answers<Differences<m.Coupon, OrderService['CouponController.CouponResponse']>>,
+  Answers<Differences<m.CollectedCoupon, OrderService['CouponController.CollectedCouponResponse']>>,
   Answers<Differences<m.UsableCoupon, OrderService['CheckoutController.UsableCoupon']>>,
   Answers<Differences<m.ManagedCoupon, OrderService['CouponController.ManagedCouponResponse']>>,
   Answers<Differences<m.ManagedBundle, OrderService['BundleController.ManagedBundleResponse']>>,
@@ -216,6 +223,8 @@ export type CheckedRequests = [
     | Missing<m.ShopFrontRequest, CatalogService['ShopFrontController.ArrangeRequest']>
   >,
   Requests<
+    | Differences<m.AutoReply, CatalogService['AutoReplyController.AutoReplySetting']>
+    | Missing<m.AutoReply, CatalogService['AutoReplyController.AutoReplySetting']>
     | Differences<m.QuickReplies, CatalogService['ShopFrontController.QuickReplies']>
     | Missing<m.QuickReplies, CatalogService['ShopFrontController.QuickReplies']>
   >,

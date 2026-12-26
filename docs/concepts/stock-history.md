@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ReserveStockUseCase.java · L161–169](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L161-L169)
+[ReserveStockUseCase.java · L161–170](../../services/inventory-service/src/main/java/com/apirat/shop/inventory/application/usecase/ReserveStockUseCase.java#L161-L170)
 
 ```java
 ReservationStatus status = enough ? ReservationStatus.RESERVED : ReservationStatus.REJECTED;
@@ -22,6 +22,7 @@ if (!reservations.insert(id, status, wanted, now)) {
 if (enough) {
     stock.adjust(wanted, 0, 1, now);
     announcer.announceChanges(locked.values());
+    announcer.warnOfLowStock(locked.values(), wanted, now);
 }
 return Optional.of(enough);
 ```

@@ -89,15 +89,23 @@ public class JdbcOrderBooks implements OrderBooks {
                 });
 
         return jdbcClient
-                .sql("SELECT id, status, grand_total FROM checkouts WHERE id IN (:ids) ORDER BY id")
+                // Cash is collected for each parcel, and never for those that came back
+                .sql("""
+                        SELECT c.id,
+                               CASE WHEN c.cash_on_delivery THEN cash.total IS NOT NULL ELSE c.status = 'PAID' END AS paid,
+                               CASE WHEN c.cash_on_delivery THEN coalesce(cash.total, 0) ELSE c.grand_total END AS amount
+                        FROM checkouts c
+                        CROSS JOIN LATERAL (
+                            SELECT sum(total) AS total FROM orders
+                            WHERE checkout_id = c.id AND cash_collected_at IS NOT NULL
+                        ) cash
+                        WHERE c.id IN (:ids) ORDER BY c.id
+                        """)
                 .param("ids", checkoutIds)
                 .query((rs, rowNum) -> {
                     UUID id = rs.getObject("id", UUID.class);
                     return new OrderBooksEvent.Checkout(
-                            id,
-                            "PAID".equals(rs.getString("status")),
-                            rs.getBigDecimal("grand_total"),
-                            orders.getOrDefault(id, List.of()));
+                            id, rs.getBoolean("paid"), rs.getBigDecimal("amount"), orders.getOrDefault(id, List.of()));
                 })
                 .list();
     }

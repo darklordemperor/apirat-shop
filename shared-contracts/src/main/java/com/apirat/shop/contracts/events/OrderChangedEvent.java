@@ -29,6 +29,8 @@ public record OrderChangedEvent(
 
     public enum Change {
         PAID,
+        /** Instead of PAID: the seller can send it, and the customer pays on delivery. */
+        CONFIRMED,
         SHIPPED,
         /** The parcel arrived, but the customer did not confirm it yet. */
         DELIVERED,
@@ -48,6 +50,8 @@ public record OrderChangedEvent(
     public enum Reason {
         NOT_SHIPPED,
         SELLER_BLOCKED,
+        /** The seller got the parcel back: the customer did not take it, or did not pay for it. */
+        NOT_ACCEPTED,
         NOT_CONFIRMED,
         /** The seller did not answer the return request in time. */
         RETURN_NOT_ANSWERED,

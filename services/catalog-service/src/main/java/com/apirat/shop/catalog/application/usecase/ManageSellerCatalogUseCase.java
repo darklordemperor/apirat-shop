@@ -393,6 +393,10 @@ public class ManageSellerCatalogUseCase {
         }
     }
 
+    void requireOwnProduct(String sellerSub, UUID productId) {
+        requireOwnedProduct(requireActiveShop(sellerSub), productId);
+    }
+
     private Product requireOwnedProduct(Shop shop, UUID productId) {
         return products.findById(productId)
                 .filter(product -> product.shopId().equals(shop.id()))

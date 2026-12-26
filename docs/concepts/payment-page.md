@@ -12,19 +12,19 @@ flowchart TD
 
 ## How it works
 
-[confirm-order.page.ts · L379–383](../../frontend/src/app/features/cart/confirm-order.page.ts#L379-L383)
+[confirm-order.page.ts · L384–388](../../frontend/src/app/features/cart/confirm-order.page.ts#L384-L388)
 
 ```typescript
 // Not in the address of the page: a link must never be able to pay
 await this.router.navigate(['/checkout', placed.id], {
-  state: { payWith: this.payment().choice() },
+  state: { payWith: payWith === 'CASH' ? undefined : payWith },
   replaceUrl: true,
 });
 ```
 
 Once payment is allowed the component clears the choice before invoking pay. It polls faster while waiting for stock or a decision and cleans up its timer on change.
 
-[checkout.page.ts · L156–168](../../frontend/src/app/features/checkout/checkout.page.ts#L156-L168)
+[checkout.page.ts · L164–176](../../frontend/src/app/features/checkout/checkout.page.ts#L164-L176)
 
 ```typescript
   const { status } = this.checkout.value();
@@ -54,4 +54,4 @@ Related · [When does an unfinished purchase disappear?](expiry.md)
 
 ---
 
-Previous · [Why does reserving an item differ from moving it out of stock?](stock-history.md) · Next · [What does a simulated timeout mean?](mock-charge.md)
+Previous · [Why does reserving an item differ from moving it out of stock?](stock-history.md) · Next · [When is a purchase paid if the courier takes the money?](cash-on-delivery.md)

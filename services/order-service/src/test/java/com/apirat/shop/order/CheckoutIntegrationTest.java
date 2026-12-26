@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.contracts.ContractSamples;
 import com.apirat.shop.contracts.events.AccountDeletedEvent;
+import com.apirat.shop.contracts.events.CashCollectedEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.ExchangeStockDecidedEvent;
@@ -1507,6 +1508,169 @@ class CheckoutIntegrationTest {
                 .with(asCustomer(sub))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    @Test
+    void cashIsCollectedForEachParcelWhenItArrives() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "50.00", "10.00");
+        addToCart(shirt, 1);
+        addToCart(mug, 1);
+        UUID checkout = placed(checkoutBody("key-00001", cashBody("200.00", shirt, mug))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.cashOnDelivery").value(true)));
+        checkout("key-00001", "200.00", shirt, mug).andExpect(jsonPath("$.type").value(containsString("key-reused")));
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        assertThat(publishedStatuses(checkout)).containsExactly("PENDING_STOCK", "PAID");
+        assertThat(cartVariantIds()).isEmpty();
+
+        UUID delivered = orderOf(checkout, shirt);
+        sellerShips(delivered, shirt.sellerKeycloakSub())
+                .andExpect(jsonPath("$.order.cash.collectedAt").isEmpty());
+        assertThat(cashEvents(delivered)).isEmpty();
+        deliver(delivered, false);
+        assertThat(cashEvents(delivered)).containsExactly("140.00");
+        markNotAccepted(delivered, shirt.sellerKeycloakSub()).andExpect(status().isConflict());
+        requestReturn(delivered, customer, "Torn").andExpect(status().isOk());
+        answerReturn(delivered, shirt.sellerKeycloakSub(), "accept", "").andExpect(status().isOk());
+        assertThat(jdbcClient
+                        .sql("""
+                        SELECT (payload -> 'payload' ->> 'refundToWallet') || ' ' || (payload -> 'payload' -> 'cash' ->> 'amount')
+                        FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
+                        """)
+                        .param("id", delivered.toString())
+                        .param("topic", OrderReturnedEvent.TOPIC)
+                        .query(String.class)
+                        .list())
+                .containsExactly("true 140.00");
+
+        // The seller brings it, so nobody follows the parcel
+        UUID confirmed = orderOf(checkout, mug);
+        sellerShips(confirmed, mug.sellerKeycloakSub()).andExpect(status().isOk());
+        orderAction("complete", confirmed, asCustomer(customer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cash.collectedAt").isNotEmpty());
+        orderAction("complete", confirmed, asCustomer(customer)).andExpect(status().isOk());
+        assertThat(cashEvents(confirmed)).containsExactly("60.00");
+        assertThat(news(confirmed)).containsExactly("CONFIRMED", "SHIPPED", "COMPLETED");
+
+        sendBooks.send();
+        jdbcClient
+                .sql("UPDATE orders SET updated_at = now() - INTERVAL '2 hours' WHERE checkout_id = :id")
+                .param("id", checkout)
+                .update();
+        jdbcClient
+                .sql("UPDATE checkouts SET updated_at = now() - INTERVAL '2 hours' WHERE id = :id")
+                .param("id", checkout)
+                .update();
+        sendBooks.send();
+        assertThat(statement(checkout)).last().satisfies(sent -> {
+            assertThat(sent.paid()).isTrue();
+            assertThat(sent.amount()).isEqualByComparingTo("200");
+        });
+    }
+
+    @Test
+    void whoDoesNotAcceptParcelsPaysBeforeTheNextOne() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "100.00", "40.00");
+        String seller = shirt.sellerKeycloakSub();
+        for (String key : List.of("key-00001", "key-00002")) {
+            UUID order = cashOrder(shirt, key);
+            markNotAccepted(order, seller).andExpect(status().isConflict());
+            sellerShips(order, seller).andExpect(status().isOk());
+            markNotAccepted(order, "someone-else").andExpect(status().isNotFound());
+            for (int i = 0; i < 2; i++) {
+                markNotAccepted(order, seller)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.order.status").value("CANCELLED"))
+                        .andExpect(jsonPath("$.order.refundStatus").isEmpty());
+            }
+            assertThat(news(order)).containsExactly("CONFIRMED", "SHIPPED", "CANCELLED NOT_ACCEPTED");
+            assertThat(jdbcClient
+                            .sql("""
+                            SELECT payload -> 'payload' ->> 'refundAmount' IS NULL
+                            FROM outbox_events WHERE aggregate_id = :id AND event_type = :topic
+                            """)
+                            .param("id", order.toString())
+                            .param("topic", OrderCancelledEvent.TOPIC)
+                            .query(Boolean.class)
+                            .list())
+                    .containsExactly(true);
+        }
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(seller)))
+                .andExpect(jsonPath("$.totalItems").value(2));
+        addToCart(shirt, 1);
+        checkoutBody("key-00003", cashBody("140.00", shirt))
+                .andExpect(jsonPath("$.type").value(containsString("cash-unavailable")));
+        previewCash(shirt).andExpect(jsonPath("$.cashRefusal").value("PARCELS_NOT_ACCEPTED"));
+        checkout("key-00004", "140.00", shirt).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void neitherPresentsNorExpensiveGoodsArePaidOnDeliveryAndSellersDoNotSeeWhatWasNeverConfirmed() throws Exception {
+        VariantSnapshot shirt = variant(UUID.randomUUID(), "20000.00", "0.00");
+        VariantSnapshot mug = variant(UUID.randomUUID(), "0.01", "0.00");
+        addToCart(shirt, 1);
+        previewCash(shirt).andExpect(jsonPath("$.cashRefusal").isEmpty());
+        checkoutBody("key-00001", cashBody("20000.00", shirt).replaceFirst("\\{", "{\"gift\":{\"message\":\"Hi\"},"))
+                .andExpect(jsonPath("$.type").value(containsString("cash-unavailable")));
+        addToCart(mug, 1);
+        previewCash(shirt, mug).andExpect(jsonPath("$.cashRefusal").value("TOO_EXPENSIVE"));
+
+        UUID soldOut = placed(checkoutBody("key-00002", cashBody("20000.00", shirt)));
+        stockDecided(soldOut, false);
+        awaitStatus(soldOut, "CANCELLED");
+        mockMvc.perform(get("/api/v1/seller/orders").with(asSeller(shirt.sellerKeycloakSub())))
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        // Still in the cart
+        UUID confirmed = placed(checkoutBody("key-00003", cashBody("0.01", mug)));
+        stockDecided(confirmed, true);
+        awaitStatus(confirmed, "PAID");
+        orderAction("cancel", orderId(confirmed), asCustomer(customer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refundStatus").isEmpty());
+    }
+
+    private UUID cashOrder(VariantSnapshot variant, String key) throws Exception {
+        addToCart(variant, 1);
+        UUID checkout = placed(
+                checkoutBody(key, cashBody(variant.price().add(fee(variant)).toString(), variant)));
+        stockDecided(checkout, true);
+        awaitStatus(checkout, "PAID");
+        return orderId(checkout);
+    }
+
+    private static String cashBody(String expectedTotal, VariantSnapshot... variants) {
+        return body(expectedTotal, variants).replaceFirst("\\{", "{\"cashOnDelivery\":true,");
+    }
+
+    private ResultActions previewCash(VariantSnapshot... variants) throws Exception {
+        String ids = Arrays.stream(variants)
+                .map(variant -> "\"" + variant.variantId() + "\"")
+                .collect(Collectors.joining(","));
+        return mockMvc.perform(post("/api/v1/checkout/preview")
+                .with(asCustomer(customer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"variantIds\":[" + ids + "]}"));
+    }
+
+    private ResultActions markNotAccepted(UUID order, String seller) throws Exception {
+        return mockMvc.perform(
+                post("/api/v1/seller/orders/{id}/not-accepted", order).with(asSeller(seller)));
+    }
+
+    private List<String> cashEvents(UUID order) {
+        return jdbcClient
+                .sql("""
+                        SELECT payload -> 'payload' ->> 'amount' FROM outbox_events
+                        WHERE aggregate_id = :id AND event_type = :topic
+                        """)
+                .param("id", order.toString())
+                .param("topic", CashCollectedEvent.TOPIC)
+                .query(String.class)
+                .list();
     }
 
     /** The scheduled job may take some of the steps. */

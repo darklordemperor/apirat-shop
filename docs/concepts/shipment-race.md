@@ -12,24 +12,40 @@ flowchart TD
 
 ## How it works
 
-[JdbcOrderRepository.java · L202–211](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L202-L211)
+[JdbcOrderRepository.java · L203–228](../../services/order-service/src/main/java/com/apirat/shop/order/infrastructure/persistence/JdbcOrderRepository.java#L203-L228)
 
 ```java
-return jdbcClient
-                .sql("""
-                UPDATE orders
-                SET status = 'CANCELLED', cancel_reason = :reason, refund_status = 'PENDING',
-                    status_changed_at = :now, updated_at = :now
-                WHERE id = :id AND status = 'PAID'
-                """)
-                .param("reason", reason.name())
-                .param("now", JdbcTimestamps.toUtc(now))
-                .param("id", id)
+public boolean cancelPaid(UUID id, CancelReason reason, Instant now) {
+    return cancel(id, reason, "status = 'PAID'", now);
+}
+
+@Override
+public boolean cancelNotAccepted(UUID id, Instant now) {
+    return cancel(
+            id,
+            CancelReason.NOT_ACCEPTED,
+            "status = 'SHIPPED' AND cash_on_delivery AND cash_collected_at IS NULL",
+            now);
+}
+
+private boolean cancel(UUID id, CancelReason reason, String condition, Instant now) {
+    return jdbcClient
+                    .sql("""
+                    UPDATE orders
+                    SET status = 'CANCELLED', cancel_reason = :reason,
+                        refund_status = CASE WHEN cash_on_delivery THEN NULL ELSE 'PENDING' END,
+                        status_changed_at = :now, updated_at = :now
+                    WHERE id = :id AND\s""" + condition)
+                    .param("reason", reason.name())
+                    .param("now", JdbcTimestamps.toUtc(now))
+                    .param("id", id)
+                    .update()
+            == 1;
 ```
 
 Cancellation requires PAID. Shipping starts parcel tracking and queues news only after a successful change. A paid cancellation compensates the selected order independently.
 
-[OrderLifecycleUseCase.java · L254–262](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L254-L262)
+[OrderLifecycleUseCase.java · L285–293](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L285-L293)
 
 ```java
 private boolean ship(UUID orderId, Shipment shipment) {

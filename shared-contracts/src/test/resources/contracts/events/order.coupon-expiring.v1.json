@@ -1,0 +1,8 @@
+{
+  "recipientKeycloakSubs": [
+    "customer-sub"
+  ],
+  "code": "WELCOME50",
+  "expiresAt": "2026-12-25T03:00:00Z",
+  "happenedAt": "2026-12-24T03:00:00.123456Z"
+}

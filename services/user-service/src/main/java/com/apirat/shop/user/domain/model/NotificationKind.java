@@ -8,6 +8,8 @@ public enum NotificationKind {
     ORDER_SHIPPED,
     ORDER_DELIVERED,
     ORDER_NOT_SHIPPED,
+    /** The parcel that they wanted to pay on delivery came back to the seller. */
+    ORDER_NOT_ACCEPTED,
     ORDER_SELLER_BLOCKED,
     ORDER_AUTO_COMPLETED,
     ORDER_REFUNDED,
@@ -30,13 +32,18 @@ public enum NotificationKind {
     SALE_EXCHANGE_EXPIRED,
     SHOP_APPROVED,
     SHOP_REJECTED,
+    /** For a customer who collected the coupon. */
+    COUPON_EXPIRES,
     /** For somebody a seller wants to work for the shop. */
     STAFF_INVITED,
     /** For the seller. */
     PRODUCT_REVIEWED,
     /** For the customer who wrote the review. */
     REVIEW_REPLIED,
-    /** For the seller. */
+    /** For a customer who has not reviewed a product yet. */
+    REVIEW_REMINDER,
+    /** For the seller, like the next one. */
+    PRODUCT_LOW_STOCK,
     PRODUCT_QUESTION,
     /** For the customer who asked. */
     QUESTION_ANSWERED,

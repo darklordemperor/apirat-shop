@@ -1,11 +1,17 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PaymentChoice, Wallet } from '../../core/api/api.models';
+import { CashRefusal, PaymentChoice, Wallet } from '../../core/api/api.models';
 import { formatPrice } from '../../shared/format-price';
 
 /** Undefined for choosing it on the page of the checkout. */
-export type PlannedPayment = Extract<PaymentChoice, 'WALLET' | 'SUCCESS'> | undefined;
+export type PlannedPayment = Extract<PaymentChoice, 'WALLET' | 'SUCCESS'> | 'CASH' | undefined;
+
+const REFUSALS: Readonly<Record<CashRefusal | 'GIFT', string>> = {
+  TOO_EXPENSIVE: $localize`ยอดรวมสูงเกินไปสำหรับเก็บเงินปลายทาง`,
+  PARCELS_NOT_ACCEPTED: $localize`ใช้ไม่ได้ชั่วคราว เพราะมีพัสดุเก็บเงินปลายทางที่ไม่ได้รับหลายครั้ง`,
+  GIFT: $localize`ใช้กับของขวัญไม่ได้ เพราะผู้รับจะต้องเป็นคนจ่าย`,
+};
 
 /** How the order will be paid as soon as its goods are reserved. */
 @Component({
@@ -58,6 +64,26 @@ export type PlannedPayment = Extract<PaymentChoice, 'WALLET' | 'SUCCESS'> | unde
           <span i18n class="block text-xs text-ink-muted">ไม่มีการใช้เงินจริง</span>
         </span>
       </label>
+      <label class="flex items-start gap-2" data-testid="pay-option-cash">
+        <input
+          type="radio"
+          name="payment"
+          class="mt-1 accent-brand-primary"
+          [checked]="choice() === 'CASH'"
+          [disabled]="!cashAllowed()"
+          (change)="wanted.set('CASH')"
+        />
+        <span>
+          <span i18n class="font-medium">เก็บเงินปลายทาง</span>
+          <span class="block text-xs text-ink-muted">
+            @if (cashRefusal(); as refusal) {
+              {{ refusals[refusal] }}
+            } @else {
+              <ng-container i18n>จ่ายเงินสดกับขนส่งเมื่อได้รับพัสดุ แยกจ่ายทีละร้าน</ng-container>
+            }
+          </span>
+        </span>
+      </label>
       <label class="flex items-start gap-2">
         <input
           type="radio"
@@ -80,6 +106,11 @@ export class PaymentOptionsComponent {
   /** Undefined until it is known. */
   readonly amount = input.required<number | undefined>();
 
+  /** Null when the customer can pay on delivery, undefined while nobody knows. */
+  readonly cashRefusal = input<CashRefusal | 'GIFT' | null>();
+  readonly cashAllowed = computed(() => this.cashRefusal() === null);
+  readonly refusals = REFUSALS;
+
   /** An error only hides this way to pay. */
   readonly wallet = httpResource<Wallet>(() => '/api/v1/wallet');
   /** What the wallet is short of; undefined while nobody knows. */
@@ -94,7 +125,11 @@ export class PaymentOptionsComponent {
   readonly choice = computed<PlannedPayment>(() => {
     const wanted = this.wanted();
     const canUseWallet = this.missing() === 0;
-    if (wanted === 'ANY' || (wanted === 'WALLET' && !canUseWallet)) {
+    if (
+      wanted === 'ANY' ||
+      (wanted === 'WALLET' && !canUseWallet) ||
+      (wanted === 'CASH' && !this.cashAllowed())
+    ) {
       return canUseWallet ? 'WALLET' : 'SUCCESS';
     }
     return wanted;

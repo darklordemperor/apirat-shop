@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[ReturnOrderUseCase.java · L200–220](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L200-L220)
+[ReturnOrderUseCase.java · L205–229](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L205-L229)
 
 ```java
 private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
@@ -35,12 +35,16 @@ private boolean accept(UUID orderId, OrderStatus from, Reason reason) {
                     order.returnRequest().refundAmount(),
                     RefundOutcome.valueOf(order.returnRequest().simulatedRefundOutcome()),
                     order.returnRequest().refundToWallet(),
+                    order.cash() == null
+                            ? null
+                            : OrderLifecycleUseCase.cashOf(
+                                    order, order.cash().collectedAt()),
                     now));
 ```
 
 Acceptance restores applicable points and queues the refund. Returning only some units completes the rest. Separate restocking checks the quantities that can be sold again.
 
-[ReturnOrderUseCase.java · L125–138](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L125-L138)
+[ReturnOrderUseCase.java · L130–143](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/ReturnOrderUseCase.java#L130-L143)
 
 ```java
 public Order restock(String sellerKeycloakSub, UUID orderId, Map<UUID, Integer> quantities) {

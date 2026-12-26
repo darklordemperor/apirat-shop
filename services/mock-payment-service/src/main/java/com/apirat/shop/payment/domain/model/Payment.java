@@ -31,6 +31,32 @@ public record Payment(
                 false);
     }
 
+    /** Of a checkout that is paid on delivery. Nothing is collected yet. */
+    public static Payment inCash(UUID checkoutId, String customerKeycloakSub, Instant now) {
+        return new Payment(
+                UUID.randomUUID(),
+                checkoutId,
+                customerKeycloakSub,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                PaymentStatus.SUCCEEDED,
+                now,
+                false);
+    }
+
+    /** One more parcel was paid. What was refunded before stays refunded. */
+    public Payment addCash(BigDecimal cash) {
+        BigDecimal total = amount.add(cash);
+        PaymentStatus newStatus = PaymentStatus.PARTIALLY_REFUNDED;
+        if (refundedAmount.signum() == 0) {
+            newStatus = PaymentStatus.SUCCEEDED;
+        } else if (refundedAmount.compareTo(total) == 0) {
+            newStatus = PaymentStatus.REFUNDED;
+        }
+        return new Payment(
+                id, checkoutId, customerKeycloakSub, total, refundedAmount, newStatus, expiresAt, fromWallet);
+    }
+
     public Payment charge(SimulatedOutcome outcome, Instant now) {
         if (status != PaymentStatus.PENDING && status != PaymentStatus.PROCESSING) {
             throw new BusinessConflictException("payment-decided", "Payment is already " + status);

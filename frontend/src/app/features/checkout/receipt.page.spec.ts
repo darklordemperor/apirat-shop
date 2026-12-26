@@ -19,6 +19,7 @@ const ORDER: Order = {
   productDiscount: 25,
   shippingDiscount: 0,
   pointsDiscount: 0,
+  cash: null,
   total: 265,
   createdAt: '2026-12-22T00:00:00Z',
   delivery: null,

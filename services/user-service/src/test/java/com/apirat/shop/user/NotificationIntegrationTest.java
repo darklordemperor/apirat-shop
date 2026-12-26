@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.apirat.shop.contracts.events.ChatChangedEvent;
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
+import com.apirat.shop.contracts.events.CouponExpiringEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -403,6 +404,63 @@ class NotificationIntegrationTest {
                 .andExpect(jsonPath("$.items[0].kind").value("WISH_PRICE_DROPPED"))
                 .andExpect(jsonPath("$.items[0].productSlug").value("mug-1"))
                 .andExpect(jsonPath("$.items[0].price").value(99.5));
+    }
+
+    @Test
+    void lowStockIsForWhoeverLooksAfterTheProductsAndAReminderForTheCustomer() throws Exception {
+        for (Kind kind : List.of(Kind.LOW_STOCK, Kind.REVIEW_REMINDER)) {
+            String recipient = kind == Kind.LOW_STOCK ? seller : customer;
+            kafkaTemplate
+                    .send(
+                            ProductNewsEvent.TOPIC,
+                            "mug",
+                            jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                    UUID.randomUUID(),
+                                    ProductNewsEvent.TOPIC,
+                                    1,
+                                    Instant.now(),
+                                    null,
+                                    new ProductNewsEvent(
+                                            List.of(recipient),
+                                            kind,
+                                            UUID.randomUUID(),
+                                            "mug-1",
+                                            "Mug",
+                                            "Shop",
+                                            new BigDecimal("99.50"),
+                                            START))))
+                    .join();
+            awaitUnread(recipient, 1);
+        }
+        list(seller).andExpect(jsonPath("$.items[0].kind").value("PRODUCT_LOW_STOCK"));
+        list(customer).andExpect(jsonPath("$.items[0].kind").value("REVIEW_REMINDER"));
+    }
+
+    @Test
+    void aCashOrderIsNewsForTheSellerAndItsReturnedParcelForTheCustomer() throws Exception {
+        publish(UUID.randomUUID(), Change.CONFIRMED, null, 1);
+        awaitUnread(seller, 1);
+        publish(UUID.randomUUID(), Change.CANCELLED, Reason.NOT_ACCEPTED, 2);
+        awaitUnread(customer, 1);
+        awaitUnread(seller, 1);
+        list(seller).andExpect(jsonPath("$.items[0].kind").value("SALE_NEW"));
+        list(customer).andExpect(jsonPath("$.items[0].kind").value("ORDER_NOT_ACCEPTED"));
+    }
+
+    @Test
+    void aCouponThatExpiresSoonIsNews() throws Exception {
+        CouponExpiringEvent event = new CouponExpiringEvent(List.of(customer), "SAVE10", START.plusSeconds(60), START);
+        kafkaTemplate
+                .send(
+                        CouponExpiringEvent.TOPIC,
+                        "SAVE10",
+                        jsonMapper.writeValueAsString(new EventEnvelope<>(
+                                UUID.randomUUID(), CouponExpiringEvent.TOPIC, 1, Instant.now(), null, event)))
+                .join();
+        awaitUnread(customer, 1);
+        list(customer)
+                .andExpect(jsonPath("$.items[0].kind").value("COUPON_EXPIRES"))
+                .andExpect(jsonPath("$.items[0].productName").value("SAVE10"));
     }
 
     @Test

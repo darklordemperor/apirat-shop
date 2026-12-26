@@ -179,7 +179,10 @@ const NOTHING: ReadonlySet<string> = new Set();
 
         <section class="panel" aria-labelledby="confirm-payment">
           <h2 i18n id="confirm-payment" class="mb-3 font-bold">วิธีชำระเงิน</h2>
-          <app-payment-options [amount]="quote()?.grandTotal" />
+          <app-payment-options
+            [amount]="quote()?.grandTotal"
+            [cashRefusal]="gift() ? 'GIFT' : quote()?.cashRefusal"
+          />
         </section>
 
         <section class="panel space-y-3" aria-labelledby="confirm-total">
@@ -349,12 +352,14 @@ export class ConfirmOrderPageComponent {
     if (!quote || !postalCode) {
       return; // The page says what is missing
     }
+    const payWith = this.payment().choice();
     const request = {
       variantIds: [...this.selected()],
       couponCodes: quote.appliedCoupons.map((coupon) => coupon.code),
       expectedTotal: quote.grandTotal,
       usePoints: this.usePoints(),
       gift: this.gift(),
+      cashOnDelivery: payWith === 'CASH',
       recipientName,
       phone,
       address,
@@ -378,7 +383,7 @@ export class ConfirmOrderPageComponent {
       }
       // Not in the address of the page: a link must never be able to pay
       await this.router.navigate(['/checkout', placed.id], {
-        state: { payWith: this.payment().choice() },
+        state: { payWith: payWith === 'CASH' ? undefined : payWith },
         replaceUrl: true,
       });
     } catch (error) {

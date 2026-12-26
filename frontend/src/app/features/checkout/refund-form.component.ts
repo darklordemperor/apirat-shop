@@ -57,7 +57,9 @@ export interface RefundChoice {
           ></textarea>
         </label>
       }
-      @if (paidFromWallet()) {
+      @if (paidInCash()) {
+        <p i18n class="w-full text-sm">เงินจะคืนเข้ากระเป๋าเงิน เพราะจ่ายปลายทาง</p>
+      } @else if (paidFromWallet()) {
         <p i18n class="w-full text-sm">เงินจะคืนเข้ากระเป๋าเงิน เพราะจ่ายด้วยกระเป๋าเงิน</p>
       } @else {
         <label class="text-xs font-medium">
@@ -71,7 +73,7 @@ export interface RefundChoice {
           </select>
         </label>
       }
-      @if (!paidFromWallet() && !toWallet()) {
+      @if (!paidInCash() && !paidFromWallet() && !toWallet()) {
         <label class="text-xs font-medium">
           <ng-container i18n>ผลการคืนเงินจำลอง </ng-container>
           <select class="field-select mt-1" (change)="outcome.set($any($event.target).value)">
@@ -94,6 +96,7 @@ export class RefundFormComponent {
   readonly dismissLabel = input.required<string>();
   /** The items of an order to return; then the form also asks why. Nothing when it is cancelled as a whole. */
   readonly returnable = input<readonly OrderItem[]>([]);
+  readonly paidInCash = input(false);
   readonly busy = input(false);
   readonly confirmed = output<RefundChoice>();
   readonly dismissed = output<void>();
@@ -125,7 +128,7 @@ export class RefundFormComponent {
         reason,
         units: this.units(),
         outcome: this.outcome(),
-        toWallet: this.toWallet(),
+        toWallet: this.paidInCash() || this.toWallet(),
       });
     }
   }

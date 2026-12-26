@@ -276,6 +276,26 @@ export interface EditedShopFront {
 }
 
 /** What a shop often answers in the chat. */
+export type DayOfWeek =
+  'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** What the shop answers by itself while it is closed. Times are like "09:00", in Thailand. */
+export interface AutoReply {
+  readonly text: string;
+  readonly openDays: readonly DayOfWeek[];
+  readonly opensAt: string;
+  /** On the next day when it is not after `opensAt`. */
+  readonly closesAt: string;
+}
+
+/** Of the questions of the last 30 days. */
+export interface ResponseTime {
+  /** With an answer within a day. */
+  readonly answeredPercent: number;
+  /** Half of the answers came faster. Null without any. */
+  readonly typicalMinutes: number | null;
+}
+
 export interface QuickReplies {
   readonly texts: readonly string[];
 }
@@ -323,6 +343,8 @@ export interface ProductDetail {
   /** Pictures of values of the first option group. Only values that have their own are in it. */
   readonly optionImageUrls: Readonly<Record<string, string>>;
   readonly moreImageUrls: readonly string[];
+  /** Null without a clip. */
+  readonly videoUrl: string | null;
   readonly category: Category;
   /** Null when the product is in a main category. */
   readonly parentCategory: Category | null;
@@ -364,6 +386,8 @@ export interface SellerProduct {
   readonly imageUrl: string | null;
   readonly optionImageUrls: Readonly<Record<string, string>>;
   readonly moreImageUrls: readonly string[];
+  /** Null without a clip. */
+  readonly videoUrl: string | null;
   readonly categoryId: string;
   readonly blocked: boolean;
   readonly hidden: boolean;
@@ -461,6 +485,11 @@ export type AdminActionKind =
   | 'CATEGORY_RENAMED'
   | 'CATEGORY_MOVED'
   | 'CATEGORY_DELETED'
+  | 'BANNER_CREATED'
+  | 'BANNER_CHANGED'
+  | 'BANNER_DELETED'
+  | 'SYNONYMS_SAVED'
+  | 'SYNONYMS_DELETED'
   | 'REVIEW_DELETED'
   | 'QUESTION_DELETED'
   | 'CHAT_CLOSED'
@@ -468,6 +497,40 @@ export type AdminActionKind =
   | 'CONTENT_REPORT_DISMISSED'
   | 'RETURN_ACCEPTED'
   | 'RETURN_REJECTED';
+
+/** A wide picture on the home page. `link` is an address in this shop, like "/shops/…". */
+export interface Banner {
+  readonly id: string;
+  readonly title: string;
+  readonly link: string;
+  readonly imageUrl: string;
+}
+
+export interface BannerRequest {
+  readonly title: string;
+  readonly link: string;
+  readonly startsAt: string;
+  /** Null for no end. */
+  readonly endsAt: string | null;
+}
+
+/** Customers do not see it without a picture. */
+export interface ManagedBanner extends BannerRequest {
+  readonly id: string;
+  readonly imageUrl: string | null;
+}
+
+/** Words that mean the same, in small letters. */
+export interface SynonymGroup {
+  readonly id: string;
+  readonly words: readonly string[];
+}
+
+/** What customers searched for without finding it. */
+export interface MissedSearch {
+  readonly term: string;
+  readonly customers: number;
+}
 
 /** Something an admin did, with the names as they were at that time. */
 export interface AdminAction {
@@ -655,6 +718,13 @@ export interface UsableCoupon {
   readonly discount: number;
 }
 
+/** One that the customer put aside. */
+export interface CollectedCoupon {
+  readonly coupon: Coupon;
+  /** Why it cannot be used now, whatever is in the cart. */
+  readonly rejection: CouponRejection | null;
+}
+
 export interface CouponRequest extends CouponTerms {
   readonly usageLimit: number;
 }
@@ -767,7 +837,11 @@ export interface CheckoutPreview {
   readonly removedCoupons: readonly { readonly code: string; readonly reason: CouponRejection }[];
   readonly bundles: readonly AppliedBundle[];
   readonly bundleHints: readonly BundleHint[];
+  readonly cashRefusal: CashRefusal | null;
 }
+
+/** Why the customer cannot pay on delivery. */
+export type CashRefusal = 'TOO_EXPENSIVE' | 'PARCELS_NOT_ACCEPTED';
 
 export interface DeliveryAddress {
   readonly recipientName: string;
@@ -798,6 +872,7 @@ export interface CheckoutRequest extends AddressRequest {
   readonly expectedTotal: number;
   readonly usePoints: boolean;
   readonly gift: Gift | null;
+  readonly cashOnDelivery: boolean;
 }
 
 /** The goods are a present. `message` is for whoever gets it, and can be empty. */
@@ -876,6 +951,7 @@ export type CancelReason =
   | 'PAYMENT_EXPIRED'
   | 'CUSTOMER_CANCELLED'
   | 'NOT_SHIPPED'
+  | 'NOT_ACCEPTED'
   | 'SELLER_BLOCKED';
 
 export interface OrderItem {
@@ -933,6 +1009,8 @@ export interface Order {
   readonly shippingDiscount: number;
   readonly pointsDiscount: number;
   readonly total: number;
+  /** Null unless it is paid on delivery. `collectedAt` is null until then. */
+  readonly cash: { readonly collectedAt: string | null } | null;
   readonly createdAt: string;
   readonly items: readonly OrderItem[];
 }
@@ -991,6 +1069,7 @@ export interface Checkout {
   readonly recipientName: string;
   readonly phone: string;
   readonly address: string;
+  readonly cashOnDelivery: boolean;
   readonly paymentExpiresAt: string | null;
   readonly orders: readonly Order[];
 }
@@ -1047,6 +1126,7 @@ export type NotificationKind =
   | 'ORDER_SHIPPED'
   | 'ORDER_DELIVERED'
   | 'ORDER_NOT_SHIPPED'
+  | 'ORDER_NOT_ACCEPTED'
   | 'ORDER_SELLER_BLOCKED'
   | 'ORDER_AUTO_COMPLETED'
   | 'ORDER_REFUNDED'
@@ -1072,6 +1152,9 @@ export type NotificationKind =
   | 'STAFF_INVITED'
   | 'PRODUCT_REVIEWED'
   | 'REVIEW_REPLIED'
+  | 'REVIEW_REMINDER'
+  | 'PRODUCT_LOW_STOCK'
+  | 'COUPON_EXPIRES'
   | 'PRODUCT_QUESTION'
   | 'QUESTION_ANSWERED'
   | 'WISH_BACK_IN_STOCK'
@@ -1106,6 +1189,8 @@ export interface ChatMessage {
   readonly productSlug: string | null;
   /** The text is empty then. */
   readonly pictureId: string | null;
+  /** Nobody in the shop wrote it. */
+  readonly automatic: boolean;
   readonly sentAt: string;
 }
 

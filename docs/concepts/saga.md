@@ -8,6 +8,7 @@ A checkout is a sequence of local commits called a saga. The order database reco
 stateDiagram-v2
     [*] --> PENDING_STOCK: customer places the checkout
     PENDING_STOCK --> PENDING_PAYMENT: stock reserved
+    PENDING_STOCK --> PAID: stock reserved, paid on delivery
     PENDING_STOCK --> CANCELLED: sold out, no answer or customer cancels
     PENDING_PAYMENT --> PAID: charge succeeded
     PENDING_PAYMENT --> CANCELLED: declined, expired, seller blocked or customer cancels
@@ -32,7 +33,7 @@ There is no saga framework. The state is the `status` column of `checkouts`.
 
 ### Orchestrated: one method changes the state
 
-[CheckoutUseCase.java · L351–363](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L351-L363)
+[CheckoutUseCase.java · L387–399](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L387-L399)
 
 ```java
 private Optional<Checkout> transition(UUID checkoutId, OrderStatus from, Transition to, Instant now) {
@@ -54,7 +55,7 @@ Every change after placement passes through here. The update only matches a chec
 
 ### Orchestrated: answers come back to order service
 
-[CheckoutUseCase.java · L277–292](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L277-L292)
+[CheckoutUseCase.java · L301–328](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L301-L328)
 
 ```java
 public void onStockDecided(UUID eventId, StockReservationDecidedEvent event) {
@@ -63,19 +64,31 @@ public void onStockDecided(UUID eventId, StockReservationDecidedEvent event) {
             cancel(event.checkoutId(), OrderStatus.PENDING_STOCK, CancelReason.OUT_OF_STOCK, now);
             return;
         }
+        boolean cash = checkouts
+                .findById(event.checkoutId())
+                .filter(Checkout::cashOnDelivery)
+                .isPresent();
         transition(
                         event.checkoutId(),
                         OrderStatus.PENDING_STOCK,
-                        Transition.awaitPayment(now.plus(paymentWindow)),
+                        cash ? Transition.paid() : Transition.awaitPayment(now.plus(paymentWindow)),
                         now)
-                .ifPresent(checkout -> carts.remove(
-                        checkout.customerKeycloakSub(),
-                        checkout.lines().stream().map(CartLine::variantId).toList()));
+                .ifPresent(checkout -> {
+                    carts.remove(
+                            checkout.customerKeycloakSub(),
+                            checkout.lines().stream()
+                                    .map(CartLine::variantId)
+                                    .toList());
+                    if (cash) {
+                        checkout.orders()
+                                .forEach(order -> OrderNews.publish(outbox, order, Change.CONFIRMED, null, now));
+                    }
+                });
     });
 }
 ```
 
-Inventory only says whether it reserved the goods. That this opens the payment is decided here. `onPaymentDecided` does the same with the answer of payment service.
+Inventory only says whether it reserved the goods. That this opens the payment, or confirms an order that is [paid on delivery](cash-on-delivery.md), is decided here. `onPaymentDecided` does the same with the answer of payment service.
 
 ### Choreographed: each participant chooses its work
 
@@ -144,7 +157,7 @@ Solid arrows are HTTP, the others are Kafka. Each status event goes to both serv
 
 | Step | Who | Local transaction | Event |
 | ---: | --- | --- | --- |
-| 1 | Order | [Stores](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L224-L233) the checkout and its orders, takes sale units, coupons and points | `order.checkout-status-changed.v1` with `PENDING_STOCK` |
+| 1 | Order | [Stores](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L243-L257) the checkout and its orders, takes sale units, coupons and points | `order.checkout-status-changed.v1` with `PENDING_STOCK` |
 | 2 | Inventory | Reserves every line or none | `inventory.reservation-decided.v1` |
 | 3 | Order | Starts the 15-minute payment window, removes the bought lines from the cart | Status `PENDING_PAYMENT` |
 | 4 | Payment | Opens a payment for the amount in the event | None |
@@ -194,7 +207,7 @@ There is no transaction spanning all databases, so for a moment they disagree. S
 | A request after its cancellation reserves nothing | aRequestThatArrivesAfterTheCancellationReservesNothing in [InventoryServiceIntegrationTest](../../services/inventory-service/src/test/java/com/apirat/shop/inventory/InventoryServiceIntegrationTest.java) |
 | A paid charge is refunded when the checkout was cancelled | cancelledCheckoutRefundsACompletedChargeAndClosesAnOpenOne in [MockPaymentServiceIntegrationTest](../../services/mock-payment-service/src/test/java/com/apirat/shop/payment/MockPaymentServiceIntegrationTest.java) |
 
-Each of these covers one service and plays the part of the others. The successful path through all three runs in the browser test "a product goes from the seller to the customer" in [shopping.spec.ts](../../frontend/e2e/shopping.spec.ts#L126).
+Each of these covers one service and plays the part of the others. The successful path through all three runs in the browser test "a product goes from the seller to the customer" in [shopping.spec.ts](../../frontend/e2e/shopping.spec.ts#L143).
 
 Related · [What if Kafka stops after an order is saved?](outbox.md)
 

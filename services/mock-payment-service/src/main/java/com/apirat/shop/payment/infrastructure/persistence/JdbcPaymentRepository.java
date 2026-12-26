@@ -5,6 +5,7 @@ import com.apirat.shop.payment.domain.model.Payment;
 import com.apirat.shop.payment.domain.model.PaymentStatus;
 import com.apirat.shop.payment.domain.model.SimulatedOutcome;
 import com.apirat.shop.support.persistence.JdbcTimestamps;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -75,14 +76,31 @@ public class JdbcPaymentRepository implements PaymentRepository {
     }
 
     @Override
+    public boolean insertCash(UUID orderId, UUID paymentId, BigDecimal amount, Instant collectedAt) {
+        return jdbcClient
+                        .sql("""
+                        INSERT INTO cash_collections (order_id, payment_id, amount, collected_at)
+                        VALUES (:orderId, :paymentId, :amount, :collectedAt)
+                        ON CONFLICT (order_id) DO NOTHING
+                        """)
+                        .param("orderId", orderId)
+                        .param("paymentId", paymentId)
+                        .param("amount", amount)
+                        .param("collectedAt", JdbcTimestamps.toUtc(collectedAt))
+                        .update()
+                == 1;
+    }
+
+    @Override
     public void updateStatus(Payment payment, Instant updatedAt) {
         jdbcClient
                 .sql("""
-                        UPDATE payments SET status = :status, refunded_amount = :refunded, from_wallet = :fromWallet,
-                               updated_at = :now
+                        UPDATE payments SET status = :status, amount = :amount, refunded_amount = :refunded,
+                               from_wallet = :fromWallet, updated_at = :now
                         WHERE id = :id
                         """)
                 .param("status", payment.status().name())
+                .param("amount", payment.amount())
                 .param("refunded", payment.refundedAmount())
                 .param("fromWallet", payment.fromWallet())
                 .param("now", JdbcTimestamps.toUtc(updatedAt))

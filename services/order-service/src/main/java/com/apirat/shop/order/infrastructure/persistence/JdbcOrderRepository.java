@@ -27,7 +27,9 @@ public class JdbcOrderRepository implements OrderRepository {
             WHERE o.seller_keycloak_sub = :sub
               AND (o.status IN ('PAID', 'SHIPPED', 'EXCHANGE_REQUESTED', 'EXCHANGE_ACCEPTED', 'RETURN_REQUESTED',
                                 'RETURN_DISPUTED', 'COMPLETED')
-                  OR o.refund_status IS NOT NULL)
+                  OR o.refund_status IS NOT NULL
+                  OR (o.cash_on_delivery AND EXISTS (
+                      SELECT 1 FROM checkouts WHERE id = o.checkout_id AND status = 'PAID')))
             """;
 
     private static final String NUMBER = "AND o.id BETWEEN :firstId AND :lastId ";
@@ -199,18 +201,58 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public boolean cancelPaid(UUID id, CancelReason reason, Instant now) {
+        return cancel(id, reason, "status = 'PAID'", now);
+    }
+
+    @Override
+    public boolean cancelNotAccepted(UUID id, Instant now) {
+        return cancel(
+                id,
+                CancelReason.NOT_ACCEPTED,
+                "status = 'SHIPPED' AND cash_on_delivery AND cash_collected_at IS NULL",
+                now);
+    }
+
+    private boolean cancel(UUID id, CancelReason reason, String condition, Instant now) {
         return jdbcClient
                         .sql("""
                         UPDATE orders
-                        SET status = 'CANCELLED', cancel_reason = :reason, refund_status = 'PENDING',
+                        SET status = 'CANCELLED', cancel_reason = :reason,
+                            refund_status = CASE WHEN cash_on_delivery THEN NULL ELSE 'PENDING' END,
                             status_changed_at = :now, updated_at = :now
-                        WHERE id = :id AND status = 'PAID'
-                        """)
+                        WHERE id = :id AND\s""" + condition)
                         .param("reason", reason.name())
                         .param("now", JdbcTimestamps.toUtc(now))
                         .param("id", id)
                         .update()
                 == 1;
+    }
+
+    @Override
+    public boolean collectCash(UUID id, Instant now) {
+        return jdbcClient
+                        .sql("""
+                        UPDATE orders SET cash_collected_at = :now, updated_at = :now
+                        WHERE id = :id AND cash_on_delivery AND cash_collected_at IS NULL AND status <> 'CANCELLED'
+                        """)
+                        .param("now", JdbcTimestamps.toUtc(now))
+                        .param("id", id)
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public int countNotAccepted(String customerKeycloakSub, Instant since) {
+        return jdbcClient
+                .sql("""
+                        SELECT count(*) FROM orders
+                        WHERE customer_keycloak_sub = :sub AND cancel_reason = 'NOT_ACCEPTED'
+                          AND status_changed_at >= :since
+                        """)
+                .param("sub", customerKeycloakSub)
+                .param("since", JdbcTimestamps.toUtc(since))
+                .query(Integer.class)
+                .single();
     }
 
     @Override

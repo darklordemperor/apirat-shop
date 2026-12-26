@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[S3PictureStorage.java · L54–60](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/storage/S3PictureStorage.java#L54-L60)
+[S3PictureStorage.java · L59–65](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/storage/S3PictureStorage.java#L59-L65)
 
 ```java
 public StoredPicture save(PictureFile file, boolean withSmall) {
@@ -26,7 +26,7 @@ public StoredPicture save(PictureFile file, boolean withSmall) {
 
 The adapter creates a unique ID, registers it for cleanup and writes the object. Missing keys or buckets can fall back to legacy database storage.
 
-[S3PictureStorage.java · L63–72](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/storage/S3PictureStorage.java#L63-L72)
+[S3PictureStorage.java · L68–77](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/storage/S3PictureStorage.java#L68-L77)
 
 ```java
 public Optional<PictureFile> read(UUID pictureId, boolean small) {

@@ -1,6 +1,7 @@
 package com.apirat.shop.user.infrastructure.messaging;
 
 import com.apirat.shop.contracts.events.ChatMessageSentEvent;
+import com.apirat.shop.contracts.events.CouponExpiringEvent;
 import com.apirat.shop.contracts.events.EventEnvelope;
 import com.apirat.shop.contracts.events.ExchangeChangedEvent;
 import com.apirat.shop.contracts.events.OrderChangedEvent;
@@ -20,6 +21,7 @@ public class NewsEventsListener {
     private static final TypeReference<EventEnvelope<OrderChangedEvent>> ORDER_CHANGED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<ExchangeChangedEvent>> EXCHANGE_CHANGED = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<ProductNewsEvent>> PRODUCT_NEWS = new TypeReference<>() {};
+    private static final TypeReference<EventEnvelope<CouponExpiringEvent>> COUPON_EXPIRING = new TypeReference<>() {};
     private static final TypeReference<EventEnvelope<ChatMessageSentEvent>> CHAT_MESSAGE = new TypeReference<>() {};
 
     private final NotificationUseCase notifications;
@@ -43,6 +45,11 @@ public class NewsEventsListener {
     @KafkaListener(topics = ProductNewsEvent.TOPIC)
     public void onProductNews(String message) {
         handle(message, PRODUCT_NEWS, notifications::onProductNews);
+    }
+
+    @KafkaListener(topics = CouponExpiringEvent.TOPIC)
+    public void onCouponExpiring(String message) {
+        handle(message, COUPON_EXPIRING, notifications::onCouponExpiring);
     }
 
     @KafkaListener(topics = ChatMessageSentEvent.TOPIC)

@@ -12,10 +12,10 @@ flowchart TD
 
 ## How it works
 
-[OrderLifecycleUseCase.java · L272–283](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L272-L283)
+[OrderLifecycleUseCase.java · L304–315](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/OrderLifecycleUseCase.java#L304-L315)
 
 ```java
-Order order = orders.findById(orderId).orElseThrow();
+collectCash(order, now);
 points.earn(order, now);
 OrderNews.publish(outbox, order, Change.COMPLETED, reason, now);
 Earnings earned = earnings.ofOrder(orderId, commissionRate);
@@ -29,9 +29,9 @@ outbox.append(
 return true;
 ```
 
-The order service calculates earnings and publishes the amount and commission. The default rate is five percent on eligible products after shop-funded discounts, with shipping added separately.
+With [cash on delivery](cash-on-delivery.md), an order that completes counts as paid at the latest now. The order service calculates earnings and publishes the amount and commission. The default rate is five percent on eligible products after shop-funded discounts, with shipping added separately.
 
-[application.yml · L49–56](../../services/order-service/src/main/resources/application.yml#L49-L56)
+[application.yml · L54–61](../../services/order-service/src/main/resources/application.yml#L54-L61)
 
 ```yaml
 order:

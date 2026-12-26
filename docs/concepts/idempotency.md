@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[confirm-order.page.ts · L365–372](../../frontend/src/app/features/cart/confirm-order.page.ts#L365-L372)
+[confirm-order.page.ts · L370–377](../../frontend/src/app/features/cart/confirm-order.page.ts#L370-L377)
 
 ```typescript
 const serialized = JSON.stringify(request);
@@ -27,7 +27,7 @@ try {
 
 The form associates a random key with serialized input. Order service looks up the customer and key, then compares the request fingerprint. Concurrent losing inserts read the winner.
 
-[CheckoutUseCase.java · L403–409](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L403-L409)
+[CheckoutUseCase.java · L439–445](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L439-L445)
 
 ```java
 private Checkout replay(PlacedRequest placed, String fingerprint) {

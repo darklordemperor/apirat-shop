@@ -23,7 +23,7 @@ app.use((_req, res, next) => {
 
 Express applies common headers. A nonce identifies permitted scripts and styles. Blob images support previews, connections include the configured login origin and embedding is denied.
 
-[security-headers.ts · L15–26](../../frontend/src/security-headers.ts#L15-L26)
+[security-headers.ts · L15–27](../../frontend/src/security-headers.ts#L15-L27)
 
 ```typescript
 export function contentSecurityPolicy(nonce: string, keycloakOrigin: string): string {
@@ -31,8 +31,9 @@ export function contentSecurityPolicy(nonce: string, keycloakOrigin: string): st
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}'`,
     `style-src 'self' 'nonce-${nonce}'`,
-    // blob: is the preview of a picture before the seller uploads it
+    // blob: is the preview of a picture or a video before the seller uploads it
     `img-src 'self' data: blob:`,
+    `media-src 'self' blob:`,
     `connect-src 'self' ${keycloakOrigin}`,
     `object-src 'none'`,
     `base-uri 'self'`,

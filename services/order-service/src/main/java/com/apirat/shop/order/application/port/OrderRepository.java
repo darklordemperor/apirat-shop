@@ -41,8 +41,17 @@ public interface OrderRepository {
     /** Returns false when the order is not SHIPPED. */
     boolean correctShipment(UUID id, Shipment shipment, Instant now);
 
-    /** PAID to CANCELLED with a refund pending. Returns false when the order is not PAID any more. */
+    /** PAID to CANCELLED, with a refund pending unless it was to be paid on delivery. Returns false when the order is not PAID any more. */
     boolean cancelPaid(UUID id, CancelReason reason, Instant now);
+
+    /** SHIPPED to CANCELLED. Returns false unless the customer still has to pay for the parcel. */
+    boolean cancelNotAccepted(UUID id, Instant now);
+
+    /** Returns false when it is not paid on delivery, or paid already. */
+    boolean collectCash(UUID id, Instant now);
+
+    /** How many parcels of the customer came back to a seller unpaid. */
+    int countNotAccepted(String customerKeycloakSub, Instant since);
 
     /** A refund that succeeded never changes again; then this returns false. */
     boolean updateRefundStatus(UUID id, RefundStatus status, Instant now);

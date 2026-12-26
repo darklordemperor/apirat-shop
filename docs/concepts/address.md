@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[confirm-order.page.ts · L352–364](../../frontend/src/app/features/cart/confirm-order.page.ts#L352-L364)
+[confirm-order.page.ts · L356–369](../../frontend/src/app/features/cart/confirm-order.page.ts#L356-L369)
 
 ```typescript
 const request = {
@@ -21,6 +21,7 @@ const request = {
   expectedTotal: quote.grandTotal,
   usePoints: this.usePoints(),
   gift: this.gift(),
+  cashOnDelivery: payWith === 'CASH',
   recipientName,
   phone,
   address,
@@ -32,7 +33,7 @@ const request = {
 
 The placement request includes recipient, postal code and carrier choices. After placement the optional save can fail silently and navigation still uses the returned checkout ID.
 
-[confirm-order.page.ts · L372–383](../../frontend/src/app/features/cart/confirm-order.page.ts#L372-L383)
+[confirm-order.page.ts · L377–388](../../frontend/src/app/features/cart/confirm-order.page.ts#L377-L388)
 
 ```typescript
 const placed = await this.api.placeCheckout(request, this.attempt.key);
@@ -44,7 +45,7 @@ if (!saved && this.saveAddress() && this.canSaveAddress()) {
 }
 // Not in the address of the page: a link must never be able to pay
 await this.router.navigate(['/checkout', placed.id], {
-  state: { payWith: this.payment().choice() },
+  state: { payWith: payWith === 'CASH' ? undefined : payWith },
   replaceUrl: true,
 });
 ```

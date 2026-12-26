@@ -46,7 +46,7 @@ public class OrderSecurityConfiguration {
                                 "/swagger-ui.html",
                                 "/swagger-ui/**")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/bundles")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bundles", "/api/v1/coupons/offers")
                         .permitAll()
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole(ShopRole.ADMIN.name())

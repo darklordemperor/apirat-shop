@@ -48,7 +48,7 @@ final class OrderNews {
                 item -> order.returnedQuantity(item) > 0;
             case REFUNDED -> item -> !order.returnAccepted() || order.returnedQuantity(item) > 0;
             case COMPLETED -> item -> !order.returnAccepted() || order.returnedQuantity(item) < item.quantity();
-            case PAID, SHIPPED, DELIVERED, CANCELLED -> item -> true;
+            case PAID, CONFIRMED, SHIPPED, DELIVERED, CANCELLED -> item -> true;
         };
     }
 }

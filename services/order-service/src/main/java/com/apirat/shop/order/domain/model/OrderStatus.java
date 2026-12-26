@@ -6,6 +6,7 @@ package com.apirat.shop.order.domain.model;
 public enum OrderStatus {
     PENDING_STOCK,
     PENDING_PAYMENT,
+    /** The seller has to send it. The customer paid, or will pay on delivery: see {@link Cash}. */
     PAID,
     SHIPPED,
     /** The seller has to accept or refuse the exchange. Afterwards the order is SHIPPED again. */

@@ -5,6 +5,7 @@ import static com.apirat.shop.catalog.infrastructure.persistence.SalePriceSql.SA
 
 import com.apirat.shop.catalog.application.port.ProductRepository;
 import com.apirat.shop.catalog.application.usecase.ManageSellerCatalogUseCase;
+import com.apirat.shop.catalog.application.usecase.ProductVideoUseCase;
 import com.apirat.shop.catalog.domain.exception.BusinessConflictException;
 import com.apirat.shop.catalog.domain.model.OptionGroup;
 import com.apirat.shop.catalog.domain.model.Product;
@@ -443,6 +444,12 @@ public class JdbcProductRepository implements ProductRepository {
                 .param("productId", row.id())
                 .query((rs, rowNum) -> ManageSellerCatalogUseCase.PICTURE_PATH + rs.getString("id"))
                 .list();
+        String videoUrl = jdbcClient
+                .sql("SELECT video_id FROM product_videos WHERE product_id = :productId")
+                .param("productId", row.id())
+                .query((rs, rowNum) -> ProductVideoUseCase.VIDEO_PATH + rs.getString("video_id"))
+                .optional()
+                .orElse(null);
         return new Product(
                 row.id(),
                 row.shopId(),
@@ -453,6 +460,7 @@ public class JdbcProductRepository implements ProductRepository {
                 row.imageUrl(),
                 optionImageUrls,
                 moreImageUrls,
+                videoUrl,
                 row.blocked(),
                 row.hidden(),
                 row.draft(),

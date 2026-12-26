@@ -132,6 +132,12 @@ export const routes: Routes = [
           import('./features/account/points.page').then((m) => m.PointsPageComponent),
       },
       {
+        path: 'coupons',
+        title: $localize`คูปองของฉัน`,
+        loadComponent: () =>
+          import('./features/coupons/my-coupons.page').then((m) => m.MyCouponsPageComponent),
+      },
+      {
         path: 'security',
         title: $localize`ความปลอดภัยและข้อมูลของฉัน`,
         loadComponent: () =>
@@ -348,6 +354,18 @@ export const routes: Routes = [
           import('./features/admin/admin-categories.page').then(
             (m) => m.AdminCategoriesPageComponent,
           ),
+      },
+      {
+        path: 'banners',
+        title: $localize`แบนเนอร์หน้าแรก`,
+        loadComponent: () =>
+          import('./features/admin/admin-banners.page').then((m) => m.AdminBannersPageComponent),
+      },
+      {
+        path: 'search',
+        title: $localize`คำค้นหา`,
+        loadComponent: () =>
+          import('./features/admin/admin-search.page').then((m) => m.AdminSearchPageComponent),
       },
       {
         path: 'orders',

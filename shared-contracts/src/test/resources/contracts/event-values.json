@@ -21,6 +21,7 @@
   ],
   "OrderChangedEvent.Change": [
     "PAID",
+    "CONFIRMED",
     "SHIPPED",
     "DELIVERED",
     "COMPLETED",
@@ -34,6 +35,7 @@
   "OrderChangedEvent.Reason": [
     "NOT_SHIPPED",
     "SELLER_BLOCKED",
+    "NOT_ACCEPTED",
     "NOT_CONFIRMED",
     "RETURN_NOT_ANSWERED",
     "RETURN_ACCEPTED_BY_ADMIN",
@@ -44,6 +46,8 @@
     "REVIEW_REPLIED",
     "QUESTION_ASKED",
     "QUESTION_ANSWERED",
+    "REVIEW_REMINDER",
+    "LOW_STOCK",
     "BACK_IN_STOCK",
     "PRICE_DROPPED",
     "NEW_PRODUCT",

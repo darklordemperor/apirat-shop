@@ -45,6 +45,7 @@ import {
   VariantRow,
 } from './variant-matrix';
 import { VariantRowsComponent } from './variant-rows.component';
+import { VideoPickerComponent } from './video-picker.component';
 
 @Component({
   selector: 'app-product-editor-page',
@@ -62,6 +63,7 @@ import { VariantRowsComponent } from './variant-rows.component';
     SkeletonComponent,
     SpecFieldsComponent,
     VariantRowsComponent,
+    VideoPickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -173,6 +175,13 @@ import { VariantRowsComponent } from './variant-rows.component';
             </p>
           </div>
         </app-more-pictures>
+
+        <app-video-picker
+          class="panel"
+          [url]="pictures.videoUrl()"
+          (chosen)="pictures.chooseVideo($event)"
+          (cleared)="pictures.clearVideo()"
+        />
 
         <app-product-options class="panel" [(groups)]="groupDrafts" />
 

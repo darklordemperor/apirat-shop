@@ -1,6 +1,13 @@
 import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ChatMessage, CouponRequest, MemberTier, ReportTarget } from './api.models';
+import {
+  BannerRequest,
+  ChatMessage,
+  CouponRequest,
+  ManagedBanner,
+  MemberTier,
+  ReportTarget,
+} from './api.models';
 import { ApiWriter } from './api-writer';
 
 /** What only admins do. Reads use httpResource directly in the pages. */
@@ -92,6 +99,36 @@ export class AdminApi extends ApiWriter {
     return this.send(() =>
       this.http.delete(`/api/v1/admin/categories/${id}`, { body: { moveProductsTo, reason } }),
     );
+  }
+
+  /** A new one without an `id`. */
+  saveBanner(banner: BannerRequest, id?: string): Promise<ManagedBanner> {
+    const url = '/api/v1/admin/banners';
+    return this.send(() =>
+      id
+        ? this.http.put<ManagedBanner>(`${url}/${id}`, banner)
+        : this.http.post<ManagedBanner>(url, banner),
+    );
+  }
+
+  setBannerPicture(id: string, picture: Blob): Promise<unknown> {
+    return this.setPicture(`/api/v1/admin/banners/${id}/picture`, picture);
+  }
+
+  deleteBanner(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/admin/banners/${id}`));
+  }
+
+  /** A new group without an `id`. */
+  saveSynonyms(words: readonly string[], id?: string): Promise<unknown> {
+    const url = '/api/v1/admin/search/synonyms';
+    return this.send(() =>
+      id ? this.http.put(`${url}/${id}`, { words }) : this.http.post(url, { words }),
+    );
+  }
+
+  deleteSynonyms(id: string): Promise<unknown> {
+    return this.send(() => this.http.delete(`/api/v1/admin/search/synonyms/${id}`));
   }
 
   reportedMessages(reportId: string, before?: number): Promise<readonly ChatMessage[]> {

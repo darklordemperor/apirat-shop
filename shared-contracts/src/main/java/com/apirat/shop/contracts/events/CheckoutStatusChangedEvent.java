@@ -9,6 +9,7 @@ import java.util.UUID;
  * Emitted by order-service on topic order.checkout-status-changed.v1 for every step of the checkout saga.
  * One topic keyed by checkoutId, so consumers always see the steps of a checkout in order:
  * inventory-service reserves, commits or releases stock; mock-payment-service opens, cancels or refunds.
+ * Who pays on delivery goes from PENDING_STOCK to PAID at once, see {@link CashCollectedEvent}.
  */
 public record CheckoutStatusChangedEvent(
         UUID checkoutId,

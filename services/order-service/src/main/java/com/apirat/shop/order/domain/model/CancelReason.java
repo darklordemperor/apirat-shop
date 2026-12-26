@@ -9,6 +9,8 @@ public enum CancelReason {
     CUSTOMER_CANCELLED,
     /** The seller did not ship a paid order in time. */
     NOT_SHIPPED,
+    /** Cash on delivery: the parcel came back to the seller. */
+    NOT_ACCEPTED,
     /** An admin blocked the seller before the order was shipped. */
     SELLER_BLOCKED
 }

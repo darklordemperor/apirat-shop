@@ -24,7 +24,7 @@ flowchart TD
 
 Spring executes a supplied unit of work. On a winning insert the use case takes sale claims, redeems coupons, takes points and appends the status event inside that boundary.
 
-[CheckoutUseCase.java · L229–238](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L229-L238)
+[CheckoutUseCase.java · L253–262](../../services/order-service/src/main/java/com/apirat/shop/order/application/usecase/CheckoutUseCase.java#L253-L262)
 
 ```java
 boolean inserted = transactions.inTransaction(() -> {

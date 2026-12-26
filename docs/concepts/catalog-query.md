@@ -12,7 +12,7 @@ flowchart TD
 
 ## How it works
 
-[JdbcProductSearch.java · L67–74](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L67-L74)
+[JdbcProductSearch.java · L72–79](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L72-L79)
 
 ```java
 public Page search(Criteria criteria) {
@@ -27,7 +27,7 @@ public Page search(Criteria criteria) {
 
 The fallback depends on the first count. Public sorting puts stock first and uses ID to break ties. Limit and offset come from page size and page number.
 
-[JdbcProductSearch.java · L146–158](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L146-L158)
+[JdbcProductSearch.java · L151–163](../../services/catalog-service/src/main/java/com/apirat/shop/catalog/infrastructure/persistence/JdbcProductSearch.java#L151-L163)
 
 ```java
 String orderBy = (criteria.publicOnly() ? "in_stock DESC, " : "")
