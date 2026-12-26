@@ -23,6 +23,15 @@ test('sends pages that search engines understand and other sites cannot misuse',
   expect(product.headers()['x-frame-options']).toBe('DENY');
 });
 
+// ZAP does not look at this part of the address, see docker/zap/rules.tsv
+test('repeats a category from the address only encoded', async ({ request }) => {
+  const html = await (
+    await request.get('/', { params: { category: '"><script>alert(1)</script>' } })
+  ).text();
+  expect(html).toContain('category=%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+  expect(html).not.toContain('<script>alert(1)');
+});
+
 test('keeps the price filter in the address', async ({ page }) => {
   await page.goto('/?minPrice=100&maxPrice=300&mall=true');
   const grid = page.getByTestId('product-grid');
