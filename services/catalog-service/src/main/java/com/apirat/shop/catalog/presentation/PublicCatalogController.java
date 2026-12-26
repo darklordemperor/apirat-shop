@@ -128,8 +128,9 @@ public class PublicCatalogController {
     }
 
     /**
-     * {@code category} is a slug, {@code group} the id of a group on the page of a shop. {@code option} is the name of a group and a value, such as "Size:M", as often as
-     * needed: any of the values of a group, but all of the groups.
+     * {@code category} is a slug, {@code group} the id of a group on the page of a shop.
+     * {@code option} is the name of a group and a value, such as "Size:M", as often as needed:
+     * any of the values of a group, but all of the groups.
      */
     public record SearchRequest(
             String q,
